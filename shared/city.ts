@@ -53,6 +53,12 @@ export interface City {
    * "metric" is °C, km/h, metres and a 24-hour clock with the day first. The words stay English either way. */
   units?: 'us' | 'metric';
   view: { open: Pose; openPhone?: Pose };
+  /**
+   * Visit analytics, off unless set. `umami` is a cookieless counter (its script address and website id) and loads for everyone.
+   * `ga4` is a Google Analytics 4 measurement id; it loads only after a visitor accepts, never with Global Privacy Control, and
+   * with Google signals and ad personalisation off. The page's security policy admits only the hosts these need.
+   */
+  analytics?: { umami?: { script: string; website: string }; ga4?: string };
   /** saved views offered under Places */
   places?: [string, Partial<Pose>][];
   labels?: {
@@ -74,6 +80,8 @@ export interface City {
     standing?: string;
     /** the local name of the bike share, and of any layer in the Layers panel by its id */
     bikeshare?: string; layers?: Record<string, string>;
+    /** the address of the city's privacy policy, linked from the consent card */
+    privacy?: string;
     /** short paragraphs for About, on what else this city has to find */
     more?: string[];
   };
@@ -139,6 +147,10 @@ export function check(c: any, id: string): City {
   if (c.by !== undefined && (typeof c.by?.name !== 'string' || !c.by.name || (c.by.url !== undefined && !web(c.by.url)))) bad('"by" needs a name, and its "url" must be an https address');
   if (c.home !== undefined && !web(c.home)) bad('"home" must be an https address');
   if (c.repo !== undefined && !web(c.repo)) bad('"repo" must be an https address');
+  const an = c.analytics;
+  if (an !== undefined && (typeof an !== 'object' || (an.umami !== undefined && (!web(an.umami?.script) || !/^[0-9a-f-]{36}$/i.test(an.umami?.website ?? ''))) || (an.ga4 !== undefined && !/^G-[A-Z0-9]{6,12}$/.test(an.ga4))))
+    bad('"analytics" takes umami: { script: https address, website: id } and ga4: "G-..."');
+  if (c.text?.privacy !== undefined && !web(c.text.privacy)) bad('"text.privacy" is an https address');
   const n = c.newsletter;
   if (n !== undefined && (!web(n?.action) || typeof n.label !== 'string' || !n.label || (n.tag !== undefined && !/^[a-z0-9-]+$/.test(n.tag)) || (n.credit !== undefined && !(Array.isArray(n.credit) && typeof n.credit[0] === 'string' && web(n.credit[1]))))) bad('"newsletter" needs an https "action" and a "label"; "tag" is lowercase letters, digits and hyphens; "credit" is [text, https address]');
   if (c.credit !== undefined && typeof c.credit !== 'boolean') bad('"credit" is true or false');
