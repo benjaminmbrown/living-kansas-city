@@ -57,7 +57,7 @@ export interface City {
    * of the given `kinds` whose source matches `sources` (a regular expression), with an engine icon or one from `icons`. They are
    * listed in the Layers panel under `group`, and are tried before the engine's layers.
    */
-  layers?: { id: string; name: string; group: 'Moving' | 'Harbor & sky' | 'Streets' | 'City life' | 'Nature' | 'Under the city' | 'World'; on?: boolean; kinds: string[]; sources: string; icon: string; color: string; far?: number }[];
+  layers?: { id: string; name: string; group: 'Moving' | 'Harbor & sky' | 'Streets' | 'City life' | 'Nature' | 'Under the city' | 'World'; on?: boolean; kinds: string[]; sources: string; icon: string; color: string; far?: number; /** marker size in pixels (the engine default is 9.5) */ size?: number }[];
   /** Icons of the city's own: name to an SVG path drawn as a stroke on a 24 by 24 grid, as the engine's icons are. */
   icons?: Record<string, string>;
   view: { open: Pose; openPhone?: Pose };
@@ -147,7 +147,7 @@ export function check(c: any, id: string): City {
   if (c.icons !== undefined && (typeof c.icons !== 'object' || Object.entries(c.icons).some(([k, v]) => !/^[a-z][a-z0-9-]*$/.test(k) || typeof v !== 'string' || !/^[MLHVCSQTAZmlhvcsqtaz0-9 .,-]+$/.test(v as string))))
     bad('"icons" maps lowercase names to SVG path data (commands and numbers only)');
   const GROUPS = ['Moving', 'Harbor & sky', 'Streets', 'City life', 'Nature', 'Under the city', 'World'];
-  if (c.layers !== undefined && (!Array.isArray(c.layers) || c.layers.some((l: any) => !l || !/^[a-z][a-z0-9-]*$/.test(l.id) || typeof l.name !== 'string' || !GROUPS.includes(l.group) || !Array.isArray(l.kinds) || typeof l.sources !== 'string' || !/^#[0-9a-f]{6}$/i.test(l.color) || typeof l.icon !== 'string' || (l.far !== undefined && !(l.far > 0)) || (() => { try { new RegExp(l.sources); return false; } catch { return true; } })())))
+  if (c.layers !== undefined && (!Array.isArray(c.layers) || c.layers.some((l: any) => !l || !/^[a-z][a-z0-9-]*$/.test(l.id) || typeof l.name !== 'string' || !GROUPS.includes(l.group) || !Array.isArray(l.kinds) || typeof l.sources !== 'string' || !/^#[0-9a-f]{6}$/i.test(l.color) || typeof l.icon !== 'string' || (l.far !== undefined && !(l.far > 0)) || (l.size !== undefined && !(l.size >= 4 && l.size <= 40)) || (() => { try { new RegExp(l.sources); return false; } catch { return true; } })())))
     bad('each of "layers" needs an id (lowercase), a name, a group (' + GROUPS.join(', ') + '), kinds, a "sources" regular expression, an icon and a #rrggbb color');
   if (c.by !== undefined && (typeof c.by?.name !== 'string' || !c.by.name || (c.by.url !== undefined && !web(c.by.url)))) bad('"by" needs a name, and its "url" must be an https address');
   if (c.home !== undefined && !web(c.home)) bad('"home" must be an https address');
