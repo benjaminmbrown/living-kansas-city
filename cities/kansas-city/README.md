@@ -33,3 +33,15 @@ the KC Streetcar among them as a tram line.
 
 The live transit feed (KCATA real-time via Swiftly) waits on an API key, and on the engine learning to send an `Authorization`
 header for a `transit` entry.
+
+## Porting to upstream
+
+There is no separate core repository: RealMithrandir/living-boston is the engine, and every city is a fork of it. Living World
+(RealMithrandir/living-world) is only the globe and the list of cities. A feature for every city goes to living-boston as a pull request.
+
+- **City-only changes** stay in `cities/kansas-city/` and never conflict with upstream.
+- **Engine changes** (`server/`, `web/`, `shared/`, `tools/`) are made on their own branch from `upstream/main`, in a worktree, one feature per branch:
+  `git worktree add -b feat/<name> ~/lkc-<name> upstream/main`. Merge that branch into `main` to use it here, and open the pull request from the same branch.
+  After upstream merges it, the daily sync (`.github/workflows/sync-upstream.yml`) brings it back with nothing to merge.
+- **Make engine features generic and opt-in**, driven by `city.json` the way `newsletter`, `units` and `seasons` are.
+- **Never mix the two** in one commit. Issues headed upstream carry the `type:upstream` label.

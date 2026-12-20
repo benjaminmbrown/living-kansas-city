@@ -4,15 +4,15 @@
   "name": "Kansas City",
   "title": "Living Kansas City",
   "region": "Kansas City, Missouri and Kansas",
-  "description": "Kansas City in miniature, from the river bluffs to Overland Park, moving with its own buses, planes and weather.",
+  "description": "Kansas City in miniature, from the river bluffs to all of Johnson County, moving with its own buses, planes and weather.",
   "tz": "America/Chicago",
   "center": {
     "lat": 39.0997,
     "lon": -94.5786
   },
   "bounds": {
-    "south": 38.8479,
-    "west": -94.9027,
+    "south": 38.725,
+    "west": -95.07,
     "north": 39.3515,
     "east": -94.2545
   },
@@ -96,5 +96,10 @@
   ],
   "text": {
     "standing": "An independent experiment. Not affiliated with or endorsed by any data provider. Not for navigation, safety or travel decisions."
-  }
+  },
+  "by": {
+    "name": "Benjamin M. Brown",
+    "url": "https://www.linkedin.com/in/benjaminmichaelbrown/"
+  },
+  "repo": "https://github.com/benjaminmbrown/living-kansas-city"
 }
