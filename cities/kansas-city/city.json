@@ -60,17 +60,25 @@
     "open": {
       "x": -3000,
       "z": 10500,
-      "dist": 85000,
-      "az": 5,
-      "tilt": 70
+      "dist": 30000,
+      "az": 15,
+      "tilt": 12
     },
     "openPhone": {
       "x": -3000,
       "z": 10500,
-      "dist": 98000,
-      "az": 5,
-      "tilt": 72
-    }
+      "dist": 38000,
+      "az": 15,
+      "tilt": 14
+    },
+    "from": {
+      "x": -3000,
+      "z": 10500,
+      "dist": 95000,
+      "az": 15,
+      "tilt": 89
+    },
+    "flySeconds": 10
   },
   "places": [
     [
@@ -155,7 +163,7 @@
       "sources": "^hiring-kc$",
       "icon": "briefcase",
       "color": "#4a9a6a",
-      "far": 7,
+      "far": 2.5,
       "size": 14,
       "filled": true
     }
