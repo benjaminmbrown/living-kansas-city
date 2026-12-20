@@ -28,8 +28,10 @@ export default (CITY.transit ?? []).map((f) => {
     id,
     intervalMs: 15e3,
     staleAfterMs: 120e3,
+    requires: f.key ? [f.key.env] : undefined,
     async poll(ctx) {
-      const d = vehiclePositions(await ctx.buffer(f.vehicles, { timeoutMs: 12e3 })), now = Date.now();
+      const headers = f.key ? { [(f.key.header ?? 'authorization').toLowerCase()]: (f.key.prefix ?? '') + (ctx.secret(f.key.env) ?? '') } : undefined;
+      const d = vehiclePositions(await ctx.buffer(f.vehicles, { timeoutMs: 12e3, headers })), now = Date.now();
       if (f.gtfs && (!routes || now - routes.at > 24 * 3600e3)) {
         // a failed download keeps yesterday's names and is tried again in an hour
         const r = await ctx.buffer(f.gtfs, { timeoutMs: 60e3 }).then(gtfsRoutes).catch(() => undefined);
