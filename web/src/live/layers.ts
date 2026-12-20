@@ -2,7 +2,7 @@ import { CITY } from '../../../shared/city.ts';
 import type { CityEvent, Entity, EntityKind, EventKind } from '../../../shared/model.ts';
 
 /** What can be switched on and off. Anything not listed here still exists in search and the feed. */
-export interface Layer { id: string; name: string; group: 'Moving' | 'Harbor & sky' | 'Streets' | 'City life' | 'Nature' | 'Under the city' | 'World'; on: boolean; /** a baked overlay this layer shows, see overlays.ts */ overlay?: string; kinds?: EntityKind[]; events?: EventKind[]; icon: string; color: string; /** hide glyphs beyond this metres/pixel */ far: number; note?: string; sources?: RegExp; notSources?: RegExp }
+export interface Layer { id: string; name: string; group: 'Moving' | 'Harbor & sky' | 'Streets' | 'City life' | 'Nature' | 'Under the city' | 'World'; on: boolean; /** a baked overlay this layer shows, see overlays.ts */ overlay?: string; kinds?: EntityKind[]; events?: EventKind[]; icon: string; color: string; /** hide glyphs beyond this metres/pixel */ far: number; note?: string; sources?: RegExp; notSources?: RegExp; /** marker size in pixels, 9.5 when left out */ size?: number }
 export const LAYERS: Layer[] = [
   { id: 'rail', name: 'Subway & trolleys', group: 'Moving', on: true, kinds: ['subway', 'lightrail'], icon: 'train', color: '#c9574d', far: 99 },
   { id: 'commuter', name: 'Commuter rail & Amtrak', group: 'Moving', on: true, kinds: ['commuter', 'amtrak'], icon: 'train', color: '#80276C', far: 99 },
@@ -43,7 +43,7 @@ export const LAYERS: Layer[] = [
   { id: 'infra', name: 'Internet & radio', group: 'World', on: false, kinds: ['radio', 'satellite', 'place', 'other'], events: ['other'], icon: 'sensor', color: '#7a6fb0', far: 24, sources: /./ },
 ];
 // a city's own layers (city.json "layers"), ahead of the engine's in matching, placed before the World group in the panel
-for (const c of CITY.layers ?? []) { if (LAYERS.some((l) => l.id === c.id)) continue; const i = LAYERS.findIndex((x) => x.group === 'World'); LAYERS.splice(i < 0 ? LAYERS.length : i, 0, { id: c.id, name: c.name, group: c.group, on: c.on ?? true, kinds: c.kinds as EntityKind[], icon: c.icon, color: c.color, far: c.far ?? 6, sources: new RegExp(c.sources) }); }
+for (const c of CITY.layers ?? []) { if (LAYERS.some((l) => l.id === c.id)) continue; const i = LAYERS.findIndex((x) => x.group === 'World'); LAYERS.splice(i < 0 ? LAYERS.length : i, 0, { id: c.id, name: c.name, group: c.group, on: c.on ?? true, kinds: c.kinds as EntityKind[], icon: c.icon, color: c.color, far: c.far ?? 6, sources: new RegExp(c.sources), size: c.size }); }
 // a city may call a layer by its own name: city.json text.layers, by layer id
 for (const l of LAYERS) { const n = CITY.text?.layers?.[l.id]; if (n) l.name = n; }
 const eMap = new Map<string, Layer[]>(), vMap = new Map<string, Layer[]>();

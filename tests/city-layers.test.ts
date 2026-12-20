@@ -26,6 +26,12 @@ describe("a city's own layers", () => {
     expect(L.layer('featured').on).toBe(true);
   });
 
+  it('carry their marker size, so a featured place can stand out when zoomed out', async () => {
+    const L = await layers([{ ...OWN[0], size: 16 }, OWN[1]]);
+    expect(L.layer('featured').size).toBe(16);
+    expect(L.layer('my-venues').size).toBeUndefined();
+  });
+
   it('leave other sources to the engine layers', async () => {
     const L = await layers(OWN);
     expect(L.layerOfEntity(ent('place', 'wikidata-x'))?.id).toBe('infra');
@@ -50,5 +56,6 @@ describe('checking layers and icons in city.json', () => {
     expect(() => check({ ...CITY, layers: [{ ...OWN[0], color: 'gold' }] }, CITY.id)).toThrow(/layers/);
     expect(() => check({ ...CITY, layers: [{ ...OWN[0], group: 'Shops' }] }, CITY.id)).toThrow(/layers/);
     expect(() => check({ ...CITY, layers: [{ ...OWN[0], sources: '([' }] }, CITY.id)).toThrow(/layers/);
+    expect(() => check({ ...CITY, layers: [{ ...OWN[0], size: 100 }] }, CITY.id)).toThrow(/layers/);
   });
 });
