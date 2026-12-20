@@ -141,7 +141,8 @@
       "icon": "pin",
       "color": "#d4a843",
       "far": 400,
-      "size": 18
+      "size": 18,
+      "filled": true
     },
     {
       "id": "hiring",
@@ -155,7 +156,8 @@
       "icon": "briefcase",
       "color": "#4a9a6a",
       "far": 400,
-      "size": 14
+      "size": 14,
+      "filled": true
     }
   ]
 }
