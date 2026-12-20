@@ -32,6 +32,13 @@ describe("a city's own layers", () => {
     expect(L.layer('my-venues').size).toBeUndefined();
   });
 
+  it('carry the filled style, so featured markers do not blend into the paper-coloured map', async () => {
+    const L = await layers([{ ...OWN[0], filled: true }, OWN[1]]);
+    expect(L.layer('featured').filled).toBe(true);
+    expect(L.layer('my-venues').filled).toBeUndefined();
+    expect(() => check({ ...CITY, layers: [{ ...OWN[0], filled: 'yes' }] }, CITY.id)).toThrow(/layers/);
+  });
+
   it('leave other sources to the engine layers', async () => {
     const L = await layers(OWN);
     expect(L.layerOfEntity(ent('place', 'wikidata-x'))?.id).toBe('infra');
