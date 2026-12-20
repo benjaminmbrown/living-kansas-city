@@ -1,6 +1,7 @@
-# Kansas City only (not in upstream). Once a day, bring Living Boston's engine updates into main. The fork changes little outside
-# cities/kansas-city/, so the merge is normally clean. It is tested before it is pushed. A conflict or a failing test stops here, and
-# GitHub emails the repository owner about the failed run; resolve it by hand with git pull upstream main.
+# Kansas City only (not in upstream). Once a day, offer Living Boston's engine updates as a pull request for review. It never pushes to
+# main or deploys: the server runs whatever reaches main, so a person reviews and merges every upstream change. The merge is tested on
+# the branch first, and the pull request says whether the tests passed. A conflict stops here, and GitHub emails the owner about the
+# failed run; resolve it by hand with git pull upstream main.
 name: sync-upstream
 on:
   schedule:
@@ -8,7 +9,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-  actions: write
+  pull-requests: write
 concurrency:
   group: sync-upstream
   cancel-in-progress: false
@@ -19,6 +20,7 @@ jobs:
     env:
       CITY: kansas-city
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      BRANCH: upstream-sync
     steps:
       - uses: actions/checkout@v7
         with: { ref: main, fetch-depth: 0 }
@@ -29,15 +31,23 @@ jobs:
           git remote add upstream https://github.com/RealMithrandir/living-boston
           git fetch -q upstream main
           if git merge-base --is-ancestor upstream/main HEAD; then echo "already up to date"; echo "changed=0" >> "$GITHUB_OUTPUT"; exit 0; fi
-          git log --oneline HEAD..upstream/main
+          git checkout -q -B "$BRANCH"
           git merge --no-edit upstream/main -m "Merge Living Boston upstream $(git rev-parse --short upstream/main)"
+          { echo "log<<EOF"; git log --oneline main..upstream/main | head -50; echo EOF; } >> "$GITHUB_OUTPUT"
           echo "changed=1" >> "$GITHUB_OUTPUT"
       - if: steps.merge.outputs.changed == '1'
         uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - if: steps.merge.outputs.changed == '1'
+        id: test
+        continue-on-error: true
         run: npm ci && npm run typecheck && npm test && npm run build
-      # A push made with this workflow's token starts no other workflow, so start the image build directly.
       - if: steps.merge.outputs.changed == '1'
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: git push origin HEAD:main && gh workflow run image.yml --ref main
+        env:
+          GH_TOKEN: '${{ github.token }}'
+          RESULT: '${{ steps.test.outcome }}'
+          LOG: '${{ steps.merge.outputs.log }}'
+        run: |
+          git push -f origin "$BRANCH"
+          body=$(printf 'Living Boston engine updates, merged onto main on this branch for review.\n\nTests on the merged branch: **%s**\n\nUpstream commits:\n```\n%s\n```\n\nNothing deploys until this is merged into main by a person.' "$RESULT" "$LOG")
+          if gh pr view "$BRANCH" --json state --jq .state 2>/dev/null | grep -q OPEN; then gh pr edit "$BRANCH" --body "$body"; else gh pr create --head "$BRANCH" --base main --title "Engine updates from Living Boston" --body "$body"; fi

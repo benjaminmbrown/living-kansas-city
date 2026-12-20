@@ -5,7 +5,7 @@ and the server is shared, so follow its own change rules before installing packa
 
 ```
 push to main ──► image.yml: test, build, publish ghcr.io/benjaminmbrown/living-kansas-city:{main,sha-<commit>}
-daily        ──► sync-upstream.yml: merge Living Boston main, test, push, start image.yml
+daily        ──► sync-upstream.yml: merge Living Boston main on a branch, test, open a pull request for review (never pushes main)
 every 5 min  ──► server: update.sh pulls :main, deploys a new commit, installs new tiles, health check, rolls back on failure
 ```
 
@@ -14,7 +14,7 @@ every 5 min  ──► server: update.sh pulls :main, deploys a new commit, inst
 | File | What it does |
 |---|---|
 | `.github/workflows/image.yml` | Tests (`typecheck`, `npm test`, `build` with `CITY=kansas-city`), then builds and pushes the image, labelled with its commit |
-| `.github/workflows/sync-upstream.yml` | Merges `RealMithrandir/living-boston` main once a day if it merges cleanly and passes the tests |
+| `.github/workflows/sync-upstream.yml` | Once a day, merges `RealMithrandir/living-boston` main onto a branch, runs the tests and opens or updates a pull request. Nothing deploys until a person merges it |
 | `update.sh` | The server side: pull, check out the image's commit, tiles, `docker compose up`, health check, rollback |
 | `living-kc-update.service`, `.timer` | Runs `update.sh` every 5 minutes |
 | `compose.override.yaml` | Runs the published image (tagged `living-kansas-city:live` by `update.sh`) in place of a local build |
