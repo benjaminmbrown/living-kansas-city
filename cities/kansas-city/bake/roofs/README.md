@@ -35,24 +35,32 @@ uv run --no-project --with "laspy[lazrs]" --with pyproj --with shapely --with du
 
 ## Status
 
-First results, 2026-12-20, tile MO_FEMANRCS_2020 15SUD35703440 (Northland):
+First results, 2026-12-20, on tile MO_FEMANRCS_2020 15SUD35703440 (Northland):
 
 | Measure | Result |
 |---|---|
 | Point density | 4.2 points/m² |
-| Buildings | 1,071 fitted, 41 skipped for too few points |
-| Speed | ~16 ms per building |
-| Agreement with OSM-tagged roofs | 62% of 489 |
+| Buildings | 1,071 fitted |
+| Speed | ~11-16 ms per building |
 
-Inspecting the misses showed that many of the "tagged gabled, predicted hipped" cases are hips in the lidar. The tags are noisy
-truth. The real failures are:
+Scored against an 80-building stratified sample, hand-labelled by eye from the lidar height maps before reading the key
+(`truth/`: 61 clear, 19 unclear):
 
-- **L- and T-shaped houses.** One rectangle cannot fit a main block plus a garage wing. The next step is to split footprints into
-  rectangles and fit each part.
-- **Sparse low point sets.**
+| Source | Agreement with the hand labels |
+|---|---|
+| This prototype | **64%** (39/61). Flat 17/24, gabled 5/8, hipped 17/29 |
+| OSM roof tags | **42%** (14/33 tagged). The tags are not usable as truth |
 
-Next steps:
+The main error is hipped roofs called gabled (11 of 29). Two fixes did not help:
+- splitting L/T footprints into rectangles (agreement with the tags fell from 62% to 57%)
+- comparing every model on the same points with a capped loss (hand-label agreement fell from 64% to 59%)
 
-- A hand-checked sample against aerial imagery, for a score that can be trusted.
-- A point-coverage check before calling a roof shed or flat.
-- Feeding the roof parameters into the bake.
+Both were reverted. The next method to try is plane segmentation: find the roof faces (RANSAC or region growing on normals),
+then classify by how many there are and which way they face. Two opposite faces is a gable; three or four outward faces is a
+hip. Complex plans need no rectangle split.
+
+Labels come from the same lidar the fit uses. They measure whether the fit reads the data, not the true roof. A check against
+aerial imagery is still to do.
+
+Run `--sample PATH.npz` to draw a new stratified sample for labelling. It writes `PATH.npz.key.json` with the hidden
+tag/prediction.

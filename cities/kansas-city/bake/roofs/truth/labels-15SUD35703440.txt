@@ -1,0 +1,6 @@
+# Hand labels for the 80-building stratified sample of tile 15SUD35703440 (sample-15SUD35703440.key.json, ids 000-079 in order).
+# Labelled by eye from lidar height maps (not aerial photos) BEFORE reading the key. h hipped, g gabled, f flat, u unclear.
+u u h h g f f h u f f f f f h f h h h f
+f h u h h h f u g f h u h h f u h h f h
+f u g h f g g f f f h u u h g f f u h f
+g u u f h h u h h u h u u u h f h u g h

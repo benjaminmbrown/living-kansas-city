@@ -29,6 +29,8 @@ ap.add_argument("laz"); ap.add_argument("out")
 ap.add_argument("--buildings", default="/home/benja/living-kansas-city/.geo/kansas-city/overture/building.parquet")
 ap.add_argument("--limit", type=int, default=0)
 ap.add_argument("--dump", default="", help="npz path: save points of misclassified tagged buildings for a look")
+ap.add_argument("--sample", default="", help="npz path: save points of a stratified random sample (labels kept apart) for hand-labelling")
+ap.add_argument("--sample-n", type=int, default=80)
 A = ap.parse_args()
 t0 = time.time()
 
@@ -101,6 +103,7 @@ def fit(u, v, z, L, W):
     return res
 
 dumped = {}
+all_uvz = {}
 feats, stats = [], {"fitted": 0, "few_points": 0, "scored": 0, "agree": 0}
 conf = {}
 for i, (bid, rshape, oheight, floors, g) in enumerate(rows):
@@ -134,6 +137,7 @@ for i, (bid, rshape, oheight, floors, g) in enumerate(rows):
     if rshape in ("gabled", "hipped", "flat"):
         stats["scored"] += 1; stats["agree"] += int(out_shape == rshape); conf[(rshape, out_shape)] = conf.get((rshape, out_shape), 0) + 1
         if A.dump and out_shape != rshape and len(dumped) < 24: dumped[f"{rshape}->{out_shape}|{bid}"] = np.c_[u, v, rz]
+    if A.sample: all_uvz[bid] = (np.c_[u, v, rz].astype(np.float32), rshape or "untagged", out_shape, L, W)
     ll = stransform(lambda x, y, z=None: to_ll.transform(x, y), poly)
     feats.append({"type": "Feature", "geometry": mapping(ll), "properties": {
         "id": bid, "roof": out_shape, "pitch_deg": round(math.degrees(math.atan(slope)), 1) if out_shape != "flat" else 0,
@@ -142,6 +146,15 @@ for i, (bid, rshape, oheight, floors, g) in enumerate(rows):
         "overture_height": oheight}})
 
 if A.dump: np.savez(A.dump, **dumped)
+if A.sample:
+    rng = np.random.default_rng(7); cellsd = {}
+    for bid, (_, t, pr, _, _) in all_uvz.items(): cellsd.setdefault((t, pr), []).append(bid)
+    per = max(1, A.sample_n // max(1, len(cellsd))); pick = []
+    for k, ids in sorted(cellsd.items()): pick += list(rng.choice(ids, size=min(per, len(ids)), replace=False))
+    rest = [b for b in all_uvz if b not in set(pick)]; rng.shuffle(rest); pick += rest[:max(0, A.sample_n - len(pick))]
+    rng.shuffle(pick)
+    np.savez(A.sample, **{f"{i:03d}": all_uvz[b][0] for i, b in enumerate(pick)})
+    json.dump({f"{i:03d}": {"id": b, "tag": all_uvz[b][1], "pred": all_uvz[b][2], "L": round(all_uvz[b][3], 1), "W": round(all_uvz[b][4], 1)} for i, b in enumerate(pick)}, open(A.sample + ".key.json", "w"))
 json.dump({"type": "FeatureCollection", "features": feats}, open(A.out, "w"))
 dt = time.time() - t0
 print(json.dumps({**stats, "seconds": round(dt, 1), "per_building_ms": round(1000 * dt / max(1, stats["fitted"]), 1),
