@@ -1,8 +1,7 @@
 # Deploying Living Kansas City
 
 GitHub builds the image and the server pulls it. No server credential lives on GitHub, which matters because the repository is public
-and the server (104.207.67.130, the Oaken VPS) is shared. Its `/srv/oaken/POLICY.md` applies: put a card on the board before
-installing packages, changing Caddy or adding timers.
+and the server is shared, so follow its own change rules before installing packages, changing the web server or adding timers.
 
 ```
 push to main ──► image.yml: test, build, publish ghcr.io/benjaminmbrown/living-kansas-city:{main,sha-<commit>}
@@ -38,7 +37,7 @@ every 5 min  ──► server: update.sh pulls :main, deploys a new commit, inst
    feed must move off adsb.fi (personal, non-commercial use); which provider replaces it is still open.
 4. Copy the two systemd units to `/etc/systemd/system/`, then `systemctl enable --now living-kc-update.timer`.
 5. Add a Caddy site for `livingkc.org` and `www.livingkc.org`: `reverse_proxy 127.0.0.1:8787` with `flush_interval -1`, so the live
-   stream is not buffered. Copy how the existing oakenai.tech site gets its certificate behind Cloudflare.
+   stream is not buffered.
 6. Cloudflare DNS for livingkc.org: proxied A records to the server. Add the cache rules from `docs/DEPLOY.md` step 5.
 
 ## The image must be public
