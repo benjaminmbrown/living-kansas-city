@@ -167,5 +167,12 @@
       "size": 14,
       "filled": true
     }
-  ]
+  ],
+  "analytics": {
+    "umami": {
+      "script": "https://analytics.oakenai.tech/script.js",
+      "website": "2a92157f-03e3-4ec0-8a4f-226b595c7c21"
+    },
+    "ga4": "G-L4BFQKMNYX"
+  }
 }
