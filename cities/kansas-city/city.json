@@ -155,7 +155,7 @@
       "sources": "^hiring-kc$",
       "icon": "briefcase",
       "color": "#4a9a6a",
-      "far": 20,
+      "far": 7,
       "size": 14,
       "filled": true
     }
