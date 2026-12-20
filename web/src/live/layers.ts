@@ -42,10 +42,13 @@ export const LAYERS: Layer[] = [
   { id: 'air-sensors', name: 'Weather & environment sensors', group: 'Nature', on: false, kinds: ['sensor'], events: ['water-quality', 'air-quality', 'earthquake'], icon: 'sensor', color: '#5f9a9a', far: 24, notSources: /count/ },
   { id: 'infra', name: 'Internet & radio', group: 'World', on: false, kinds: ['radio', 'satellite', 'place', 'other'], events: ['other'], icon: 'sensor', color: '#7a6fb0', far: 24, sources: /./ },
 ];
+// a city's own layers (city.json "layers"), ahead of the engine's in matching, placed before the World group in the panel
+for (const c of CITY.layers ?? []) { if (LAYERS.some((l) => l.id === c.id)) continue; const i = LAYERS.findIndex((x) => x.group === 'World'); LAYERS.splice(i < 0 ? LAYERS.length : i, 0, { id: c.id, name: c.name, group: c.group, on: c.on ?? true, kinds: c.kinds as EntityKind[], icon: c.icon, color: c.color, far: c.far ?? 6, sources: new RegExp(c.sources) }); }
 // a city may call a layer by its own name: city.json text.layers, by layer id
 for (const l of LAYERS) { const n = CITY.text?.layers?.[l.id]; if (n) l.name = n; }
 const eMap = new Map<string, Layer[]>(), vMap = new Map<string, Layer[]>();
-for (const l of LAYERS) { for (const k of l.kinds ?? []) eMap.set(k, [...(eMap.get(k) ?? []), l]); for (const k of l.events ?? []) vMap.set(k, [...(vMap.get(k) ?? []), l]); }
+const own = new Set((CITY.layers ?? []).map((c) => c.id));
+for (const l of [...LAYERS.filter((x) => own.has(x.id)), ...LAYERS.filter((x) => !own.has(x.id))]) { for (const k of l.kinds ?? []) eMap.set(k, [...(eMap.get(k) ?? []), l]); for (const k of l.events ?? []) vMap.set(k, [...(vMap.get(k) ?? []), l]); }
 const choose = (ls: Layer[] | undefined, src: string) => ls?.find((l) => (!l.sources || l.sources.test(src)) && (!l.notSources || !l.notSources.test(src)));
 export const layerOfEntity = (e: Entity) => choose(eMap.get(e.kind), e.source);
 export const layerOfEvent = (e: CityEvent) => choose(vMap.get(e.kind), e.source);
