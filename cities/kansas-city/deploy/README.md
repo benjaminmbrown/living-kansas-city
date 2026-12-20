@@ -31,7 +31,9 @@ every 5 min  ──► server: update.sh pulls :main, deploys a new commit, inst
    COMPOSE_PROJECT_NAME=living-kansas-city
    PUBLIC_URL=https://livingkc.org
    TRUST_PROXY=cloudflare
+   DISABLE_ADAPTERS=^(openwaters|aisstream|aishub)$
    ```
+   Ships are switched off: Kansas City has no harbor, and Open Waters AIS is free for personal use only.
    plus any keys (`KCATA_SWIFTLY_KEY` and so on). It is never committed. Before the site carries ads or affiliate links, the aircraft
    feed must move off adsb.fi (personal, non-commercial use); which provider replaces it is still open.
 4. Copy the two systemd units to `/etc/systemd/system/`, then `systemctl enable --now living-kc-update.timer`.
