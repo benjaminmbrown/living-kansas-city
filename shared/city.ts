@@ -60,7 +60,11 @@ export interface City {
   layers?: { id: string; name: string; group: 'Moving' | 'Harbor & sky' | 'Streets' | 'City life' | 'Nature' | 'Under the city' | 'World'; on?: boolean; kinds: string[]; sources: string; icon: string; color: string; far?: number; /** marker size in pixels (the engine default is 9.5) */ size?: number; /** solid discs in the layer colour, as live items are drawn */ filled?: boolean }[];
   /** Icons of the city's own: name to an SVG path drawn as a stroke on a 24 by 24 grid, as the engine's icons are. */
   icons?: Record<string, string>;
-  view: { open: Pose; openPhone?: Pose };
+  /**
+   * The first view. `from` is where the camera starts while the city loads (straight down from high above, say), and `flySeconds` how
+   * long it takes to reach `open` from there. Left out, it starts a little farther out and to one side, and flies for 7 seconds.
+   */
+  view: { open: Pose; openPhone?: Pose; from?: Partial<Pose>; flySeconds?: number };
   /** saved views offered under Places */
   places?: [string, Partial<Pose>][];
   labels?: {
@@ -146,6 +150,8 @@ export function check(c: any, id: string): City {
   if (c.center.lat < b.south || c.center.lat > b.north || c.center.lon < b.west || c.center.lon > b.east) bad('"center" must lie inside "bounds"');
   try { new Intl.DateTimeFormat('en', { timeZone: c.tz }); } catch { bad(`"tz" is not a time zone name: ${c.tz}`); }
   if (!c.view?.open || !['x', 'z', 'dist', 'az', 'tilt'].every((k) => typeof c.view.open[k] === 'number')) bad('"view.open" needs x, z, dist, az and tilt');
+  if (c.view.from !== undefined && (typeof c.view.from !== 'object' || Object.entries(c.view.from).some(([k, v]) => !['x', 'z', 'dist', 'az', 'tilt'].includes(k) || typeof v !== 'number'))) bad('"view.from" takes numbers for x, z, dist, az and tilt');
+  if (c.view.flySeconds !== undefined && !(c.view.flySeconds >= 0.5 && c.view.flySeconds <= 30)) bad('"view.flySeconds" is between 0.5 and 30');
   const web = (v: unknown) => { try { return typeof v === 'string' && new URL(v).protocol === 'https:'; } catch { return false; } };
   if (c.units !== undefined && c.units !== 'us' && c.units !== 'metric') bad('"units" is "us" or "metric"');
   if (c.icons !== undefined && (typeof c.icons !== 'object' || Object.entries(c.icons).some(([k, v]) => !/^[a-z][a-z0-9-]*$/.test(k) || typeof v !== 'string' || !/^[MLHVCSQTAZmlhvcsqtaz0-9 .,-]+$/.test(v as string))))
