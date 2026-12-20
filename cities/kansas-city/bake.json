@@ -1,0 +1,6 @@
+{
+  "osm": "https://download.geofabrik.de/north-america/us-midwest-latest.osm.pbf",
+  "gtfs": [
+    "https://ridekc.org/static-gtfs"
+  ]
+}

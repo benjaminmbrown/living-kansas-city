@@ -1,0 +1,100 @@
+{
+  "v": 1,
+  "id": "kansas-city",
+  "name": "Kansas City",
+  "title": "Living Kansas City",
+  "region": "Kansas City, Missouri and Kansas",
+  "description": "Kansas City in miniature, from the river bluffs to Overland Park, moving with its own buses, planes and weather.",
+  "tz": "America/Chicago",
+  "center": {
+    "lat": 39.0997,
+    "lon": -94.5786
+  },
+  "bounds": {
+    "south": 38.8479,
+    "west": -94.9027,
+    "north": 39.3515,
+    "east": -94.2545
+  },
+  "air": {
+    "lat": 39.3,
+    "lon": -94.71,
+    "nm": 40
+  },
+  "airport": {
+    "icao": "KMCI",
+    "iata": "MCI",
+    "name": "Kansas City",
+    "lat": 39.3017,
+    "lon": -94.7139,
+    "groundM": 313,
+    "geoidM": -33,
+    "runways": [
+      [
+        "01L",
+        39.29330062866211,
+        -94.72930145263672,
+        "19R",
+        39.322200775146484,
+        -94.7208023071289
+      ],
+      [
+        "01R",
+        39.28150177001953,
+        -94.70899963378906,
+        "19L",
+        39.30690002441406,
+        -94.70149993896484
+      ],
+      [
+        "09",
+        39.29090118,
+        -94.72660065,
+        "27",
+        39.2881012,
+        -94.69319916
+      ]
+    ]
+  },
+  "view": {
+    "open": {
+      "x": 0,
+      "z": 600,
+      "dist": 5200,
+      "az": 20,
+      "tilt": 30
+    },
+    "openPhone": {
+      "x": 0,
+      "z": 600,
+      "dist": 6800,
+      "az": 20,
+      "tilt": 32
+    }
+  },
+  "places": [
+    [
+      "Centre",
+      {
+        "x": 0,
+        "z": 0,
+        "dist": 4500,
+        "az": 20,
+        "tilt": 36
+      }
+    ],
+    [
+      "Whole city",
+      {
+        "x": 0,
+        "z": 0,
+        "dist": 61600,
+        "az": 0,
+        "tilt": 50
+      }
+    ]
+  ],
+  "text": {
+    "standing": "An independent experiment. Not affiliated with or endorsed by any data provider. Not for navigation, safety or travel decisions."
+  }
+}

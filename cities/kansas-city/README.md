@@ -1,0 +1,35 @@
+# Living Kansas City
+
+Kansas City, Missouri and Kansas, on the Living Boston engine. The bounds take in downtown, KCK, the Northland to MCI, and
+Johnson County to Olathe (38.85 to 39.35 N, -94.90 to -94.25 E, about 56 by 56 km).
+
+## Bake
+
+Kansas City straddles two states, and the bake reads one OpenStreetMap extract. Geofabrik's smallest extract covering both is the
+whole US Midwest (2.5 GB), which is what `bake.json` names as a fallback. The faster route merges the two state files (about 320 MB) and
+puts the result where the bake looks first. `tools/bake/world.sh` skips the download when `region.osm.pbf` is already there:
+
+```sh
+mkdir -p .geo/src .geo/kansas-city/osm
+curl -fSL -o .geo/src/missouri.osm.pbf https://download.geofabrik.de/north-america/us/missouri-latest.osm.pbf
+curl -fSL -o .geo/src/kansas.osm.pbf   https://download.geofabrik.de/north-america/us/kansas-latest.osm.pbf
+uv run --with 'osmium>=4' python cities/kansas-city/bake/merge_osm.py .geo/kansas-city/osm/region.osm.pbf .geo/src/missouri.osm.pbf .geo/src/kansas.osm.pbf
+CITY=kansas-city npm run bake
+```
+
+`merge_osm.py` reads both files, keeps one copy of each object the two share along the state line, and writes one sorted file
+(about 1 minute, 43.6 M nodes, 4.2 M ways and 55 k relations on 2026-12-20). To refresh the map, delete the `.geo/kansas-city/osm/` files and run the
+steps again.
+
+`bake.json` `gtfs` is RideKC's static GTFS (`https://ridekc.org/static-gtfs`, which redirects to the current zip). It has 30 KCATA routes,
+the KC Streetcar among them as a tram line.
+
+## Settings worth knowing
+
+- `airport.geoidM` is -33: the EGM2008 geoid at MCI (pyproj, EPSG:4979 to 4326+3855) puts sea level 32.9 m above the ellipsoid.
+- There is no `sea`. Kansas City has no harbor, and ship feeds will be switched off.
+
+## Status
+
+The live transit feed (KCATA real-time via Swiftly) waits on an API key, and on the engine learning to send an `Authorization`
+header for a `transit` entry.
