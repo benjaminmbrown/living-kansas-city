@@ -65,6 +65,10 @@ export interface City {
     /** what the picture shown with a shared link (static/media/social.jpg, 1200 by 630) is of */
     picture?: string;
     searchHint?: string;
+    /** what moves here and what the scene follows, said in About after the description; Boston's words when left out */
+    moving?: string;
+    /** the first line of the welcome card, before "Click one to ride along"; Boston's words when left out */
+    welcome?: string;
     /** where building shapes come from, inside the core model and outside it */
     buildingCore?: string; buildingRest?: string;
     form?: string;
