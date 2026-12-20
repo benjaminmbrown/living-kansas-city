@@ -1,0 +1,10 @@
+[Unit]
+Description=Living Kansas City: deploy the latest published image
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/living-kansas-city
+ExecStart=/bin/sh /opt/living-kansas-city/cities/kansas-city/deploy/update.sh
+TimeoutStartSec=15min

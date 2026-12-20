@@ -1,0 +1,5 @@
+# Copied to /opt/living-kansas-city/compose.override.yaml on the server. Runs the image GitHub built (update.sh tags it) instead of building one.
+services:
+  app:
+    image: living-kansas-city:live
+    pull_policy: never
