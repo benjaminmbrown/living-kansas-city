@@ -121,7 +121,7 @@
  },
  {
   "id": "inaturalist",
-  "name": "Wildlife seen in the last 48 h",
+  "name": "iNaturalist wildlife sightings",
   "provider": "iNaturalist",
   "category": "nature",
   "docs": "https://api.inaturalist.org/v2/docs/",
