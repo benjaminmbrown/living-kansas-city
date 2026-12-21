@@ -520,6 +520,9 @@ def building_tile(tx, ty):
     ks = BYT.get((tx, ty), [])
     for k in ks:
         hgt, fl, minh, rs, sub, cls, parts, name, _, bid = rows[k]; g = bg[k]; x, n = cent[k]; mr = ROOFS.get(bid)
+        # trust a measured roof where it is reliable: gabled or hipped anywhere, flat only on big buildings. A shed, or flat on a house,
+        # is most often trees over part of the roof; such buildings keep the guessed roof
+        if mr and not (mr.get('roof') in ('gabled', 'hipped') or (mr.get('roof') == 'flat' and BAREA[k] >= 400)): mr = None
         if BAREA[k] < 12: continue
         bld_geoms.append(g)
         osm_h, osm_fl, osm_nm, osm_ty = None, None, '', ''
