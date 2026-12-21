@@ -148,7 +148,7 @@ warning that coincides with fallen-tree reports. A city without the file runs fi
 - **Your name and a signup**, both optional, in `city.json`:
 
   ```json
-  "by": { "name": "Your Name", "url": "https://your.site" },
+  "by": { "name": "Your Name", "url": "https://your.site", "links": [["GitHub", "https://github.com/your-name"]], "footer": true },
   "home": "https://your-city.example",
   "newsletter": { "action": "https://your.mail.service/subscribe", "label": "My newsletter: what it is about.", "tag": "living-your-city" }
   ```
@@ -156,6 +156,20 @@ warning that coincides with fallen-tree reports. A city without the file runs fi
   `by` shows as "by Your Name" under the title and in About. `newsletter` is a plain form in About and under the last stop of a
   tour: one field named `email`, a hidden `tag` if you give one, posted in a new tab. With `home` set, the form shows only at
   that address, so a copy of your folder published elsewhere does not carry your signup.
+  `by.links` are further pages of yours, `[label, https address]`, shown after the name in both places. `by.footer` repeats the
+  line in small type at the foot of the map.
+- **Feedback**, off unless you set it up. "Send feedback" in About and "Report a problem with this" on every card open a form, and
+  each report becomes an issue in a GitHub repository you name, labelled `from:app`, `status:triage`, a `type:` and an `area:`.
+  Use a private repository: people write personal things. It needs both halves, or nothing shows and the server takes no posts:
+  - `"feedback": { "turnstile": "<site key>" }` in `city.json`, from a free [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) widget for your address
+  - in the server's `.env`: `FEEDBACK_TURNSTILE_SECRET` (the same widget's secret), `FEEDBACK_GITHUB_REPO` (`owner/repository`) and
+    `FEEDBACK_GITHUB_TOKEN` (a fine-grained token for that one repository, Issues read and write). Set `PUBLIC_URL` too: posts from any other address are refused.
+
+  A report carries the words, the kind, an optional email address, the view, the item, the browser and the graphics setting. The
+  visitor's network address is not stored, logged or passed on. A visitor can send three at once and then one every ten minutes, and
+  the whole site thirty an hour.
+- **Small print.** `text.privacy` and `text.terms`, both https addresses, are linked at the end of About when set. A `featured` entry
+  that is paid for takes `"sponsored": true`, which marks its links `rel="sponsored"` for search engines.
 - **The credit.** Every city says "Part of Living World" under its title, linked to the globe at https://world.pja.fyi, and
   About adds "Built on Living Boston". Please keep it: it is how people find the other places. `"credit": false` in `city.json`
   takes it away.

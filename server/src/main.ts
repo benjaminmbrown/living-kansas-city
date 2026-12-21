@@ -18,6 +18,7 @@ import { CITY } from '../../shared/city.ts';
 import { Runner } from './core/runtime.ts';
 import { Store } from './core/store.ts';
 import { userAgent } from './core/http.ts';
+import { Feedback, policy } from './core/feedback.ts';
 import { Intelligence } from './intel/engine.ts';
 
 loadEnv(); installLog(); startWatchdog();
@@ -56,11 +57,11 @@ setTimeout(safe('intel', () => intel.tick()), 15000);
 // ---------------------------------------------------------------- protection
 const TRUST = process.env.TRUST_PROXY ?? '';
 const limiter = new RateLimiter(), heavy = new Gate(2, 12), relay = new Gate(4, 24), blocks = new BodyCache(24e6);
-setInterval(() => limiter.prune(), 60000);
+setInterval(() => { limiter.prune(); feedback.prune(); }, 60000);
 const streams = new Streams(store, +(process.env.MAX_CLIENTS ?? 400), +(process.env.MAX_STREAMS_PER_IP ?? 8));
 const tally = { req: 0, limited: 0, err: 0 };
 /** [tokens per second, burst] per visitor. Sized so an enthusiastic person never notices. */
-const LIMITS = { tiles: [60, 2500], page: [5, 60], api: [3, 40], history: [2, 30], lookup: [0.5, 12], stream: [0.2, 12] } as const;
+const LIMITS = { tiles: [60, 2500], page: [5, 60], api: [3, 40], history: [2, 30], lookup: [0.5, 12], stream: [0.2, 12], feedback: [0.1, 8] } as const;
 const allow = (k: string, c: keyof typeof LIMITS) => limiter.take(c + k, LIMITS[c][0], LIMITS[c][1]);
 const tooMany = (res: ServerResponse, s = 10) => { tally.limited++; res.writeHead(429, { 'retry-after': String(s), 'cache-control': 'no-store', 'content-type': 'application/json' }).end('{"error":"slow down"}'); };
 setInterval(() => { const ok = runners.filter((r) => r.health.state === 'ok').length; console.log(`status viewers=${streams.size} peak=${streams.peak} sources=${ok}/${runners.filter((r) => r.health.state !== 'dormant').length} entities=${store.entities.size} events=${store.events.size} req=${tally.req} limited=${tally.limited} err=${tally.err} streamMB=${(streams.sent / 1e6).toFixed(1)} rss=${Math.round(process.memoryUsage().rss / 1e6)}MB`); tally.req = tally.limited = tally.err = 0; streams.sent = 0; streams.peak = streams.size; }, 10 * 60e3);
@@ -81,11 +82,16 @@ const DIST = join(ROOT, 'dist'), PUB = join(tilesDir(), '..');
 const stats = new Map<string, Stats | null>(); const brs = new Map<string, Buffer>(); const tiles = new BodyCache(+(process.env.TILE_CACHE_MB ?? 96) * 1e6);
 const stat = (p: string) => { let x = stats.get(p); if (x === undefined) { try { x = statSync(p); if (!x.isFile()) x = null; } catch { x = null; } if (stats.size > 20000) stats.clear(); stats.set(p, x); } return x; };
 const SECURITY = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'permissions-policy': 'camera=(), microphone=(), geolocation=()', 'x-frame-options': 'SAMEORIGIN' };
-// a form may post nowhere, unless the city has an email signup: then to that one address
-const AN = CITY.analytics, UM = AN?.umami ? ' ' + new URL(AN.umami.script).origin : '', GS = AN?.ga4 ? ' https://www.googletagmanager.com' : '', GC = AN?.ga4 ? ' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com' : '';
-const CSP = "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com" + UM + GS + "; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:" + GC + "; media-src 'self'" + (CITY.streams ? ' https:' : '') + "; font-src 'self' data:; connect-src 'self' https://cloudflareinsights.com" + UM + GC + "; frame-ancestors 'self'; base-uri 'none'; form-action " + (CITY.newsletter ? new URL(CITY.newsletter.action).origin : "'none'");
 /** Absolute URLs for link previews need the public address. */
 const PUBLIC_URL = (process.env.PUBLIC_URL ?? '').replace(/\/+$/, '');
+// feedback from the page: only when the city file and the environment both ask for it (core/feedback.ts)
+const feedback = new Feedback({ wanted: !!CITY.feedback, env: process.env, publicUrl: PUBLIC_URL, find: (a) => {
+  if (a.t === 'obs') { const o = store.observations.get(a.id); return o ? { source: o.sources.join(', '), name: o.text } : null; }
+  const e = a.t === 'event' ? store.events.get(a.id) : a.t === 'entity' ? store.entities.get(a.id) : null; return e ? { source: e.source, name: 'title' in e ? e.title : e.label } : null;
+} }), FB = policy(feedback.on);
+// a form may post nowhere, unless the city has an email signup: then to that one address
+const AN = CITY.analytics, UM = AN?.umami ? ' ' + new URL(AN.umami.script).origin : '', GS = AN?.ga4 ? ' https://www.googletagmanager.com' : '', GC = AN?.ga4 ? ' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com' : '';
+const CSP = "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com" + UM + GS + FB.script + "; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:" + GC + "; media-src 'self'" + (CITY.streams ? ' https:' : '') + "; font-src 'self' data:; connect-src 'self' https://cloudflareinsights.com" + UM + GC + FB.frame + "; frame-ancestors 'self'; base-uri 'none'; form-action " + (CITY.newsletter ? new URL(CITY.newsletter.action).origin : "'none'");
 let indexHtml: Buffer | null = null;
 const viewOf = (u: URL) => { const v = u.searchParams.get('v') ?? ''; return /^-?\d+,-?\d+,\d+,\d+,\d+$/.test(v) ? v : null; };
 function itemPreview(u: URL) {
@@ -189,6 +195,7 @@ async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
       return send(req, res, await cached('p:' + id, 25000, () => { predictBudget--; return p.run(r.ctx, id); }));
     }
     case '/api/img': return image(req, res, q);
+    case '/api/feedback': return send(req, res, { on: feedback.on });
   }
   send(req, res, { error: 'not found' }, 404);
 }
@@ -297,8 +304,10 @@ function allowedImage(url: string) {
 
 const server = createServer({ keepAliveTimeout: 65000, headersTimeout: 15000, requestTimeout: 20000, maxHeaderSize: 16384 }, (req, res) => {
   tally.req++; let u: URL; try { u = new URL(req.url ?? '/', 'http://x'); } catch { res.writeHead(400).end(); return; }
-  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
+  const post = req.method === 'POST' && u.pathname === '/api/feedback' && feedback.on;
+  if (!post && req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
   const fail = (e: unknown) => { if (e instanceof Busy) return res.headersSent ? void res.destroy() : tooMany(res, 5); tally.err++; console.error(u.pathname, e); if (!res.headersSent) send(req, res, { error: 'internal' }, 500); else res.destroy(); };
+  if (post) { const key = clientKey(req, TRUST); if (allow(key, 'feedback')) feedback.post(req, res, key).catch(fail); else tooMany(res, 30); return; }
   if (u.pathname.startsWith('/api/')) api(req, res, u).catch(fail); else try { file(req, res, u); } catch (e) { fail(e); }
 });
 server.maxConnections = +(process.env.MAX_CONNECTIONS ?? 2000); server.on('clientError', (_e, sock) => { if (sock.writable) sock.end('HTTP/1.1 400 Bad Request\r\nconnection: close\r\n\r\n'); });

@@ -6,7 +6,7 @@
 export interface Pose { x: number; z: number; dist: number; az: number; tilt: number }
 export type RunwayPair = [a: string, alat: number, alon: number, b: string, blat: number, blon: number];
 /** A featured business bar: at the top middle (default) or bottom middle. logo is a path to the city's own static file (svg or png). */
-export interface Featured { name: string; /** the small label at the start, "Featured" when unset */ tag?: string; tagline?: string; logo?: string; url: string; chip?: string; cta?: { label: string; url: string }; at?: 'top' | 'bottom' }
+export interface Featured { name: string; /** the small label at the start, "Featured" when unset */ tag?: string; tagline?: string; logo?: string; url: string; chip?: string; cta?: { label: string; url: string }; at?: 'top' | 'bottom'; /** a paid placement: its links say so to search engines (rel="sponsored") */ sponsored?: boolean }
 export interface City {
   /** format of this file; the engine refuses one it does not know */
   v: 1;
@@ -108,6 +108,8 @@ export interface City {
     bikeshare?: string; layers?: Record<string, string>;
     /** the address of the city's privacy policy, linked from the consent card */
     privacy?: string;
+    /** the address of the city's terms of use; About links this and the privacy policy when they are set */
+    terms?: string;
     /** short paragraphs for About, on what else this city has to find */
     more?: string[];
   };
@@ -115,7 +117,14 @@ export interface City {
   repo?: string;
   /** who made this city's site: shown as "by <name>" under the title and in About, linked when there is a `url` */
   /** who made this city's map; `also` adds links shown after the name, such as the maker's company */
-  by?: { name: string; url?: string; also?: { name: string; url: string }[] };
+  /** `links` are the maker's own pages as [label, https address], shown after the name; `footer` repeats the name and links at the foot of the map */
+  by?: { name: string; url?: string; also?: { name: string; url: string }[]; links?: [string, string][]; footer?: boolean };
+  /**
+   * Feedback from the page: "Send feedback" in About and "Report a problem with this" on cards. `turnstile` is the site key (the public
+   * one) of a Cloudflare Turnstile widget. It shows only when the server also has FEEDBACK_GITHUB_REPO, FEEDBACK_GITHUB_TOKEN and
+   * FEEDBACK_TURNSTILE_SECRET, and each report becomes an issue in that repository.
+   */
+  feedback?: { turnstile: string };
   /** the address this city is published at. The signup form is shown only there (and on localhost), so a copy elsewhere does not carry it. */
   home?: string;
   /**
@@ -179,24 +188,33 @@ export function check(c: any, id: string): City {
   if (c.layersOn !== undefined && c.layersOn !== 'all' && (typeof c.layersOn !== 'object' || c.layersOn === null || Array.isArray(c.layersOn) || Object.values(c.layersOn).some((v) => typeof v !== 'boolean')))
     bad('"layersOn" is "all" or an object of layer id to true or false');
   if (c.streams !== undefined && typeof c.streams !== 'boolean') bad('"streams" is true or false');
-  if (c.featured !== undefined && [c.featured].flat().some((f: any) => typeof f?.name !== 'string' || !f.name || !web(f.url) || (f.logo !== undefined && !/^\/[\w\/.-]+\.(svg|png)$/.test(f.logo)) || (f.cta !== undefined && (typeof f.cta?.label !== 'string' || !web(f.cta.url))) || (f.at !== undefined && f.at !== 'top' && f.at !== 'bottom')))
-    bad('"featured" needs a name and an https url; its logo is a local .svg or .png path, its cta a label and an https url');
+  if (c.featured !== undefined && [c.featured].flat().some((f: any) => typeof f?.name !== 'string' || !f.name || !web(f.url) || (f.logo !== undefined && !/^\/[\w\/.-]+\.(svg|png)$/.test(f.logo)) || (f.cta !== undefined && (typeof f.cta?.label !== 'string' || !web(f.cta.url))) || (f.at !== undefined && f.at !== 'top' && f.at !== 'bottom') || (f.sponsored !== undefined && typeof f.sponsored !== 'boolean')))
+    bad('"featured" needs a name and an https url; its logo is a local .svg or .png path, its cta a label and an https url, "sponsored" true or false');
   if (c.wildlife !== undefined && (typeof c.wildlife !== 'object' || c.wildlife === null || (c.wildlife.days !== undefined && !(Number.isInteger(c.wildlife.days) && c.wildlife.days >= 1 && c.wildlife.days <= 90)) || (c.wildlife.max !== undefined && !(Number.isInteger(c.wildlife.max) && c.wildlife.max >= 50 && c.wildlife.max <= 5000))))
     bad('"wildlife" takes days (1 to 90) and max (50 to 5000)');
   if (c.layers !== undefined && (!Array.isArray(c.layers) || c.layers.some((l: any) => !l || !/^[a-z][a-z0-9-]*$/.test(l.id) || typeof l.name !== 'string' || !GROUPS.includes(l.group) || !Array.isArray(l.kinds) || typeof l.sources !== 'string' || !/^#[0-9a-f]{6}$/i.test(l.color) || typeof l.icon !== 'string' || (l.far !== undefined && !(l.far > 0)) || (l.size !== undefined && !(l.size >= 4 && l.size <= 40)) || (l.filled !== undefined && typeof l.filled !== 'boolean') || (l.where !== undefined && (typeof l.where !== 'object' || l.where === null || Object.values(l.where).some((v) => { try { new RegExp(v as string); return typeof v !== 'string'; } catch { return true; } }))) || (() => { try { new RegExp(l.sources); return false; } catch { return true; } })())))
     bad('each of "layers" needs an id (lowercase), a name, a group (' + GROUPS.join(', ') + '), kinds, a "sources" regular expression, an icon and a #rrggbb color');
   if (c.by !== undefined && (typeof c.by?.name !== 'string' || !c.by.name || (c.by.url !== undefined && !web(c.by.url)) || (c.by.also !== undefined && (!Array.isArray(c.by.also) || c.by.also.some((l: any) => !l || typeof l.name !== 'string' || !l.name || !web(l.url)))))) bad('"by" needs a name, and its "url" and each "also" link must be https addresses with a name');
+  if (c.by?.links !== undefined && (!Array.isArray(c.by.links) || c.by.links.some((l: any) => !Array.isArray(l) || l.length !== 2 || typeof l[0] !== 'string' || !l[0].trim() || !web(l[1])))) bad('"by.links" is a list of [label, https address]');
+  if (c.by?.footer !== undefined && typeof c.by.footer !== 'boolean') bad('"by.footer" is true or false');
+  if (c.feedback !== undefined && !(typeof c.feedback?.turnstile === 'string' && /^[0-9a-zA-Z_-]{10,64}$/.test(c.feedback.turnstile))) bad('"feedback" needs "turnstile", the site key of a Cloudflare Turnstile widget');
   if (c.home !== undefined && !web(c.home)) bad('"home" must be an https address');
   if (c.repo !== undefined && !web(c.repo)) bad('"repo" must be an https address');
   const an = c.analytics;
   if (an !== undefined && (typeof an !== 'object' || (an.umami !== undefined && (!web(an.umami?.script) || !/^[0-9a-f-]{36}$/i.test(an.umami?.website ?? ''))) || (an.ga4 !== undefined && !/^G-[A-Z0-9]{6,12}$/.test(an.ga4))))
     bad('"analytics" takes umami: { script: https address, website: id } and ga4: "G-..."');
   if (c.text?.privacy !== undefined && !web(c.text.privacy)) bad('"text.privacy" is an https address');
+  if (c.text?.terms !== undefined && !web(c.text.terms)) bad('"text.terms" is an https address');
   const n = c.newsletter;
   if (n !== undefined && (!web(n?.action) || typeof n.label !== 'string' || !n.label || (n.tag !== undefined && !/^[a-z0-9-]+$/.test(n.tag)) || (n.credit !== undefined && !(Array.isArray(n.credit) && typeof n.credit[0] === 'string' && web(n.credit[1]))))) bad('"newsletter" needs an https "action" and a "label"; "tag" is lowercase letters, digits and hyphens; "credit" is [text, https address]');
   if (c.credit !== undefined && typeof c.credit !== 'boolean') bad('"credit" is true or false');
   if (c.seasons !== undefined && !['north', 'south', 'evergreen'].includes(c.seasons)) bad('"seasons" is "north", "south" or "evergreen"');
   return c as City;
 }
+
+/** The pages About links to for the small print: those the city file names, and none otherwise. */
+export const policies = (c: Pick<City, 'text'>): [string, string][] => ([['Privacy policy', c.text?.privacy], ['Terms of use', c.text?.terms]] as [string, string | undefined][]).filter((x): x is [string, string] => !!x[1]);
+/** How a featured bar's links are marked. */
+export const featuredRel = (f: Pick<Featured, 'sponsored'>) => (f.sponsored ? 'sponsored noopener' : 'noopener');
 
 export const CITY: City = read();
