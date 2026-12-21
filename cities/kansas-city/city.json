@@ -125,7 +125,8 @@
   "text": {
     "standing": "An independent experiment. Not affiliated with or endorsed by any data provider. Not for navigation, safety or travel decisions.",
     "moving": "The planes around MCI are real and moving where they were last reported, a few seconds behind. The sun and weather follow the real ones.",
-    "welcome": "Every plane here is real and moving now."
+    "welcome": "Every plane here is real and moving now.",
+    "privacy": "https://livingkc.org/privacy.html"
   },
   "by": {
     "name": "Benjamin M. Brown",
