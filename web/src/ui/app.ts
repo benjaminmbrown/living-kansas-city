@@ -15,7 +15,7 @@ import type { Clock } from './clock.ts';
 import type { Pose } from '../engine/camera.ts';
 import { DisplayOptions } from './options.ts';
 import { consentCard } from './analytics.ts';
-import { CITY, ENGINE } from '../../../shared/city.ts';
+import { CITY, ENGINE, type Featured } from '../../../shared/city.ts';
 import { recordOf, type BuildingRecord, type RecordsMeta } from '../live/records.ts';
 import type { PastMaps } from '../live/pastmaps.ts';
 import type { Future } from '../live/future.ts';
@@ -38,7 +38,7 @@ export class App {
   constructor(private en: Engine, private live: Live, private fleet: Fleet, private world: World, private clock: Clock, private hooks: { radar: () => void; drawHood: (r: [number, number][] | null) => void; plain: (on: boolean) => void; overlays?: () => void; past?: PastMaps; future?: Future; tours?: Tours }) {
     this.opts = new DisplayOptions(en, this.panel);
     const btn = (id: string, icon: string, label: string, fn?: () => void) => h('button', { class: 'ib', id: 'b-' + id, title: label, 'aria-label': label, onclick: fn ?? (() => this.toggle(id)) }, svg(icon));
-    this.root.append(...(CITY.featured ? [this.featuredBar(CITY.featured)] : []), h('header', { class: 'mast' }, h('h1', {}, CITY.title), this.byline(), h('p', {}, this.clockEl, this.dateEl), h('p', {}, this.wxEl)),
+    this.root.append(...[CITY.featured ?? []].flat().map((f) => this.featuredBar(f)), h('header', { class: 'mast' }, h('h1', {}, CITY.title), this.byline(), h('p', {}, this.clockEl, this.dateEl), h('p', {}, this.wxEl)),
       h('nav', { class: 'rail', 'aria-label': 'Tools' }, btn('search', I.search, 'Search  /'), btn('layers', I.layers, 'Layers  L'), btn('places', I.places, 'Places & saved views  P'), btn('time', I.moon, 'Time of day & playback  T'), btn('ambient', I.film, 'Ambient mode  M', () => this.setAmbient(!this.ambient)), btn('settings', I.cog, 'Settings'), btn('about', I.info, 'About  ?')),
       h('section', { class: 'feedbox', 'aria-label': 'City activity' }, h('button', { class: 'feedhead', 'aria-expanded': String(this.feedOpen), onclick: (e: Event) => { this.feedOpen = !this.feedOpen; put('feed', this.feedOpen); (e.currentTarget as HTMLElement).setAttribute('aria-expanded', String(this.feedOpen)); this.feedEl.hidden = !this.feedOpen; } }, 'City activity', h('i')), this.feedEl), this.drawer, this.panel, this.bar, this.status, this.shareBar(), this.toast);
     this.feedEl.hidden = !this.feedOpen; live.onObs.push(() => this.renderFeed()); live.onEvents.push((a, snap) => { this.renderFeed(); if (!snap && this.notify) this.pushNotes(a); }); live.onState.push(() => this.renderStatus()); setInterval(() => { this.renderStatus(); this.renderFeed(); if (this.open === 'sources' || this.open === 'places') return; }, 15000); setInterval(() => this.renderMast(), 1000); clock.onChange.push(() => { this.renderMast(); this.renderBar(); if (this.open === 'time') this.renderTime(); }); live.onEnv.push(() => this.renderMast());
@@ -232,9 +232,9 @@ export class App {
   /** Share the view the visitor is looking at, from the bar along the bottom. */
   private shareBar() { return h('div', { class: 'sharebar', 'aria-label': 'Share this view' }, h('span', {}, 'Share this view'), ...this.shareButtons(() => this.shareUrl(), () => `${CITY.title}: ${CITY.description}`)); }
   /** A featured business (city.json featured) at the top middle, in the rail's size and look. */
-  private featuredBar(f: NonNullable<typeof CITY.featured>): HTMLElement {
+  private featuredBar(f: Featured): HTMLElement {
     const go = (u: string) => ({ href: u, target: '_blank', rel: 'noopener' });
-    return h('aside', { class: 'feat', 'aria-label': 'Featured business' },
+    return h('aside', { class: 'feat' + (f.at === 'bottom' ? ' bottom' : ''), 'aria-label': 'Featured business' },
       h('span', { class: 'tag' }, f.tag ?? 'Featured'),
       h('a', { class: 'who', ...go(f.url) }, f.logo ? h('img', { src: f.logo, alt: '', width: 14, height: 22 }) : null, h('b', {}, f.name), f.tagline ? h('span', {}, f.tagline) : null),
       f.chip ? h('em', { class: 'chip' }, f.chip) : null,

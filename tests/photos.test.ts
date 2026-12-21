@@ -58,3 +58,12 @@ describe('featured business bar', () => {
     expect(() => check({ ...CITY, featured: { ...f, cta: { label: 'Go', url: 'http://torch.ai' } } }, CITY.id)).toThrow(/featured/);
   });
 });
+
+describe('featured bars, top and bottom', () => {
+  const f = { name: 'A', url: 'https://a.example/' };
+  it('accepts a list with positions and refuses an unknown position', () => {
+    expect(() => check({ ...CITY, featured: [f, { ...f, at: 'bottom' }] }, CITY.id)).not.toThrow();
+    expect(() => check({ ...CITY, featured: [f, { ...f, at: 'left' }] }, CITY.id)).toThrow(/featured/);
+    expect(() => check({ ...CITY, featured: [f, { name: 'B', url: 'http://b.example' }] }, CITY.id)).toThrow(/featured/);
+  });
+});

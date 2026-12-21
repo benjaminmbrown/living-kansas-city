@@ -5,6 +5,8 @@
  */
 export interface Pose { x: number; z: number; dist: number; az: number; tilt: number }
 export type RunwayPair = [a: string, alat: number, alon: number, b: string, blat: number, blon: number];
+/** A featured business bar: at the top middle (default) or bottom middle. logo is a path to the city's own static file (svg or png). */
+export interface Featured { name: string; /** the small label at the start, "Featured" when unset */ tag?: string; tagline?: string; logo?: string; url: string; chip?: string; cta?: { label: string; url: string }; at?: 'top' | 'bottom' }
 export interface City {
   /** format of this file; the engine refuses one it does not know */
   v: 1;
@@ -60,7 +62,7 @@ export interface City {
   /** which layers start switched on: "all", or ids to switch on or off. A visitor's own choices still win. */
   layersOn?: 'all' | Record<string, boolean>;
   /** a featured business in a bar at the top middle: logo is a path to the city's own static file (svg or png) */
-  featured?: { name: string; /** the small label at the start, "Featured" when unset */ tag?: string; tagline?: string; logo?: string; url: string; chip?: string; cta?: { label: string; url: string } };
+  featured?: Featured | Featured[];
   /** wildlife sightings window: days back (2 when unset) and at most this many sightings (1500), newest first */
   wildlife?: { days?: number; max?: number };
   /** allow live audio streams (radio) from any https host; off, media plays only from this site */
@@ -177,7 +179,7 @@ export function check(c: any, id: string): City {
   if (c.layersOn !== undefined && c.layersOn !== 'all' && (typeof c.layersOn !== 'object' || c.layersOn === null || Array.isArray(c.layersOn) || Object.values(c.layersOn).some((v) => typeof v !== 'boolean')))
     bad('"layersOn" is "all" or an object of layer id to true or false');
   if (c.streams !== undefined && typeof c.streams !== 'boolean') bad('"streams" is true or false');
-  if (c.featured !== undefined && (typeof c.featured?.name !== 'string' || !c.featured.name || !web(c.featured.url) || (c.featured.logo !== undefined && !/^\/[\w\/.-]+\.(svg|png)$/.test(c.featured.logo)) || (c.featured.cta !== undefined && (typeof c.featured.cta?.label !== 'string' || !web(c.featured.cta.url)))))
+  if (c.featured !== undefined && [c.featured].flat().some((f: any) => typeof f?.name !== 'string' || !f.name || !web(f.url) || (f.logo !== undefined && !/^\/[\w\/.-]+\.(svg|png)$/.test(f.logo)) || (f.cta !== undefined && (typeof f.cta?.label !== 'string' || !web(f.cta.url))) || (f.at !== undefined && f.at !== 'top' && f.at !== 'bottom')))
     bad('"featured" needs a name and an https url; its logo is a local .svg or .png path, its cta a label and an https url');
   if (c.wildlife !== undefined && (typeof c.wildlife !== 'object' || c.wildlife === null || (c.wildlife.days !== undefined && !(Number.isInteger(c.wildlife.days) && c.wildlife.days >= 1 && c.wildlife.days <= 90)) || (c.wildlife.max !== undefined && !(Number.isInteger(c.wildlife.max) && c.wildlife.max >= 50 && c.wildlife.max <= 5000))))
     bad('"wildlife" takes days (1 to 90) and max (50 to 5000)');

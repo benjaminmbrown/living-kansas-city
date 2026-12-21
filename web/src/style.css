@@ -71,3 +71,6 @@ label.ly .hl{flex:none;width:24px;height:24px;display:grid;place-items:center;bo
 .sharebar{position:absolute;right:16px;bottom:16px;display:flex;align-items:center;gap:6px;padding:4px 4px 4px 12px;border-radius:11px;background:var(--bg);font-size:12px;z-index:4}.sharebar span{color:var(--dim)}
 .ambient .sharebar{opacity:0;pointer-events:none}
 @media(max-width:760px){.sharebar span{display:none}.sharebar{bottom:12px;right:12px;padding:4px}}
+.feat.bottom{top:auto;bottom:16px}.feat .who img{border-radius:5px}
+body:has(.feat.bottom) #tourbar,body:has(.feat.bottom) #radiobar{bottom:70px}
+@media(max-width:760px){.feat.bottom{top:auto;bottom:58px}.feat.bottom .who span{display:none}body:has(.feat.bottom) #tourbar,body:has(.feat.bottom) #radiobar{bottom:108px}}
