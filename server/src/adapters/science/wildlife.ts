@@ -38,7 +38,7 @@ const inat = defineAdapter({
       const common = o.taxon.preferred_common_name as string | undefined, photo = fromInat(o), group = ICON[o.taxon.iconic_taxon_name] ?? 'Living thing';
       out.push({
         id: 'inaturalist:' + o.id, kind: 'wildlife', source: 'inaturalist', basis: 'observed', label: common ?? o.taxon.name, lat: o.obscured ? Math.round(lat * 10) / 10 : r3(lat), lon: o.obscured ? Math.round(lon * 10) / 10 : r3(lon), t, expires: t + keep,
-        props: { group, species: o.taxon.name, status: o.quality_grade === 'research' ? 'Identification confirmed' : 'Awaiting identification', threatened: o.taxon.threatened || undefined, obscured: o.obscured || undefined, precision: o.obscured ? 'hidden within about 20 km' : 'about 100 m', image: photo?.image, attribution: photo?.attribution, url: `https://www.inaturalist.org/observations/${o.id}` },
+        props: { group, species: o.taxon.name, status: o.quality_grade === 'research' ? 'Identification confirmed' : 'Awaiting identification', threatened: o.taxon.threatened || undefined, obscured: o.obscured || undefined, precision: o.obscured ? 'hidden within about 20 km' : 'about 100 m', image: photo?.image, attribution: photo?.attribution, photoPage: (o.photos ?? []).length && !(photo && !photo.attribution.startsWith('Typical')) ? `https://www.inaturalist.org/observations/${o.id}` : undefined, url: `https://www.inaturalist.org/observations/${o.id}` },
       });
     }
     // no open photo of the sighting or the species on iNaturalist: try the species' Wikipedia image (cached, a few new species a poll)
