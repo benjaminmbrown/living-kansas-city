@@ -250,5 +250,9 @@
     "ga4": "G-L4BFQKMNYX"
   },
   "layersOn": "all",
-  "streams": true
+  "streams": true,
+  "wildlife": {
+    "days": 30,
+    "max": 2000
+  }
 }
