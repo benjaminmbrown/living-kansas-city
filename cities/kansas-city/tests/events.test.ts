@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest';
+import { civicAddress, civicTimes, visitCard, visitDay } from '../adapters/culture/events.ts';
+import { matchVenue } from '../adapters/culture/_venues.ts';
+
+describe('kc events', () => {
+  it('reads CivicPlus times, and treats 12:00 AM - 11:59 PM as all day', () => {
+    const a = civicTimes('December 21, 2026', '07:00 PM - 09:30 PM')!;
+    expect(new Date(a.start).toISOString()).toBe('2026-12-22T01:00:00.000Z'); expect(a.end! - a.start).toBe(2.5 * 3600e3); expect(a.allDay).toBe(false);
+    expect(civicTimes('December 23, 2026', '12:00 AM - 11:59 PM')!.allDay).toBe(true);
+  });
+  it('takes the street address out of a CivicPlus description', () => {
+    expect(civicAddress('&lt;strong&gt;Location:&lt;/strong&gt; &lt;br&gt;11110 Johnson Drive&lt;br&gt;Shawnee, KS 66203&lt;br&gt;&lt;strong&gt;Description:&lt;/strong&gt;')).toBe('11110 Johnson Drive, Shawnee, KS 66203');
+  });
+  it('reads a Visit KC card and places it from the listing markers, linking the event page not its category', () => {
+    const html = '<div id="post-42" class="post-42"><a href="https://www.visitkc.com/events/type/exhibits/">Exhibits</a><span>Dec 21</span><span>Exhibits</span><h3><a href="https://www.visitkc.com/events/holiday-reflections/">Holiday Reflections</a></h3><span>Union Station Kansas City</span></div>';
+    expect(visitCard(html)).toMatchObject({ id: '42', title: 'Holiday Reflections', venue: 'Union Station Kansas City', link: 'https://www.visitkc.com/events/holiday-reflections/' });
+    const [r] = visitDay({ posts: [{ type: 'event', content: html }], markers: [{ postId: 42, lat: 39.0847, lng: -94.5841 }] }, '2026-12-21');
+    expect(r).toMatchObject({ lat: 39.0847, lon: -94.5841, allDay: true });
+  });
+  it('matches venue names, preferring a building over its district', () => {
+    expect(matchVenue('The Midland, Power & Light District')?.key).toBe('midland');
+    expect(matchVenue('somewhere unknown')).toBeUndefined();
+  });
+});
