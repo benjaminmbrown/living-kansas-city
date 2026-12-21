@@ -1,0 +1,26 @@
+[
+ {
+  "id": "kc-radio",
+  "name": "Kansas City radio stations",
+  "provider": "FCC (transmitter sites), Radio Browser (streams), Wikipedia and Wikidata (station list, websites)",
+  "category": "culture",
+  "docs": "https://api.radio-browser.info/",
+  "endpoint": "https://de1.api.radio-browser.info/json/stations/byuuid",
+  "dataType": "JSON",
+  "coverage": "Licensed AM and FM stations with a city of license in the metro and a transmitter inside the map",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "one Radio Browser request a day, three mirrors",
+  "updateFrequency": "stream addresses daily; the station list is kept by hand",
+  "observedLatency": null,
+  "license": "FCC data public domain; Radio Browser data free to use; Wikidata CC0; station list facts from Wikipedia",
+  "class": "static",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-21",
+   "result": "30 stations at their FCC transmitter sites; 6 with a playable https stream whose Radio Browser entry carries the station's own call sign"
+  },
+  "limitations": "Most big commercial stations stream only through their owners' apps and are not in Radio Browser, so their cards have no Listen button. Frequency-only stream matches were dropped (they found stations in other states). Low-power stations are missing from the FCC contours API; KOJH-LP is placed at its Radio Browser location. Stations sharing a tower are spread about 60 m apart so each can be clicked.",
+  "adapter": "cities/kansas-city/adapters/culture/radio.ts"
+ }
+]
