@@ -1,6 +1,7 @@
 import { defineAdapter, localDate, localTime, ts } from '../../../../server/src/core/adapter.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
 import { CITY } from '../../../../shared/city.ts';
+import { fromInat as photoOf, fromWikipedia } from '../../../../server/src/adapters/science/_photos.ts';
 
 /**
  * Mushrooms, gathered from every source that publishes them for the metro, shown together in the "Mushrooms" layer (city.json
@@ -14,19 +15,20 @@ import { CITY } from '../../../../shared/city.ts';
  *   200 m and of the same genus as an iNaturalist one is treated as the same find (the API does not say when a find was
  *   posted to both).
  *
- * Observers' names are never shown. Photos are shown only when CC0, as the engine does.
+ * Observers' names are never shown, except as the photo credit an open licence requires. Photos follow the engine's rule
+ * (server/src/adapters/science/_photos.ts): open licences only, the sighting's own photo, then the species' reference photo.
  */
 const DAY = 86400e3, B = CITY.bounds;
 const r3 = (x: number) => Math.round(x * 1000) / 1000, genus = (s: string) => s.split(/\s+/)[0].toLowerCase();
 
-export type Find = { id: string; src: 'inat' | 'mo'; name: string; species: string; lat: number; lon: number; t: number; approx?: boolean; url: string; image?: string; status?: string; same?: string };
+export type Find = { id: string; src: 'inat' | 'mo'; name: string; species: string; lat: number; lon: number; t: number; approx?: boolean; url: string; image?: string; attribution?: string; status?: string; same?: string };
 
 export function fromInat(o: any, now: number): Find | null {
   const t = ts(o.time_observed_at), [lat, lon] = String(o.location ?? '').split(',').map(Number);
   if (!t || !o.taxon || !Number.isFinite(lat) || !inBounds(lat, lon) || now - t > 14 * DAY || t > now + 36e5) return null;
-  const photo = (o.photos ?? []).find((p: any) => p.license_code === 'cc0');
+  const photo = photoOf(o);
   return { id: `inat:${o.id}`, src: 'inat', name: o.taxon.preferred_common_name ?? o.taxon.name, species: o.taxon.name, lat: o.obscured ? Math.round(lat * 10) / 10 : r3(lat), lon: o.obscured ? Math.round(lon * 10) / 10 : r3(lon), approx: !!o.obscured || undefined, t,
-    url: `https://www.inaturalist.org/observations/${o.id}`, image: photo ? String(photo.url).replace('/square.', '/medium.') : undefined, status: o.quality_grade === 'research' ? 'Identification confirmed' : 'Awaiting identification', same: `inaturalist:${o.id}` };
+    url: `https://www.inaturalist.org/observations/${o.id}`, image: photo?.image, attribution: photo?.attribution, status: o.quality_grade === 'research' ? 'Identification confirmed' : 'Awaiting identification', same: `inaturalist:${o.id}` };
 }
 
 export function fromMo(o: any, now: number): Find | null {
@@ -55,14 +57,14 @@ export function merge(finds: Find[]): Find[] {
 
 export const toEntity = (f: Find): Entity => ({
   id: `kc-fungi:${f.id}`, kind: 'wildlife', source: 'kc-fungi', basis: 'observed', label: f.name, lat: f.lat, lon: f.lon, t: f.t, expires: f.t + (f.src === 'inat' ? 14 : 60) * DAY,
-  props: { group: 'Fungus', species: f.species, status: f.status, from: f.src === 'inat' ? 'iNaturalist' : 'Mushroom Observer', precision: f.approx ? 'approximate' : 'about 100 m', image: f.image, url: f.url, same: f.same },
+  props: { group: 'Fungus', species: f.species, status: f.status, from: f.src === 'inat' ? 'iNaturalist' : 'Mushroom Observer', precision: f.approx ? 'approximate' : 'about 100 m', image: f.image, attribution: f.attribution, url: f.url, same: f.same },
 });
 
 export default defineAdapter({
   id: 'kc-fungi',
   intervalMs: 3 * 3600e3,
   async poll(ctx) {
-    const now = Date.now(), fields = '(id:!t,quality_grade:!t,time_observed_at:!t,location:!t,obscured:!t,taxon:(name:!t,preferred_common_name:!t),photos:(url:!t,license_code:!t))';
+    const now = Date.now(), fields = '(id:!t,quality_grade:!t,time_observed_at:!t,location:!t,obscured:!t,taxon:(name:!t,preferred_common_name:!t,default_photo:(url:!t,license_code:!t,attribution:!t)),photos:(url:!t,license_code:!t,attribution:!t))';
     const inat = await ctx.json<any>(`https://api.inaturalist.org/v2/observations?nelat=${B.north}&nelng=${B.east}&swlat=${B.south}&swlng=${B.west}&iconic_taxa=Fungi&d1=${localDate(now - 14 * DAY)}&captive=false&geo=true&quality_grade=research,needs_id&order_by=observed_on&order=desc&per_page=200&fields=${fields}`, { timeoutMs: 40000 });
     let mo: any[] = [], moErr: unknown;
     try {
@@ -70,6 +72,12 @@ export default defineAdapter({
       mo = d?.results ?? [];
     } catch (e) { moErr = e; } // one source down must not empty the layer
     const finds = merge([...(inat.results ?? []).map((o: any) => fromInat(o, now)), ...mo.map((o) => fromMo(o, now))].filter(Boolean) as Find[]);
+    let asked = 0;
+    for (const f of finds) {
+      if (f.image || asked >= 25) continue;
+      if (ctx.cacheGet('wp-photo:' + f.species) === undefined) asked++;
+      const p = await fromWikipedia(ctx, f.species); if (p) { f.image = p.image; f.attribution = p.attribution; }
+    }
     ctx.setEntities(finds.map(toEntity));
     ctx.env('fungi', { inaturalist: finds.filter((f) => f.src === 'inat').length, mushroomObserver: finds.filter((f) => f.src === 'mo').length, mushroomObserverError: moErr ? String(moErr).slice(0, 120) : undefined }, now);
   },
