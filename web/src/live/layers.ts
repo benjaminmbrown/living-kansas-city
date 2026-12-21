@@ -2,7 +2,7 @@ import { CITY } from '../../../shared/city.ts';
 import type { CityEvent, Entity, EntityKind, EventKind } from '../../../shared/model.ts';
 
 /** What can be switched on and off. Anything not listed here still exists in search and the feed. */
-export interface Layer { id: string; name: string; group: 'Moving' | 'Harbor & sky' | 'Streets' | 'City life' | 'Nature' | 'Under the city' | 'World'; on: boolean; /** a baked overlay this layer shows, see overlays.ts */ overlay?: string; kinds?: EntityKind[]; events?: EventKind[]; icon: string; color: string; /** hide glyphs beyond this metres/pixel */ far: number; note?: string; sources?: RegExp; notSources?: RegExp; /** marker size in pixels, 9.5 when left out */ size?: number; /** draw markers as solid discs in the layer colour, as live items are, so they stand out on the map */ filled?: boolean }
+export interface Layer { id: string; name: string; group: 'Moving' | 'Harbor & sky' | 'Streets' | 'City life' | 'Nature' | 'Under the city' | 'World'; on: boolean; /** a baked overlay this layer shows, see overlays.ts */ overlay?: string; kinds?: EntityKind[]; events?: EventKind[]; icon: string; color: string; /** hide glyphs beyond this metres/pixel */ far: number; note?: string; sources?: RegExp; notSources?: RegExp; /** marker size in pixels, 9.5 when left out */ size?: number; /** draw markers as solid discs in the layer colour, as live items are, so they stand out on the map */ filled?: boolean; /** only items whose props match all of these, so one topic layer can gather the same kind of thing from many sources */ where?: Record<string, RegExp> }
 export const LAYERS: Layer[] = [
   { id: 'rail', name: 'Subway & trolleys', group: 'Moving', on: true, kinds: ['subway', 'lightrail'], icon: 'train', color: '#c9574d', far: 99 },
   { id: 'commuter', name: 'Commuter rail & Amtrak', group: 'Moving', on: true, kinds: ['commuter', 'amtrak'], icon: 'train', color: '#80276C', far: 99 },
@@ -43,15 +43,20 @@ export const LAYERS: Layer[] = [
   { id: 'infra', name: 'Internet & radio', group: 'World', on: false, kinds: ['radio', 'satellite', 'place', 'other'], events: ['other'], icon: 'sensor', color: '#7a6fb0', far: 24, sources: /./ },
 ];
 // a city's own layers (city.json "layers"), ahead of the engine's in matching, placed before the World group in the panel
-for (const c of CITY.layers ?? []) { if (LAYERS.some((l) => l.id === c.id)) continue; const i = LAYERS.findIndex((x) => x.group === 'World'); LAYERS.splice(i < 0 ? LAYERS.length : i, 0, { id: c.id, name: c.name, group: c.group, on: c.on ?? true, kinds: c.kinds as EntityKind[], icon: c.icon, color: c.color, far: c.far ?? 6, sources: new RegExp(c.sources), size: c.size, filled: c.filled }); }
+for (const c of CITY.layers ?? []) { if (LAYERS.some((l) => l.id === c.id)) continue; const i = LAYERS.findIndex((x) => x.group === 'World'); LAYERS.splice(i < 0 ? LAYERS.length : i, 0, { id: c.id, name: c.name, group: c.group, on: c.on ?? true, kinds: c.kinds as EntityKind[], icon: c.icon, color: c.color, far: c.far ?? 6, sources: new RegExp(c.sources), size: c.size, filled: c.filled, where: c.where ? Object.fromEntries(Object.entries(c.where).map(([k, v]) => [k, new RegExp(v)])) : undefined }); }
 // a city may call a layer by its own name: city.json text.layers, by layer id
 for (const l of LAYERS) { const n = CITY.text?.layers?.[l.id]; if (n) l.name = n; }
 const eMap = new Map<string, Layer[]>(), vMap = new Map<string, Layer[]>();
 const own = new Set((CITY.layers ?? []).map((c) => c.id));
 for (const l of [...LAYERS.filter((x) => own.has(x.id)), ...LAYERS.filter((x) => !own.has(x.id))]) { for (const k of l.kinds ?? []) eMap.set(k, [...(eMap.get(k) ?? []), l]); for (const k of l.events ?? []) vMap.set(k, [...(vMap.get(k) ?? []), l]); }
-const choose = (ls: Layer[] | undefined, src: string) => ls?.find((l) => (!l.sources || l.sources.test(src)) && (!l.notSources || !l.notSources.test(src)));
-export const layerOfEntity = (e: Entity) => choose(eMap.get(e.kind), e.source);
-export const layerOfEvent = (e: CityEvent) => choose(vMap.get(e.kind), e.source);
+const fits = (l: Layer, props: Record<string, unknown> | undefined) => !l.where || Object.entries(l.where).every(([k, re]) => re.test(String(props?.[k] ?? '')));
+const choose = (ls: Layer[] | undefined, src: string, props?: Record<string, unknown>) => ls?.find((l) => (!l.sources || l.sources.test(src)) && (!l.notSources || !l.notSources.test(src)) && fits(l, props));
+/** An item that repeats one from another source names it in props.same; it stays hidden while that item is on the map. */
+let present: (id: string) => boolean = () => false;
+export const setPresence = (f: (id: string) => boolean) => { present = f; };
+const dup = (p: any) => typeof p?.same === 'string' && present(p.same);
+export const layerOfEntity = (e: Entity) => dup(e.props) ? undefined : choose(eMap.get(e.kind), e.source, e.props);
+export const layerOfEvent = (e: CityEvent) => dup(e.props) ? undefined : choose(vMap.get(e.kind), e.source, e.props);
 const KEY = 'lb.layers';
 /** the city's starting choice, then the visitor's own */
 export const cityOn = (l: Layer) => { const o = CITY.layersOn; if (o === 'all') l.on = true; else if (o && l.id in o) l.on = !!o[l.id]; };
