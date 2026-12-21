@@ -44,7 +44,7 @@ const inat = defineAdapter({
     // no open photo of the sighting or the species on iNaturalist: try the species' Wikipedia image (cached, a few new species a poll)
     let asked = 0;
     for (const e of out) {
-      if (e.props.image || asked >= 60) continue;
+      if (e.props.image || asked >= 300) continue;
       const hit = ctx.cacheGet('wp-photo:' + e.props.species); if (hit === undefined) asked++;
       const p = await fromWikipedia(ctx, String(e.props.species)); if (p) { e.props.image = p.image; e.props.attribution = p.attribution; }
     }

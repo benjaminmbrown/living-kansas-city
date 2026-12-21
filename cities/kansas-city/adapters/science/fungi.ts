@@ -74,7 +74,7 @@ export default defineAdapter({
     const finds = merge([...(inat.results ?? []).map((o: any) => fromInat(o, now)), ...mo.map((o) => fromMo(o, now))].filter(Boolean) as Find[]);
     let asked = 0;
     for (const f of finds) {
-      if (f.image || asked >= 25) continue;
+      if (f.image || asked >= 300) continue;
       if (ctx.cacheGet('wp-photo:' + f.species) === undefined) asked++;
       const p = await fromWikipedia(ctx, f.species); if (p) { f.image = p.image; f.attribution = p.attribution; }
     }
