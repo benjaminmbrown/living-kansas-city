@@ -46,5 +46,29 @@
   },
   "limitations": "Highway work zones only; robots.txt disallows only /images/.",
   "adapter": "cities/kansas-city/adapters/roads/workzones.ts"
+ },
+ {
+  "id": "kc-cameras",
+  "name": "License plate readers and public cameras (OpenStreetMap)",
+  "provider": "OpenStreetMap contributors (much ALPR mapping by DeFlock volunteers)",
+  "category": "roads",
+  "docs": "https://wiki.openstreetmap.org/wiki/Tag:surveillance:type%3DALPR",
+  "endpoint": "https://overpass-api.de/api/interpreter",
+  "dataType": "Overpass JSON",
+  "coverage": "Map bounds",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "one Overpass query a day, three servers",
+  "updateFrequency": "as volunteers map",
+  "observedLatency": "OSM minutely diffs; mirrors can lag (one was 5 months behind on 2026-12-21)",
+  "license": "ODbL 1.0",
+  "class": "static",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-21",
+   "result": "OSM data of 2026-12-21: 1,595 license plate readers (722 Genetec, 621 Flock Safety, 154 Motorola, 39 Leonardo, 8 Axon, 42 unbranded) and 186 traffic or public cameras; 1,689 with a facing direction"
+  },
+  "limitations": "Only what volunteers have mapped; unmapped readers are missing and removed ones may linger. Cameras tagged outdoor (usually private property) or indoor are left out. No live images.",
+  "adapter": "cities/kansas-city/adapters/roads/cameras.ts"
  }
 ]
