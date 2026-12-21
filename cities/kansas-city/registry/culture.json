@@ -214,5 +214,29 @@
    "result": "0 inside the map this week (events are in Lawrence)"
   },
   "limitations": "Lawrence is outside the map bounds."
+ },
+ {
+  "id": "venues",
+  "name": "Kansas City venues",
+  "provider": "OpenStreetMap contributors (positions)",
+  "category": "events",
+  "docs": "https://www.openstreetmap.org",
+  "endpoint": null,
+  "dataType": "curated list",
+  "coverage": "27 metro venues",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none (static)",
+  "updateFrequency": "by hand",
+  "observedLatency": null,
+  "license": "ODbL (positions)",
+  "class": "static",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-21",
+   "result": "27 venues located by name in OpenStreetMap"
+  },
+  "limitations": "Only venues on the list are matched to events. Cards show coming events and the last 30 days from the event history.",
+  "adapter": "cities/kansas-city/adapters/culture/venues.ts"
  }
 ]
