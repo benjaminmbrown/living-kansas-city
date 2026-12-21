@@ -11,7 +11,9 @@ import { CITY } from '../../../../shared/city.ts';
  * - Public and traffic cameras (man_made=surveillance with surveillance=public or traffic). Cameras tagged "outdoor" (most often
  *   on private property) and "indoor" are left out.
  *
- * Positions are as mapped. A camera's facing direction is used when it is a compass bearing or a cardinal letter.
+ * Positions are as mapped. A camera's facing direction is used when it is a compass bearing or a cardinal letter. Plate readers
+ * with a direction get a view cone on the map (props.cone). OpenStreetMap records the direction only, so the cone's size is
+ * illustrative: 40 m long and 40 degrees wide for every reader, and the card says so.
  */
 const DAY = 86400e3, B = CITY.bounds;
 const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
@@ -30,7 +32,7 @@ export function toEntity(n: any, t: number): Entity | null {
   return {
     id: `kc-cameras:${n.id}`, kind: 'camera', source: 'kc-cameras', basis: 'observed', lat: n.lat, lon: n.lon, heading, t,
     label: alpr ? `License plate reader${maker ? ` (${maker})` : ''}` : g.surveillance === 'traffic' ? 'Traffic camera' : 'Public camera',
-    props: { type: alpr ? 'ALPR' : g.surveillance === 'traffic' ? 'Traffic' : 'Public', maker, operator, model: plain(g.model ?? '', 60) || undefined, facing: heading != null ? `${Math.round(heading)}°` : undefined, from: 'OpenStreetMap contributors (ODbL)', url: `https://www.openstreetmap.org/node/${n.id}` },
+    props: { type: alpr ? 'ALPR' : g.surveillance === 'traffic' ? 'Traffic' : 'Public', maker, operator, model: plain(g.model ?? '', 60) || undefined, facing: heading != null ? `${Math.round(heading)}°` : undefined, cone: alpr && heading != null ? [40, 40] : undefined, view: alpr && heading != null ? 'Cone shows the direction it faces; its size is illustrative' : undefined, from: 'OpenStreetMap contributors (ODbL)', url: `https://www.openstreetmap.org/node/${n.id}` },
   };
 }
 

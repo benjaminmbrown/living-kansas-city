@@ -9,6 +9,7 @@ describe('kc-cameras', () => {
     expect(e.label).toBe('License plate reader (Flock Safety)');
     expect(e.props).toMatchObject({ type: 'ALPR', operator: 'Olathe Police Department', facing: '45°', url: 'https://www.openstreetmap.org/node/1' });
     expect(e.heading).toBe(45);
+    expect(e.props?.cone).toEqual([40, 40]); // the map draws a view cone only for readers with a direction
   });
   it('reads compass bearings and cardinal letters, and ignores nonsense', () => {
     expect(bearing('270')).toBe(270); expect(bearing('SW')).toBe(225); expect(bearing('90;180')).toBe(90);
@@ -21,5 +22,11 @@ describe('kc-cameras', () => {
   });
   it('drops anything outside the map', () => {
     expect(toEntity(node(2, { 'surveillance:type': 'ALPR' }, 40.5, -94.6), 0)).toBeNull();
+  });
+});
+describe('kc-cameras cones', () => {
+  it('gives no cone to a reader without a direction, or to an ordinary camera', () => {
+    expect(toEntity(node(3, { 'surveillance:type': 'ALPR' }), 0)!.props?.cone).toBeUndefined();
+    expect(toEntity(node(4, { man_made: 'surveillance', 'surveillance:type': 'camera', surveillance: 'traffic', direction: '90' }), 0)!.props?.cone).toBeUndefined();
   });
 });
