@@ -11,7 +11,7 @@ areas.geojson beside it (see docs/NEW_CITY.md).
     b/{x}_{y}.bin  m/  l/         buildings: full, mid, far (4 km)
     t/{x}_{y}.bin                 trees + street lights
 """
-import sys, os, json, struct, pickle, gzip, math, time, collections, traceback, re
+import glob, sys, os, json, struct, pickle, gzip, math, time, collections, traceback, re
 import numpy as np, shapely, mapbox_earcut as earcut
 from shapely.geometry import box, Polygon
 from shapely import STRtree
@@ -391,7 +391,16 @@ for g, btype, nm, ht, lv, rs in L.get('osm_building', []):
     OB.append((g, g.representative_point(), btype or '', nm or '', h, fl, rs or ''))
 OTREE = STRtree([x[1] for x in OB]) if OB else None
 
-rows = con.execute(f"select height, num_floors, min_height, roof_shape, subtype, class, has_parts, name, wkb from '{GEO}/overture/building.parquet'").fetchall()
+rows = con.execute(f"select height, num_floors, min_height, roof_shape, subtype, class, has_parts, name, wkb, id from '{GEO}/overture/building.parquet'").fetchall()
+# Measured roofs, when a city has made them (for example from lidar): {GEO}/roofs/*.geojson, one feature per building with
+# properties id (Overture id), roof (flat/shed/gabled/hipped), ridge_m and eave_m (above ground) and ridge_axis (long/short).
+# They replace the guessed roof form, height and pitch for those buildings.
+ROOFS = {}
+for _f in sorted(glob.glob(f'{GEO}/roofs/*.geojson')):
+    for _ft in json.load(open(_f)).get('features', []):
+        _p = _ft.get('properties') or {}
+        if _p.get('id') and _p.get('roof') and _p.get('part', 0) == 0: ROOFS[_p['id']] = _p
+log('measured roofs', len(ROOFS))
 bg = shapely.from_wkb([bytes(r[8]) for r in rows]) if rows else np.array([], dtype=object)
 if len(bg):
     bg = shapely.transform(bg, lambda c: np.column_stack(fwd(c[:, 0], c[:, 1])))
@@ -510,7 +519,7 @@ def building_tile(tx, ty):
 
     ks = BYT.get((tx, ty), [])
     for k in ks:
-        hgt, fl, minh, rs, sub, cls, parts, name, _ = rows[k]; g = bg[k]; x, n = cent[k]
+        hgt, fl, minh, rs, sub, cls, parts, name, _, bid = rows[k]; g = bg[k]; x, n = cent[k]; mr = ROOFS.get(bid)
         if BAREA[k] < 12: continue
         bld_geoms.append(g)
         osm_h, osm_fl, osm_nm, osm_ty = None, None, '', ''
@@ -538,6 +547,7 @@ def building_tile(tx, ty):
             elif BAREA[k] < 45: h = 3.4
             elif BAREA[k] < 240: h = 6.8 + rnd01(x, n) * 2.2
             else: h = 8.0
+        if mr and (mr.get('ridge_m') or 0) > 2.6: h = float(mr['ridge_m'])
         h = float(np.clip(h, 2.6, 120)); r = rnd01(x, n)
         lm = landmark(nm)
         for p in polys(g):
@@ -547,8 +557,13 @@ def building_tile(tx, ty):
             if o is None: continue
             rec(*p.bounds, z0, z0 + h, nm)
             pitched = (sty in (0, 1, 3) and area < 500 and o[3] and area / o[3] > 0.58 and 4.0 < h < 14.5 and o[2] > 3.8 and tint == 0)
+            if mr and tint == 0 and o[3]: pitched = mr['roof'] in ('gabled', 'hipped') and area < 900 and area / o[3] > 0.5 and o[2] > 3.0
             if pitched:
                 rise = min(o[2] * .38, h * .38, 3.6) * (0.65 + r * .35); rise = min(rise, max(1.0, h - 2.6)); hip = 0.0 if r < .65 else min(.28, o[2] / o[1] * .38)
+                if mr:
+                    rise = float(np.clip((mr.get('ridge_m') or h) - (mr.get('eave_m') or h), 0.8, min(6.0, h - 2.0)))
+                    hip = 0.0 if mr['roof'] == 'gabled' else min(.28, o[2] / o[1] * .38)
+                    if mr.get('ridge_axis') == 'short': o = (np.roll(o[0], 1, axis=0), o[2], o[1], o[3])  # cross gable: the ridge runs along the short side
                 ps = p.simplify(0.6)
                 if area / o[3] > 0.82: v, t = gable(o[0], z0, z0 + h - rise, z0 + h, hip)
                 else:
