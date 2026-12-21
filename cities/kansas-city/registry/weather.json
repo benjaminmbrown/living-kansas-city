@@ -1,0 +1,26 @@
+[
+ {
+  "id": "weather-now",
+  "name": "Current weather at the metro's airports",
+  "provider": "National Weather Service (Aviation Weather Center); NOAA Regional Climate Centers (ACIS)",
+  "category": "weather",
+  "docs": "https://aviationweather.gov/data/api/",
+  "endpoint": "https://aviationweather.gov/api/data/metar",
+  "dataType": "JSON (METAR)",
+  "coverage": "Five airports: Downtown (KMKC), Kansas City International (KMCI), Johnson County Executive (KOJC), New Century (KIXD), Lee's Summit (KLXT)",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "100 requests a minute; one request every 5 min here, and one for snow depth every 2 h",
+  "updateFrequency": "hourly, with specials when the weather changes",
+  "observedLatency": "about 4 min after the observation",
+  "license": "US Government work, public domain (weather.gov/disclaimer)",
+  "class": "near-real-time",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-21",
+   "result": "HTTP 200; 13.9 C, wind 170 at 8.7 m/s, 75% cloud, from KMKC with high cloud from KMCI"
+  },
+  "limitations": "Readings can be up to an hour old. Rain and snow rates stand for the reported intensity (light, moderate, heavy), not a gauge. Automatic stations see cloud only to about 3.7 km; higher cloud comes from KMCI. Snow depth is the daily record at KMCI.",
+  "adapter": "cities/kansas-city/adapters/env/weather.ts"
+ }
+]
