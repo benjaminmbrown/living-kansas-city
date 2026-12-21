@@ -1,0 +1,24 @@
+[
+ {
+  "id": "transit-ridekc",
+  "name": "RideKC vehicle positions",
+  "provider": "Kansas City Area Transportation Authority, via Swiftly",
+  "category": "transit",
+  "docs": "https://docs.goswift.ly/docs/swiftly-docs/6zpcgvbu5wbb3-swiftly-api-reference/operations/list-real-time-gtfs-rt-vehicle-positions",
+  "endpoint": "https://api.goswift.ly/real-time/kcata/gtfs-rt-vehicle-positions",
+  "dataType": "GTFS-realtime VehiclePositions (protobuf); route names from https://ridekc.org/static-gtfs",
+  "coverage": "KCATA / RideKC buses and the KC Streetcar routes it publishes",
+  "auth": "API key in the Authorization header (KCATA_SWIFTLY_KEY)",
+  "pricing": "free key on request",
+  "rateLimit": "documented use is one call every 10 to 30 s; polled every 15 s",
+  "updateFrequency": "not measured",
+  "observedLatency": null,
+  "license": "Swiftly API License Agreement, https://www.goswift.ly/api-license-agreement",
+  "class": "live",
+  "status": "needs-key",
+  "tested": null,
+  "limitations": "Not called yet, so coverage is unconfirmed and the agency key in the address (kcata, from public feed catalogs) is untested. Vehicles are live only and are not kept for playback.",
+  "adapter": "server/src/adapters/transit/gtfs-rt.ts",
+  "activation": "Request a key at https://goswift.ly/api-key, set KCATA_SWIFTLY_KEY, and add the transit entry from cities/kansas-city/README.md to city.json."
+ }
+]

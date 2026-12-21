@@ -21,10 +21,19 @@ export class Runner {
   /** last good output of slow sources, so a restart neither blanks the city nor re-polls everyone */
   private keep: { at: number; newest?: number; v?: number; ent: Record<string, any[]>; ev: Record<string, any[]>; env: Record<string, any> } = { at: 0, ent: {}, ev: {}, env: {} };
   private get slow() { return !!this.adapter.poll && this.adapter.intervalMs >= 5 * 60e3; }
+  private get stored() { return this.adapter.history === false ? null : this.db; }
+  /** An error message with the values of this adapter's secrets taken out: it is logged and sent to every visitor. */
+  private scrub(text: string) {
+    for (const n of [...(this.adapter.requires ?? []), ...(this.adapter.optional ?? [])]) {
+      const v = this.env[n]?.trim(); if (v && v.length >= 8) text = text.replaceAll(v, '***');
+    }
+    return text;
+  }
 
   constructor(public adapter: Adapter, private store: Store, private db: Db | null, private env = process.env) {
     const a = adapter, id = a.id;
     this.http = new Http(this.abort.signal);
+    if (a.history === false) store.noHistory.add(id);
     this.health = { id, state: 'starting', failures: 0, entities: 0, events: 0, intervalMs: a.intervalMs };
     const allowed = new Set([...(a.requires ?? []), ...(a.optional ?? [])]);
     const note = (t?: number) => { if (t && t <= Date.now() + 60e3 && t > (this.health.newestObservation ?? 0)) this.health.newestObservation = t; };
@@ -36,7 +45,7 @@ export class Runner {
       upsertEvents: (l) => { for (const e of l) { note(e.t); store.putEvent(e); } },
       env: (key, value, t = Date.now(), basis = 'observed') => { note(t); let r = { key, value, t, source: id, basis }; if (this.slow) this.keep.env[key] = r = own(r); store.setEnv(r); },
       getEnv: (k) => store.envs.get(k),
-      cacheGet: (k) => db?.kvGet(id + ':' + k), cacheSet: (k, v, ttl) => db?.kvSet(id + ':' + k, v, ttl),
+      cacheGet: (k) => this.stored?.kvGet(id + ':' + k), cacheSet: (k, v, ttl) => this.stored?.kvSet(id + ':' + k, v, ttl),
       secret: (n) => (allowed.has(n) ? env[n] || undefined : undefined),
       alive: () => this.ok(),
       log: (m) => console.log(`[${id}] ${m}`),
@@ -52,9 +61,9 @@ export class Runner {
   }
   /** Reload the last good result; returns how long until this source is due again. */
   private restore(): number {
-    if (!this.slow || !this.db) return 0;
+    if (!this.slow || !this.stored) return 0;
     try {
-      const k = this.db.kvGet('state:' + this.adapter.id); if (!k?.at) return 0; const now = Date.now(), live = (x: any) => !x.expires || x.expires > now; this.keep = k;
+      const k = this.stored.kvGet('state:' + this.adapter.id); if (!k?.at) return 0; const now = Date.now(), live = (x: any) => !x.expires || x.expires > now; this.keep = k;
       for (const [s, l] of Object.entries<any[]>(k.ent)) this.store.setEntities(this.adapter.id, s, l.filter(live)); for (const [s, l] of Object.entries<any[]>(k.ev)) this.store.setEvents(this.adapter.id, s, l.filter(live)); for (const r of Object.values<any>(k.env)) this.store.setEnv(r);
       Object.assign(this.health, this.store.countBy(this.adapter.id), { lastSuccess: k.at, newestObservation: k.newest, state: now - k.at < this.staleAfter ? 'ok' : 'stale' }); return (k.v ?? 0) !== (this.adapter.version ?? 0) ? 0 : Math.max(0, k.at + this.adapter.intervalMs - now);
     } catch { return 0; }
@@ -71,10 +80,10 @@ export class Runner {
     let wait = a.intervalMs * (0.95 + Math.random() * 0.1), good = true;
     try {
       if (a.poll) await a.poll(this.ctx); else if (a.stream) { await a.stream(this.ctx); wait = 1000; }
-      this.ok(); if (this.slow) { this.keep.at = Date.now(); this.keep.newest = h.newestObservation; this.keep.v = a.version ?? 0; try { this.db?.kvSet('state:' + a.id, this.keep, Math.max(3 * a.intervalMs, 864e5)); } catch { /* optional */ } }
+      this.ok(); if (this.slow) { this.keep.at = Date.now(); this.keep.newest = h.newestObservation; this.keep.v = a.version ?? 0; try { this.stored?.kvSet('state:' + a.id, this.keep, Math.max(3 * a.intervalMs, 864e5)); } catch { /* optional */ } }
     } catch (e: any) {
       good = false; h.failures++;
-      h.error = String(e?.message ?? e).slice(0, 220);
+      h.error = this.scrub(String(e?.message ?? e)).slice(0, 220);
       h.state = h.lastSuccess && Date.now() - h.lastSuccess < this.staleAfter ? 'stale' : 'error';
       // start from at most a minute so a slow daily source recovers from a blip long before tomorrow
       const base = Math.min(Math.min(Math.max(a.intervalMs, 5000), 60e3) * 2 ** Math.min(h.failures, 8), Math.max(Math.min(a.intervalMs, 3 * 3600e3), 15 * 60e3));

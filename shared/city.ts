@@ -43,9 +43,12 @@ export interface City {
   /**
    * Transit agencies that publish GTFS-realtime vehicle positions. Each becomes a feed named transit-<id>, with no code:
    * the engine reads `vehicles` every 15 seconds and `gtfs` (the agency's static GTFS zip) once a day for route names.
-   * Each needs a source record of that name in the city's registry.
+   * Each needs a source record of that name in the city's registry. `key` is for a feed that needs an API key: `env` names the variable in .env that holds it, `header` the
+   * request header it goes in (default "Authorization") and `prefix` anything written before it, such as "Bearer ". The key itself never
+   * goes in city.json. Until the variable is set, the feed stays dormant. `history: false` keeps a feed's vehicles live only:
+   * they are never written to the database, so they are not in playback.
    */
-  transit?: { id: string; name: string; vehicles: string; gtfs?: string }[];
+  transit?: { id: string; name: string; vehicles: string; gtfs?: string; key?: { env: string; header?: string; prefix?: string }; history?: boolean }[];
   /**
    * How leaves and grass follow the year. "north" is a northern temperate city, tuned on Boston, and is what a city gets
    * when this is left out. "south" is the same calendar six months on. "evergreen" has no seasons: trees stay in leaf and
@@ -196,6 +199,8 @@ export function check(c: any, id: string): City {
   if (c.text?.privacy !== undefined && !web(c.text.privacy)) bad('"text.privacy" is an https address');
   const n = c.newsletter;
   if (n !== undefined && (!web(n?.action) || typeof n.label !== 'string' || !n.label || (n.tag !== undefined && !/^[a-z0-9-]+$/.test(n.tag)) || (n.credit !== undefined && !(Array.isArray(n.credit) && typeof n.credit[0] === 'string' && web(n.credit[1]))))) bad('"newsletter" needs an https "action" and a "label"; "tag" is lowercase letters, digits and hyphens; "credit" is [text, https address]');
+  if (c.transit !== undefined && (!Array.isArray(c.transit) || c.transit.some((f: any) => !f || (f.history !== undefined && typeof f.history !== 'boolean') || (f.key !== undefined && (typeof f.key?.env !== 'string' || !f.key.env || !web(f.vehicles))))))
+    bad('each of "transit" takes history: true or false; one with a "key" needs key.env and an https "vehicles" address');
   if (c.credit !== undefined && typeof c.credit !== 'boolean') bad('"credit" is true or false');
   if (c.seasons !== undefined && !['north', 'south', 'evergreen'].includes(c.seasons)) bad('"seasons" is "north", "south" or "evergreen"');
   return c as City;

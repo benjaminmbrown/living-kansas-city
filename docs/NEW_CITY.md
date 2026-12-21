@@ -103,6 +103,10 @@ If an agency publishes GTFS-realtime vehicle positions, it needs no code. Add it
 ]
 ```
 
+A feed behind an API key adds `"key": { "env": "MY_AGENCY_KEY" }` (with `header` and `prefix` if it is not a plain
+`Authorization` header) and puts the key in `.env`. `"history": false` keeps a feed out of the database
+([ADAPTERS.md](ADAPTERS.md#sources-without-history)).
+
 `vehicles` is the positions feed and `gtfs` is the agency's static GTFS zip, used for route names, colours and kinds. The feed is
 named `transit-kcm`, and needs a source record of that name (next section). Put the same zip under `"gtfs"` in `bake.json` and
 bake again, and trains run on their own lines. [The Mobility Database](https://mobilitydatabase.org/) lists feeds by place.

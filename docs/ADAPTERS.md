@@ -33,6 +33,13 @@ one, and `server/src/core/adapter.ts` for the contract and shared helpers (`csv`
 - Titles are sentence case, concise, and specific: "Orange Line: delays of about 15 minutes", not "ALERT: DELAY".
 - Keep each adapter's live payload bounded (hundreds of items, not tens of thousands). Aggregate or window if necessary.
 
+## Sources without history
+
+An adapter with `history: false` (for a GTFS-realtime agency, `"history": false` on its `transit` entry) is shown live only. Its
+entities, events and readings are left out of playback frames and event history, its last result is not saved for the next start,
+and `ctx.cacheSet` does nothing. Items are matched on their `source`, which must be the adapter's id. Health counts are still
+recorded. Rows written before a source opted out stay until they age out (`FRAME_HOURS`, `EVENT_DAYS`).
+
 ## Props the renderer understands
 
 | kind | props |

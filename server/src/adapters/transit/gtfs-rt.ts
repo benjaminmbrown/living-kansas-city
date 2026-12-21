@@ -28,8 +28,17 @@ export default (CITY.transit ?? []).map((f) => {
     id,
     intervalMs: 15e3,
     staleAfterMs: 120e3,
+    requires: f.key ? [f.key.env] : undefined,
+    history: f.history,
     async poll(ctx) {
-      const d = vehiclePositions(await ctx.buffer(f.vehicles, { timeoutMs: 12e3 })), now = Date.now();
+      let auth: { headers: Record<string, string>; private: true } | undefined;
+      if (f.key) {
+        const key = ctx.secret(f.key.env)?.trim();
+        // checked here because a header the runtime refuses is quoted in its error message
+        if (!key || !/^[\x20-\x7e]+$/.test(key)) throw new Error(`${f.key.env} is empty or has characters a header cannot hold`);
+        auth = { headers: { [(f.key.header ?? 'authorization').toLowerCase()]: (f.key.prefix ?? '') + key }, private: true };
+      }
+      const d = vehiclePositions(await ctx.buffer(f.vehicles, { timeoutMs: 12e3, ...auth })), now = Date.now();
       if (f.gtfs && (!routes || now - routes.at > 24 * 3600e3)) {
         // a failed download keeps yesterday's names and is tried again in an hour
         const r = await ctx.buffer(f.gtfs, { timeoutMs: 60e3 }).then(gtfsRoutes).catch(() => undefined);

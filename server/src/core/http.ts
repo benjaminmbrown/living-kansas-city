@@ -16,14 +16,14 @@ export class Http {
     if (hit?.etag) headers['if-none-match'] = hit.etag;
     if (hit?.modified) headers['if-modified-since'] = hit.modified;
     const res = await fetch(url, {
-      method: o.method ?? (o.body ? 'POST' : 'GET'), body: o.body, headers, redirect: 'follow',
+      method: o.method ?? (o.body ? 'POST' : 'GET'), body: o.body, headers, redirect: o.private ? 'error' : 'follow',
       signal: AbortSignal.any([this.signal, AbortSignal.timeout(o.timeoutMs ?? 20000)]),
     });
     if (res.status === 304 && hit) { this.lastLatency = performance.now() - t0; await res.body?.cancel(); return hit.body; }
     if (!res.ok) {
       const ra = res.headers.get('retry-after');
       const ms = ra ? (/^\d+$/.test(ra) ? +ra * 1000 : Date.parse(ra) - Date.now()) : undefined;
-      throw new HttpError(res.status, url, ms && ms > 0 ? ms : undefined, await res.text().catch(() => ''));
+      throw new HttpError(res.status, url, ms && ms > 0 ? ms : undefined, o.private ? (await res.body?.cancel(), '') : await res.text().catch(() => ''));
     }
     const max = o.maxBytes ?? 30e6, chunks: Uint8Array[] = []; let n = 0;
     // 204 and 205 carry no body at all; that is an empty answer, not a failure
