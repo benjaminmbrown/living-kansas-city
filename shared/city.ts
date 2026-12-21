@@ -27,8 +27,9 @@ export interface City {
   bounds: { south: number; west: number; north: number; east: number };
   /** where ships are followed: [south, west, north, east]. Left out, the bounds are used. */
   sea?: [number, number, number, number];
-  /** where aircraft are asked for: a point and a radius in nautical miles. Left out, the centre and 40. */
-  air?: { lat: number; lon: number; nm: number };
+  /** where aircraft are asked for: a point and a radius in nautical miles. Left out, the centre and 40. `provider` says whom to
+   * ask (adsb.fi when left out); AIRCRAFT_PROVIDER in the environment goes before it. */
+  air?: { lat: number; lon: number; nm: number; provider?: 'adsb.fi' | 'adsb.lol' | 'flyitalyadsb' };
   /** the main airport, for runway use and for telling an arrival from an overflight */
   airport?: {
     icao: string; iata: string; name: string; lat: number; lon: number;
@@ -171,6 +172,7 @@ export function check(c: any, id: string): City {
   if (!c.view?.open || !['x', 'z', 'dist', 'az', 'tilt'].every((k) => typeof c.view.open[k] === 'number')) bad('"view.open" needs x, z, dist, az and tilt');
   if (c.view.from !== undefined && (typeof c.view.from !== 'object' || Object.entries(c.view.from).some(([k, v]) => !['x', 'z', 'dist', 'az', 'tilt'].includes(k) || typeof v !== 'number'))) bad('"view.from" takes numbers for x, z, dist, az and tilt');
   if (c.view.flySeconds !== undefined && !(c.view.flySeconds >= 0.5 && c.view.flySeconds <= 30)) bad('"view.flySeconds" is between 0.5 and 30');
+  if (c.air?.provider !== undefined && !['adsb.fi', 'adsb.lol', 'flyitalyadsb'].includes(c.air.provider)) bad('"air.provider" is "adsb.fi", "adsb.lol" or "flyitalyadsb"');
   const web = (v: unknown) => { try { return typeof v === 'string' && new URL(v).protocol === 'https:'; } catch { return false; } };
   if (c.units !== undefined && c.units !== 'us' && c.units !== 'metric') bad('"units" is "us" or "metric"');
   if (c.icons !== undefined && (typeof c.icons !== 'object' || Object.entries(c.icons).some(([k, v]) => !/^[a-z][a-z0-9-]*$/.test(k) || typeof v !== 'string' || !/^[MLHVCSQTAZmlhvcsqtaz0-9 .,-]+$/.test(v as string))))

@@ -56,7 +56,8 @@ Building records are a separate layer beside the tiles, made from:
 
 | Source | Condition |
 |---|---|
-| adsb.fi (aircraft) | Personal, non-commercial use, with citation and link. `AIRCRAFT_PROVIDER=adsb.lol` switches to ODbL data. |
+| adsb.fi (aircraft) | Personal, non-commercial use, with citation and link. `AIRCRAFT_PROVIDER=adsb.lol` switches to ODbL data, `AIRCRAFT_PROVIDER=flyitalyadsb` to CC BY-SA 4.0 data. |
+| FlyItalyADSB (aircraft, when chosen) | CC BY-SA 4.0; commercial use allowed on every plan. Show "Flight data: FlyItalyADSB (flyitalyadsb.com), CC BY-SA 4.0" with a link where visitors see it: put it in the city's `text.credits`. |
 | Open-Meteo (weather model) | CC BY 4.0, free tier is non-commercial |
 | MBTA | MassDOT developers license; no use of MBTA marks or implied endorsement |
 | Open Waters AIS (ships) | Free for personal use; commercial use by arrangement. Credit Open Waters AIS (openwaters.io/ais) and, for partner data, AISHub (aishub.net). Volunteer-receiver data is CC0 and the aggregate ODbL. Not for navigation. |

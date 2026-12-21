@@ -10,17 +10,17 @@
   "coverage": "A radius around the city, set in city.json",
   "auth": "none",
   "pricing": "free",
-  "rateLimit": "adsb.fi 1 request/s (4xx responses count); adsb.lol 500/day keyless",
+  "rateLimit": "adsb.fi 1 request/s (4xx responses count); adsb.lol 500/day keyless; FlyItalyADSB free key 30/min and 300,000 a calendar month, polled every 9-10 s",
   "updateFrequency": "continuous",
   "observedLatency": "~0.2 s HTTP, position age 0-2 s",
-  "license": "adsb.fi: personal, non-commercial use, must cite and link adsb.fi. adsb.lol: ODbL 1.0",
+  "license": "adsb.fi: personal, non-commercial use, must cite and link adsb.fi. adsb.lol: ODbL 1.0. FlyItalyADSB: CC BY-SA 4.0, commercial use allowed on every plan, credit with a link",
   "class": "live",
   "status": "integrated",
   "tested": {
    "at": "2026-11-30",
    "result": "(as run for Boston) HTTP 200 in 0.18-0.21 s, 66-68 aircraft shown. Runways inferred: arrivals 27, departures 33L, matching the ATIS at the time. Fallback to adsb.lol verified with AIRCRAFT_PROVIDER=adsb.lol (46 shown)."
   },
-  "limitations": "PIA, LADD, military, government, police, medical and unowned rotorcraft are withheld. Private aircraft carry a salted id and no registration. Fallback shows known carriers or aircraft already cleared by adsb.fi, since adsb.lol lacks owner data and some LADD flags. Public or commercial deployments need adsb.fi permission or AIRCRAFT_PROVIDER=adsb.lol.",
+  "limitations": "PIA, LADD, military, government, police, medical and unowned rotorcraft are withheld. Private aircraft carry a salted id and no registration. Fallback shows known carriers or aircraft already cleared by adsb.fi, since adsb.lol lacks owner data and some LADD flags. Public or commercial deployments need adsb.fi permission, AIRCRAFT_PROVIDER=adsb.lol, or AIRCRAFT_PROVIDER=flyitalyadsb with FLYITALYADSB_API_KEY (docs: https://flyitalyadsb.com/data/api/docs/adsbx-v2/). FlyItalyADSB carries the PIA and LADD flags but no owner, so it too shows known carriers only; written from its documentation and not yet run with a key.",
   "adapter": "server/src/adapters/air/aircraft.ts"
  },
  {

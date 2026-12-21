@@ -124,7 +124,7 @@ it reads the tide gauge on the waterfront, and the harbor in the scene rises and
 - **Every feed has a source record** in `cities/<id>/registry/*.json`: who publishes it, under what terms, how often, and what
   you saw when you tested it. `npm test` fails without one, and `npm run registry` writes your `DATA_SOURCES.md` from them.
 - **Read the terms.** Record a source you may not use as `restricted` and move on. The default aircraft feed is for personal,
-  non-commercial use, and the OpenStreetMap attribution has to stay visible.
+  non-commercial use (`air.provider` in `city.json` or `AIRCRAFT_PROVIDER` chooses another, see `.env.example`), and the OpenStreetMap attribution has to stay visible.
 - **Privacy is part of the design.** Nothing about a named person. No medical calls. Crime and fire only delayed and
   generalized. A feed that maps people to their homes does not belong in a living city.
 

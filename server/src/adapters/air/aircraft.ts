@@ -8,19 +8,39 @@ import { CITY } from '../../../../shared/city.ts';
 /** Where to ask around: the city's own choice, or 40 nautical miles about its centre. */
 const AT = CITY.air ?? { lat: +CITY.center.lat.toFixed(2), lon: +CITY.center.lon.toFixed(2), nm: 40 }, HUB = AIRPORT ?? CITY.center;
 const FI = `https://opendata.adsb.fi/api/v3/lat/${AT.lat}/lon/${AT.lon}/dist/${AT.nm}`, LOL = `https://api.adsb.lol/v2/point/${AT.lat}/${AT.lon}/${AT.nm}`;
+/** The ADS-B Exchange v2 form of the FlyItalyADSB API: a radius in nautical miles, and the moment the positions were read. */
+const IA = `https://api.flyitalyadsb.com/api/aircraft/v2/point/${AT.lat}/${AT.lon}/${AT.nm}`;
 /** adsb.lol allows 500 requests a day without a key (1,000 with a free one). */
 const LOL_EVERY = { keyless: 175e3, keyed: 90e3 };
+/** FlyItalyADSB counts by the calendar month, and its free plan has this many requests: one every 9 s in a month of 31 days. */
+const IA_MONTHLY = 300e3;
 /** GPS height minus sea-level height here (geoid undulation, metres). Left out of city.json, heights can be a few tens of metres off. */
 const GEOID = AIRPORT?.geoidM ?? 0;
 
-const st = { fiAfter: 0, fiFails: 0, lolAfter: 0, lolAt: 0, fiError: undefined as unknown };
+const st = { fiAfter: 0, fiFails: 0, lolAfter: 0, lolAt: 0, fiError: undefined as unknown, iaAfter: 0, iaError: undefined as unknown };
 const log = new RunwayLog();
 /** hex → last time adsb.fi (which carries owners and privacy flags) showed it may be published */
 const cleared = new Map<string, number>();
 const typeTitle = (s: string) => s.replace(/(?<![\w-])([A-Z])([A-Z]{2,})(?![\w-])/g, (_, a, b) => a + b.toLowerCase()).replace(/\b(Airbus A)-(\d)/, '$1$2');
 
-async function snapshot(ctx: AdapterContext): Promise<{ list: Ac[]; now: number; via: 'adsb.fi' | 'adsb.lol' } | undefined> {
-  const prefer = ctx.secret('AIRCRAFT_PROVIDER'), t = Date.now();
+interface Snapshot { list: Ac[]; now: number; via: 'adsb.fi' | 'adsb.lol' | 'flyitalyadsb' }
+
+/** One request per slot of the month's allowance; undefined between slots. It asks nobody else: whoever chose it may not be free to use adsb.fi. */
+async function flyItaly(ctx: AdapterContext, t: number): Promise<Snapshot | undefined> {
+  const key = ctx.secret('FLYITALYADSB_API_KEY'); if (!key) throw new Error('AIRCRAFT_PROVIDER flyitalyadsb needs FLYITALYADSB_API_KEY');
+  if (t < st.iaAfter) { if (st.iaError) throw st.iaError; return undefined; }
+  st.iaAfter = t + 31 * 86400e3 / (Number(ctx.secret('FLYITALYADSB_MONTHLY')) || IA_MONTHLY);
+  try {
+    const d = await ctx.json<any>(IA, { timeoutMs: 8000, headers: { 'x-api-key': key } });
+    st.iaError = undefined;
+    return { list: d.ac ?? [], now: ts(d.now) ?? t, via: 'flyitalyadsb' };
+  } catch (e) { st.iaError = e; throw e; }
+}
+
+async function snapshot(ctx: AdapterContext): Promise<Snapshot | undefined> {
+  const prefer = ctx.secret('AIRCRAFT_PROVIDER') ?? CITY.air?.provider ?? 'adsb.fi', t = Date.now();
+  if (prefer === 'flyitalyadsb') return flyItaly(ctx, t);
+  if (prefer !== 'adsb.fi' && prefer !== 'adsb.lol') throw new Error(`AIRCRAFT_PROVIDER is adsb.fi, adsb.lol or flyitalyadsb, not "${prefer}"`);
   if (prefer !== 'adsb.lol' && t >= st.fiAfter) {
     try {
       const d = await ctx.json<any>(FI, { timeoutMs: 8000 });
@@ -44,12 +64,12 @@ async function snapshot(ctx: AdapterContext): Promise<{ list: Ac[]; now: number;
   throw st.fiError ?? new Error('no aircraft provider available');
 }
 
-/** Aircraft around the city from community ADS-B receivers: adsb.fi, falling back to adsb.lol. */
+/** Aircraft around the city from community ADS-B receivers: adsb.fi, falling back to adsb.lol; or adsb.lol or FlyItalyADSB alone, if chosen. */
 export default defineAdapter({
   id: 'aircraft',
   intervalMs: 5000,
   staleAfterMs: 60e3,
-  optional: ['AIRCRAFT_PROVIDER', 'ADSB_LOL_API_KEY'],
+  optional: ['AIRCRAFT_PROVIDER', 'ADSB_LOL_API_KEY', 'FLYITALYADSB_API_KEY', 'FLYITALYADSB_MONTHLY'],
   async poll(ctx) {
     const snap = await snapshot(ctx); if (!snap) return;
     const { list, now, via } = snap, t0 = Date.now();
@@ -62,7 +82,8 @@ export default defineAdapter({
       if (a.lat == null || a.lon == null) continue;
       const ground = a.alt_baro === 'ground', age = a.seen_pos ?? 0;
       if (age > (ground ? 120 : 60)) continue;
-      if (via === 'adsb.lol' ? withhold(a) || !(cleared.has(a.hex) || CARRIERS.has(a.flight?.slice(0, 3) ?? '') && AIRLINE.test(a.flight?.trim() ?? '')) : withhold(a)) { withheld++; cleared.delete(a.hex); continue; }
+      // only adsb.fi names owners; from anyone else a private, police or medical aircraft cannot be told apart
+      if (via !== 'adsb.fi' ? withhold(a) || !(cleared.has(a.hex) || CARRIERS.has(a.flight?.slice(0, 3) ?? '') && AIRLINE.test(a.flight?.trim() ?? '')) : withhold(a)) { withheld++; cleared.delete(a.hex); continue; }
       if (via === 'adsb.fi') cleared.set(a.hex, t0);
       const t = now - age * 1000, call = a.flight?.trim() || undefined, airline = call && AIRLINE.test(call) ? call : undefined;
       const alt = ground ? (AIRPORT && distM(a.lat, a.lon, AIRPORT.lat, AIRPORT.lon) < 4000 ? AIRPORT.groundM ?? 0 : undefined)
