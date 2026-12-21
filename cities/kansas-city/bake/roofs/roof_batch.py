@@ -34,7 +34,17 @@ def tiles():
                                         "bytes": it.get("sizeInBytes") or 0, "bb": (bb["minX"], bb["minY"], bb["maxX"], bb["maxY"])})
         if not items or off >= d["total"]: return out
 
-T = tiles(); T.sort(key=lambda t: PRIORITY.index(t["proj"]))
+CACHE = OUT / "_tiles.json"
+if CACHE.exists(): T = json.load(open(CACHE))
+else:
+    T = []
+    for attempt in range(4):  # the National Map API sometimes answers with an empty list; never take that as "nothing to do"
+        T = tiles()
+        if T: break
+        time.sleep(30 * (attempt + 1))
+    if not T: raise SystemExit("the National Map API listed no lidar tiles for the bounds after 4 tries; try again later")
+    OUT.mkdir(parents=True, exist_ok=True); json.dump(T, open(CACHE, "w"))
+T.sort(key=lambda t: PRIORITY.index(t["proj"]))
 db = duckdb.connect(); db.execute("INSTALL spatial; LOAD spatial;")
 ids, lon, lat = zip(*db.execute(f"select id, ST_X(ST_Centroid(ST_GeomFromWKB(wkb))), ST_Y(ST_Centroid(ST_GeomFromWKB(wkb))) from read_parquet('{GEO}/overture/building.parquet')").fetchall())
 lon, lat = np.array(lon), np.array(lat); taken = np.zeros(len(lon), dtype=bool); plan = []
