@@ -55,9 +55,15 @@ The main error is hipped roofs called gabled (11 of 29). Two fixes did not help:
 - splitting L/T footprints into rectangles (agreement with the tags fell from 62% to 57%)
 - comparing every model on the same points with a capped loss (hand-label agreement fell from 64% to 59%)
 
-Both were reverted. The next method to try is plane segmentation: find the roof faces (RANSAC or region growing on normals),
+Both were reverted. A third method, plane segmentation (`--method planes`), was then tried: find the roof faces (RANSAC or region growing on normals),
 then classify by how many there are and which way they face. Two opposite faces is a gable; three or four outward faces is a
 hip. Complex plans need no rectangle split.
+
+`--method planes` (sequential RANSAC, 15 cm tolerance, faces under 8% dropped) scored **49%**, slower at 55 ms per building. It read
+hipped roofs best (18/29), but it found pitched faces on 15 of the 24 roofs labelled flat. It stays as an option and is not the default.
+The flat disagreement suggests some low-pitch roofs were labelled flat from the height maps. An independent truth set from
+aerial imagery comes before any more tuning. For the map, a pitched roof with the right height, pitch and ridge direction matters
+more than hip vs gable, and the default fit already gives that.
 
 Labels come from the same lidar the fit uses. They measure whether the fit reads the data, not the true roof. A check against
 aerial imagery is still to do.

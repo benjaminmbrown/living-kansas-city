@@ -28,6 +28,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("laz"); ap.add_argument("out")
 ap.add_argument("--buildings", default="/home/benja/living-kansas-city/.geo/kansas-city/overture/building.parquet")
 ap.add_argument("--limit", type=int, default=0)
+ap.add_argument("--method", choices=["fit", "planes"], default="fit", help="fit: four roof templates; planes: find the faces and classify by their directions")
 ap.add_argument("--dump", default="", help="npz path: save points of misclassified tagged buildings for a look")
 ap.add_argument("--sample", default="", help="npz path: save points of a stratified random sample (labels kept apart) for hand-labelling")
 ap.add_argument("--sample-n", type=int, default=80)
@@ -102,6 +103,47 @@ def fit(u, v, z, L, W):
         if L / 2 - r >= 1.5: res["hip"] = (bic(e, n, 4), e, {"h": p[0], "slope": (p[1] + p[2]) / 2, "ridge_half": float(r)})
     return res
 
+def find_planes(u, v, z, tol=0.15, min_frac=0.08, max_planes=6, iters=150, rng=np.random.default_rng(1)):
+    """Sequential RANSAC: repeatedly take the plane the most points lie within `tol` of, set those points aside, until what is left
+    is under `min_frac` of the roof. Each plane is refitted by least squares on its inliers. Returns [(a, b, c, n)] for z = a u + b v + c."""
+    P = np.c_[u, v, z]; left = np.ones(len(P), dtype=bool); out = []; n0 = len(P)
+    while left.sum() >= max(12, min_frac * n0) and len(out) < max_planes:
+        Q = P[left]; best, bestn = None, 0
+        for _ in range(iters):
+            s3 = Q[rng.choice(len(Q), 3, replace=False)]
+            M = np.c_[s3[:, 0], s3[:, 1], np.ones(3)]
+            try: abc = np.linalg.solve(M, s3[:, 2])
+            except np.linalg.LinAlgError: continue
+            if math.hypot(abc[0], abc[1]) > 2.0: continue  # steeper than ~63 degrees: walls or trees, not roof
+            n = int((np.abs(Q[:, 2] - (Q[:, 0] * abc[0] + Q[:, 1] * abc[1] + abc[2])) < tol).sum())
+            if n > bestn: best, bestn = abc, n
+        if best is None or bestn < max(12, min_frac * n0): break
+        ids = np.where(left)[0]; inl = ids[np.abs(Q[:, 2] - (Q[:, 0] * best[0] + Q[:, 1] * best[1] + best[2])) < tol]
+        abc, *_ = np.linalg.lstsq(np.c_[P[inl, 0], P[inl, 1], np.ones(len(inl))], P[inl, 2], rcond=None)
+        out.append((abc[0], abc[1], abc[2], len(inl))); left[inl] = False
+    return out
+
+def classify_planes(planes, n_total):
+    """Roof form from the faces: their pitch and which way each slopes down (aspect), weighted by size."""
+    if not planes: return None, 0.0, None
+    flat_n = sum(n for a, b, c, n in planes if math.hypot(a, b) < math.tan(math.radians(5)))
+    pitched = [(a, b, n) for a, b, c, n in planes if math.hypot(a, b) >= math.tan(math.radians(5))]
+    if not pitched or flat_n > 0.6 * n_total: return "flat", 0.0, None
+    tot = sum(n for _, _, n in pitched)
+    # downhill direction in the footprint frame (u along the long side); four sectors: +u, -u, +v, -v
+    sect = {}
+    for a, b, n in pitched:
+        ang = math.degrees(math.atan2(-b, -a)) % 360
+        k = int(((ang + 45) % 360) // 90)
+        sect[k] = sect.get(k, 0) + n
+    big = {k for k, n in sect.items() if n >= 0.12 * tot}
+    pitch = math.degrees(math.atan(sum(math.hypot(a, b) * n for a, b, n in pitched) / tot))
+    if len(big) == 1: return "shed", pitch, None
+    if len(big) == 2 and (min(big) + 2) % 4 == max(big) % 4 or big in ({0, 2}, {1, 3}):
+        return "gabled", pitch, ("v" if big == {0, 2} else "u")  # faces fall toward +/-u: ridge runs along v, and the other way
+    if len(big) >= 3: return "hipped", pitch, None
+    return "complex", pitch, None  # two adjacent faces only (a corner of a bigger roof, or noise)
+
 dumped = {}
 all_uvz = {}
 feats, stats = [], {"fitted": 0, "few_points": 0, "scored": 0, "agree": 0}
@@ -129,6 +171,13 @@ for i, (bid, rshape, oheight, floors, g) in enumerate(rows):
     res = fit(u, v, rz, L, W)
     shape, (b, rmse, par) = min(res.items(), key=lambda kv: kv[1][0])
     slope = par.get("slope", 0.0)
+    nplanes = None
+    if A.method == "planes":
+        pl = find_planes(u, v, rz); nplanes = len(pl)
+        ps, pdeg, pr = classify_planes(pl, len(rz))
+        if ps and ps != "complex":
+            shape = {"gabled": "gable" if pr == "u" else "gable-cross", "hipped": "hip"}.get(ps, ps)
+            slope = math.tan(math.radians(pdeg))
     if shape in ("shed", "gable", "gable-cross", "hip") and slope < math.tan(math.radians(5)): shape = "flat"  # nearly flat: call it flat
     ridge_az = math.degrees(math.atan2(ux[0], ux[1])) % 180 if shape in ("gable", "hip") else (math.degrees(math.atan2(vx[0], vx[1])) % 180 if shape == "gable-cross" else None)
     top = float(np.quantile(rz, 0.98)); eave = float(np.quantile(rz, 0.05)) if shape != "flat" else top
@@ -142,7 +191,7 @@ for i, (bid, rshape, oheight, floors, g) in enumerate(rows):
     feats.append({"type": "Feature", "geometry": mapping(ll), "properties": {
         "id": bid, "roof": out_shape, "pitch_deg": round(math.degrees(math.atan(slope)), 1) if out_shape != "flat" else 0,
         "ridge_az": None if ridge_az is None else round(ridge_az), "ridge_m": round(top, 1), "eave_m": round(eave, 1),
-        "rmse_m": round(rmse, 2), "points": int(roof.sum()), "footprint_m2": round(poly.area), "overture_roof": rshape,
+        "rmse_m": round(rmse, 2), "points": int(roof.sum()), "planes": nplanes, "footprint_m2": round(poly.area), "overture_roof": rshape,
         "overture_height": oheight}})
 
 if A.dump: np.savez(A.dump, **dumped)
