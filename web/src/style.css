@@ -66,3 +66,8 @@ details.lg>summary span{color:var(--dim);font-weight:600}details.lg>summary em{f
 label.ly .hl{flex:none;width:24px;height:24px;display:grid;place-items:center;border-radius:6px;color:var(--faint);margin-left:4px}label.ly .hl:hover{color:var(--ink)}label.ly .hl.on{color:var(--acc);background:#e9c98c22}
 .ly{grid-template-columns:auto 20px 1fr auto auto}
 .feat .tag{flex:none;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);border:1px solid #e9c98c55;border-radius:6px;padding:2px 6px}
+.panel .share{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0 2px;font-size:12px}.panel .share span{color:var(--faint);margin-right:2px}
+.share button,.sharebar button{padding:4px 10px;border-radius:999px;background:#f2eee51a;color:var(--ink);font-size:12px}.share button:hover,.sharebar button:hover{background:#f2eee52e}
+.sharebar{position:absolute;right:16px;bottom:16px;display:flex;align-items:center;gap:6px;padding:4px 4px 4px 12px;border-radius:11px;background:var(--bg);font-size:12px;z-index:4}.sharebar span{color:var(--dim)}
+.ambient .sharebar{opacity:0;pointer-events:none}
+@media(max-width:760px){.sharebar span{display:none}.sharebar{bottom:12px;right:12px;padding:4px}}

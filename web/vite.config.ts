@@ -1,5 +1,5 @@
 import { defineConfig, type Plugin } from 'vite';
-import { cpSync, createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
+import { cpSync, createReadStream, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CITY, ENGINE } from '../shared/city.ts';
@@ -40,7 +40,12 @@ const city: Plugin = {
       const ext = /\.[a-z0-9]+$/i.exec(p)?.[0].toLowerCase() ?? ''; res.setHeader('content-type', MIME[ext] ?? 'application/octet-stream'); createReadStream(p).pipe(res);
     });
   },
-  closeBundle() { if (existsSync(cityStatic)) cpSync(cityStatic, out, { recursive: true }); },
+  closeBundle() {
+    if (existsSync(cityStatic)) cpSync(cityStatic, out, { recursive: true });
+    // installable as an app: the city's own manifest if it ships one, else one made from its title
+    if (!existsSync(join(out, 'manifest.webmanifest'))) writeFileSync(join(out, 'manifest.webmanifest'), JSON.stringify({ name: CITY.title, short_name: CITY.name, description: CITY.description, start_url: '/', scope: '/', display: 'standalone', background_color: '#14181d', theme_color: '#14181d',
+      icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }, { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' }] }, null, 1));
+  },
 };
 
 export default defineConfig({

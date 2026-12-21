@@ -89,6 +89,9 @@ function openUp(flySeconds: number) {
   boot.classList.add('out'); setTimeout(() => boot.remove(), 1400);
   if (!hash) en.rig.flyTo(OPENING, flySeconds);
   setTimeout(() => app.welcome(), hash ? 2500 : 5200);
+  // a shared link to one item (?item=<id>): open its card as soon as it arrives, at the shared view when the link has one
+  const item = new URLSearchParams(location.search).get('item');
+  if (item) { const t0 = Date.now(), iv = setInterval(() => { const t = live.entities.has(item) ? 'entity' : live.events.has(item) ? 'event' : null; if (t) { clearInterval(iv); app.select({ t, id: item } as any, !hash); } else if (Date.now() - t0 > 30000) clearInterval(iv); }, 400); }
   setTimeout(() => consentCard(document.getElementById('ui')!), 1500);
 }
 setTimeout(() => { if (!boot.classList.contains('out')) openUp(2.5); }, 15000);

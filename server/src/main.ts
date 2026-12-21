@@ -1,3 +1,4 @@
+import { previewFor } from './core/preview.ts';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createReadStream, readFileSync, statSync, type Stats } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -86,15 +87,23 @@ const CSP = "default-src 'self'; script-src 'self' https://static.cloudflareinsi
 /** Absolute URLs for link previews need the public address. */
 const PUBLIC_URL = (process.env.PUBLIC_URL ?? '').replace(/\/+$/, '');
 let indexHtml: Buffer | null = null;
-function index(req: IncomingMessage, res: ServerResponse) {
+function itemPreview(u: URL) {
+  const id = u.searchParams.get('item'); if (!id || id.length > 200) return null;
+  const e: any = store.entities.get(id) ?? store.events.get(id); if (!e) return null;
+  const name = String(e.label ?? e.title ?? '').slice(0, 120), where = String(e.props?.licensedTo ?? e.place ?? e.props?.county ?? e.props?.place ?? '').slice(0, 80);
+  const what = String(e.props?.type ?? e.props?.group ?? e.kind ?? '').slice(0, 60);
+  return { title: `${name} · ${CITY.title}`, text: [what, where].filter(Boolean).join(', ') + (where || what ? '. ' : '') + `On the live map of ${CITY.name}.`, url: `${PUBLIC_URL}/?item=${encodeURIComponent(id)}` };
+}
+function index(req: IncomingMessage, res: ServerResponse, u?: URL) {
   indexHtml ??= Buffer.from(readFileSync(join(DIST, 'index.html'), 'utf8').replaceAll('%PUBLIC_URL%', PUBLIC_URL));
-  res.writeHead(200, { ...SECURITY, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': CSP, 'content-length': String(indexHtml.length) }); res.end(req.method === 'HEAD' ? undefined : indexHtml);
+  const p = u ? itemPreview(u) : null, body = p ? Buffer.from(previewFor(indexHtml.toString('utf8'), p)) : indexHtml;
+  res.writeHead(200, { ...SECURITY, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': CSP, 'content-length': String(body.length) }); res.end(req.method === 'HEAD' ? undefined : body);
 }
 function file(req: IncomingMessage, res: ServerResponse, u: URL) {
   let rel = ''; try { rel = normalize(decodeURIComponent(u.pathname)).replace(/^([/\\])+/, ''); } catch { res.writeHead(400).end(); return; }
   if (rel.includes('\0') || rel.split(/[/\\]/).includes('..')) { res.writeHead(400).end(); return; }
   const city = rel.startsWith('city/'), key = clientKey(req, TRUST); if (!allow(key, city || rel.startsWith('assets/') ? 'tiles' : 'page')) return tooMany(res);
-  if (rel === '' || rel === 'index.html') return stat(join(DIST, 'index.html')) ? index(req, res) : void res.writeHead(503, { 'content-type': 'text/plain' }).end('not built yet: npm run build');
+  if (rel === '' || rel === 'index.html') return stat(join(DIST, 'index.html')) ? index(req, res, u) : void res.writeHead(503, { 'content-type': 'text/plain' }).end('not built yet: npm run build');
   if (/^city\/past\/[^/]+\//.test(rel)) return past(res, rel);
   if (/^city\/tours\/(audio|img)\//.test(rel)) return tourMedia(res, rel);
   if (/^city\/wiki\//.test(rel)) return wiki(req, res, rel);
