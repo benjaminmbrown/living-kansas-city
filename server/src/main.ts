@@ -93,8 +93,8 @@ function itemPreview(u: URL) {
   const e: any = store.entities.get(id) ?? store.events.get(id); if (!e) return null;
   const name = String(e.label ?? e.title ?? '').slice(0, 120), where = String(e.props?.licensedTo ?? e.place ?? e.props?.county ?? e.props?.place ?? '').slice(0, 80);
   const what = String(e.props?.frequency ?? e.props?.type ?? e.props?.group ?? (['place', 'other'].includes(e.kind) ? '' : String(e.kind ?? '').replace(/-/g, ' ')) ?? '').slice(0, 60);
-  const img = typeof e.props?.image === 'string' && /^https:\/\//.test(e.props.image) ? `${PUBLIC_URL}/api/img?u=${encodeURIComponent(e.props.image)}` : undefined;
-  return { image: img, alt: name, title: `${name} · ${CITY.title}`, text: [what, where].filter(Boolean).join(', ') + (where || what ? '. ' : '') + `On the live map of ${CITY.name}.`, url: `${PUBLIC_URL}/?item=${encodeURIComponent(id)}${v ? '&v=' + v : ''}` };
+  const img = typeof e.props?.image === 'string' && /^https:\/\//.test(e.props.image) ? `${PUBLIC_URL}/api/img?u=${encodeURIComponent(e.props.image)}` : undefined, credit = img && e.props?.attribution ? ' Photo: ' + String(e.props.attribution).replace(/^Typical photo of the species, not this sighting\. /, '').slice(0, 140) : '';
+  return { image: img, alt: name, title: `${name} · ${CITY.title}`, text: [what, where].filter(Boolean).join(', ') + (where || what ? '. ' : '') + `On the live map of ${CITY.name}.` + credit, url: `${PUBLIC_URL}/?item=${encodeURIComponent(id)}${v ? '&v=' + v : ''}` };
 }
 function index(req: IncomingMessage, res: ServerResponse, u?: URL) {
   indexHtml ??= Buffer.from(readFileSync(join(DIST, 'index.html'), 'utf8').replaceAll('%PUBLIC_URL%', PUBLIC_URL));
