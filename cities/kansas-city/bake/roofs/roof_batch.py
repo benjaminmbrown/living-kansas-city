@@ -51,7 +51,8 @@ for k in np.where(src >= 0)[0]: groups.setdefault((int(src[k]), int(ci[k]), int(
 plan = []
 for (r, a, b), ks in sorted(groups.items()):
     name = RES[r]["properties"]["name"]; w, s_ = B["west"] + a * CW, B["south"] + b * CH
-    plan.append({"name": f"{name}__{a}_{b}", "proj": name, "ept": name, "bb": (w - 0.0003, s_ - 0.0003, w + CW + 0.0003, s_ + CH + 0.0003),
+    alts = [f["properties"]["name"] for f in RES if f["properties"]["name"] != name and shape(f["geometry"]).intersects(shapely.box(w, s_, w + CW, s_ + CH))]
+    plan.append({"name": f"{name}__{a}_{b}", "proj": name, "ept": name, "alts": alts, "bb": (w - 0.0003, s_ - 0.0003, w + CW + 0.0003, s_ + CH + 0.0003),
                  "ids": [ids[k] for k in ks]})
 by = {}
 for t in plan: st = by.setdefault(t["proj"], [0, 0]); st[0] += 1; st[1] += len(t["ids"])
@@ -72,15 +73,18 @@ def run(t):
             # the AWS Entwine copy first (fast, many parallel requests); the rockyweb LAZ (about 120 KB/s per connection) if the
             # survey is not on AWS. The EPT name is the folder above LAZ/ in the tile's download URL.
             w, s_, e, n = t["bb"]
-            r = subprocess.run([sys.executable, str(FETCH), t["ept"], str(w), str(s_), str(e), str(n), f"{laz}.part"], capture_output=True, text=True, timeout=3600)
-            if r.returncode: raise RuntimeError("fetch: " + (r.stderr.strip().splitlines()[-1] if r.stderr.strip() else f"exit {r.returncode}"))
+            # a published outline can reach past a survey's data: on "no points", try the next survey that covers the cell
+            for ept in [t["ept"], *t.get("alts", [])]:
+                r = subprocess.run([sys.executable, str(FETCH), ept, str(w), str(s_), str(e), str(n), f"{laz}.part"], capture_output=True, text=True, timeout=3600)
+                if r.returncode == 0: t["used"] = ept; break
+            if r.returncode: raise RuntimeError("fetch: " + (r.stderr.strip().splitlines()[-1] if r.stderr.strip() else f"exit {r.returncode}") + f" (tried {1 + len(t.get('alts', []))} surveys)")
             os.replace(f"{laz}.part", laz)
         idf.write_text("\n".join(t["ids"]))
         r = subprocess.run([sys.executable, "-W", "ignore", str(FORMS), str(laz), str(OUT / f"{t['name']}.geojson"), "--ids", str(idf)],
                            capture_output=True, text=True, timeout=3600)
         if r.returncode: raise RuntimeError(r.stderr.strip().splitlines()[-1] if r.stderr.strip() else f"exit {r.returncode}")
         stats = json.loads(r.stdout[r.stdout.index("{"):])
-        return t["name"], {"status": "done", "buildings": len(t["ids"]), "fitted": stats["fitted"], "seconds": round(time.time() - t0)}
+        return t["name"], {"status": "done", "buildings": len(t["ids"]), "fitted": stats["fitted"], "survey": t.get("used", t.get("ept")), "seconds": round(time.time() - t0)}
     except Exception as e:
         return t["name"], {"status": "failed", "error": str(e)[:300], "seconds": round(time.time() - t0)}
 
