@@ -117,3 +117,25 @@ describe('motion that the aircraft work must not touch', () => {
     `);
   });
 });
+
+describe('live aircraft', () => {
+  const R = 90 / ((3 * Math.PI) / 180), rad = Math.PI / 180;
+  /** a standard-rate right turn that began heading north at (0, 0) */
+  const turning = (at: number, more: Partial<Entity> = {}) => { const a = (3 * at * rad) / 1000; return ent('aircraft', R * (1 - Math.cos(a)), -R * Math.sin(a), at, { alt: 900, speed: 90, heading: ((a / rad) % 360 + 360) % 360, ...more }); };
+  const run = (f: Fleet, msgs: [number, Entity][], until: number, each: (t: any, ms: number) => void, from = 0) => { const q = [...msgs]; for (clock = from; clock <= until; clock += 20) { while (q.length && q[0][0] <= clock) f.set(q.shift()![1]); f.update(clock, 0.02, 0); const t = [...f.tracks.values()][0]; if (t) each(t, clock); } };
+  it('flies the arc between 9 s fixes, with no jump as one lands, even though the store changes the entity in place', () => {
+    const f = new Fleet(engine()), e = turning(0), worst: number[] = []; let px = 0, pz = 0, step = 0;
+    f.set(e); const q = [9, 18, 27, 36].map((s) => s * 1000); // delivered 2 s late, patched into the same object as Live does
+    for (clock = 0; clock < 45000; clock += 20) { if (q.length && q[0] + 2000 <= clock) { Object.assign(e, turning(q.shift()!)); f.set(e); } f.update(clock, 0.02, 0); const t = f.tracks.get(e.id)!; if (clock > 25000) { const a = (3 * clock * rad) / 1000; worst.push(Math.hypot(t.x - R * (1 - Math.cos(a)), t.z + R * Math.sin(a))); step = Math.max(step, Math.hypot(t.x - px, t.z - pz)); } px = t.x; pz = t.z; }
+    expect(Math.max(...worst)).toBeLessThan(25); expect(step).toBeLessThan(90 * 0.02 * 1.4);
+  });
+  it("uses the feed's turn rate from the first fix, but not on the ground", () => {
+    const f = new Fleet(engine()); let hd = 0; run(f, [[0, turning(0, { props: { tr: 3 } })]], 5000, (t) => { hd = t.hd; }); expect(hd).toBeCloseTo(15, 0);
+    const g = new Fleet(engine()); run(g, [[0, turning(0, { props: { tr: 3, onGround: true } })]], 5000, (t) => { hd = t.hd; }); expect(hd).toBeCloseTo(0, 6);
+  });
+  it('is simply where it should be after the tab was hidden', () => {
+    const f = new Fleet(engine()), e = turning(0, { props: { tr: 0 } }); let z = 0; run(f, [[0, e]], 2000, () => {}); run(f, [], 14000, (t) => { z ||= t.z; }, 14000); expect(z).toBeCloseTo(-90 * 14, 0);
+    // and if it turned round meanwhile, it is not swung back there in view
+    z = 0; run(f, [[30000, ent('aircraft', 0, 0, 28000, { alt: 900, speed: 90, heading: 180, props: { tr: 0 } })]], 30000, (t) => { z ||= t.z; }, 30000); expect(z).toBeCloseTo(180, 0);
+  });
+});

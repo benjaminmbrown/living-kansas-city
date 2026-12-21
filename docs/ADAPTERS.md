@@ -39,7 +39,7 @@ one, and `server/src/core/adapter.ts` for the contract and shared helpers (`csv`
 |---|---|
 | any | `color` (hex), `status`, `url`, `image` (https still image URL), `layer` (override layer grouping) |
 | transit | `route`, `to`, `stop`, `occupancy`, `cars`, `dir` |
-| aircraft | `callsign`, `type` (ICAO type code), `typeName`, `category` (ADS-B A1..C3), `onGround`, `vr` (m/s), `squawk`, `from`, `to` |
+| aircraft | `callsign`, `type` (ICAO type code), `typeName`, `category` (ADS-B A1..C3), `onGround`, `vr` (m/s), `tr` (turn rate, degrees a second, right positive; worked out from the last two headings when absent), `squawk`, `from`, `to` |
 | vessel | `class`: cargo·container·tanker·tug·passenger·cruise·ferry·fishing·sailing·pleasure·pilot·research·other; `length`, `beam`, `dest`, `status` |
 | bikeshare | `bikes`, `ebikes`, `docks`, `capacity` |
 | gauge/buoy/sensor | `readings: [{ name, value, unit }]` |
