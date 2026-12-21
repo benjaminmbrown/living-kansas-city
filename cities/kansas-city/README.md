@@ -45,3 +45,10 @@ There is no separate core repository: RealMithrandir/living-boston is the engine
   After upstream merges it, the daily sync (`.github/workflows/sync-upstream.yml`) brings it back with nothing to merge.
 - **Make engine features generic and opt-in**, driven by `city.json` the way `newsletter`, `units` and `seasons` are.
 - **Never mix the two** in one commit. Issues headed upstream carry the `type:upstream` label.
+
+## Towns
+
+`areas.geojson` holds the 75 incorporated cities, towns and villages inside the map (US Census Bureau cartographic boundary
+files, 2024, `cb_2024_29_place_500k` and `cb_2024_20_place_500k`, public domain; census-designated places left out; clipped to
+the bounds). The bake turns them into the map's named areas: the town picker in City activity, the neighborhood explorer, and
+which areas get town streets and lamps. Names shared by both states carry the state (`Kansas City, MO` and `Kansas City, KS`).
