@@ -39,6 +39,7 @@ export function visitDay(d: any, dateIso: string): Raw[] {
 }
 const visitkc = defineAdapter({
   id: 'visitkc-events',
+  version: 2, // 2: category on each event
   intervalMs: 6 * H,
   async poll(ctx: AdapterContext) {
     const raws: Raw[] = [];
