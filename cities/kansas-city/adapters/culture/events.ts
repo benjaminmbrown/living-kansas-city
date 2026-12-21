@@ -2,6 +2,8 @@ import { defineAdapter, localTime, plain, ts, xmlAll, xmlText, type AdapterConte
 import { userAgent } from '../../../../server/src/core/http.ts';
 import { inBounds } from '../../../../shared/model.ts';
 import { emit, guess, type Raw } from './_events.ts';
+import { matchVenue } from './_venues.ts';
+import type { Entity } from '../../../../shared/model.ts';
 
 /**
  * Events around the metro, gathered from every source that publishes them openly. Each event keeps a link to its own page.
@@ -13,6 +15,7 @@ import { emit, guess, type Raw } from './_events.ts';
  * - KU (calendar.ku.edu, Localist's documented public API): events inside the map only.
  */
 const H = 3600e3, DAY = 24 * H;
+export const slug = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50);
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 const day = (d = 0) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date(Date.now() + d * DAY));
 
@@ -39,7 +42,7 @@ export function visitDay(d: any, dateIso: string): Raw[] {
 }
 const visitkc = defineAdapter({
   id: 'visitkc-events',
-  version: 2, // 2: category on each event
+  version: 3, // 2: category on each event; 3: venues for the places it lists
   intervalMs: 6 * H,
   async poll(ctx: AdapterContext) {
     const raws: Raw[] = [];
@@ -47,7 +50,15 @@ const visitkc = defineAdapter({
       const date = day(i), d = await ctx.json<any>(`https://www.visitkc.com/wp-json/vkc/v1/events?start_date=${date}`, { timeoutMs: 30000, headers: { 'User-Agent': userAgent() } });
       raws.push(...visitDay(d, date)); if (i < 6) await wait(5000);
     }
+    // every place Visit KC lists events at becomes a venue (unless it is already a known one), so its card lists them
+    const places = new Map<string, Entity>(), now = Date.now();
+    for (const r of raws) {
+      if (!r.where || r.lat == null || r.lon == null || !inBounds(r.lat, r.lon) || matchVenue(r.where)) continue;
+      const key = 'vk-' + slug(r.where); r.props = { ...r.props, venue: key };
+      if (!places.has(key)) places.set(key, { id: 'venues:' + key, kind: 'venue', source: 'visitkc-events', basis: 'observed', label: plain(r.where, 80), lat: r.lat, lon: r.lon, t: now, props: { venue: key, from: 'Visit KC' } });
+    }
     emit(ctx, 'visitkc-events', raws, { kind: 'community', max: 400, requirePlace: true });
+    ctx.setEntities([...places.values()]);
   },
 });
 

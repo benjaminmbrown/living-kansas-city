@@ -22,3 +22,10 @@ describe('kc events', () => {
     expect(matchVenue('somewhere unknown')).toBeUndefined();
   });
 });
+import { slug } from '../adapters/culture/events.ts';
+describe('event places as venues', () => {
+  it('gives each place a stable key the history endpoint accepts', () => {
+    const k = 'vk-' + slug('Iron Horse Bar & Grill – Lee’s Summit');
+    expect(k).toBe('vk-iron-horse-bar-grill-lee-s-summit'); expect(/^[a-z0-9-]{1,60}$/.test(k)).toBe(true);
+  });
+});
