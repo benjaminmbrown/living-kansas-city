@@ -130,7 +130,13 @@
   },
   "by": {
     "name": "Benjamin M. Brown",
-    "url": "https://www.linkedin.com/in/benjaminmichaelbrown/"
+    "url": "https://www.linkedin.com/in/benjaminmichaelbrown/",
+    "also": [
+      {
+        "name": "Oaken AI",
+        "url": "https://oakenai.tech"
+      }
+    ]
   },
   "repo": "https://github.com/benjaminmbrown/living-kansas-city",
   "icons": {

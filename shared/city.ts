@@ -108,7 +108,8 @@ export interface City {
   /** where the code is, for the About panel */
   repo?: string;
   /** who made this city's site: shown as "by <name>" under the title and in About, linked when there is a `url` */
-  by?: { name: string; url?: string };
+  /** who made this city's map; `also` adds links shown after the name, such as the maker's company */
+  by?: { name: string; url?: string; also?: { name: string; url: string }[] };
   /** the address this city is published at. The signup form is shown only there (and on localhost), so a copy elsewhere does not carry it. */
   home?: string;
   /**
@@ -174,7 +175,7 @@ export function check(c: any, id: string): City {
   if (c.streams !== undefined && typeof c.streams !== 'boolean') bad('"streams" is true or false');
   if (c.layers !== undefined && (!Array.isArray(c.layers) || c.layers.some((l: any) => !l || !/^[a-z][a-z0-9-]*$/.test(l.id) || typeof l.name !== 'string' || !GROUPS.includes(l.group) || !Array.isArray(l.kinds) || typeof l.sources !== 'string' || !/^#[0-9a-f]{6}$/i.test(l.color) || typeof l.icon !== 'string' || (l.far !== undefined && !(l.far > 0)) || (l.size !== undefined && !(l.size >= 4 && l.size <= 40)) || (l.filled !== undefined && typeof l.filled !== 'boolean') || (l.where !== undefined && (typeof l.where !== 'object' || l.where === null || Object.values(l.where).some((v) => { try { new RegExp(v as string); return typeof v !== 'string'; } catch { return true; } }))) || (() => { try { new RegExp(l.sources); return false; } catch { return true; } })())))
     bad('each of "layers" needs an id (lowercase), a name, a group (' + GROUPS.join(', ') + '), kinds, a "sources" regular expression, an icon and a #rrggbb color');
-  if (c.by !== undefined && (typeof c.by?.name !== 'string' || !c.by.name || (c.by.url !== undefined && !web(c.by.url)))) bad('"by" needs a name, and its "url" must be an https address');
+  if (c.by !== undefined && (typeof c.by?.name !== 'string' || !c.by.name || (c.by.url !== undefined && !web(c.by.url)) || (c.by.also !== undefined && (!Array.isArray(c.by.also) || c.by.also.some((l: any) => !l || typeof l.name !== 'string' || !l.name || !web(l.url)))))) bad('"by" needs a name, and its "url" and each "also" link must be https addresses with a name');
   if (c.home !== undefined && !web(c.home)) bad('"home" must be an https address');
   if (c.repo !== undefined && !web(c.repo)) bad('"repo" must be an https address');
   const an = c.analytics;
