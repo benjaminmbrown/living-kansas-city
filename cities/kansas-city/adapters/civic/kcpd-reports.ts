@@ -23,7 +23,7 @@ const blur = (x: number) => Math.round(x * 100) / 100;
 const day = (t: number) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' }).format(t);
 
 export function summarize(rows: Record<string, any>[]): CityEvent[] {
-  const parsed = rows.map((r) => ({ ...r, t: localTime(String(r.report_date ?? '').slice(0, 19)) })).filter((r) => r.t);
+  const parsed = rows.map((r): Record<string, any> => ({ ...r, t: localTime(String(r.report_date ?? '').slice(0, 19)) })).filter((r) => r.t);
   const newest = Math.max(0, ...parsed.map((r) => r.t!)); if (!newest) return [];
   const seen = new Set<string>(), by = new Map<string, { c: Map<string, number>; la: number; lo: number; k: number; n: number }>();
   for (const r of parsed) {
