@@ -47,6 +47,8 @@ export interface Adapter {
   id: string;
   /** poll period; streams use it as the staleness yardstick */
   intervalMs: number;
+  /** bump when what the adapter produces changes; a saved result from another version is shown at start but fetched again at once */
+  version?: number;
   /** env vars without which the adapter stays dormant */
   requires?: string[];
   optional?: string[];
