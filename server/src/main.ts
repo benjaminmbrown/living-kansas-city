@@ -154,6 +154,13 @@ async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
         return gz(JSON.stringify(registry.map((r) => { const h = store.health.get(r.id), p = past.get(r.id); return { ...r, health: h ?? null, lastSuccess: h?.lastSuccess ?? p?.last_success ?? null, reliability: p && p.ok + p.fail ? p.ok / (p.ok + p.fail) : null }; })));
       }), 'public, max-age=10');
     }
+    case '/api/venue-events': {
+      // recent past events at one venue, from the event history (kept EVENT_DAYS)
+      const v = q.get('venue') ?? '', lat = num(q.get('lat'), NaN), lon = num(q.get('lon'), NaN);
+      if (!/^[a-z0-9-]{1,60}$/.test(v) || !Number.isFinite(lat) || !Number.isFinite(lon)) return send(req, res, { error: 'venue, lat, lon required' }, 400);
+      const now = Date.now(), past = db ? db.eventsAtVenue(v, lat, lon, now - EVENT_DAYS * 864e5, now, 12).filter((e: any) => (e.end ?? (e.props?.allDay ? e.start + 864e5 : e.start + 3 * 36e5)) < now) : [];
+      return send(req, res, { past: past.map((e: any) => ({ id: e.id, title: e.title, start: e.start, allDay: !!e.props?.allDay, url: e.url })) });
+    }
     case '/api/near': {
       const lat = num(q.get('lat'), NaN), lon = num(q.get('lon'), NaN), r = Math.min(num(q.get('r'), 800), 5000);
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) return send(req, res, { error: 'lat, lon required' }, 400);

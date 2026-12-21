@@ -61,6 +61,13 @@ export class Db {
       for (const r of store.envs.values()) this.db.prepare('insert or ignore into env values(?,?,?)').run(r.key, r.t, JSON.stringify(r));
     })();
   }
+  /** Events that were held at one venue (props.venue) between two times, newest first. The box keeps the scan to the venue's block. */
+  eventsAtVenue(venue: string, lat: number, lon: number, from: number, to: number, limit = 12) {
+    const rows = this.db.prepare('select body from events where start between ? and ? and lat between ? and ? and lon between ? and ? order by start desc limit 400').all(from, to, lat - 0.004, lat + 0.004, lon - 0.005, lon + 0.005) as any[];
+    const out: any[] = [], seen = new Set<string>();
+    for (const r of rows) { const e = JSON.parse(r.body); if (e.props?.venue !== venue) continue; const k = `${e.title}|${Math.floor(e.start / 864e5)}`; if (seen.has(k)) continue; seen.add(k); out.push(e); if (out.length >= limit) break; }
+    return out;
+  }
   eventsBetween(from: number, to: number, limit = 1500) {
     return (this.db.prepare('select body from events where first_seen <= ? and last_seen >= ? order by first_seen desc limit ?').all(to, from, limit) as any[]).map((r) => JSON.parse(r.body));
   }
