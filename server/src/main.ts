@@ -87,12 +87,13 @@ const CSP = "default-src 'self'; script-src 'self' https://static.cloudflareinsi
 /** Absolute URLs for link previews need the public address. */
 const PUBLIC_URL = (process.env.PUBLIC_URL ?? '').replace(/\/+$/, '');
 let indexHtml: Buffer | null = null;
+const viewOf = (u: URL) => { const v = u.searchParams.get('v') ?? ''; return /^-?\d+,-?\d+,\d+,\d+,\d+$/.test(v) ? v : null; };
 function itemPreview(u: URL) {
-  const id = u.searchParams.get('item'); if (!id || id.length > 200) return null;
+  const id = u.searchParams.get('item'), v = viewOf(u); if (!id || id.length > 200) return v ? { title: CITY.title, text: CITY.description, url: `${PUBLIC_URL}/?v=${v}` } : null;
   const e: any = store.entities.get(id) ?? store.events.get(id); if (!e) return null;
   const name = String(e.label ?? e.title ?? '').slice(0, 120), where = String(e.props?.licensedTo ?? e.place ?? e.props?.county ?? e.props?.place ?? '').slice(0, 80);
   const what = String(e.props?.frequency ?? e.props?.type ?? e.props?.group ?? (['place', 'other'].includes(e.kind) ? '' : String(e.kind ?? '').replace(/-/g, ' ')) ?? '').slice(0, 60);
-  return { title: `${name} · ${CITY.title}`, text: [what, where].filter(Boolean).join(', ') + (where || what ? '. ' : '') + `On the live map of ${CITY.name}.`, url: `${PUBLIC_URL}/?item=${encodeURIComponent(id)}` };
+  return { title: `${name} · ${CITY.title}`, text: [what, where].filter(Boolean).join(', ') + (where || what ? '. ' : '') + `On the live map of ${CITY.name}.`, url: `${PUBLIC_URL}/?item=${encodeURIComponent(id)}${v ? '&v=' + v : ''}` };
 }
 function index(req: IncomingMessage, res: ServerResponse, u?: URL) {
   indexHtml ??= Buffer.from(readFileSync(join(DIST, 'index.html'), 'utf8').replaceAll('%PUBLIC_URL%', PUBLIC_URL));

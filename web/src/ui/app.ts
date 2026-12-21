@@ -216,9 +216,9 @@ export class App {
   }
   private tourAuto = true;
   /** The camera as the URL hash main.ts reads on arrival. */
-  private viewHash() { const p = this.en.rig.goal; return `#${p.x.toFixed(0)},${p.z.toFixed(0)},${p.dist.toFixed(0)},${(((p.az % 360) + 360) % 360).toFixed(0)},${p.tilt.toFixed(0)}`; }
+  private viewParam() { const p = this.en.rig.goal; return `${p.x.toFixed(0)},${p.z.toFixed(0)},${p.dist.toFixed(0)},${(((p.az % 360) + 360) % 360).toFixed(0)},${p.tilt.toFixed(0)}`; }
   /** A link that opens the map on this view, and on one item when given (its card opens and the preview names it). */
-  shareUrl(item?: string) { return `${location.origin}/${item ? '?item=' + encodeURIComponent(item) : ''}${this.viewHash()}`; }
+  shareUrl(item?: string) { return `${location.origin}/?${item ? 'item=' + encodeURIComponent(item) + '&' : ''}v=${this.viewParam()}`; }
   private share(how: 'copy' | 'facebook' | 'nextdoor', url: string, text: string) {
     if (how === 'copy') { (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(() => this.say('Link copied'), () => { window.prompt('Copy this link', url); }); return; }
     const to = how === 'facebook' ? `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}` : `https://nextdoor.com/sharekit/?source=${encodeURIComponent(location.host)}&body=${encodeURIComponent(`${text} ${url}`)}`;
