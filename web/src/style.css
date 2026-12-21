@@ -78,3 +78,4 @@ body:has(.feat.bottom) #tourbar,body:has(.feat.bottom) #radiobar{bottom:70px}
 @media(max-width:760px){body:has(.feat.bottom) .sharebar{bottom:12px}}
 .drawer ol.hot{list-style:none;margin:0 0 10px;padding:0}.drawer ol.hot button{display:grid;grid-template-columns:22px 1fr;gap:8px;width:100%;text-align:left;padding:6px 0;border-radius:6px}.drawer ol.hot button:hover{background:#f2eee50f}
 .drawer ol.hot b{color:var(--acc);font-weight:700}.drawer ol.hot span{color:var(--ink)}.drawer ol.hot em{display:block;font-style:normal;color:var(--faint);font-size:11.5px}
+body:has(.drawer:not([hidden])) .sharebar{display:none}
