@@ -288,5 +288,29 @@
   "limitations": "Field mapping unverified until a key is supplied",
   "adapter": "cities/kansas-city/adapters/culture/ticketing.ts",
   "activation": "SEATGEEK_CLIENT_ID"
+ },
+ {
+  "id": "kc-worship",
+  "name": "Houses of worship (OpenStreetMap)",
+  "provider": "OpenStreetMap contributors",
+  "category": "culture",
+  "docs": "https://wiki.openstreetmap.org/wiki/Tag:amenity%3Dplace_of_worship",
+  "endpoint": "https://overpass-api.de/api/interpreter",
+  "dataType": "Overpass JSON",
+  "coverage": "Map bounds",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "one Overpass query a day, three servers",
+  "updateFrequency": "as volunteers map",
+  "observedLatency": null,
+  "license": "ODbL 1.0",
+  "class": "static",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-21",
+   "result": "1,452 places of worship (1,370 churches, 15 mosques, 11 temples, 10 synagogues, 2 gurdwaras, 44 others); 1,359 named"
+  },
+  "limitations": "Only what volunteers have mapped; denomination is tagged on about half. Service times only where mapped.",
+  "adapter": "cities/kansas-city/adapters/culture/worship.ts"
  }
 ]

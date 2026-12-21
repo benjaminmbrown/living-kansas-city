@@ -146,7 +146,8 @@
     "mushroom": "M4 12a8 7 0 0 1 16 0zM10 12v7a2 2 0 0 0 4 0v-7M8 8.5a1 1 0 1 0 0.1 0M14 7a1 1 0 1 0 0.1 0",
     "outdoors": "M12 3l6 10h-4l4 7H6l4-7H6zM12 20v2",
     "alpr": "M3 8h18v9H3zM6 11h3M11 11h2M15 11h3M8 14h8M9 8V6h6v2",
-    "photo": "M4 6h16v12H4zM4 15l4-4 3 3 4-5 5 6M9 9.5a1 1 0 1 0 0.1 0"
+    "photo": "M4 6h16v12H4zM4 15l4-4 3 3 4-5 5 6M9 9.5a1 1 0 1 0 0.1 0",
+    "worship": "M12 3l7 6v12H5V9zM10 21v-5h4v5M12 5.5v3.5M10.6 7h2.8"
   },
   "layers": [
     {
@@ -289,6 +290,21 @@
       "icon": "photo",
       "color": "#7a6fb0",
       "far": 6,
+      "size": 10,
+      "filled": true
+    },
+    {
+      "id": "worship",
+      "name": "Houses of worship",
+      "group": "City life",
+      "on": true,
+      "kinds": [
+        "place"
+      ],
+      "sources": "^kc-worship$",
+      "icon": "worship",
+      "color": "#8c7bb5",
+      "far": 5,
       "size": 10,
       "filled": true
     }
