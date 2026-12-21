@@ -1,0 +1,26 @@
+[
+ {
+  "id": "kc-fungi",
+  "name": "Mushrooms and fungi (iNaturalist + Mushroom Observer)",
+  "provider": "iNaturalist; Mushroom Observer",
+  "category": "wildlife",
+  "docs": "https://github.com/MushroomObserver/mushroom-observer/blob/main/README_API.md",
+  "endpoint": "https://api.inaturalist.org/v2/observations; https://mushroomobserver.org/api2/observations",
+  "dataType": "JSON",
+  "coverage": "Map bounds",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "two requests every 3 h",
+  "updateFrequency": "continuous (community observations)",
+  "observedLatency": "minutes to days after a find",
+  "license": "Observation records via each site's public API; photos only when CC0",
+  "class": "near-real-time",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-21",
+   "result": "iNaturalist: 75 fungi in the last 14 days (4,882 in a year). Mushroom Observer: 5 KC records in 2025-2026, 3 with a usable location"
+  },
+  "limitations": "iNaturalist's Fungi includes lichens. Mushroom Observer records filed only under a county or city are dropped. Finds posted to both sites are matched by day, genus and 200 m, since the API does not link them. Observers' names are never shown.",
+  "adapter": "cities/kansas-city/adapters/science/fungi.ts"
+ }
+]

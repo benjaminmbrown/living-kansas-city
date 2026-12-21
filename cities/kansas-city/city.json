@@ -136,7 +136,8 @@
   "icons": {
     "pin": "M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10zM12 9a2 2 0 1 0 0 4a2 2 0 1 0 0-4",
     "briefcase": "M4 8h16v11H4zM9 8V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M4 13h16",
-    "radio": "M12 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8M12 14v7"
+    "radio": "M12 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8M12 14v7",
+    "mushroom": "M4 12a8 7 0 0 1 16 0zM10 12v7a2 2 0 0 0 4 0v-7M8 8.5a1 1 0 1 0 0.1 0M14 7a1 1 0 1 0 0.1 0"
   },
   "layers": [
     {
@@ -182,6 +183,24 @@
       "color": "#c75b9b",
       "far": 6,
       "size": 12,
+      "filled": true
+    },
+    {
+      "id": "mushrooms",
+      "name": "Mushrooms & fungi",
+      "group": "Nature",
+      "on": true,
+      "kinds": [
+        "wildlife"
+      ],
+      "sources": "^(inaturalist|kc-fungi)$",
+      "where": {
+        "group": "^Fungus$"
+      },
+      "icon": "mushroom",
+      "color": "#b07a4a",
+      "far": 12,
+      "size": 11,
       "filled": true
     }
   ],
