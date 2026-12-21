@@ -8,7 +8,7 @@ and run roof_forms.py on each, writing .geo/kansas-city/roofs/<tile>.geojson for
 {tile: {"status": "done|failed", "buildings": n, "seconds": s, "error": "..."}}; re-running skips done tiles. Downloaded tiles stay in
 .geo/kansas-city/lidar/ (delete them by hand to free space; nothing here removes files).
 """
-import argparse, concurrent.futures as cf, json, os, subprocess, sys, time, urllib.request
+import argparse, concurrent.futures as cf, json, os, re, subprocess, sys, time, urllib.request
 from pathlib import Path
 import duckdb, numpy as np
 
@@ -22,39 +22,41 @@ PRIORITY = ["MO_FEMANRCS_2020_D20", "MO_WestCentral_2018_D19", "KS_Statewide_201
 ap = argparse.ArgumentParser(); ap.add_argument("--plan", action="store_true"); ap.add_argument("--workers", type=int, default=4)
 ap.add_argument("--limit", type=int, default=0); A = ap.parse_args()
 
-def tiles():
-    out, off = [], 0
-    while True:
-        u = (f"https://tnmaccess.nationalmap.gov/api/v1/products?datasets=Lidar%20Point%20Cloud%20(LPC)"
-             f"&bbox={B['west']},{B['south']},{B['east']},{B['north']}&max=1000&offset={off}&outputFormat=JSON")
-        d = json.load(urllib.request.urlopen(u, timeout=180)); items = d.get("items", []); off += len(items)
-        for it in items:
-            proj = next((p for p in PRIORITY if p in it["title"]), None); bb = it.get("boundingBox")
-            if proj and bb: out.append({"name": it["downloadURL"].rsplit("/", 1)[1].removesuffix(".laz"), "proj": proj, "url": it["downloadURL"],
-                                        "bytes": it.get("sizeInBytes") or 0, "bb": (bb["minX"], bb["minY"], bb["maxX"], bb["maxY"])})
-        if not items or off >= d["total"]: return out
-
-CACHE = OUT / "_tiles.json"
-if CACHE.exists(): T = json.load(open(CACHE))
-else:
-    T = []
-    for attempt in range(4):  # the National Map API sometimes answers with an empty list; never take that as "nothing to do"
-        T = tiles()
-        if T: break
-        time.sleep(30 * (attempt + 1))
-    if not T: raise SystemExit("the National Map API listed no lidar tiles for the bounds after 4 tries; try again later")
-    OUT.mkdir(parents=True, exist_ok=True); json.dump(T, open(CACHE, "w"))
-T.sort(key=lambda t: PRIORITY.index(t["proj"]))
+# Plan from the Entwine resource index (the AWS copy's own list of surveys and their outlines), not the National Map API: that API
+# is often slow or down (504s, empty answers). Each building takes the newest survey whose outline contains it, and buildings are
+# grouped into cells of about 1.5 km, each fetched from AWS on its own.
+import shapely
+from shapely.geometry import shape
+INDEX = "https://raw.githubusercontent.com/hobuinc/usgs-lidar/master/boundaries/resources.geojson"
+CACHE = OUT / "_resources.json"; OUT.mkdir(parents=True, exist_ok=True)
+if not CACHE.exists():
+    feats = json.load(urllib.request.urlopen(INDEX, timeout=300))["features"]
+    box = shapely.box(B["west"], B["south"], B["east"], B["north"])
+    keep = [f for f in feats if shape(f["geometry"]).intersects(box)]
+    if not keep: raise SystemExit("the Entwine resource index lists no surveys over the bounds; refusing to plan an empty run")
+    json.dump(keep, open(CACHE, "w"))
+RES = json.load(open(CACHE))
+def year(n): m = re.findall(r"(?:19|20)\d\d", n); return int(m[-1]) if m else 0
+RES.sort(key=lambda f: (-year(f["properties"]["name"]), f["properties"]["name"]))
 db = duckdb.connect(); db.execute("INSTALL spatial; LOAD spatial;")
 ids, lon, lat = zip(*db.execute(f"select id, ST_X(ST_Centroid(ST_GeomFromWKB(wkb))), ST_Y(ST_Centroid(ST_GeomFromWKB(wkb))) from read_parquet('{GEO}/overture/building.parquet')").fetchall())
-lon, lat = np.array(lon), np.array(lat); taken = np.zeros(len(lon), dtype=bool); plan = []
-for t in T:
-    x0, y0, x1, y1 = t["bb"]; m = ~taken & (lon >= x0) & (lon < x1) & (lat >= y0) & (lat < y1)
-    if m.any(): taken |= m; plan.append({**t, "ids": [ids[i] for i in np.where(m)[0]]})
+lon, lat = np.array(lon), np.array(lat); src = np.full(len(lon), -1)
+for r, f in enumerate(RES):  # newest first: a building keeps the first survey that contains it
+    g = shape(f["geometry"]); m = (src < 0) & shapely.contains_xy(g, lon, lat)
+    src[m] = r
+CW, CH = 0.0174, 0.0135  # about 1.5 km by 1.5 km at Kansas City's latitude
+ci, cj = np.floor((lon - B["west"]) / CW).astype(int), np.floor((lat - B["south"]) / CH).astype(int)
+groups = {}
+for k in np.where(src >= 0)[0]: groups.setdefault((int(src[k]), int(ci[k]), int(cj[k])), []).append(k)
+plan = []
+for (r, a, b), ks in sorted(groups.items()):
+    name = RES[r]["properties"]["name"]; w, s_ = B["west"] + a * CW, B["south"] + b * CH
+    plan.append({"name": f"{name}__{a}_{b}", "proj": name, "ept": name, "bb": (w - 0.0003, s_ - 0.0003, w + CW + 0.0003, s_ + CH + 0.0003),
+                 "ids": [ids[k] for k in ks]})
 by = {}
-for t in plan: s = by.setdefault(t["proj"], [0, 0, 0]); s[0] += 1; s[1] += t["bytes"]; s[2] += len(t["ids"])
-print(f"{len(T)} tiles listed, {len(plan)} needed; {taken.sum():,} of {len(lon):,} buildings covered", file=sys.stderr)
-for p, (n, b, k) in by.items(): print(f"  {p:28s} {n:5d} tiles {b / 1e9:6.1f} GB {k:8,} buildings", file=sys.stderr)
+for t in plan: st = by.setdefault(t["proj"], [0, 0]); st[0] += 1; st[1] += len(t["ids"])
+print(f"{len(RES)} surveys over the bounds, {len(plan)} cells; {(src >= 0).sum():,} of {len(lon):,} buildings covered", file=sys.stderr)
+for pn, (n, k) in sorted(by.items(), key=lambda kv: -kv[1][1]): print(f"  {pn:34s} {n:5d} cells {k:8,} buildings", file=sys.stderr)
 if A.plan: sys.exit(0)
 
 OUT.mkdir(parents=True, exist_ok=True); LIDAR.mkdir(parents=True, exist_ok=True)
@@ -69,10 +71,9 @@ def run(t):
         if not laz.exists():
             # the AWS Entwine copy first (fast, many parallel requests); the rockyweb LAZ (about 120 KB/s per connection) if the
             # survey is not on AWS. The EPT name is the folder above LAZ/ in the tile's download URL.
-            ept = t["url"].split("/LAZ/")[0].rsplit("/", 1)[1]; w, s_, e, n = t["bb"]
-            r = subprocess.run([sys.executable, str(FETCH), ept, str(w), str(s_), str(e), str(n), f"{laz}.part"], capture_output=True, text=True, timeout=3600)
-            if r.returncode:
-                subprocess.run(["curl", "-fsSL", "--retry", "3", "-o", f"{laz}.part", t["url"]], check=True)
+            w, s_, e, n = t["bb"]
+            r = subprocess.run([sys.executable, str(FETCH), t["ept"], str(w), str(s_), str(e), str(n), f"{laz}.part"], capture_output=True, text=True, timeout=3600)
+            if r.returncode: raise RuntimeError("fetch: " + (r.stderr.strip().splitlines()[-1] if r.stderr.strip() else f"exit {r.returncode}"))
             os.replace(f"{laz}.part", laz)
         idf.write_text("\n".join(t["ids"]))
         r = subprocess.run([sys.executable, "-W", "ignore", str(FORMS), str(laz), str(OUT / f"{t['name']}.geojson"), "--ids", str(idf)],
