@@ -190,7 +190,7 @@ for i, (bid, rshape, oheight, floors, g) in enumerate(rows):
     ll = stransform(lambda x, y, z=None: to_ll.transform(x, y), poly)
     feats.append({"type": "Feature", "geometry": mapping(ll), "properties": {
         "id": bid, "roof": out_shape, "pitch_deg": round(math.degrees(math.atan(slope)), 1) if out_shape != "flat" else 0,
-        "ridge_az": None if ridge_az is None else round(ridge_az), "ridge_m": round(top, 1), "eave_m": round(eave, 1),
+        "ridge_az": None if ridge_az is None else round(ridge_az), "ridge_axis": "short" if shape == "gable-cross" else "long", "ridge_m": round(top, 1), "eave_m": round(eave, 1),
         "rmse_m": round(rmse, 2), "points": int(roof.sum()), "planes": nplanes, "footprint_m2": round(poly.area), "overture_roof": rshape,
         "overture_height": oheight}})
 
