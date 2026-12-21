@@ -34,7 +34,7 @@ export const needsConsent = () => !!A?.ga4 && !gpc() && saved() === null;
 
 export function startAnalytics() {
   if (!A) return;
-  if (A.umami) script(A.umami.script, { 'data-website-id': A.umami.website });
+  if (A.umami) script(A.umami.script, { 'data-website-id': A.umami.website, 'data-exclude-hash': 'true' }); // the map keeps its camera in the URL hash: do not count each move as a page
   if (A.ga4 && !gpc() && saved() === 'granted') startGA();
 }
 
