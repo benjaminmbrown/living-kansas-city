@@ -22,5 +22,29 @@
   },
   "limitations": "Published weekly, so events are days old. Reports about people, animals, a household's own service, parking and code complaints against a property are dropped. Public infrastructure keeps its spot with the street name only; other reports are rounded to about 100 m. House numbers, free text and the additional_questions field are never published.",
   "adapter": "cities/kansas-city/adapters/civic/kcmo-311.ts"
+ },
+ {
+  "id": "kcpd-reports",
+  "name": "KCPD reported crimes (weekly division summary)",
+  "provider": "Kansas City Missouri Police Department, via Open Data KC",
+  "category": "public safety",
+  "docs": "https://data.kcmo.org/d/f7wj-ckmw",
+  "endpoint": "https://data.kcmo.org/resource/f7wj-ckmw.json",
+  "dataType": "JSON (Socrata SODA)",
+  "coverage": "KCPD's six patrol divisions (Kansas City, Missouri)",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "Socrata anonymous limits; two queries every 6 h",
+  "updateFrequency": "weekly (newest report 6.7 days old on 2026-12-20)",
+  "observedLatency": "about 1 week",
+  "license": "Public Domain (dataset metadata, read 2026-12-20)",
+  "class": "historical",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-20",
+   "result": "HTTP 200 in 0.3 s; 6 division summaries, 37-101 property and theft reports each in the week to Dec 14"
+  },
+  "limitations": "Counts only property and theft offences, one weekly total per patrol division at a point rounded to about 1 km. Assault, sex, domestic, drug, weapon and homicide records are never counted. Address, race, sex, age and involvement columns are never requested. One row per person involved, so reports are counted by distinct report number.",
+  "adapter": "cities/kansas-city/adapters/civic/kcpd-reports.ts"
  }
 ]
