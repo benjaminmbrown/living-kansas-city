@@ -33,7 +33,7 @@ export function visitDay(d: any, dateIso: string): Raw[] {
     if (p.type !== 'event') continue;
     const c = visitCard(String(p.content ?? '')); if (!c?.title || !start) continue;
     const ll = at.get(Number(c.id));
-    out.push({ id: `${c.id}-${dateIso}`, title: c.title, start, allDay: true, kind: guess(`${c.title} ${c.category}`, 'community'), where: c.venue, lat: ll?.[0], lon: ll?.[1], url: c.link, detail: [c.venue, c.category].filter(Boolean).join(' · ') });
+    out.push({ id: `${c.id}-${dateIso}`, title: c.title, start, allDay: true, kind: guess(`${c.title} ${c.category}`, 'community'), where: c.venue, lat: ll?.[0], lon: ll?.[1], url: c.link, detail: [c.venue, c.category].filter(Boolean).join(' · '), props: { category: c.category } });
   }
   return out;
 }
