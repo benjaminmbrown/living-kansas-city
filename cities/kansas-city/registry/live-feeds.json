@@ -1,0 +1,50 @@
+[
+ {
+  "id": "radar",
+  "name": "Precipitation radar",
+  "provider": "Iowa Environmental Mesonet (NOAA/NWS NEXRAD)",
+  "category": "weather",
+  "docs": "https://mesonet.agron.iastate.edu/disclaimer.php",
+  "endpoint": "https://mesonet.agron.iastate.edu/data/gis/images/4326/USCOMP/n0q_0.json",
+  "dataType": "JSON frame time, WMS-T PNG",
+  "coverage": "Kansas City region, 38.0 to 40.0 N, 96.0 to 93.2 W",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "not published; polled every 4 min",
+  "updateFrequency": "5 min",
+  "observedLatency": null,
+  "license": "Public domain: \"may be used freely by anyone for any lawful purpose\"; attribution appreciated",
+  "class": "near-real-time",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-21",
+   "result": "not reachable at test time (connection timed out), so no live frame was fetched; parsing and stale handling are covered by tests"
+  },
+  "limitations": "Base reflectivity composite; not for safety decisions.",
+  "adapter": "cities/kansas-city/adapters/env/radar.ts"
+ },
+ {
+  "id": "air-quality",
+  "name": "Air Quality Index",
+  "provider": "Reporting agencies and the EPA AirNow program",
+  "category": "environment",
+  "docs": "https://docs.airnowapi.org/docs/DataUseGuidelines.pdf",
+  "endpoint": "https://files.airnowtech.org/airnow/today/reportingarea.dat",
+  "dataType": "pipe-separated text",
+  "coverage": "AirNow reporting areas inside the map bounds",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "not published for files; polled hourly",
+  "updateFrequency": "hourly observations",
+  "observedLatency": null,
+  "license": "AirNow Data Exchange Guidelines: credit the agencies and AirNow, mark as preliminary, do not alter values",
+  "class": "near-real-time",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-21",
+   "result": "HTTP 200; one reporting area in bounds (Kansas City, MO) with PM2.5, ozone and PM10 observations"
+  },
+  "limitations": "Preliminary, unvalidated data. One value per reporting area, not per monitor. Forecasts are not used.",
+  "adapter": "cities/kansas-city/adapters/env/air.ts"
+ }
+]
