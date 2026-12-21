@@ -22,5 +22,29 @@
   },
   "limitations": "iNaturalist's Fungi includes lichens. Mushroom Observer records filed only under a county or city are dropped. Finds posted to both sites are matched by day, genus and 200 m, since the API does not link them. Observers' names are never shown.",
   "adapter": "cities/kansas-city/adapters/science/fungi.ts"
+ },
+ {
+  "id": "kc-outdoors",
+  "name": "Public hunting and fishing land (MDC + KDWP)",
+  "provider": "Missouri Department of Conservation; Kansas Department of Wildlife and Parks",
+  "category": "outdoors",
+  "docs": "https://gisblue.mdc.mo.gov/arcgis/rest/services",
+  "endpoint": "https://gisblue.mdc.mo.gov/arcgis/rest/services/Discover_Nature; https://services1.arcgis.com/q2CglofYX6ACNEeu/arcgis/rest/services",
+  "dataType": "ArcGIS REST (JSON)",
+  "coverage": "Map bounds, both states",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "9 queries a day",
+  "updateFrequency": "as the agencies edit them (Kansas walk-in tracts change each season)",
+  "observedLatency": null,
+  "license": "MDC: designated for display to the public, no warranty; KDWP: public hunting atlas layers",
+  "class": "static",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-21",
+   "result": "MDC: 44 conservation areas, 2 recreational access tracts, 4 shooting ranges, 12 boat ramps, 8 fishing docks. KDWP: 1 wildlife area, 2 Corps areas, 6 walk-in tracts, 2 dove fields"
+  },
+  "limitations": "Areas are one marker at the middle, not outlines. Seasons and rules are not repeated; each card links to the agency's page. Walk-in tract season codes are not decoded. Shooting range hours are MDC's posted text.",
+  "adapter": "cities/kansas-city/adapters/science/outdoors.ts"
  }
 ]
