@@ -49,3 +49,12 @@ describe('wildlife window', () => {
     expect(() => check({ ...CITY, wildlife: { max: 1e6 } }, CITY.id)).toThrow(/wildlife/);
   });
 });
+
+describe('featured business bar', () => {
+  const f = { name: 'Torch.AI', url: 'https://torch.ai/', logo: '/featured/torch-ai.svg', cta: { label: 'See Careers', url: 'https://torch.ai/careers' } };
+  it('accepts a local logo and https links', () => { expect(() => check({ ...CITY, featured: f }, CITY.id)).not.toThrow(); });
+  it('refuses a logo from another site, which the security policy would block anyway, and a plain-http link', () => {
+    expect(() => check({ ...CITY, featured: { ...f, logo: 'https://cdn.example/logo.svg' } }, CITY.id)).toThrow(/featured/);
+    expect(() => check({ ...CITY, featured: { ...f, cta: { label: 'Go', url: 'http://torch.ai' } } }, CITY.id)).toThrow(/featured/);
+  });
+});
