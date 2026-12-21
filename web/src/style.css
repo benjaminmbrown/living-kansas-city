@@ -65,3 +65,4 @@ details.lg>summary span{color:var(--dim);font-weight:600}details.lg>summary em{f
 @media(max-width:760px){.feat{top:58px;max-width:calc(100vw - 24px)}.mast{top:108px!important}}
 label.ly .hl{flex:none;width:24px;height:24px;display:grid;place-items:center;border-radius:6px;color:var(--faint);margin-left:4px}label.ly .hl:hover{color:var(--ink)}label.ly .hl.on{color:var(--acc);background:#e9c98c22}
 .ly{grid-template-columns:auto 20px 1fr auto auto}
+.feat .tag{flex:none;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);border:1px solid #e9c98c55;border-radius:6px;padding:2px 6px}

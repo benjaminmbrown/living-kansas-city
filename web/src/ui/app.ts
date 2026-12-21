@@ -219,6 +219,7 @@ export class App {
   private featuredBar(f: NonNullable<typeof CITY.featured>): HTMLElement {
     const go = (u: string) => ({ href: u, target: '_blank', rel: 'noopener' });
     return h('aside', { class: 'feat', 'aria-label': 'Featured business' },
+      h('span', { class: 'tag' }, f.tag ?? 'Featured'),
       h('a', { class: 'who', ...go(f.url) }, f.logo ? h('img', { src: f.logo, alt: '', width: 14, height: 22 }) : null, h('b', {}, f.name), f.tagline ? h('span', {}, f.tagline) : null),
       f.chip ? h('em', { class: 'chip' }, f.chip) : null,
       f.cta ? h('a', { class: 'cta', ...go(f.cta.url) }, f.cta.label) : null);

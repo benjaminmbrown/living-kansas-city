@@ -60,7 +60,7 @@ export interface City {
   /** which layers start switched on: "all", or ids to switch on or off. A visitor's own choices still win. */
   layersOn?: 'all' | Record<string, boolean>;
   /** a featured business in a bar at the top middle: logo is a path to the city's own static file (svg or png) */
-  featured?: { name: string; tagline?: string; logo?: string; url: string; chip?: string; cta?: { label: string; url: string } };
+  featured?: { name: string; /** the small label at the start, "Featured" when unset */ tag?: string; tagline?: string; logo?: string; url: string; chip?: string; cta?: { label: string; url: string } };
   /** wildlife sightings window: days back (2 when unset) and at most this many sightings (1500), newest first */
   wildlife?: { days?: number; max?: number };
   /** allow live audio streams (radio) from any https host; off, media plays only from this site */
