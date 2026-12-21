@@ -149,18 +149,18 @@ def classify_planes(planes, n_total):
 
 dumped = {}
 all_uvz = {}
-feats, stats = [], {"fitted": 0, "few_points": 0, "scored": 0, "agree": 0}
+feats, stats = [], {"fitted": 0, "few_points": 0, "too_small": 0, "no_lidar": 0, "no_ground": 0, "scored": 0, "agree": 0}
 conf = {}
 for i, (bid, rshape, oheight, floors, g) in enumerate(rows):
     if A.limit and i >= A.limit: break
     poly = stransform(lambda x, y, z=None: to_tile.transform(x, y), swkb.loads(bytes(g)))
-    if poly.is_empty or poly.area < 30: continue
+    if poly.is_empty or poly.area < 30: stats["too_small"] += 1; continue
     idx = near(*poly.buffer(12).bounds)
-    if len(idx) == 0: continue
+    if len(idx) == 0: stats["no_lidar"] += 1; continue
     px, py, pz, pc = X[idx], Y[idx], Z[idx], C[idx]
     inside = shapely.contains_xy(poly.buffer(-0.6), px, py)
     ring = shapely.contains_xy(poly.buffer(12), px, py) & ~shapely.contains_xy(poly.buffer(2), px, py) & (pc == 2)
-    if ring.sum() < 5: continue
+    if ring.sum() < 5: stats["no_ground"] += 1; continue
     ground = float(np.median(pz[ring]))
     roof = inside & (pz > ground + 2.0) & ((pc == 6) | (pc == 1))
     if roof.sum() < 25: stats["few_points"] += 1; continue

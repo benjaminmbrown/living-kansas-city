@@ -31,7 +31,7 @@ uv run --no-project --with "laspy[lazrs]" --with pyproj --with shapely --with du
   - Anything under 5° counts as flat.
 - **Output:** a GeoJSON with one feature per footprint, holding roof, pitch_deg, ridge_az, ridge_m, eave_m, rmse_m, points,
   footprint_m2 and Overture's own roof tag if there is one.
-- **The summary** goes to stdout: fitted, skipped, agreement with tagged roofs, a confusion table, and time per building.
+- **The summary** goes to stdout: fitted, then why the rest were skipped (`too_small` under 30 m², `no_lidar` no points near the outline, usually a survey whose outline runs past its data, `no_ground` under 5 ground points around it, `few_points` under 25 roof points), agreement with tagged roofs, a confusion table, and time per building.
 
 ## Status
 
