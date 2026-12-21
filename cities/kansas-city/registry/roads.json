@@ -1,0 +1,50 @@
+[
+ {
+  "id": "modot-work-zones",
+  "name": "MoDOT work zones",
+  "provider": "Missouri Department of Transportation",
+  "category": "roads",
+  "docs": "https://traveler.modot.org/",
+  "endpoint": "https://traveler.modot.org/timconfig/feed/desktop/mo_wzdx.json",
+  "dataType": "WZDx 4.1 GeoJSON",
+  "coverage": "Missouri statewide, filtered to the map bounds",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "not published; polled every 5 min",
+  "updateFrequency": "180 s (feed_info)",
+  "observedLatency": null,
+  "license": "CC0 (feed_info.license, read 2026-12-20)",
+  "class": "near-real-time",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-20",
+   "result": "7 work zones in bounds (4 full closures, e.g. Benton Blvd bridge reconstruction); 635 ms"
+  },
+  "limitations": "Highway work zones only; city street work is not in the feed.",
+  "adapter": "cities/kansas-city/adapters/roads/workzones.ts"
+ },
+ {
+  "id": "kdot-work-zones",
+  "name": "KDOT work zones",
+  "provider": "Kansas Department of Transportation (KanDrive)",
+  "category": "roads",
+  "docs": "https://www.kandrive.gov/",
+  "endpoint": "https://kscars.kandrive.gov/carsapi_v1/api/wzdx",
+  "dataType": "WZDx 4.0 GeoJSON",
+  "coverage": "Kansas statewide, filtered to the map bounds",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "not published; polled every 5 min",
+  "updateFrequency": "60 s (feed_info)",
+  "observedLatency": null,
+  "license": "CC0 (feed_info.license, read 2026-12-20)",
+  "class": "near-real-time",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-20",
+   "result": "9 work zones in bounds (2 closures, e.g. I-435 northbound right lane closed); 877 ms"
+  },
+  "limitations": "Highway work zones only; robots.txt disallows only /images/.",
+  "adapter": "cities/kansas-city/adapters/roads/workzones.ts"
+ }
+]
