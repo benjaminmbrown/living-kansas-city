@@ -12,6 +12,16 @@ import numpy as np, laspy
 from pyproj import Transformer, CRS
 
 S3 = "https://usgs-lidar-public.s3.amazonaws.com"
+from pathlib import Path
+CACHE = Path.home() / ".cache/ept"
+def cached(name, rel):
+    """ept.json and hierarchy files, fetched once per survey and kept on disk: every cell walks the same index, and
+    re-downloading it per cell made each fetch several times slower."""
+    f = CACHE / name / rel
+    if f.exists(): return f.read_bytes()
+    b = get(f"{S3}/{name}/{rel}"); f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(f.suffix + f".{__import__('os').getpid()}.part"); tmp.write_bytes(b); tmp.replace(f)
+    return b
 def get(url, tries=4):
     for k in range(tries):
         try: return urllib.request.urlopen(url, timeout=120).read()
@@ -20,10 +30,10 @@ def get(url, tries=4):
 
 def nodes_in(name, box):
     """EPT keys (D-X-Y-Z) whose cube overlaps box (3857 x0, y0, x1, y1), walking the hierarchy files as needed."""
-    ept = json.loads(get(f"{S3}/{name}/ept.json")); b = ept["bounds"]; size0 = b[3] - b[0]
+    ept = json.loads(cached(name, "ept.json")); b = ept["bounds"]; size0 = b[3] - b[0]
     keys, pending = [], ["0-0-0-0"]
     while pending:
-        h = json.loads(get(f"{S3}/{name}/ept-hierarchy/{pending.pop()}.json"))
+        h = json.loads(cached(name, f"ept-hierarchy/{pending.pop()}.json"))
         for key, n in h.items():
             d, x, y, z = map(int, key.split("-")); s = size0 / 2 ** d
             nx0, ny0 = b[0] + x * s, b[1] + y * s
@@ -32,12 +42,12 @@ def nodes_in(name, box):
             elif n > 0: keys.append(key)
     return ept, keys
 
-def fetch(name, w, s, e, n, workers=24):
+def fetch(name, w, s, e, n, workers=32):
     to3857 = Transformer.from_crs(4326, 3857, always_xy=True)
     (x0, y0), (x1, y1) = to3857.transform(w, s), to3857.transform(e, n)
     ept, keys = nodes_in(name, (x0, y0, x1, y1))
     def one(key):
-        las = laspy.read(io.BytesIO(get(f"{S3}/{name}/ept-data/{key}.laz")))
+        las = laspy.read(io.BytesIO(cached(name, f"ept-data/{key}.laz")))  # kept on disk: coarse nodes are shared by many cells
         X, Y = np.asarray(las.x), np.asarray(las.y); m = (X >= x0) & (X <= x1) & (Y >= y0) & (Y <= y1)
         return X[m], Y[m], np.asarray(las.z)[m], np.asarray(las.classification)[m]
     parts = list(cf.ThreadPoolExecutor(workers).map(one, keys))
