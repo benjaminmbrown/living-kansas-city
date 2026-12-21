@@ -38,6 +38,7 @@ export function toEntity(n: any, t: number): Entity | null {
 
 export default defineAdapter({
   id: 'kc-cameras',
+  version: 2, // 2: view cones
   intervalMs: DAY,
   staleAfterMs: 7 * DAY,
   async poll(ctx) {
