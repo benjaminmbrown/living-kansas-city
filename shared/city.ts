@@ -59,6 +59,8 @@ export interface City {
    */
   /** which layers start switched on: "all", or ids to switch on or off. A visitor's own choices still win. */
   layersOn?: 'all' | Record<string, boolean>;
+  /** wildlife sightings window: days back (2 when unset) and at most this many sightings (1500), newest first */
+  wildlife?: { days?: number; max?: number };
   /** allow live audio streams (radio) from any https host; off, media plays only from this site */
   streams?: boolean;
   layers?: { id: string; name: string; group: 'Moving' | 'Harbor & sky' | 'Streets' | 'City life' | 'Nature' | 'Under the city' | 'World'; on?: boolean; kinds: string[]; sources: string; icon: string; color: string; far?: number; /** marker size in pixels (the engine default is 9.5) */ size?: number; /** solid discs in the layer colour, as live items are drawn */ filled?: boolean; /** only items whose props match these regular expressions (prop name to pattern), so one layer can gather a topic from many sources */ where?: Record<string, string> }[];
@@ -173,6 +175,8 @@ export function check(c: any, id: string): City {
   if (c.layersOn !== undefined && c.layersOn !== 'all' && (typeof c.layersOn !== 'object' || c.layersOn === null || Array.isArray(c.layersOn) || Object.values(c.layersOn).some((v) => typeof v !== 'boolean')))
     bad('"layersOn" is "all" or an object of layer id to true or false');
   if (c.streams !== undefined && typeof c.streams !== 'boolean') bad('"streams" is true or false');
+  if (c.wildlife !== undefined && (typeof c.wildlife !== 'object' || c.wildlife === null || (c.wildlife.days !== undefined && !(Number.isInteger(c.wildlife.days) && c.wildlife.days >= 1 && c.wildlife.days <= 90)) || (c.wildlife.max !== undefined && !(Number.isInteger(c.wildlife.max) && c.wildlife.max >= 50 && c.wildlife.max <= 5000))))
+    bad('"wildlife" takes days (1 to 90) and max (50 to 5000)');
   if (c.layers !== undefined && (!Array.isArray(c.layers) || c.layers.some((l: any) => !l || !/^[a-z][a-z0-9-]*$/.test(l.id) || typeof l.name !== 'string' || !GROUPS.includes(l.group) || !Array.isArray(l.kinds) || typeof l.sources !== 'string' || !/^#[0-9a-f]{6}$/i.test(l.color) || typeof l.icon !== 'string' || (l.far !== undefined && !(l.far > 0)) || (l.size !== undefined && !(l.size >= 4 && l.size <= 40)) || (l.filled !== undefined && typeof l.filled !== 'boolean') || (l.where !== undefined && (typeof l.where !== 'object' || l.where === null || Object.values(l.where).some((v) => { try { new RegExp(v as string); return typeof v !== 'string'; } catch { return true; } }))) || (() => { try { new RegExp(l.sources); return false; } catch { return true; } })())))
     bad('each of "layers" needs an id (lowercase), a name, a group (' + GROUPS.join(', ') + '), kinds, a "sources" regular expression, an icon and a #rrggbb color');
   if (c.by !== undefined && (typeof c.by?.name !== 'string' || !c.by.name || (c.by.url !== undefined && !web(c.by.url)) || (c.by.also !== undefined && (!Array.isArray(c.by.also) || c.by.also.some((l: any) => !l || typeof l.name !== 'string' || !l.name || !web(l.url)))))) bad('"by" needs a name, and its "url" and each "also" link must be https addresses with a name');

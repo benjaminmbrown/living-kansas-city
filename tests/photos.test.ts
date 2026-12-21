@@ -41,3 +41,11 @@ describe('city credit links', () => {
     expect(() => check({ ...CITY, by: { name: 'A', also: [{ name: '', url: 'https://co.example' }] } }, CITY.id)).toThrow(/by/);
   });
 });
+
+describe('wildlife window', () => {
+  it('accepts a city window of days and a cap, and refuses silly ones', () => {
+    expect(() => check({ ...CITY, wildlife: { days: 30, max: 2000 } }, CITY.id)).not.toThrow();
+    expect(() => check({ ...CITY, wildlife: { days: 365 } }, CITY.id)).toThrow(/wildlife/);
+    expect(() => check({ ...CITY, wildlife: { max: 1e6 } }, CITY.id)).toThrow(/wildlife/);
+  });
+});
