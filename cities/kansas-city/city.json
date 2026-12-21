@@ -289,5 +289,16 @@
   "wildlife": {
     "days": 30,
     "max": 2000
+  },
+  "featured": {
+    "name": "Torch.AI",
+    "tagline": "Reasoning Infrastructure for United States Government",
+    "logo": "/featured/torch-ai.svg",
+    "url": "https://torch.ai/",
+    "chip": "Now Hiring",
+    "cta": {
+      "label": "See Careers",
+      "url": "https://torch.ai/careers"
+    }
   }
 }
