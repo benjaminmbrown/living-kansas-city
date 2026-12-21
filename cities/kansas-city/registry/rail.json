@@ -1,0 +1,26 @@
+[
+ {
+  "id": "kc-rail",
+  "name": "Rail traffic: crossing counts and yards (FRA)",
+  "provider": "Federal Railroad Administration; Bureau of Transportation Statistics",
+  "category": "transit",
+  "docs": "https://data.transportation.gov/Railroads/Crossing-Inventory-Data-Form-71-Current/m2f8-22s6",
+  "endpoint": "https://data.transportation.gov/resource/m2f8-22s6.json; https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_Rail_Yards/FeatureServer/0",
+  "dataType": "Socrata (JSON); ArcGIS REST (JSON)",
+  "coverage": "Open public rail crossings and rail yards in the map bounds",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "3 requests a day",
+  "updateFrequency": "inventory records are refiled every few years; yards follow the national network releases",
+  "observedLatency": null,
+  "license": "Crossing inventory: Public Domain (dataset licence field). Rail yards: U.S. government work, available for unrestricted public use",
+  "class": "static",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-21",
+   "result": "758 open public crossings (455 at grade, 303 grade-separated with a count) and 29 yards from 33 track pieces"
+  },
+  "limitations": "Train counts are what railroads and states filed, often years old, and some crossings report none. They are not live positions or schedules. Each yard is one point on its longest piece of track.",
+  "adapter": "cities/kansas-city/adapters/roads/rail.ts"
+ }
+]
