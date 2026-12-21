@@ -63,3 +63,5 @@ details.lg>summary span{color:var(--dim);font-weight:600}details.lg>summary em{f
 .ambient .feat{opacity:0;pointer-events:none}
 @media(max-width:1100px){.feat .who span{display:none}.feat{max-width:calc(100vw - 420px)}}
 @media(max-width:760px){.feat{top:58px;max-width:calc(100vw - 24px)}.mast{top:108px!important}}
+label.ly .hl{flex:none;width:24px;height:24px;display:grid;place-items:center;border-radius:6px;color:var(--faint);margin-left:4px}label.ly .hl:hover{color:var(--ink)}label.ly .hl.on{color:var(--acc);background:#e9c98c22}
+.ly{grid-template-columns:auto 20px 1fr auto auto}

@@ -2,7 +2,7 @@ import { CITY } from '../../../shared/city.ts';
 import type { CityEvent, Entity, EntityKind, EventKind } from '../../../shared/model.ts';
 
 /** What can be switched on and off. Anything not listed here still exists in search and the feed. */
-export interface Layer { id: string; name: string; group: 'Moving' | 'Harbor & sky' | 'Streets' | 'City life' | 'Nature' | 'Under the city' | 'World'; on: boolean; /** a baked overlay this layer shows, see overlays.ts */ overlay?: string; kinds?: EntityKind[]; events?: EventKind[]; icon: string; color: string; /** hide glyphs beyond this metres/pixel */ far: number; note?: string; sources?: RegExp; notSources?: RegExp; /** marker size in pixels, 9.5 when left out */ size?: number; /** draw markers as solid discs in the layer colour, as live items are, so they stand out on the map */ filled?: boolean; /** only items whose props match all of these, so one topic layer can gather the same kind of thing from many sources */ where?: Record<string, RegExp> }
+export interface Layer { id: string; name: string; group: 'Moving' | 'Harbor & sky' | 'Streets' | 'City life' | 'Nature' | 'Under the city' | 'World'; on: boolean; /** a baked overlay this layer shows, see overlays.ts */ overlay?: string; kinds?: EntityKind[]; events?: EventKind[]; icon: string; color: string; /** hide glyphs beyond this metres/pixel */ far: number; note?: string; sources?: RegExp; notSources?: RegExp; /** marker size in pixels, 9.5 when left out */ size?: number; /** draw markers as solid discs in the layer colour, as live items are, so they stand out on the map */ filled?: boolean; /** only items whose props match all of these, so one topic layer can gather the same kind of thing from many sources */ where?: Record<string, RegExp>; /** the visitor picked it out: drawn larger, solid, at every zoom */ hi?: boolean }
 export const LAYERS: Layer[] = [
   { id: 'rail', name: 'Subway & trolleys', group: 'Moving', on: true, kinds: ['subway', 'lightrail'], icon: 'train', color: '#c9574d', far: 99 },
   { id: 'commuter', name: 'Commuter rail & Amtrak', group: 'Moving', on: true, kinds: ['commuter', 'amtrak'], icon: 'train', color: '#80276C', far: 99 },
@@ -65,4 +65,7 @@ try { const s = JSON.parse(localStorage.getItem(KEY) ?? '{}'); for (const l of L
 export const layer = (id: string) => LAYERS.find((l) => l.id === id)!;
 /** A layer that arrives after start (a baked overlay): placed before the last group, with the choice the visitor saved for it. */
 export function addLayer(l: Layer) { if (LAYERS.some((x) => x.id === l.id)) return; cityOn(l); try { const s = JSON.parse(localStorage.getItem(KEY) ?? '{}'); if (l.id in s) l.on = !!s[l.id]; } catch { /* private mode */ } const i = LAYERS.findIndex((x) => x.group === 'World'); LAYERS.splice(i < 0 ? LAYERS.length : i, 0, l); }
+const HI = 'lb.highlight';
+try { const s: string[] = JSON.parse(localStorage.getItem(HI) ?? '[]'); for (const l of LAYERS) if (s.includes(l.id)) l.hi = true; } catch { /* private mode */ }
+export const saveHighlights = () => { try { localStorage.setItem(HI, JSON.stringify(LAYERS.filter((l) => l.hi).map((l) => l.id))); } catch { /* ignore */ } };
 export const saveLayers = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(LAYERS.map((l) => [l.id, l.on])))); } catch { /* ignore */ } };
