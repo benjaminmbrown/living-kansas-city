@@ -218,6 +218,22 @@
       "far": 30,
       "size": 11,
       "filled": true
+    },
+    {
+      "id": "birds",
+      "name": "Birds",
+      "group": "Nature",
+      "on": true,
+      "kinds": [
+        "wildlife"
+      ],
+      "sources": "^(inaturalist|ebird)$",
+      "where": {
+        "group": "^Bird$"
+      },
+      "icon": "bird",
+      "color": "#4f86b0",
+      "far": 12
     }
   ],
   "analytics": {
