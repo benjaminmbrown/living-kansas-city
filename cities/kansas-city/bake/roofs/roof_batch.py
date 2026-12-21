@@ -13,7 +13,7 @@ from pathlib import Path
 import duckdb, numpy as np
 
 HOME = Path.home() / "living-kansas-city"
-GEO = HOME / ".geo/kansas-city"; LIDAR = GEO / "lidar"; OUT = GEO / "roofs"; PROG = OUT / "_progress.json"
+GEO = HOME / ".geo/kansas-city"; LIDAR = Path(os.environ.get("KC_LIDAR_DIR", GEO / "lidar")); OUT = GEO / "roofs"; PROG = OUT / "_progress.json"
 CITY = json.load(open(HOME / "cities/kansas-city/city.json")); B = CITY["bounds"]
 # newest first: a building takes the first survey here whose tile covers its centre
 PRIORITY = ["MO_FEMANRCS_2020_D20", "MO_WestCentral_2018_D19", "KS_Statewide_2018_A18",

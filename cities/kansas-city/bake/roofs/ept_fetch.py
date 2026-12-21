@@ -7,13 +7,13 @@ Web Mercator (EPSG:3857), whose metres are stretched by ~1.29 at Kansas City's l
   uv run --no-project --with "laspy[lazrs]" --with pyproj --with numpy python ept_fetch.py EPT_NAME W S E N OUT.laz
   e.g. EPT_NAME = KS_Statewide_B16_2018, MO_FEMANRCS_1_2020 (the folder above LAZ/ in a 3DEP tile's download URL)
 """
-import concurrent.futures as cf, io, json, sys, urllib.request
+import concurrent.futures as cf, io, json, os, sys, urllib.request
 import numpy as np, laspy
 from pyproj import Transformer, CRS
 
 S3 = "https://usgs-lidar-public.s3.amazonaws.com"
 from pathlib import Path
-CACHE = Path.home() / ".cache/ept"
+CACHE = Path(os.environ.get("EPT_CACHE_DIR", Path.home() / ".cache/ept"))
 def cached(name, rel):
     """ept.json and hierarchy files, fetched once per survey and kept on disk: every cell walks the same index, and
     re-downloading it per cell made each fetch several times slower."""

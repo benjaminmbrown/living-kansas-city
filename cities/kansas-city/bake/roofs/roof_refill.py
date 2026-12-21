@@ -8,12 +8,12 @@ beside the cell's own file. The bake reads every file in the folder. Resumable: 
   cd /tmp && uv run --no-project --with "laspy[lazrs]" --with pyproj --with shapely --with duckdb --with numpy \
     python ~/living-kansas-city/cities/kansas-city/bake/roofs/roof_refill.py [--min-missing 5] [--limit N] [--workers 4]
 """
-import argparse, concurrent.futures as cf, json, re, subprocess, sys, time
+import argparse, concurrent.futures as cf, json, os, re, subprocess, sys, time
 from pathlib import Path
 import duckdb, numpy as np, shapely
 from shapely.geometry import shape
 
-HOME = Path.home() / "living-kansas-city"; GEO = HOME / ".geo/kansas-city"; OUT = GEO / "roofs"; LIDAR = GEO / "lidar"
+HOME = Path.home() / "living-kansas-city"; GEO = HOME / ".geo/kansas-city"; OUT = GEO / "roofs"; LIDAR = Path(os.environ.get("KC_LIDAR_DIR", GEO / "lidar"))
 FORMS = HOME / "cities/kansas-city/bake/roofs/roof_forms.py"; FETCH = HOME / "cities/kansas-city/bake/roofs/ept_fetch.py"
 ap = argparse.ArgumentParser(); ap.add_argument("--min-missing", type=int, default=5); ap.add_argument("--limit", type=int, default=0)
 ap.add_argument("--workers", type=int, default=4); ap.add_argument("--cell", default=""); A = ap.parse_args()
