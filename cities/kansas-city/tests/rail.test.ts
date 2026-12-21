@@ -76,3 +76,11 @@ describe('kc-rail yards', () => {
     expect(titled('LOGISTICS PARK KS CITY')).toBe('Logistics Park KS City');
   });
 });
+
+describe('positions filed in the wrong place', () => {
+  // Real records, 2026-12-21
+  const at = (longitude: string, latitude: string, street: string, railroadname = 'Kansas City Terminal Railway Company') => crossings([{ crossingid: '663541H', railroadname, street, latitude, longitude,
+    crossingtype: 'Public', crossingclosed: 'No', crossingposition: 'At Grade', totaldaylightthrutrains: '4' }]).entities.length;
+  it('leaves out Kansas City Terminal crossings filed far east of its tracks', () => { expect(at('-94.361984', '39.042961', 'GENESSEE ST')).toBe(0); expect(at('-94.2742790', '39.0120960', '12TH ELMWOOD')).toBe(0); });
+  it('keeps its real ones, and other railroads out east', () => { expect(at('-94.4189990', '39.0774000', '23RD ST. VIAD')).toBe(1); expect(at('-94.361984', '39.042961', 'NOLAND RD', 'Union Pacific Railroad Company')).toBe(1); });
+});

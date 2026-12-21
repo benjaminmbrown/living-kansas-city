@@ -45,11 +45,17 @@ export function titled(s: string): string {
 
 const POSITION: Record<string, string> = { 'At Grade': 'Road crosses the tracks at street level', 'RR Over': 'Railroad bridge over the road', 'RR Under': 'Road bridge over the railroad' };
 
+/**
+ * Kansas City Terminal's tracks end near the Blue River, west of 94.40 W. Six of its records are filed up to 25 km east of there
+ * (Genessee Street, which is in the West Bottoms, among them), so their positions are wrong and they are left out.
+ */
+export const misplaced = (r: Row) => /^Kansas City Terminal/i.test(r.railroadname ?? '') && Number(r.longitude) > -94.4;
+
 export function crossings(rows: Row[], max = MAX_CROSSINGS): { entities: Entity[]; dropped: number } {
   const kept: { n: number; e: Entity }[] = [];
   for (const r of rows) {
     const id = r.crossingid, lat = Number(r.latitude), lon = Number(r.longitude), pos = String(r.crossingposition ?? '');
-    if (!id || r.crossingtype !== 'Public' || r.crossingclosed !== 'No' || !POSITION[pos] || !inBounds(lat, lon)) continue;
+    if (!id || r.crossingtype !== 'Public' || r.crossingclosed !== 'No' || !POSITION[pos] || !inBounds(lat, lon) || misplaced(r)) continue;
     const n = trainsADay(r), weekly = num(r.trainsperweek);
     if (pos !== 'At Grade' && !n && !weekly) continue;
     const road = titled(r.street || r.highwayname || ''), year = num(r.trainsperyear);
