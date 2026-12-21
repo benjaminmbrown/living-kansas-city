@@ -33,7 +33,7 @@ export class Intelligence {
       emit: (o) => { const ev = o.evidence ?? []; mine.set(o.id, { ...o, t: o.t ?? now, evidence: ev.map((e) => e.id).slice(0, 12), sources: [...new Set([...(o.sources ?? []), ...ev.map((e) => e.source)])], expires: o.expires ?? now + 90e3 }); },
     };
     for (const r of this.rules) { try { r.run(c); } catch (e) { console.error(`rule ${r.id}:`, e); } }
-    for (const o of mine.values()) { this.store.putObservation(o); if (this.written.get(o.id) !== o.text) { this.written.set(o.id, o.text); try { this.db?.writeObs(this.store.observations.get(o.id)!); } catch { /* history optional */ } } }
+    for (const o of mine.values()) { this.store.putObservation(o); if (this.written.get(o.id) !== o.text && !o.sources.some((s) => this.store.noHistory.has(s))) { this.written.set(o.id, o.text); try { this.db?.writeObs(this.store.observations.get(o.id)!); } catch { /* history optional */ } } }
     if (this.written.size > 2000) this.written.clear(); for (const [k, t] of this.memory) if (now - t > 3 * 86400e3) this.memory.delete(k);
     try { this.db?.kvSet('intel:stats', [...this.stats]); this.db?.kvSet('intel:seen', [...this.memory]); } catch { /* optional */ }
   }

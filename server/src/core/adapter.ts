@@ -9,6 +9,8 @@ export interface FetchOpts {
   timeoutMs?: number;
   /** default 30 MB */
   maxBytes?: number;
+  /** the headers carry a secret: a redirect is an error, so it reaches only the host asked, and an error answer's text is not kept */
+  private?: boolean;
 }
 
 export interface AdapterContext {
@@ -52,6 +54,8 @@ export interface Adapter {
   /** env vars without which the adapter stays dormant */
   requires?: string[];
   optional?: string[];
+  /** false: what this source reports is shown live and never written to the database */
+  history?: boolean;
   /** Periodic pull. Throw on failure; the scheduler backs off exponentially. */
   poll?(ctx: AdapterContext): Promise<void>;
   /** Long-lived connection. Resolve/throw when it ends; the scheduler reconnects with backoff. */

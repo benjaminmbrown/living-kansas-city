@@ -26,7 +26,7 @@ export class Db {
   }
   writeFrame(store: Store, t = Date.now()) {
     const rows: FrameRow[] = [];
-    for (const e of store.entities.values()) if (MOVING.has(e.kind) && t - e.t < 15 * 60e3)
+    for (const e of store.entities.values()) if (MOVING.has(e.kind) && t - e.t < 15 * 60e3 && !store.noHistory.has(e.source))
       rows.push([e.id, e.kind, +e.lat.toFixed(5), +e.lon.toFixed(5), Math.round(e.alt ?? 0), Math.round(e.heading ?? -1), +(e.speed ?? 0).toFixed(1), e.label, String(e.props.color ?? '')]);
     if (rows.length) this.db.prepare('insert or replace into frames values(?,?,?)').run(Math.round(t / 1000), rows.length, gzipSync(JSON.stringify(rows), { level: 6 }));
     return rows.length;
@@ -52,13 +52,14 @@ export class Db {
     const touch = this.db.prepare('update events set last_seen=? where id=?');
     this.db.transaction(() => {
       for (const e of store.events.values()) {
+        if (store.noHistory.has(e.source)) continue;
         const body = JSON.stringify(e);
         if (seen.get(e.id) === body) { touch.run(now, e.id); continue; }
         seen.set(e.id, body);
         up.run({ id: e.id, kind: e.kind, source: e.source, t: e.t, start: e.start ?? null, stop: e.end ?? null, lat: e.lat ?? null, lon: e.lon ?? null, now, body });
       }
       for (const id of seen.keys()) if (!store.events.has(id)) seen.delete(id);
-      for (const r of store.envs.values()) this.db.prepare('insert or ignore into env values(?,?,?)').run(r.key, r.t, JSON.stringify(r));
+      for (const r of store.envs.values()) if (!store.noHistory.has(r.source)) this.db.prepare('insert or ignore into env values(?,?,?)').run(r.key, r.t, JSON.stringify(r));
     })();
   }
   /** Events that were held at one venue (props.venue) between two times, newest first. The box keeps the scan to the venue's block. */

@@ -31,8 +31,18 @@ the KC Streetcar among them as a tram line.
 
 ## Status
 
-The live transit feed (KCATA real-time via Swiftly) waits on an API key, and on the engine learning to send an `Authorization`
-header for a `transit` entry.
+The live transit feed (KCATA real-time via Swiftly) waits on an API key. Request one at <https://goswift.ly/api-key>, put it in
+`.env` as `KCATA_SWIFTLY_KEY`, and add this to `city.json`:
+
+```json
+"transit": [
+  { "id": "ridekc", "name": "RideKC",
+    "vehicles": "https://api.goswift.ly/real-time/kcata/gtfs-rt-vehicle-positions",
+    "gtfs": "https://ridekc.org/static-gtfs",
+    "key": { "env": "KCATA_SWIFTLY_KEY" },
+    "history": false }
+]
+```
 
 ## Porting to upstream
 

@@ -14,6 +14,8 @@ export class Store {
   envs = new Map<string, EnvReading>();
   observations = new Map<string, Observation>();
   health = new Map<string, SourceHealth>();
+  /** sources that opted out of history: the database skips anything whose `source` is one of these */
+  noHistory = new Set<string>();
   entityIndex = new GridIndex<Entity>();
   eventIndex = new GridIndex<CityEvent>();
   /** events first seen after warm-up, newest last (feed candidates) */
