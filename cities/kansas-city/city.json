@@ -145,7 +145,8 @@
     "radio": "M12 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8M12 14v7",
     "mushroom": "M4 12a8 7 0 0 1 16 0zM10 12v7a2 2 0 0 0 4 0v-7M8 8.5a1 1 0 1 0 0.1 0M14 7a1 1 0 1 0 0.1 0",
     "outdoors": "M12 3l6 10h-4l4 7H6l4-7H6zM12 20v2",
-    "alpr": "M3 8h18v9H3zM6 11h3M11 11h2M15 11h3M8 14h8M9 8V6h6v2"
+    "alpr": "M3 8h18v9H3zM6 11h3M11 11h2M15 11h3M8 14h8M9 8V6h6v2",
+    "photo": "M4 6h16v12H4zM4 15l4-4 3 3 4-5 5 6M9 9.5a1 1 0 1 0 0.1 0"
   },
   "layers": [
     {
@@ -275,6 +276,21 @@
       "icon": "camera",
       "color": "#4f5a63",
       "far": 8
+    },
+    {
+      "id": "photography",
+      "name": "Photography",
+      "group": "City life",
+      "on": true,
+      "kinds": [
+        "place"
+      ],
+      "sources": "^kc-photos$",
+      "icon": "photo",
+      "color": "#7a6fb0",
+      "far": 6,
+      "size": 10,
+      "filled": true
     }
   ],
   "analytics": {

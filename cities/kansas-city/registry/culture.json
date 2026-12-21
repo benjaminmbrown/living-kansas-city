@@ -22,5 +22,29 @@
   },
   "limitations": "Most big commercial stations stream only through their owners' apps and are not in Radio Browser, so their cards have no Listen button. Frequency-only stream matches were dropped (they found stations in other states). Low-power stations are missing from the FCC contours API; KOJH-LP is placed at its Radio Browser location. Stations sharing a tower are spread about 60 m apart so each can be clicked.",
   "adapter": "cities/kansas-city/adapters/culture/radio.ts"
+ },
+ {
+  "id": "kc-photos",
+  "name": "Photography (Wikimedia Commons)",
+  "provider": "Wikimedia Commons contributors",
+  "category": "culture",
+  "docs": "https://www.mediawiki.org/wiki/API:Geosearch",
+  "endpoint": "https://commons.wikimedia.org/w/api.php",
+  "dataType": "MediaWiki API JSON",
+  "coverage": "Map bounds",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "about 86 requests a day, one a second, identifying User-Agent",
+  "updateFrequency": "daily",
+  "observedLatency": null,
+  "license": "Each file's own free licence; only CC0, public domain, CC BY and CC BY-SA are shown, credited",
+  "class": "static",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-21",
+   "result": "5,323 geotagged files found; 1,659 shown after one-per-75 m spreading and the licence filter (560 CC BY-SA 4.0, 287 CC BY-SA 3.0, 234 CC BY 2.0, 209 public domain, 158 CC0)"
+  },
+  "limitations": "Places photographed and uploaded to Commons, so landmarks and rail lines dominate. Maps, logos, seals and diagrams are skipped by file name. Positions are the file's camera or object coordinates as tagged.",
+  "adapter": "cities/kansas-city/adapters/culture/photos.ts"
  }
 ]
