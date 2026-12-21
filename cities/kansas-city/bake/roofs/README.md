@@ -70,3 +70,12 @@ aerial imagery is still to do.
 
 Run `--sample PATH.npz` to draw a new stratified sample for labelling. It writes `PATH.npz.key.json` with the hidden
 tag/prediction.
+
+## Disk space
+
+Each cell keeps its lidar as `<cell>.laz` (about 290 MB on average; about 695 GB for the whole metro) and the EPT fetcher caches index and data nodes (about 112 GB). On WSL that all lands in the Linux disk image, which never shrinks by itself. To put them somewhere else, set:
+
+- `KC_LIDAR_DIR`: folder for the per-cell `.laz` files (default `.geo/kansas-city/lidar`)
+- `EPT_CACHE_DIR`: folder for the EPT cache (default `~/.cache/ept`)
+
+for example `KC_LIDAR_DIR=/mnt/c/Users/<you>/lkc-roofwork/lidar EPT_CACHE_DIR=/mnt/c/Users/<you>/lkc-roofwork/ept`. Only the `.geojson` outputs in `.geo/kansas-city/roofs/` are needed by the bake; the `.laz` files can be fetched again.
