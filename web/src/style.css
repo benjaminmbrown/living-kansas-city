@@ -52,3 +52,6 @@ input[type=search]{width:100%;padding:8px 0;border-bottom:1px solid var(--line);
 .feed li.more button{display:block;color:var(--acc);font-weight:600;font-size:12px;padding:6px 0}
 .drawer .feed.all{max-height:none;overflow:visible;mask:none;padding-bottom:8px}
 .drawer.d-activity select{background:#ffffff14;color:inherit;border:1px solid #ffffff22;border-radius:8px;padding:4px 8px;font:inherit;max-width:180px}
+details.lg{margin-top:9px}details.lg>summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:8px;color:var(--faint);font-size:11.5px;padding:3px 0}details.lg>summary::-webkit-details-marker{display:none}
+details.lg>summary:before{content:'';width:5px;height:5px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);margin-right:2px;transition:transform .15s}details.lg[open]>summary:before{transform:rotate(45deg)}
+details.lg>summary span{color:var(--dim);font-weight:600}details.lg>summary em{font-style:normal;margin-left:auto}
