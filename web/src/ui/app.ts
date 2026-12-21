@@ -241,12 +241,30 @@ export class App {
       f.cta ? h('a', { class: 'cta', ...go(f.cta.url) }, f.cta.label) : null);
   }
   /** Everything the activity feed could show, not only the notable few, for the whole city or one town (remembered). */
+  /** Hotspots: the places with the most happening today, events grouped by venue or, without one, by a ~600 m patch, busiest first. */
+  hotspots(now = this.clock.now(), max = 8) {
+    const day = 86400e3, by = new Map<string, { n: number; lat: number; lon: number; name: string; kinds: Map<string, number> }>();
+    for (const e of this.live.events.values()) {
+      if (e.lat == null || e.lon == null || e.basis === 'historical') continue;
+      const s = e.start ?? e.t, end = e.end ?? s + ((e.props as any)?.allDay ? day : 3 * 3600e3), today = (s < now + 18 * 3600e3 && end > now - 1800e3) || this.world.isLive(e, now); if (!today || s < now - 3 * day) continue;
+      if (this.area() && !this.inHood(e.lon, e.lat)) continue;
+      const v = (e.props as any)?.venue as string | undefined, k = v ? 'v:' + v : `g:${Math.round(e.lat / 0.0055)},${Math.round(e.lon / 0.007)}`;
+      const g = by.get(k) ?? { n: 0, lat: 0, lon: 0, name: '', kinds: new Map() }; by.set(k, g);
+      g.n++; g.lat += e.lat; g.lon += e.lon; g.kinds.set(e.kind, (g.kinds.get(e.kind) ?? 0) + 1); if (!g.name && (v || e.place)) g.name = String(e.place ?? '');
+    }
+    return [...by.values()].filter((g) => g.n >= 2).sort((a, b) => b.n - a.n).slice(0, max).map((g) => {
+      const lat = g.lat / g.n, lon = g.lon / g.n, town = this.hoodAt(toX(lon), toZ(lat));
+      return { lat, lon, n: g.n, name: g.name || town || 'Around here', town: g.name && town && !g.name.includes(town) ? town : '', what: [...g.kinds].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => k.replace(/-/g, ' ')).join(', ') };
+    });
+  }
   private renderActivity() {
-    const items = this.feedItems(true), now = this.clock.now(), towns = this.hoods.map((d) => d.n).filter((n) => n !== CITY.name).sort((a, b) => a.localeCompare(b));
+    const items = this.feedItems(true), now = this.clock.now(), hot = this.hotspots(now), towns = this.hoods.map((d) => d.n).filter((n) => n !== CITY.name).sort((a, b) => a.localeCompare(b));
     const pick = h('select', { 'aria-label': 'Town', onchange: (e: Event) => { const v = (e.target as HTMLSelectElement).value || null; this.town = v; put('town', v); this.feedKey = ''; this.renderFeed(); this.renderActivity(); } },
       h('option', { value: '' }, 'All of ' + CITY.name), ...towns.map((n) => h('option', { value: n, selected: n === this.town }, n))) as HTMLSelectElement;
     this.drawer.replaceChildren(...[h('div', { class: 'dh' }, h('h2', {}, 'City activity'), towns.length ? pick : null),
       this.hood ? h('p', { class: 'quiet' }, `Showing ${this.hood} while you explore it. `, h('button', { onclick: () => { this.explore(null); this.renderActivity(); } }, 'Leave ' + this.hood)) : null,
+      hot.length ? h('div', { class: 'dh' }, h('h2', {}, 'Hotspots today')) : null,
+      hot.length ? h('ol', { class: 'hot' }, ...hot.map((x, i) => h('li', {}, h('button', { onclick: () => { this.close(); this.fly(x.lon, x.lat, 1400); } }, h('b', {}, String(i + 1)), h('span', {}, x.name, h('em', {}, [x.town, `${x.n} things today`, x.what].filter(Boolean).join(' · '))))))) : null,
       h('p', { class: 'quiet' }, `${items.length.toLocaleString()} item${items.length === 1 ? '' : 's'}${this.area() ? ' in ' + this.area() : ''}, newest first.`),
       items.length ? h('ol', { class: 'feed all' }, ...items.map((i) => h('li', { class: i.c }, h('button', { onclick: i.act }, h('time', {}, ago(now - i.t)), h('span', {}, i.text, i.sub ? h('em', {}, i.sub) : null))))) : h('p', { class: 'quiet' }, 'Nothing here right now.')].filter(Boolean) as Node[]);
   }
