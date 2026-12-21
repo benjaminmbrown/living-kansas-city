@@ -1,0 +1,26 @@
+[
+ {
+  "id": "kcmo-311",
+  "name": "KCMO 311 reported issues",
+  "provider": "City of Kansas City, Missouri (Open Data KC)",
+  "category": "311",
+  "docs": "https://data.kcmo.org/d/d4px-6rwg",
+  "endpoint": "https://data.kcmo.org/resource/d4px-6rwg.json",
+  "dataType": "JSON (Socrata SODA)",
+  "coverage": "Kansas City, Missouri only (not the Kansas side or suburbs)",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "Socrata anonymous limits; one 3,000-row query every 6 h",
+  "updateFrequency": "weekly (dataset metadata)",
+  "observedLatency": "newest request 6.5 days old on 2026-12-20",
+  "license": "Public Domain (dataset metadata, read 2026-12-20)",
+  "class": "historical",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-20",
+   "result": "HTTP 200 in about 2 s; 166 events from the last 3 days of the newest batch after privacy filters"
+  },
+  "limitations": "Published weekly, so events are days old. Reports about people, animals, a household's own service, parking and code complaints against a property are dropped. Public infrastructure keeps its spot with the street name only; other reports are rounded to about 100 m. House numbers, free text and the additional_questions field are never published.",
+  "adapter": "cities/kansas-city/adapters/civic/kcmo-311.ts"
+ }
+]
