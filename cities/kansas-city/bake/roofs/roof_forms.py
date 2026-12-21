@@ -28,6 +28,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("laz"); ap.add_argument("out")
 ap.add_argument("--buildings", default="/home/benja/living-kansas-city/.geo/kansas-city/overture/building.parquet")
 ap.add_argument("--limit", type=int, default=0)
+ap.add_argument("--ids", default="", help="file of Overture ids (one per line): fit only these buildings")
 ap.add_argument("--method", choices=["fit", "planes"], default="fit", help="fit: four roof templates; planes: find the faces and classify by their directions")
 ap.add_argument("--dump", default="", help="npz path: save points of misclassified tagged buildings for a look")
 ap.add_argument("--sample", default="", help="npz path: save points of a stratified random sample (labels kept apart) for hand-labelling")
@@ -62,6 +63,8 @@ def near(minx, miny, maxx, maxy):
 db = duckdb.connect(); db.execute("INSTALL spatial; LOAD spatial;")
 rows = db.execute(f"""select id, roof_shape, height, num_floors, wkb from read_parquet('{A.buildings}')
   where ST_Intersects(ST_GeomFromWKB(wkb), ST_MakeEnvelope({min(lon0, lon1)}, {min(lat0, lat1)}, {max(lon0, lon1)}, {max(lat0, lat1)}))""").fetchall()
+if A.ids:
+    want = set(open(A.ids).read().split()); rows = [r for r in rows if r[0] in want]
 print(f"{len(rows):,} footprints in the tile", file=sys.stderr)
 
 def lsq(M, z):
