@@ -306,15 +306,28 @@
     "days": 30,
     "max": 2000
   },
-  "featured": {
-    "name": "Torch.AI",
-    "tagline": "Reasoning Infrastructure for United States Government",
-    "logo": "/featured/torch-ai.svg",
-    "url": "https://torch.ai/",
-    "chip": "Now Hiring",
-    "cta": {
-      "label": "See Careers",
-      "url": "https://torch.ai/careers"
+  "featured": [
+    {
+      "name": "Torch.AI",
+      "tagline": "Reasoning Infrastructure for United States Government",
+      "logo": "/featured/torch-ai.svg",
+      "url": "https://torch.ai/",
+      "chip": "Now Hiring",
+      "cta": {
+        "label": "See Careers",
+        "url": "https://torch.ai/careers"
+      }
+    },
+    {
+      "name": "Property Tax Appeal Hub",
+      "tagline": "How To Appeal KC Metro Area Tax Appraisals",
+      "logo": "/featured/property-tax-appeal-hub.png",
+      "url": "https://propertytaxappealhub.com/",
+      "cta": {
+        "label": "Reduce My Tax Bill",
+        "url": "https://propertytaxappealhub.com/"
+      },
+      "at": "bottom"
     }
-  }
+  ]
 }
