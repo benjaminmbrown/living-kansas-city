@@ -7,6 +7,7 @@ import { brotliCompressSync, constants, gunzipSync, gzip, gzipSync } from 'node:
 import { promisify } from 'node:util';
 import type { Entity } from '../../shared/model.ts';
 import { Busy, BodyCache, clientKey, Gate, RateLimiter } from './core/guard.ts';
+import { relayList } from './core/relay.ts';
 import { installLog } from './core/log.ts';
 import { startWatchdog } from './core/watchdog.ts';
 import { Streams } from './core/stream.ts';
@@ -203,7 +204,7 @@ async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
 const cachedBody = (k: string, ttl: number, fn: () => Promise<Buffer>) => cached('body:' + k, ttl, fn);
 const body = (res: ServerResponse, b: Buffer, cache: string) => { res.writeHead(200, { ...SECURITY, 'content-type': 'application/json', 'content-encoding': 'gzip', 'content-length': String(b.length), 'cache-control': cache }); res.end(b); };
 
-/** Image relay for radar frames and cameras. Only URLs that live data already references are allowed. */
+/** Image relay for radar frames, satellite pictures and cameras. Only URLs that live data already references are allowed. */
 /**
  * Maps of earlier years stay where their makers serve them. The list a city bakes (past/maps.json) says which exist; this
  * relays one tile of one of them, and lets it be kept for a month so the makers are asked once and the CDN serves the rest.
@@ -290,16 +291,10 @@ async function image(req: IncomingMessage, res: ServerResponse, q: URLSearchPara
     res.writeHead(200, { 'content-type': type, 'cache-control': 'public, max-age=60', 'x-content-type-options': 'nosniff' }).end(body);
   } catch { res.writeHead(502).end(); }
 }
-let imgAt = 0, imgSet = new Set<string>(), imgPrefix: string[] = [];
+let imgAt = 0, relayed: (url: string) => boolean = () => false;
 function allowedImage(url: string) {
-  if (!url.startsWith('https://')) return false;
-  if (Date.now() - imgAt > 15000) {
-    imgAt = Date.now(); imgSet = new Set(); imgPrefix = [];
-    for (const e of store.entities.values() as Iterable<Entity>) if (typeof e.props.image === 'string') imgSet.add(e.props.image);
-    const r: any = store.envs.get('radar')?.value;
-    if (r) { if (r.url) imgSet.add(r.url); for (const f of r.frames ?? []) if (f.url) imgSet.add(f.url); for (const u of [r.template, r.url, ...(r.frames ?? []).map((f: any) => f.url)]) { const i = typeof u === 'string' ? u.indexOf('{') : -1; if (i > 12) imgPrefix.push(u.slice(0, i)); } }
-  }
-  return imgSet.has(url) || imgPrefix.some((p) => url.startsWith(p) && !url.includes('..'));
+  if (Date.now() - imgAt > 15000) { imgAt = Date.now(); relayed = relayList(store.entities.values() as Iterable<Entity>, store.envs.get('radar')?.value, store.envs.get('clouds')?.value); }
+  return relayed(url);
 }
 
 const server = createServer({ keepAliveTimeout: 65000, headersTimeout: 15000, requestTimeout: 20000, maxHeaderSize: 16384 }, (req, res) => {

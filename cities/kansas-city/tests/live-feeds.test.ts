@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import air, { areas, observations } from '../adapters/env/air.ts';
+import clouds, { cloudsValue } from '../adapters/env/clouds.ts';
 import radar, { radarValue } from '../adapters/env/radar.ts';
 
 // trimmed rows of the real reportingarea.dat, 2026-12-21
@@ -60,6 +61,24 @@ describe('radar', () => {
     expect(() => radarValue({ meta: {} }, AT)).toThrow(/no radar valid time/);
     const { c, got } = ctx({ meta: { valid: '2020-01-01T00:00:00Z' } });
     await expect(radar.poll!(c)).rejects.toThrow(/minutes old/);
+    expect(got.env).toEqual([]);
+  });
+});
+
+describe('clouds', () => {
+  const meta = { meta: { valid: '2026-12-21T23:00:00Z' } };
+  it('names one Kansas City picture for the newest scan, dated by the scan and not by the clock', () => {
+    const { t, value } = cloudsValue(meta, AT + 4 * 60e3);
+    expect(t).toBe(AT); expect(value.t).toBe(AT);
+    expect(value.url).toContain('LAYERS=conus_ch13');
+    expect(value.url).toContain('BBOX=-96,38,-93.2,40&WIDTH=560&HEIGHT=400');
+    expect(value.url).toMatch(/&scan=20261221230000$/);
+  });
+  it('refuses a stale or undated picture, so old cloud is never drawn as current', async () => {
+    expect(() => cloudsValue(meta, AT + 31 * 60e3)).toThrow(/31 minutes old/);
+    expect(() => cloudsValue({ meta: {} }, AT)).toThrow(/no satellite scan time/);
+    const { c, got } = ctx({ meta: { valid: '2020-01-01T00:00:00Z' } });
+    await expect(clouds.poll!(c)).rejects.toThrow(/minutes old/);
     expect(got.env).toEqual([]);
   });
 });

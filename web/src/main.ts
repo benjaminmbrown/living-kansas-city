@@ -9,6 +9,7 @@ import { isPhone } from './engine/device.ts';
 import { U } from './engine/env.ts';
 import { applySky, phenology } from './engine/sky.ts';
 import { Weather } from './engine/weather.ts';
+import { agrees, cover, usable, type CloudFeed } from './live/clouds.ts';
 import { Live } from './live/store.ts';
 import { Fleet } from './live/fleet.ts';
 import { World } from './live/world.ts';
@@ -53,6 +54,21 @@ document.body.insertBefore(labels.el, document.getElementById('ui')); labels.on 
 // the two layers that are weather, not things: the clouds overhead and the radar drape
 weather.cloudsOn = layer('clouds').on;
 const radar = () => { weather.cloudsOn = layer('clouds').on; const on = layer('radar').on, r: any = live.get('radar'), m = weather.radar, u = r?.url, b = r?.bounds; m.visible = false; if (!on || !u || !b || u.includes('{')) return; const [w, s, e, n] = Array.isArray(b) ? b : [b.west, b.south, b.east, b.north]; new THREE.TextureLoader().load('/api/img?u=' + encodeURIComponent(u), (t) => { (m.material as THREE.ShaderMaterial).uniforms.t.value?.dispose?.(); (m.material as THREE.ShaderMaterial).uniforms.t.value = t; const x0 = toX(w), x1 = toX(e), z0 = toZ(n), z1 = toZ(s); m.position.set((x0 + x1) / 2, 900, (z0 + z1) / 2); m.scale.set(x1 - x0, 1, z1 - z0); m.visible = layer('radar').on; }); };
+// where a feed has a recent satellite picture, it places the clouds; otherwise they are drawn as before
+let satImg: { url: string; t: number; w: number; h: number; rgba: Uint8ClampedArray } | null = null, satAsked = '', satKey = '';
+function satellite() {
+  const f = live.get<CloudFeed>('clouds'), w: any = clock.weather(), air: number | undefined = w?.tempC;
+  if (!weather.cloudsOn || !clock.isLive || clock.preview || !usable(f, live.now()) || air === undefined) { if (satKey) { satKey = ''; weather.satellite(null); } return; }
+  if (satImg?.url !== f.url) {
+    if (satAsked !== f.url) { satAsked = f.url; const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(im, 0, 0); satImg = { url: f.url, t: f.t, w: im.width, h: im.height, rgba: g.getImageData(0, 0, im.width, im.height).data }; }; im.onerror = () => setTimeout(() => { satAsked = ''; }, 60000); im.src = '/api/img?u=' + encodeURIComponent(f.url); }
+    if (satImg && live.now() - satImg.t > f.maxAgeMs && satKey) { satKey = ''; weather.satellite(null); }
+    return; // the last picture stays until the new one is in, or until it is too old
+  }
+  const key = [f.url, Math.round(air), w.cloud].join(); if (key === satKey) return; satKey = key;
+  const data = cover(satImg.rgba, satImg.w, satImg.h, f.grey, air), b = f.bounds, x0 = toX(b.west), x1 = toX(b.east), z0 = toZ(b.north), z1 = toZ(b.south);
+  weather.satellite(data && agrees(data, satImg.w, satImg.h, -x0 / (x1 - x0), -z0 / (z1 - z0), w.cloud) ? { data, w: satImg.w, h: satImg.h, x0, z0, x1, z1 } : null);
+}
+setInterval(satellite, 1000);
 // neighbourhood outline
 const hoodLine = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xe9c98c, transparent: true, opacity: 0.9, depthTest: false })); hoodLine.renderOrder = 46; hoodLine.frustumCulled = false; hoodLine.visible = false; en.scene.add(hoodLine);
 const drawHood = (r: [number, number][] | null) => { hoodLine.visible = !!r; if (!r) return; const P: number[] = []; for (let i = 0; i + 1 < r.length; i++) { const n = Math.max(1, Math.ceil(Math.hypot(r[i + 1][0] - r[i][0], r[i + 1][1] - r[i][1]) / 40)); for (let k = 0; k < n; k++) for (const f of [k / n, (k + 1) / n]) { const x = r[i][0] + (r[i + 1][0] - r[i][0]) * f, z = -(r[i][1] + (r[i + 1][1] - r[i][1]) * f); P.push(x, en.city.height(x, z) + 3, z); } } hoodLine.geometry.dispose(); hoodLine.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); };

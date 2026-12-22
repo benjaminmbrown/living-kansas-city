@@ -46,5 +46,29 @@
   },
   "limitations": "Preliminary, unvalidated data. One value per reporting area, not per monitor. Forecasts are not used.",
   "adapter": "cities/kansas-city/adapters/env/air.ts"
+ },
+ {
+  "id": "clouds",
+  "name": "Satellite cloud picture",
+  "provider": "Iowa Environmental Mesonet (NOAA GOES-19)",
+  "category": "weather",
+  "docs": "https://mesonet.agron.iastate.edu/disclaimer.php",
+  "endpoint": "https://mesonet.agron.iastate.edu/data/gis/images/GOES/conus/channel13/GOES-19_C13.json",
+  "dataType": "JSON scan time, WMS PNG (infrared, ABI band 13)",
+  "coverage": "Kansas City region, 38.0 to 40.0 N, 96.0 to 93.2 W",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "not published; scan time polled every 5 min",
+  "updateFrequency": "5 min",
+  "observedLatency": "about 3 min from scan to file",
+  "license": "Public domain: \"may be used freely by anyone for any lawful purpose\"; attribution appreciated",
+  "class": "near-real-time",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-22",
+   "result": "HTTP 200; scan time 19:26:17Z and a picture of the region"
+  },
+  "limitations": "Infrared shows temperature: fog and low cloud near ground temperature do not show, and cold or snowy ground can look like cloud; the drawn clouds are used when the picture contradicts the observed sky. The picture repeats its darker greys for ground above about 27 C: sunlit ground that warm can read as cloud on a mild day, and as the air warms from 17 to 23 C those greys are dropped, so low cloud with mild tops is missed. About 2 km detail. Not for safety decisions.",
+  "adapter": "cities/kansas-city/adapters/env/clouds.ts"
  }
 ]
