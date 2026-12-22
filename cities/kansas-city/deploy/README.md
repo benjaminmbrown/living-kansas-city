@@ -33,8 +33,8 @@ every 5 min  ──► server: update.sh pulls :main, deploys a new commit, inst
    DISABLE_ADAPTERS=^(openwaters|aisstream|aishub)$
    ```
    Ships are switched off: Kansas City has no harbor, and Open Waters AIS is free for personal use only.
-   plus any keys (`KCATA_SWIFTLY_KEY` and so on). It is never committed. Before the site carries ads or affiliate links, the aircraft
-   feed must move off adsb.fi (personal, non-commercial use); which provider replaces it is still open.
+   plus any keys (`KCATA_SWIFTLY_KEY` and so on). It is never committed. Aircraft come from FlyItalyADSB, whose terms allow a site with
+   sponsors: set `AIRCRAFT_PROVIDER=flyitalyadsb`, `AIRCRAFT_PRIVATE=type` and `FLYITALYADSB_API_KEY`.
 4. Copy the two systemd units to `/etc/systemd/system/`, then `systemctl enable --now living-kc-update.timer`.
 5. Add a Caddy site for `livingkc.org` and `www.livingkc.org`: `reverse_proxy 127.0.0.1:8787` with `flush_interval -1`, so the live
    stream is not buffered.
