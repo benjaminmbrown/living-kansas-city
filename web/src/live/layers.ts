@@ -72,3 +72,11 @@ const HI = 'lb.highlight';
 try { const s: string[] = JSON.parse(localStorage.getItem(HI) ?? '[]'); for (const l of LAYERS) if (s.includes(l.id)) l.hi = true; } catch { /* private mode */ }
 export const saveHighlights = () => { try { localStorage.setItem(HI, JSON.stringify(LAYERS.filter((l) => l.hi).map((l) => l.id))); } catch { /* ignore */ } };
 export const saveLayers = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(LAYERS.map((l) => [l.id, l.on])))); } catch { /* ignore */ } };
+/** Moving things and drawn overlays have no larger form, so they are never highlighted. */
+export const canHighlight = (l: Layer) => l.group !== 'Moving' && !l.overlay;
+/** What a category's own buttons should say: is everything on, is everything that can be highlighted highlighted and showing? */
+export const groupState = (ls: Layer[]) => { const hi = ls.filter(canHighlight); return { on: ls.filter((l) => l.on).length, all: ls.length > 0 && ls.every((l) => l.on), can: hi.length > 0, hi: hi.length > 0 && hi.every((l) => l.hi && l.on) }; };
+/** Everything in a category on; or, when it all is, everything off. */
+export const switchGroup = (ls: Layer[]) => { const to = !groupState(ls).all; for (const l of ls) l.on = to; };
+/** Everything in a category highlighted, which also shows it; or, when it all is, none of it (the layers stay on). */
+export const highlightGroup = (ls: Layer[]) => { const to = !groupState(ls).hi; for (const l of ls) if (canHighlight(l)) { l.hi = to; if (to) l.on = true; } };

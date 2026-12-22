@@ -63,7 +63,7 @@ details.lg>summary span{color:var(--dim);font-weight:600}details.lg>summary em{f
 .ambient .feat{opacity:0;pointer-events:none}
 @media(max-width:1100px){.feat .who span{display:none}.feat{max-width:calc(100vw - 420px)}}
 @media(max-width:760px){.feat{top:58px;max-width:calc(100vw - 24px)}.mast{top:108px!important}}
-label.ly .n{color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums;text-decoration:underline;text-decoration-color:#f2eee540;text-underline-offset:3px;min-width:24px;min-height:24px;text-align:right}label.ly .n:hover{color:var(--ink)}label.ly .hl{flex:none;width:24px;height:24px;display:grid;place-items:center;border-radius:6px;color:var(--faint);margin-left:4px}label.ly .hl:hover{color:var(--ink)}label.ly .hl.on{color:var(--acc);background:#e9c98c22}
+label.ly .n{color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums;text-decoration:underline;text-decoration-color:#f2eee540;text-underline-offset:3px;min-width:24px;min-height:24px;text-align:right}label.ly .n:hover{color:var(--ink)}:is(label.ly,.lg>summary) .hl{flex:none;width:24px;height:24px;display:grid;place-items:center;border-radius:6px;color:var(--faint);margin-left:4px}:is(label.ly,.lg>summary) .hl:hover{color:var(--ink)}:is(label.ly,.lg>summary) .hl.on{color:var(--acc);background:#e9c98c22}
 .ly{grid-template-columns:auto 20px 1fr auto auto}
 .feat .tag{flex:none;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);border:1px solid #e9c98c55;border-radius:6px;padding:2px 6px}
 .panel .share{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0 2px;font-size:12px}.panel .share span{color:var(--faint);margin-right:2px}
@@ -102,3 +102,5 @@ body:has(#radiobar:not([hidden])) .feedbox{bottom:150px}body:has(#radiobar:not([
 /* an open card ends above the share bar, and on a phone nothing shows through it */
 @media(min-width:761px){body:has(.sharebar) .panel{max-height:calc(100vh - 190px)}}
 @media(max-width:760px){body:has(.panel:not([hidden])) .status,body:has(.panel:not([hidden])) .feedbox,body:has(.panel:not([hidden])) .card{visibility:hidden}}
+details.lg>summary .ga{color:var(--acc);font-size:11.5px;min-width:30px;text-align:right;padding:2px 0}details.lg>summary .hl{align-self:center;min-width:20px}
+@media(pointer:coarse){details.lg>summary{align-items:center}details.lg>summary .ga,details.lg>summary button.hl{min-width:40px;min-height:36px}}

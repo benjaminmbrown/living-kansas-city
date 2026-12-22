@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import { groupState, highlightGroup, switchGroup, type Layer } from '../web/src/live/layers.ts';
+
+const make = (id: string, on: boolean, more: Partial<Layer> = {}): Layer => ({ id, name: id, group: 'Play', on, icon: 'ball', color: '#fff', far: 4, ...more });
+
+describe('a category of layers as one', () => {
+  it('turns the rest on when only some are on, so one press never hides what was showing', () => {
+    const ls = [make('a', true), make('b', false)];
+    switchGroup(ls); expect(ls.map((l) => l.on)).toEqual([true, true]);
+    switchGroup(ls); expect(ls.map((l) => l.on)).toEqual([false, false]);
+  });
+  it('shows what it highlights, and leaves it showing when the highlight ends', () => {
+    const ls = [make('a', false), make('b', true)];
+    highlightGroup(ls); expect(ls.every((l) => l.on && l.hi)).toBe(true);
+    highlightGroup(ls); expect(ls.map((l) => [l.on, !!l.hi])).toEqual([[true, false], [true, false]]);
+  });
+  it('does not touch layers that have no larger form', () => {
+    const ls = [make('line', false, { overlay: 'x' }), make('a', false)];
+    highlightGroup(ls); expect([ls[0].on, !!ls[0].hi]).toEqual([false, false]); expect(groupState(ls).hi).toBe(true);
+    const moving = [make('bus', true, { group: 'Moving' })];
+    expect(groupState(moving).can).toBe(false); highlightGroup(moving); expect(moving[0].hi).toBeFalsy();
+  });
+  it('does not call a category highlighted once one of its layers is switched off', () => {
+    const ls = [make('a', true), make('b', true)]; highlightGroup(ls); ls[1].on = false;
+    expect(groupState(ls)).toMatchObject({ on: 1, all: false, hi: false });
+  });
+});
