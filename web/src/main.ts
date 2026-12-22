@@ -29,8 +29,8 @@ prog('Laying out the streets', 0.06);
 /** Shown when the city cannot run here: the film, and a way to try anyway. */
 function fallback(why: string, retry: boolean): never {
   const f = h('div', { class: 'fall' }, h('video', { src: '/media/preview.mp4', poster: '/media/poster.jpg', autoplay: true, muted: true, loop: true, playsInline: true }), h('div', {}, h('h1', {}, CITY.title), h('p', {}, why), retry ? h('button', { onclick: () => { try { sessionStorage.setItem('lb.force', '1'); sessionStorage.removeItem('lb.lost'); } catch { /* ignore */ } location.reload(); } }, 'Try it anyway') : null));
-  // a city without a film says so by not mentioning one
-  f.querySelector('video')!.addEventListener('error', (e) => { (e.currentTarget as HTMLElement).remove(); const p = f.querySelector('p'); if (p) p.textContent = why.replace(/ Here is a short film of .*$/, ''); });
+  // a city without a film shows its still picture and does not mention a film
+  f.querySelector('video')!.addEventListener('error', (e) => { const still = h('img', { src: '/media/poster.jpg', alt: CITY.title }); still.addEventListener('error', () => still.remove()); (e.currentTarget as HTMLElement).replaceWith(still); const p = f.querySelector('p'); if (p) p.textContent = why.replace(/ Here is a short film of .*$/, ''); });
   f.querySelector('video')!.muted = true; document.body.append(f); boot.remove(); (window as any).lb = { fallback: why }; throw new Error(why);
 }
 const sess = (k: string) => { try { return sessionStorage.getItem('lb.' + k); } catch { return null; } };

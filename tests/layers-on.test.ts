@@ -33,6 +33,12 @@ describe('layersOn', () => {
     const { LAYERS } = await (async () => { vi.resetModules(); vi.doMock('../shared/city.ts', async (orig) => { const m = await orig<typeof import('../shared/city.ts')>(); return { ...m, CITY: { ...m.CITY, layersOn: 'all' } }; }); return import('../web/src/live/layers.ts'); })();
     expect(LAYERS.find((l) => l.id === id)!.on).toBe(false);
   });
+  // A misspelled group would silently keep the engine's heading (a river city showing "Harbor"), so it must be refused.
+  it('renames only groups that exist', () => {
+    expect(() => check({ ...CITY, groupNames: { 'Harbor & sky': 'Rivers & sky' } }, CITY.id)).not.toThrow();
+    expect(() => check({ ...CITY, groupNames: { Harbor: 'Rivers' } }, CITY.id)).toThrow(/groupNames/);
+    expect(() => check({ ...CITY, groupNames: { World: '' } }, CITY.id)).toThrow(/groupNames/);
+  });
   it('rejects a malformed setting', () => {
     expect(() => check({ ...CITY, layersOn: ['a'] }, CITY.id)).toThrow(/layersOn/);
     expect(() => check({ ...CITY, layersOn: { a: 'yes' } }, CITY.id)).toThrow(/layersOn/);

@@ -323,6 +323,7 @@
   },
   "layersOn": "all",
   "hideEmptyLayers": true,
+  "groupNames": { "Harbor & sky": "Rivers & sky" },
   "streams": true,
   "wildlife": {
     "days": 30,

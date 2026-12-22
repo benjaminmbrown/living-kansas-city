@@ -140,6 +140,8 @@ export interface City {
    */
   /** leave layers with nothing in them out of the Layers panel */
   hideEmptyLayers?: boolean;
+  /** Other headings for the groups in the Layers panel, e.g. { "Harbor & sky": "Rivers & sky" }. */
+  groupNames?: Record<string, string>;
   newsletter?: { action: string; label: string; tag?: string; note?: string; credit?: [string, string] };
   /** false takes away the engine's own credit: "Part of Living World" under the title and in About, and "Built on Living Boston" in About */
   credit?: boolean;
@@ -194,6 +196,8 @@ export function check(c: any, id: string): City {
   if (c.icons !== undefined && (typeof c.icons !== 'object' || Object.entries(c.icons).some(([k, v]) => !/^[a-z][a-z0-9-]*$/.test(k) || typeof v !== 'string' || !/^[MLHVCSQTAZmlhvcsqtaz0-9 .,-]+$/.test(v as string))))
     bad('"icons" maps lowercase names to SVG path data (commands and numbers only)');
   const GROUPS = ['Moving', 'Harbor & sky', 'Streets', 'City life', 'Nature', 'Under the city', 'World'];
+  if (c.groupNames !== undefined && (typeof c.groupNames !== 'object' || c.groupNames === null || Array.isArray(c.groupNames) || Object.entries(c.groupNames).some(([k, v]) => !GROUPS.includes(k) || typeof v !== 'string' || !v)))
+    bad('"groupNames" maps a layer group (' + GROUPS.join(', ') + ') to the heading to show');
   if (c.layersOn !== undefined && c.layersOn !== 'all' && (typeof c.layersOn !== 'object' || c.layersOn === null || Array.isArray(c.layersOn) || Object.values(c.layersOn).some((v) => typeof v !== 'boolean')))
     bad('"layersOn" is "all" or an object of layer id to true or false');
   if (c.streams !== undefined && typeof c.streams !== 'boolean') bad('"streams" is true or false');
