@@ -11,6 +11,12 @@ import type { Store } from './store.ts';
  */
 const own = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
+/** What went wrong, in one line. "fetch failed" says nothing by itself; the code behind it (ENOTFOUND, a refused or timed out connection) does. */
+export function reason(e: any): string {
+  const code = e?.cause?.code ?? e?.cause?.name, text = String(e?.message ?? e);
+  return typeof code === 'string' && code && !text.includes(code) ? `${text} (${code})` : text;
+}
+
 /** Owns the life of one adapter: schedule, backoff, health. Nothing here may throw outward. */
 export class Runner {
   private abort = new AbortController();
@@ -83,7 +89,7 @@ export class Runner {
       this.ok(); if (this.slow) { this.keep.at = Date.now(); this.keep.newest = h.newestObservation; this.keep.v = a.version ?? 0; try { this.stored?.kvSet('state:' + a.id, this.keep, Math.max(3 * a.intervalMs, 864e5)); } catch { /* optional */ } }
     } catch (e: any) {
       good = false; h.failures++;
-      h.error = this.scrub(String(e?.message ?? e)).slice(0, 220);
+      h.error = this.scrub(reason(e)).slice(0, 220);
       h.state = h.lastSuccess && Date.now() - h.lastSuccess < this.staleAfter ? 'stale' : 'error';
       // start from at most a minute so a slow daily source recovers from a blip long before tomorrow
       const base = Math.min(Math.min(Math.max(a.intervalMs, 5000), 60e3) * 2 ** Math.min(h.failures, 8), Math.max(Math.min(a.intervalMs, 3 * 3600e3), 15 * 60e3));
