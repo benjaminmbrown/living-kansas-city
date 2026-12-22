@@ -72,7 +72,7 @@ label.ly .n{color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums;
 .ambient .sharebar{opacity:0;pointer-events:none}
 @media(max-width:760px){.sharebar span{display:none}.sharebar{bottom:12px;right:12px;padding:4px}}
 .feat.bottom{top:auto;bottom:16px}.feat .who img{border-radius:5px}
-@media(max-width:1400px){body:has(.panel:not([hidden])) .feat.bottom .who span{display:none}} /* leaves the open card its corner */
+@media(max-width:1400px){body:has(.panel:not([hidden]),.drawer:not([hidden])) .feat.bottom .who span{display:none}} /* leaves the open card its corner */
 body:has(.feat.bottom) #tourbar,body:has(.feat.bottom) #radiobar{bottom:70px}
 /* on a phone a long name takes two lines instead of running under the button */
 @media(max-width:480px){.feat{width:max-content;gap:7px;padding-left:9px}.feat .who{flex:0 1 auto;gap:6px}.feat .who b{min-width:0;white-space:normal;font-size:12px;line-height:1.15}.feat .tag{font-size:9px;letter-spacing:.05em;padding:2px 4px}.feat .cta{padding:0 9px;font-size:12px}}
@@ -88,7 +88,7 @@ body:has(.feat.bottom) .card{bottom:70px}
 @media(max-width:760px){body:has(.feat.bottom) .card,body:has(.feat.bottom) .consent{bottom:108px}}
 @media(max-width:760px){body:has(.consent) .card{display:none}} /* one question at a time on a phone */
 /* tablet widths: the top featured bar sits under the tools instead of over them; on small screens an open panel has the space to itself */
-@media(min-width:761px) and (max-width:1000px){.feat:not(.bottom){top:66px;left:auto;right:16px;transform:none}.feat.bottom{max-width:calc(100vw - 32px)}body:has(.panel:not([hidden])) .feat:not(.bottom){display:none}}
+@media(min-width:761px) and (max-width:1000px){.feat:not(.bottom){top:66px;left:auto;right:16px;transform:none}.feat.bottom{max-width:calc(100vw - 32px)}body:has(.panel:not([hidden]),.drawer:not([hidden])) .feat:not(.bottom){display:none}}
 @media(max-width:1000px){body:has(.drawer:not([hidden])) .feat{display:none}}
 /* the activity feed and the status line stand clear of a bottom featured bar where there is no room beside it */
 @media(max-width:1000px){body:has(.feat.bottom) .status{bottom:68px}body:has(.feat.bottom) .feedbox{bottom:98px}}
