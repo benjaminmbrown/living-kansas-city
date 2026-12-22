@@ -92,6 +92,8 @@ export interface City {
     water?: [string, number, number, number][];
     /** squares worth a label, as a regular expression on the name */
     squares?: string;
+    /** a folder among the city's static files with names of subdivisions and apartment complexes, shown close up ("/names"); the format is in web/src/live/names.ts */
+    names?: string;
   };
   text?: {
     /** what the picture shown with a shared link (static/media/social.jpg, 1200 by 630) is of */
@@ -208,6 +210,7 @@ export function check(c: any, id: string): City {
   const an = c.analytics;
   if (an !== undefined && (typeof an !== 'object' || (an.umami !== undefined && (!web(an.umami?.script) || !/^[0-9a-f-]{36}$/i.test(an.umami?.website ?? ''))) || (an.ga4 !== undefined && !/^G-[A-Z0-9]{6,12}$/.test(an.ga4))))
     bad('"analytics" takes umami: { script: https address, website: id } and ga4: "G-..."');
+  if (c.labels?.names !== undefined && !/^(\/[a-z0-9-]+)+$/.test(c.labels.names)) bad('"labels.names" is a folder among the city\'s static files, such as "/names"');
   if (c.text?.privacy !== undefined && !web(c.text.privacy)) bad('"text.privacy" is an https address');
   if (c.text?.terms !== undefined && !web(c.text.terms)) bad('"text.terms" is an https address');
   const n = c.newsletter;

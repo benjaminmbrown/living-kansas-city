@@ -1,0 +1,48 @@
+[
+ {
+  "id": "kc-names-osm",
+  "name": "Subdivision and apartment complex names (OpenStreetMap)",
+  "provider": "OpenStreetMap contributors",
+  "category": "places",
+  "docs": "https://wiki.openstreetmap.org/wiki/Tag:landuse%3Dresidential",
+  "endpoint": "https://download.geofabrik.de/north-america/us-midwest-latest.osm.pbf",
+  "dataType": "OSM PBF",
+  "coverage": "Map bounds, both states",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "one download per bake",
+  "updateFrequency": "daily extracts; the names are as of the last bake",
+  "observedLatency": null,
+  "license": "ODbL 1.0, with credit to OpenStreetMap contributors",
+  "class": "static",
+  "status": "baked",
+  "tested": {
+   "at": "2026-12-21",
+   "result": "4,119 named residential areas, 604 named apartment buildings, 149 neighborhoods in bounds"
+  },
+  "limitations": "Coverage follows what mappers have drawn. Tracts under 2.5 hectares, rural tracts under 20 hectares, single farmsteads and care homes are left out. Baked by cities/kansas-city/bake/names.ts."
+ },
+ {
+  "id": "kc-names-platte",
+  "name": "Recorded subdivisions (Platte County)",
+  "provider": "City of Parkville and Platte County, Missouri",
+  "category": "places",
+  "docs": "https://www.arcgis.com/home/item.html?id=cf03ccebd72548c0a4e9b07d78a51450",
+  "endpoint": "https://services.arcgis.com/KP64F8Xif9MkUwD4/arcgis/rest/services/Subdivisions/FeatureServer",
+  "dataType": "ArcGIS REST (JSON)",
+  "coverage": "Platte County, Missouri, inside the map bounds",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "about ten queries per bake",
+  "updateFrequency": "as plats are recorded; the names are as of the last bake",
+  "observedLatency": null,
+  "license": "Use, copying and distribution permitted, including commercial, with attribution to the City of Parkville and Platte County",
+  "class": "static",
+  "status": "baked",
+  "tested": {
+   "at": "2026-12-21",
+   "result": "2,868 plats, 1,937 in bounds, 1,370 of them with lots on record"
+  },
+  "limitations": "Only plats with 8 or more lots on record are used. Phases of one subdivision become one name; business, retail and church plats are left out."
+ }
+]
