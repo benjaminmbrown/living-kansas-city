@@ -98,7 +98,7 @@
  },
  {
   "id": "tomtom-incidents",
-  "name": "Traffic incidents",
+  "name": "Traffic incidents (TomTom)",
   "provider": "TomTom",
   "category": "traffic",
   "docs": "https://developer.tomtom.com/traffic-api/documentation/traffic-incidents/incident-details",
@@ -148,7 +148,7 @@
  },
  {
   "id": "here-incidents",
-  "name": "Traffic incidents",
+  "name": "Traffic incidents (HERE)",
   "provider": "HERE Technologies",
   "category": "traffic",
   "docs": "https://docs.here.com/traffic-api/docs/incidents",

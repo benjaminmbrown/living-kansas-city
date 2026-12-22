@@ -24,6 +24,10 @@ describe('kcmo-311', () => {
     expect(at('Traffic Signs and Street Markings', 'New Sign Request')?.props?.topic).toBe('sign');
     expect(at('Trees City Row', 'Tree Down')?.props?.topic).toBe('tree');
   });
+  it('calls only a pothole a pothole, not all street upkeep', () => {
+    expect(at('A Pothole', 'Pothole in the Street')?.props?.topic).toBe('pothole');
+    expect(at('Street Maintenance', 'Maintenance')?.props?.topic).toBe('road surface');
+  });
   it('keeps events until the next weekly batch, not one day', () => {
     const e = at('A Pothole', 'Pothole in the Street')!;
     expect(e.expires! - Date.UTC(2026, 11, 14, 15)).toBe(9 * 86400e3);

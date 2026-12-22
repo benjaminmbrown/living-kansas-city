@@ -15,7 +15,7 @@ export const SENSITIVE = /animal|bite|cruelty|neglect|stray|wildlife|tent|sleepi
 const TOPIC: [RegExp, string, 0 | 1][] = [
   [/main break|break on water main|hydrant|street\/yard leak|leak or repair|sinkhole|sewer backup|storm drain|flood/i, 'water', 1],
   [/\btrees?\b|limbs down|trimming/i, 'tree', 0], [/streetlight|lights out|pole damaged/i, 'light', 0],
-  [/traffic signal|malfunction|signal timing/i, 'signal', 1], [/pothole|street maintenance|pavement(?! marking)/i, 'pothole', 0],
+  [/traffic signal|malfunction|signal timing/i, 'signal', 1], [/pothole/i, 'pothole', 0], [/street maintenance|pavement(?! marking)/i, 'road surface', 0],
   [/snow|ice|plow/i, 'snow', 0], [/sidewalk|curb|crosswalk|pavement marking/i, 'sidewalk', 0],
   [/sign/i, 'sign', 0], [/dumping|litter|sweeping|debris/i, 'litter', 0], [/park|playground/i, 'park', 0],
 ];
@@ -43,7 +43,7 @@ export function event(r: Record<string, any>, newest: number): CityEvent | null 
 
 export default defineAdapter({
   id: 'kcmo-311',
-  version: 1, // 1: no street for an address with a unit
+  version: 2, // 1: no street for an address with a unit; 2: street upkeep is its own topic, not a pothole
   intervalMs: 6 * 3600e3,
   async poll(ctx) {
     const q = new URLSearchParams({ $select: 'reported_issue,current_status,open_date_time,issue_type,issue_sub_type,incident_address,latitude,longitude', $order: 'open_date_time DESC', $limit: '3000' });
