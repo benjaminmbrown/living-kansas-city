@@ -1,8 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { FILE, toEntity, type Site } from '../adapters/culture/play.ts';
+import { entities, load, type Site } from '../adapters/culture/play.ts';
 import { layerOfEntity } from '../../../web/src/live/layers.ts';
 
 const BAKE = fileURLToPath(new URL('../bake/play.py', import.meta.url));
@@ -20,13 +19,13 @@ describe('the bake of places to play', () => {
     const [rows] = group([shape('tennis', { lit: 'yes' }), shape('tennis', { lit: 'yes' }), shape('tennis'), shape('basketball')]);
     expect(rows.map((r) => [r.name, r.count, r.lit])).toEqual([['Loose Park basketball court', 1, undefined], ['Loose Park tennis courts', 3, 'yes']]);
   });
-  it('never shows a court at somebody\'s home', () => {
-    const [rows, dropped] = group([shape('basketball', { access: 'private' }), shape('basketball', {}, null), shape('tennis', {}, { id: 'w2', name: 'Oak Hills', kind: 'housing' }), shape('pickleball', { access: 'residents' })]);
-    expect(rows).toEqual([]); expect(dropped).toEqual({ private: 2, 'no known place': 1, housing: 1 });
+  it('lists a court nobody vouches for as access unknown, and one tagged private as marked private', () => {
+    const [rows, dropped] = group([shape('basketball', {}, null), shape('tennis', {}, { id: 'w2', name: 'Oak Hills', kind: 'housing' }), shape('pickleball', { access: 'residents' }), shape('pickleball')]);
+    expect(rows.map((r) => [r.name, r.access])).toEqual([['Basketball court (access unknown)', 'Unknown: may be private'], ['Loose Park pickleball court', undefined], ['Loose Park pickleball court (marked private)', 'Marked private'], ['Tennis court (access unknown)', 'Unknown: may be private']]);
+    expect(dropped).toEqual({});
   });
-  it('keeps a full-size field nobody named, but not a small one', () => {
-    expect(group([shape('soccer', {}, null, -94.5, 5000)])[0].map((r) => r.name)).toEqual(['Soccer field']);
-    expect(group([shape('soccer', {}, null, -94.5, 200)])[0]).toEqual([]);
+  it('does not call a court unknown when the map says who may use it', () => {
+    expect(group([shape('tennis', { access: 'yes' }, null)])[0][0]).toMatchObject({ name: 'Tennis court', access: 'Open to the public' });
   });
   it('keeps a private golf club and says so, and drops one that has closed', () => {
     const golf = (name: string, more = {}) => shape('golf', { leisure: 'golf_course', name, ...more }, null);
@@ -47,10 +46,6 @@ describe('the bake of places to play', () => {
     expect(group([shape('pickleball', {}, { id: 'w6', name: 'Homestead Country Club', kind: 'club' })])[0][0].access).toBe('At a club: may be members only');
     expect(group([shape('golf', { leisure: 'golf_course', name: 'Royal Meadows Golf Club' }, null)])[0][0].access).toBeUndefined();
   });
-  it('keeps a row of courts in no known place, which no yard holds, but not one or two', () => {
-    const row = (k: number) => Array.from({ length: k }, () => shape('tennis', {}, null));
-    expect(group(row(4))[0]).toMatchObject([{ name: 'Tennis courts', count: 4 }]); expect(group(row(2))[0]).toEqual([]);
-  });
   it('counts a mini golf mapped hole by hole once', () => {
     const hole = (i: number) => shape('miniature_golf', { leisure: 'miniature_golf', name: `#${i} Wee Golf` }, null);
     expect(group([hole(1), hole(2), hole(3)])[0].map((r) => r.name)).toEqual(['Wee Golf mini golf']);
@@ -58,13 +53,30 @@ describe('the bake of places to play', () => {
   it('warns that a school court may be closed to the public', () => expect(group([shape('tennis', {}, { id: 'w3', name: 'Harmony Middle School', kind: 'school' })])[0][0].access).toMatch(/may be closed/));
 });
 
+describe('the bake of checked venues', () => {
+  const bake = (picks: any[], places: any[]) => JSON.parse(execFileSync('python3', ['-B', '-c', `import json,sys\nsys.path.insert(0,sys.argv[1]); import venues\nprint(json.dumps(venues.bake(*json.load(sys.stdin))))`, fileURLToPath(new URL('../bake', import.meta.url))], { input: JSON.stringify([picks, places]), encoding: 'utf8' }));
+  const pick = (more = {}) => ({ id: 'a', sport: 'disc_golf', name: 'Rosedale Park Disc Golf Course', lat: 39.05, lon: -94.62, sources: ['Meta'], ...more });
+  it('adds a venue the map lacks, and skips one it has under a nearby name', () => {
+    expect(bake([pick({ holes: 18 })], [])[0]).toMatchObject([{ id: 'ov-a', topic: 'discgolf', type: 'Disc golf course', holes: '18' }]);
+    expect(bake([pick()], [{ type: 'Disc golf course', name: 'Rosedale Down Under', lat: 39.053, lon: -94.62 }])).toEqual([[], ['Rosedale Park Disc Golf Course']]);
+  });
+  it('does not take a park\'s basketball court for its disc golf course', () => expect(bake([pick()], [{ type: 'Basketball court', name: 'Rosedale Park basketball court', lat: 39.05, lon: -94.62 }])[0]).toHaveLength(1));
+});
+
 describe('kc-play', () => {
-  const data = JSON.parse(readFileSync(FILE, 'utf8')) as { asOf: string; places: Site[] }, all = data.places.map((s) => toEntity(s, data.asOf)!);
+  const [data, venues] = load(), all = entities();
   it('puts every site in a layer of its own sport, none in a leftover layer', () => {
     const want: Record<string, string> = { basketball: 'basketball-courts', tennis: 'tennis-courts', pickleball: 'pickleball-courts', volleyball: 'volleyball-courts', golf: 'golf', discgolf: 'disc-golf', ballfields: 'ball-fields', fields: 'fields', skate: 'skate-parks', more: 'more-play' };
     expect(all.filter((e) => layerOfEntity(e)?.id !== want[String(e.props.layer)])).toEqual([]);
     expect(new Set(all.map((e) => e.props.layer)).size).toBe(10); expect(new Set(all.map((e) => e.id)).size).toBe(all.length);
   });
-  it('holds no private court and carries a date', () => { expect(data.places.filter((p) => p.access === 'Private')).toEqual([]); expect(data.asOf).toMatch(/^20\d\d-\d\d-\d\d$/); });
+  it('serves every row of both files', () => expect(all.length).toBe(data.places.length + venues.places.length));
+  it('says so in the name of every court that is private or unknown, and carries a date', () => {
+    for (const p of data.places) { if (p.access === 'Marked private') expect(p.name).toMatch(/\(marked private\)$/); if (p.access?.startsWith('Unknown')) expect(p.name).toMatch(/\(access unknown\)$/); }
+    expect(data.asOf).toMatch(/^20\d\d-\d\d-\d\d$/);
+  });
+  it('names the source each place came from', () => {
+    expect(all.find((e) => e.id.startsWith('kc-play:ov-'))!.props.from).toMatch(/^Overture Maps, [\d-]+$/); expect(all.find((e) => e.id.startsWith('kc-play:w'))!.props.from).toMatch(/^OpenStreetMap, [\d-]+$/);
+  });
   it('stays small enough for the map', () => expect(all.length).toBeLessThan(2500));
 });

@@ -1,26 +1,26 @@
 [
  {
   "id": "kc-play",
-  "name": "Courts, fields and courses (OpenStreetMap)",
-  "provider": "OpenStreetMap contributors",
+  "name": "Courts, fields and courses (OpenStreetMap, Overture Maps)",
+  "provider": "OpenStreetMap contributors; Overture Maps Foundation places theme for venues it lacks",
   "category": "culture",
   "docs": "https://wiki.openstreetmap.org/wiki/Key:sport",
   "endpoint": "https://www.openstreetmap.org/",
-  "dataType": "OpenStreetMap extract, baked to a JSON file in the repo",
+  "dataType": "OpenStreetMap extract and a hand-checked list from Overture Maps, baked to two JSON files in the repo",
   "coverage": "Map bounds",
   "auth": "none",
   "pricing": "free",
   "rateLimit": "none while serving",
-  "updateFrequency": "re-bake by hand with cities/kansas-city/bake/play.py",
+  "updateFrequency": "re-bake by hand with cities/kansas-city/bake/play.py and venues.py",
   "observedLatency": null,
-  "license": "ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/); notice in cities/kansas-city/play/",
+  "license": "play.json: ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/). venues.json: CDLA-Permissive-2.0, Apache-2.0 and CC0-1.0 by upstream source (https://docs.overturemaps.org/attribution/). Notices in cities/kansas-city/play/ and places/",
   "class": "static",
   "status": "integrated",
   "tested": {
    "at": "2026-12-22",
-   "result": "1,789 sites: 606 tennis, 281 basketball and 163 pickleball courts, 68 golf and 14 disc golf courses, and fields, volleyball, skate parks and others"
+   "result": "2,478 sites: 2,416 from OpenStreetMap (1,018 tennis, 514 basketball and 251 pickleball courts, 68 golf courses and others) and 62 venues from Overture Maps, each looked up on 2026-12-22"
   },
-  "limitations": "Only what volunteers have mapped: disc golf and indoor places are thin. One row per site and sport. Courts at homes, in housing areas and marked private are left out, and so are some real public ones nobody placed in a named park or school. Public access is mostly not mapped; school courts say so.",
+  "limitations": "OpenStreetMap shows only what volunteers have mapped. One row per site and sport. Courts in housing areas or in no known place are labelled \"access unknown\" and may be private; courts tagged private are labelled \"marked private\". School and church courts say to check first. The 62 venues are a selection, not a full list.",
   "adapter": "cities/kansas-city/adapters/culture/play.ts"
  }
 ]

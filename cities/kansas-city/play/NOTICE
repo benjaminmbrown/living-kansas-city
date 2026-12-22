@@ -1,4 +1,8 @@
 play.json is a database made from OpenStreetMap, (c) OpenStreetMap contributors (https://www.openstreetmap.org/copyright), by
 ../bake/play.py. It is available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).
 Changed from the original: only places to play a sport in the map area, grouped by site, named after the place they are in,
-with courts at homes and private courts left out.
+with private courts and those of unknown access labelled.
+
+venues.json and picks.json are a separate list, derived from the Overture Maps Foundation places theme (https://overturemaps.org), and are
+not under the ODbL. Changed from the original: a few dozen places to play picked and checked by hand, with some names, positions and
+access notes corrected. Licences by upstream source, their full texts and the Foursquare NOTICE are in ../places/.

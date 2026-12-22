@@ -9,10 +9,10 @@
 OpenStreetMap maps each court by itself, mostly without a name, so six tennis courts are six nameless shapes. This groups the
 courts of one sport that stand in the same park, school, campus, church or club, counts them, and names the group after it.
 
-Left out, because a court there is part of somebody's home: anything tagged private, residents or no access, and anything
-inside a housing area or in no known place at all (a backyard hoop looks exactly like that), unless it is tagged open to the
-public, has a name of its own, is a field too big for a yard (FIELD_M2), or stands in a row of several (TOGETHER). Golf clubs are kept when private and say so.
-Schools are kept and say they may be closed to the public. Places marked closed or former are left out. Prints how many shapes each rule dropped.
+Every court is listed, and the label says what is known about who may play. One tagged private or residents only is "marked private".
+One in a housing area or in no known place is "access unknown", unless it is tagged open, for customers or for members, or has a
+name of its own. Neither is named after a home or an address. Schools say they may be closed to the public. Left out: places marked closed or
+former, golf courses with no name, and practice baskets. Prints how many shapes each rule dropped.
 """
 import argparse, json, math, re
 from collections import Counter, defaultdict
@@ -68,9 +68,6 @@ LEISURE = {'golf_course': 'golf', 'miniature_golf': 'miniature_golf', 'disc_golf
 GROUNDS = {'pitch', 'track', 'practice_pitch', 'sports_centre', 'sports_hall', 'court_area', *LEISURE}
 CLOSED = {'private', 'no', 'residents', 'resident'}
 OPEN = {'yes', 'public', 'permissive'}
-FIELD = {'baseball', 'softball', 'soccer', 'american_football', 'cricket', 'running', 'athletics'}
-FIELD_M2 = 1500
-TOGETHER = 4  # this many courts of a sport side by side are nobody's back yard
 BUSINESS = {'golf', 'miniature_golf', 'driving_range', 'ice', 'bowling', 'axe_throwing', 'trampoline', 'karting', 'climbing', 'roller_skating'}
 
 GONE = re.compile(r'\(closed\)|^former\b|\babandoned\b', re.I)
@@ -111,31 +108,35 @@ def sports_of(t):
     return list(dict.fromkeys(s for s in found if s in SPORTS and s != 'golf' or s == 'golf' and l == 'sports_centre'))
 
 
-def verdict(sport, t, site, area, s_together=1):
+def verdict(sport, t, site):
     """Why a shape is left out, or None to keep it."""
-    access, name = t.get('access'), t.get('name')
+    name = t.get('name')
     if GONE.search(name or ''):
         return 'closed'
-    if sport == 'golf' and t.get('leisure') == 'golf_course':
-        return None if name else 'no name'
-    if access in CLOSED:
-        return 'private'
+    if sport == 'golf' and t.get('leisure') == 'golf_course' and not name:
+        return 'no name'
     if sport == 'driving_range' and site and re.search(r'disc golf', site['name'] or '', re.I):
         return 'disc golf practice'
-    if access in OPEN or name or sport in BUSINESS:
-        return None
-    if site is None and (access in ('customers', 'members') or s_together >= TOGETHER):
-        return None
-    if site is None:
-        return None if sport in FIELD and area >= FIELD_M2 else 'no known place'
-    return 'housing' if site['kind'] == 'housing' else None
+    return None
+
+
+def standing(sport, t, site):
+    """'private', 'unknown' or '' for a shape: what its label must say about who may play."""
+    access = t.get('access')
+    if sport == 'golf' and t.get('leisure') == 'golf_course':
+        return ''  # a private golf club says so on its card
+    if access in CLOSED:
+        return 'private'
+    if access in OPEN or access in ('customers', 'members') or t.get('name') or sport in BUSINESS:
+        return ''
+    return 'unknown' if site is None or site['kind'] == 'housing' else ''
 
 
 def who(sport, tags, kind, place=None):
     """Who may play, only as far as the map says."""
     a = {t.get('access') for t in tags} - {None}
     if a & CLOSED:
-        return 'Private club' if sport == 'golf' else 'Private'
+        return 'Private club' if sport == 'golf' else 'Marked private'
     if a & {'members'}:
         return 'Members only'
     if a & {'customers'}:
@@ -160,12 +161,9 @@ def common(tags, key):
 
 def group(shapes):
     """Shapes {id, sport, lat, lon, area, tags, site} -> (rows, Counter of dropped shapes by reason)."""
-    dropped, kept, loose = Counter(), defaultdict(list), defaultdict(list)
+    dropped, kept = Counter(), defaultdict(list)
     for s in shapes:
-        if s['site'] is None:
-            loose[s['sport']].append(s)
-    for s in shapes:
-        why = verdict(s['sport'], s['tags'], s['site'], s['area'], sum(metres(s, o) < 60 for o in loose[s['sport']]) if s['site'] is None else 1)
+        why = verdict(s['sport'], s['tags'], s['site'])
         if why:
             dropped[why] += 1
             continue
@@ -181,7 +179,8 @@ def group(shapes):
         whole = s['tags'].get('leisure') in LEISURE or s['tags'].get('leisure') == 'sports_centre' or s['sport'] == 'skateboard'
         site = s['site'] if s['site'] and s['site']['kind'] != 'housing' else None
         # a golf or disc golf course, a rink or a bowling alley is a place by itself; a court belongs to the place it is in
-        key = ('own', name) if whole and name else ('site', site['id']) if site else ('own', name) if name else ('near',)
+        known = standing(s['sport'], s['tags'], s['site'])  # never mixed in one row
+        key = ('own', name, known) if whole and name else ('site', site['id'], known) if site else ('own', name, known) if name else ('near', '', known)
         for g in kept[(what, key)]:
             if key[0] == 'site' or any(metres(s, o) <= (1500 if key[0] == 'own' else 150) for o in g):
                 g.append(s)
@@ -209,10 +208,12 @@ def group(shapes):
                 label = f'{place} (disc golf)'
             else:
                 label = f'{place} {title}' if place else title[0].upper() + title[1:]
+            if key[2]:
+                label += {'private': ' (marked private)', 'unknown': ' (access unknown)'}[key[2]]
             row = {'id': min(s['id'] for s in g), 'topic': topic, 'type': one[0].upper() + one[1:], 'name': label,
                    'lat': round(sum(s['lat'] for s in g) / len(g), 5), 'lon': round(sum(s['lon'] for s in g) / len(g), 5)}
             more = {'count': None if single else n, 'at': site['name'] if site and site['name'] != place else None,
-                    'access': who(g[0]['sport'], tags, site['kind'] if site else None, site['name'] if site else None), 'surface': common(tags, 'surface'),
+                    'access': 'Unknown: may be private' if key[2] == 'unknown' else who(g[0]['sport'], tags, site['kind'] if site else None, site['name'] if site else None), 'surface': common(tags, 'surface'),
                     'lit': common(tags, 'lit'), 'holes': common(tags, 'holes'), 'par': common(tags, 'par'),
                     'website': common(tags, 'website')}
             if not (more['holes'] or '1').isdigit():
