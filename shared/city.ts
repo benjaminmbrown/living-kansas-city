@@ -138,6 +138,8 @@ export interface City {
    * field named `email` and, when `tag` is given, a hidden field named `tag`. `label` is the field's label, `note` a line
    * under it, and `credit` a [text, address] link to the service that sends the mail.
    */
+  /** leave layers with nothing in them out of the Layers panel */
+  hideEmptyLayers?: boolean;
   newsletter?: { action: string; label: string; tag?: string; note?: string; credit?: [string, string] };
   /** false takes away the engine's own credit: "Part of Living World" under the title and in About, and "Built on Living Boston" in About */
   credit?: boolean;

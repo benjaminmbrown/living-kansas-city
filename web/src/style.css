@@ -86,3 +86,9 @@ body:has(.drawer:not([hidden])) .sharebar{display:none}
 body:has(.feat.bottom) .card{bottom:70px}
 @media(max-width:760px){body:has(.feat.bottom) .card,body:has(.feat.bottom) .consent{bottom:108px}}
 @media(max-width:760px){body:has(.consent) .card{display:none}} /* one question at a time on a phone */
+/* tablet widths: the top featured bar sits under the tools instead of over them; on small screens an open panel has the space to itself */
+@media(min-width:761px) and (max-width:1000px){.feat:not(.bottom){top:66px;left:auto;right:16px;transform:none}.feat.bottom{max-width:calc(100vw - 32px)}body:has(.panel:not([hidden])) .feat:not(.bottom){display:none}}
+@media(max-width:1000px){body:has(.drawer:not([hidden])) .feat{display:none}}
+/* the activity feed and the status line stand clear of a bottom featured bar where there is no room beside it */
+@media(max-width:1000px){body:has(.feat.bottom) .status{bottom:68px}body:has(.feat.bottom) .feedbox{bottom:98px}}
+@media(max-width:760px){body:has(.feat.bottom) .status{bottom:108px}body:has(.feat.bottom) .feedbox{bottom:136px}}

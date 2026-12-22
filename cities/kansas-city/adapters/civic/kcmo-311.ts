@@ -8,7 +8,7 @@ import { inBounds, type CityEvent } from '../../../../shared/model.ts';
  *
  * Privacy: anything about a person, an animal, a home's own service or a code complaint against a
  * property is dropped. Public infrastructure keeps its reported spot with the street name only; the rest
- * is rounded to about 100 m and shown without a street. House numbers are never published.
+ * is rounded to about 100 m and shown without a street. House numbers are never published, and an address with a unit in it is always rounded.
  */
 const DAY = 86400e3;
 export const SENSITIVE = /animal|bite|cruelty|neglect|stray|wildlife|tent|sleeping|encamp|homeless|healthy homes|rental|landlord|tenant|lodging|food safety|restaurant|health code|noise|rats|zoning|property violation|open to entry|board ?up|junk vehicle|weeds|dangerous|abatement|abandoned|parking|billing|account|meter|no water|pressure|cart|missed|opportunity for improvement|management review|research|request update|use only|internal|pilot|cancellation|do not plant|police|kcpd/i;
@@ -22,6 +22,8 @@ const TOPIC: [RegExp, string, 0 | 1][] = [
 const sentence = (s: string) => { const t = plain(s, 120); return t.slice(0, 1).toUpperCase() + t.slice(1).toLowerCase(); };
 /** "813 E 31st Ter Kansas City 64109" -> "E 31st Ter" */
 export const street = (a: unknown) => plain(String(a ?? '').replace(/\s+(Kansas City|KC|Grandview|Raytown|Independence)\b.*$/i, '').replace(/\s+\d{5}(-\d{4})?$/, '').replace(/^\d[\d/&-]*[A-Z]?\s+/, ''), 60);
+/** An apartment, unit or suite: somebody's door, so the report is placed roughly and no street is named. */
+export const UNIT = /\b(apt|apartment|unit|ste|suite|rm|room|lot|trlr)\b|#/i;
 const blur = (x: number) => Math.round(x * 1000) / 1000;
 const day = (t: number) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' }).format(t);
 
@@ -29,7 +31,7 @@ export function event(r: Record<string, any>, newest: number): CityEvent | null 
   const type = plain(String(r.issue_type ?? ''), 80).replace(/\s{2,}/g, ' '), sub = plain(String(r.issue_sub_type ?? ''), 80);
   const service = `${type} ${sub}`, lat = +r.latitude, lon = +r.longitude, t = localTime(String(r.open_date_time ?? '').slice(0, 19));
   if (!type || !t || !Number.isFinite(lat) || !inBounds(lat, lon) || SENSITIVE.test(service)) return null;
-  const hit = TOPIC.find(([re]) => re.test(service)), exact = !!hit, st = exact ? street(r.incident_address) : '';
+  const hit = TOPIC.find(([re]) => re.test(service)), exact = !!hit && !UNIT.test(String(r.incident_address ?? '')), st = exact ? street(r.incident_address) : '';
   const label = sub && !/^none$/i.test(sub) ? sub : type, status = String(r.current_status ?? '').toLowerCase();
   return {
     id: `kcmo-311:${r.reported_issue}`, kind: '311', source: 'kcmo-311', title: `${sentence(label)}${st ? ': ' + st : ''}`,

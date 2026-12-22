@@ -4,7 +4,7 @@
   "name": "Kansas City",
   "title": "Living Kansas City",
   "region": "Kansas City, Missouri and Kansas",
-  "description": "Kansas City in miniature, from the river bluffs to all of Johnson County, moving with its own buses, planes and weather.",
+  "description": "Kansas City in miniature, from the river bluffs to all of Johnson County, moving with its own planes and weather.",
   "tz": "America/Chicago",
   "center": {
     "lat": 39.0997,
@@ -124,6 +124,7 @@
   ],
   "labels": { "names": "/names" },
   "text": {
+    "layers": { "buoys": "River gauges", "infra": "Satellites & radio" },
     "credits": ["Map: © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], " and Overture Maps Foundation. Some subdivision names: City of Parkville and Platte County, Missouri. "],
     "standing": "An independent experiment. Not affiliated with or endorsed by any data provider. Not for navigation, safety or travel decisions. City of Kansas City data: This site provides applications using data that has been modified for use from its original source, www.data.kcmo.gov, the official open data website of the City of Kansas City. The City of Kansas City makes no claims as to the content, accuracy, timeliness, or completeness of any of the data provided at this site. The data provided at this site is subject to change at any time. It is understood that the data provided at this site is being used at one's own risk.",
     "moving": "The planes around MCI are real and moving where they were last reported, a few seconds behind. The sun and weather follow the real ones.",
@@ -321,6 +322,7 @@
     "ga4": "G-L4BFQKMNYX"
   },
   "layersOn": "all",
+  "hideEmptyLayers": true,
   "streams": true,
   "wildlife": {
     "days": 30,

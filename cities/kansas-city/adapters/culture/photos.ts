@@ -37,11 +37,18 @@ async function around(ctx: AdapterContext, [la, lo]: [number, number], r: number
 export const credit = (artist: unknown) => { const s = plain(String(artist ?? ''), 80); return !s || /see below|ci-dessous|unknown/i.test(s) ? 'Wikimedia Commons contributor' : s; };
 const isPhoto = (title: string) => /\.(jpe?g|png|webp|tiff?)$/i.test(title) && !/\b(map|logo|seal|flag|diagram|chart|plan|coat of arms|signature|locator)\b/i.test(title);
 
+/** Commons dates come as "2019-05-04 12:01:33", "Taken on 4 May 2019", "c. 1961-1965" and worse: an ISO day, or the plain words, never cut mid-word. */
+export function takenOn(raw: unknown): string | undefined {
+  const s = plain(String(raw ?? ''), 80).replace(/^(taken|published|created|uploaded)( on| in)?:?\s+/i, ''), iso = /^\d{4}(-\d{2}(-\d{2})?)?(?=$|[\sT,;(])/.exec(s);
+  if (iso) return iso[0]; if (!/\d{4}/.test(s)) return undefined;
+  return s.length <= 32 ? s : /\b(?:1[89]|20)\d{2}\b/.exec(s)?.[0];
+}
+
 export function toEntity(h: Hit, info: any, t: number): Entity | null {
   const md = info?.extmetadata ?? {}, lic = String(md.LicenseShortName?.value ?? '');
   if (!info?.thumburl || !openCommons(lic) || !inBounds(h.lat, h.lon)) return null;
   const name = plain(String(md.ObjectName?.value ?? h.title.replace(/^File:/, '').replace(/\.[a-z]+$/i, '').replace(/[_-]+/g, ' ')), 90);
-  const taken = plain(String(md.DateTimeOriginal?.value ?? ''), 40).slice(0, 10) || undefined;
+  const taken = takenOn(md.DateTimeOriginal?.value);
   return {
     id: `kc-photos:${h.pageid}`, kind: 'place', source: 'kc-photos', basis: 'observed', label: name || 'Photograph', lat: h.lat, lon: h.lon, t,
     props: { type: 'Photograph', taken, image: info.thumburl, attribution: `${credit(md.Artist?.value)}, ${lic}, via Wikimedia Commons`, from: 'Wikimedia Commons', url: info.descriptionurl },
