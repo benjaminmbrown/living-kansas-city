@@ -1,0 +1,619 @@
+{
+ "http://Bluehillskc.org": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://bluehillskc.org/",
+  "title": "Home - Blue Hills"
+ },
+ "http://Woodbridgekc.com": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://woodbridgekc.com/",
+  "title": "Woodbridge Association Website"
+ },
+ "http://livelongfellow.org/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.livelongfellow.org/",
+  "title": "Longfellow Community Association"
+ },
+ "http://minorridge.com": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
+ "http://mnakc.org": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://mnakc.org/",
+  "title": "MNAKC | Morningside Neighborhood Association"
+ },
+ "http://thecoves.org/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://eneighbors.com/neighborhood/!h_121661155",
+  "title": "eNeighbors - Coves - Kansas City, MO, 64151"
+ },
+ "http://westplaza.org": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.westplaza.org/",
+  "title": "West Plaza Neighborhood Association - Kansas City - Welcome"
+ },
+ "http://www.brightonwoodsnorth.com": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "http://www.brightonwoodsnorth.com",
+  "title": "Kansas City Homes for Sale - Homes for Sale in Kansas City",
+  "drop": "a real estate search page, not the neighborhood's own"
+ },
+ "http://www.fairfieldhoa.org/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.fairfieldhoa.org/default.php",
+  "title": "Fairfield. A residential community in Kansas City, Missouri"
+ },
+ "http://www.pinelakehomesassociation.com": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
+ "http://www.southplazakc.org": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.southplazakc.org/",
+  "title": "SPNA - South Plaza Neighborhood Association"
+ },
+ "https://Bluehillskc.org": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://Bluehillskc.org",
+  "title": "Home - Blue Hills"
+ },
+ "https://TimberRidgeVillas.com": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://TimberRidgeVillas.com",
+  "title": "timberridgevillas.com - TIMBER RIDGE VILLAS - MERRIAM, KS"
+ },
+ "https://Woodbridgekc.com": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://Woodbridgekc.com",
+  "title": "Woodbridge Association Website"
+ },
+ "https://arrelloapts.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://arrelloapts.com/",
+  "title": "Arrello Luxury Apartments | Olathe, Kansas"
+ },
+ "https://avantiresidential.com/property/prairie-view-at-village-west/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://avantiresidential.com/property/prairie-view-at-village-west/",
+  "title": "Prairie View at Village West Home &#8211; Avanti Residential"
+ },
+ "https://boonehills.org/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://boonehills.org/",
+  "title": "Boone Hills Neighborhood Association"
+ },
+ "https://carsonstreettowers.com": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 403
+ },
+ "https://citizenaptskc.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://citizenaptskc.com/",
+  "title": "Citizen Apartments for Rent | Midtown Kansas City Living"
+ },
+ "https://corinth-communities.com/corinth-place/": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 401
+ },
+ "https://corinth-communities.com/corinth-valley/": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 401
+ },
+ "https://crossroadswestside.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://crossroadswestside.com/",
+  "title": "Crossroads Westside | 1 and 2 Bedroom Apartments in Downtown Kansas City"
+ },
+ "https://elevate114.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://elevate114.com/",
+  "title": "Brand New Luxury Studio, One &amp; Two Bedroom Pet-Friendly Rental Apartments with Amenities For Rent, Spacious &amp; Mo"
+ },
+ "https://fulsonhousing.com/all_portfolio/morning-star-senior-apartments/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://fulsonhousing.com/all_portfolio/morning-star-senior-apartments/",
+  "title": "Morning Star Senior Apartments &#8211; FHG"
+ },
+ "https://galleriekc.com/contact/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://galleriekc.com/contact/",
+  "title": "Gallerie Apartment Rentals in Union Hill, Kansas City, MO"
+ },
+ "https://galleriekc.com/p/icon-at-gallerie/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://galleriekc.com/p/icon-at-gallerie/",
+  "title": "Luxury Apartment Homes | Gallerie"
+ },
+ "https://ipnc.mailchimpsites.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://ipnc.mailchimpsites.com/",
+  "title": "Independence Plaza Neighborhood Council - Independence Plaza Neighborhood Council, Inc."
+ },
+ "https://jp2rockhurst.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://jp2rockhurst.com/",
+  "title": "JP"
+ },
+ "https://kcrivermarket.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://kcrivermarket.com/",
+  "title": "Homepage &#8211; Kansas City River Market"
+ },
+ "https://liveatthepointecitycenter.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://liveatthepointecitycenter.com/",
+  "title": "Apartments in Lenexa, KS | The Pointe at City Center"
+ },
+ "https://mnakc.org": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://mnakc.org",
+  "title": "MNAKC | Morningside Neighborhood Association"
+ },
+ "https://onelightkc.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://onelightkc.com/",
+  "title": "The One. The Original. | One Light Luxury Apartments"
+ },
+ "https://phkc.org/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://phkc.org/",
+  "title": "Pendleton Heights Kansas City Neighborhood Association - Home"
+ },
+ "https://reflectionslenexa.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://reflectionslenexa.com/",
+  "title": "Explore Kansas Apartments for Rent in Lenexa | Reflections"
+ },
+ "https://scholarsrow.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://scholarsrow.com/",
+  "title": "Home"
+ },
+ "https://thedialkc.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://thedialkc.com/",
+  "title": "The Dial Apartments | Luxury Apartments in Downtown Kansas City, MO"
+ },
+ "https://theheightslindensquare.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://theheightslindensquare.com/",
+  "title": "Luxury Apartments for Rent in Gladstone, MO – The Heights at Linden Square"
+ },
+ "https://theinterurbanlofts.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://theinterurbanlofts.com/",
+  "title": "Home - InterUrban Lofts"
+ },
+ "https://thekcvillas.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://thekcvillas.com/",
+  "title": "KC Villas | Kansas City Townhomes &#038; Duplexes"
+ },
+ "https://theloftscc.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://theloftscc.com/",
+  "title": "The LoFTS at City Center Apartments &#8211; Thoughtfully-designed smart apartments for rent"
+ },
+ "https://theviewatkc.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.theviewatkc.com/",
+  "title": "The View Luxury Condominiums | Downtown Kansas City"
+ },
+ "https://valentineneighborhood.org/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://valentineneighborhood.org/",
+  "title": "Valentine Neighborhood Association &#8211; Promoting Our Neighborhood Through Advocacy, Safety Initiatives and Community"
+ },
+ "https://viakc.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://viakc.com/",
+  "title": "VIA Apartments | Studio, 1–3 Bedroom Apartments in Kansas City MO"
+ },
+ "https://villasridgeviewfalls.rentourspace.com/": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
+ "https://westplaza.org": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
+ "https://willowbrookekc.org/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://willowbrookekc.org/",
+  "title": "Home Page"
+ },
+ "https://www.ahha-kc.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.ahha-kc.com/",
+  "title": "Auburn Hills Homeowners Association"
+ },
+ "https://www.arrivekc.com/": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 403
+ },
+ "https://www.aspirelivingkc.com/": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 403
+ },
+ "https://www.bicycleclubapts.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.bicycleclubapts.com/",
+  "title": "Bicycle Club Apartments - Luxury Living in Kansas City, MO"
+ },
+ "https://www.blueurban.com/windows-lofts-kc/": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 404
+ },
+ "https://www.blvd64kc.com/": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 403
+ },
+ "https://www.brookwoodvillagetownhomes.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.brookwoodvillagetownhomes.com/",
+  "title": "Apartments in Blue Springs, MO | Brookwood Village Townhomes"
+ },
+ "https://www.columbusparkkc.com": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.columbusparkkc.com",
+  "title": "Columbus Park in KC"
+ },
+ "https://www.domaincitycenter.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.domaincitycenter.com/",
+  "title": "Domain City Center"
+ },
+ "https://www.ericksonliving.com/tallgrass-creek": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.ericksonseniorliving.com/tallgrass-creek",
+  "title": "Senior Independent Living in Overland Park, KS | Tallgrass Creek"
+ },
+ "https://www.horizontrails.com/": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 403
+ },
+ "https://www.infinityplazawest.com/": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 403
+ },
+ "https://www.legends267apartments.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.missionrockresidential.com/apartments/ks/kansas-city/legends-267/",
+  "title": "Legends 267 Apartments | Luxury Kansas City, KS Apartments"
+ },
+ "https://www.liveatcoldstoragelofts.com/": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 403
+ },
+ "https://www.liveatmarlborough.com/": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
+ "https://www.liveatthedepot.com/": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 403
+ },
+ "https://www.liveatthevueop.com/": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 403
+ },
+ "https://www.liveazureluxury.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.liveazureluxury.com/",
+  "title": "Azure Luxury Apartments in Independence, MO | Schedule Tour - Azure"
+ },
+ "https://www.livewashingtonheightsapts.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.livewashingtonheightsapts.com/",
+  "title": "55+ Senior Living in Kansas City | Washington Heights | Home"
+ },
+ "https://www.lykinsneighborhoodassociation.org": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.lykinsneighborhoodassociation.org",
+  "title": "Lykins Neighborhod Association"
+ },
+ "https://www.macapartments.com/property/520-E-Armour": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.macapartments.com/apartments/mo/kansas-city/520-e-armour",
+  "title": "Kansas City Apartments - 520 E Armour | Mac Apartments"
+ },
+ "https://www.midtownplazakc.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.midtownplazakc.com/",
+  "title": "Midtown Plaza Apartments in Kansas City, MO (Official Site)"
+ },
+ "https://www.missionrockresidential.com/apartments/mo/independence/cornerstone-apts/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.missionrockresidential.com/apartments/mo/independence/cornerstone-apts/",
+  "title": "Apartments in Independence, MO | Cornerstone Apartments"
+ },
+ "https://www.noliaonthehill.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.noliaonthehill.com/",
+  "title": "Nolia on the Hill Apartments, Independence, MO | Home Page"
+ },
+ "https://www.overlandstationapts.com/": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 403
+ },
+ "https://www.parkedgeapts.com/": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 403
+ },
+ "https://www.parksidekc.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.parksidekc.com/",
+  "title": "Home | Parkside Apartments"
+ },
+ "https://www.plazaeastkc.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.plazaeastkc.com/",
+  "title": "Modern Living Apartments | Plaza East Kansas City"
+ },
+ "https://www.raymorebrooksidehoa.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.raymorebrooksidehoa.com/",
+  "title": ""
+ },
+ "https://www.raytownapts.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.raytownapts.com/",
+  "title": "Apartments in Raytown, MO | Raytown Village Apartments in Raytown, MO"
+ },
+ "https://www.retreatatwalnutcreek.com/": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 403
+ },
+ "https://www.rmwest.com/": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 403
+ },
+ "https://www.sherman-associates.com/properties/mount-washington/apartments/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.sherman-associates.com/properties/mount-washington/apartments/",
+  "title": "Mount Washington | Independence, MO Apartments | Sherman Associates"
+ },
+ "https://www.southplazakc.org": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.southplazakc.org",
+  "title": "SPNA - South Plaza Neighborhood Association"
+ },
+ "https://www.stockyardsplaceapts.com/": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 403
+ },
+ "https://www.stonehavenoverlandpark.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.stonehavenoverlandpark.com/",
+  "title": "Home - Stonehaven Overland Park - Overland Park, KS"
+ },
+ "https://www.thekesslerresidences.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.thekesslerresidences.com/",
+  "title": "Prairie Village Apartments | The Kessler Residences"
+ },
+ "https://www.thelanesapts.com": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.thelanesapts.com",
+  "title": "Apartments in Mission, KS | The Lanes in Mission, KS"
+ },
+ "https://www.theparksoffmain.com/": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 403
+ },
+ "https://www.thereserveatmoonlight.com/": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 403
+ },
+ "https://www.therochesterkc.com/": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 403
+ },
+ "https://www.treetoplodgeapartmentsks.com/": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 403
+ },
+ "https://www.uc-bproperties.com/featuredprojects/theweaver-townhomes": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.uc-bproperties.com/featuredprojects/theweaver-townhomes",
+  "title": "The Weaver Townhomes &mdash; uc-bproperties.com"
+ },
+ "https://www.unionhillkc.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.unionhillkc.com/",
+  "title": "Home"
+ },
+ "https://www.volkerkcmo.org/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.volkerkcmo.org/",
+  "title": ""
+ },
+ "https://www.westbottomsflats.com/": {
+  "checked": "2026-12-22",
+  "ok": false,
+  "status": 403
+ },
+ "https://www.westgateapartmentskck.com": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.westgateapartmentskck.com",
+  "title": "Westgate Apartments - Apartments in Kansas City, KS"
+ },
+ "https://www.westsideloftskc.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.westsideloftskc.com/",
+  "title": "West Side Lofts | Apartment Rentals in Crossroads, Kansas"
+ },
+ "https://yloftskck.com/": {
+  "checked": "2026-12-22",
+  "ok": true,
+  "status": 200,
+  "final": "https://yloftskck.com/",
+  "title": "yloftskck.com"
+ }
+}

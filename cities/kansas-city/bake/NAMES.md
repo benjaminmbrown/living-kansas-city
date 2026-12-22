@@ -1,16 +1,50 @@
-# Subdivision and apartment complex names
+# Subdivision, apartment complex and neighborhood names, and their cards
 
-`names.ts` writes the small static files the page letters close-up views from. They sit beside the site's own files, so no tile release is needed.
+`names.ts` writes the small static files the page letters close-up views from, and `details.py` writes what a name's card
+says when it is clicked. They sit beside the site's own files, so no tile release is needed. Run all three together, so
+that the ids in the names and in the details are the same.
 
 ```sh
-python cities/kansas-city/bake/names_osm.py .geo/kansas-city/osm/region.osm.pbf osm.json     # needs pyosmium; about a minute
-CITY=kansas-city npx tsx cities/kansas-city/bake/names.ts osm.json cities/kansas-city/static/names
+uv run --with osmium python cities/kansas-city/bake/names_osm.py .geo/kansas-city/osm/region.osm.pbf osm.json   # about a minute
+CITY=kansas-city npx tsx cities/kansas-city/bake/names.ts osm.json cities/kansas-city/static/names shapes.json
+uv run cities/kansas-city/bake/details.py shapes.json osm.json .geo/kansas-city/osm/region.osm.pbf .geo/kansas-city/overture/building.parquet
+uv run cities/kansas-city/bake/pictures.py                                                                     # only to look for new pictures
 ```
+
+## Names (`names.ts`)
 
 - **Reads:** the OpenStreetMap extract the map bake downloaded, and Platte County's subdivisions and lots over ArcGIS REST (about ten requests, 1.5 s apart).
 - **Writes:** `static/names/meta.json` and one `<cx>_<cz>.json` per 8 km cell; every run replaces them. It prints the counts.
 - **Leaves out:** plat wording (lots, replats, phases), numbered buildings, names already on the map as a town or neighborhood, plats under 8 lots,
   small tracts, plats named for a person or firm, farmsteads, care homes and shelters, and business plats.
 - **Shown by** `web/src/live/names.ts` when `city.json` has `"labels": { "names": "/names" }`, under the map's Labels setting.
-- **License:** the files are derived from OpenStreetMap, so they are offered under the ODbL 1.0. Credit OpenStreetMap contributors, and the City of
-  Parkville and Platte County, Missouri.
+
+## Cards (`details.py`)
+
+- **Reads:** the files above, `web/public/city/places.json` (neighborhoods lettered from the map's own tiles), the Overture buildings the
+  map bake downloaded, `areas.geojson` (towns), and Kansas City's neighborhood boundaries and registered neighborhood associations
+  from data.kcmo.org (only each association's name, kind, website and ground are asked for, never its contacts).
+- **Writes:** `static/names/d/<cx>_<cz>.json` (by label id), `d/places.json` (the neighborhoods), and `index.json` (every name, for search).
+  The page fetches a detail file only when a name is clicked, and the index only when search is opened.
+- **Houses** are buildings inside the outline that are classed as dwellings, or have no class, a footprint of 70 to 800 square metres and do
+  not stand on commercial, retail or industrial ground. Apartment buildings are not houses. No count is shown under 8, under 3 houses a
+  hectare, or, where Platte County records the lots, when the count is under 0.7 or over 1.2 of them. A neighborhood with more than a quarter
+  of its buildings large or non-residential shows none. Townhomes that share a roof count once.
+- **Buildings** of a complex are counted only when its outline is its ground (not just its mapped buildings), with touching footprints as one.
+  No source used here states units.
+- **Lots** are shown when the plats cover the outline, do not lie over one another, and have county numbers that are theirs alone.
+- **Websites** are the community's own `website` tag in OpenStreetMap, or its neighborhood association's in the city's list. Only the scheme
+  is ever added. Each address is asked for once and the answer kept in `websites.json`; one that does not answer, or answers 401 or 403, is
+  left out. `"drop": "why"` there takes a wrong one out.
+- **Pictures** are listed by hand in `pictures.json`, keyed `"Name|Town"`. See below.
+- Nothing about residents, owners or value is read or written.
+
+## Pictures (`pictures.py`)
+
+Looks on Wikimedia Commons for freely licensed pictures of the neighborhoods and prints candidates to `pictures-found.json`, which is not
+committed. Look at each before copying it to `pictures.json`: it must show that neighborhood, and not be a picture of a person or a private
+home. Only public domain, CC0, CC BY and CC BY-SA are offered.
+
+## License
+
+The names, outlines and counts are derived from OpenStreetMap, so they are offered under the ODbL 1.0; see `static/names/NOTICE`.

@@ -1,0 +1,14 @@
+The names, outlines and house and building counts here (*.json, d/) are a database made from OpenStreetMap, (c) OpenStreetMap
+contributors (https://www.openstreetmap.org/copyright), by ../../bake/names.ts and ../../bake/details.py. It is available
+under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).
+
+Also used:
+  Building footprints: (c) OpenStreetMap contributors, Overture Maps Foundation (https://overturemaps.org), ODbL 1.0.
+  Some subdivision names, outlines and lot counts: City of Parkville and Platte County, Missouri.
+  Kansas City neighborhood boundaries and neighborhood association websites: City of Kansas City, Missouri
+  (https://data.kcmo.org, datasets vq6h-tqrf and 58bj-mewu). This site uses data that has been modified for use from its
+  original source, www.data.kcmo.gov. The City makes no claims as to its content, accuracy, timeliness or completeness.
+  Town boundaries: US Census Bureau, through ../../areas.geojson.
+
+Pictures are not stored here. Each entry's "p" gives the address of a picture on Wikimedia Commons, its author and its own
+licence, which the card shows with the picture; those licences are not the ODbL.
