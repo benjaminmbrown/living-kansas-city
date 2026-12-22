@@ -28,6 +28,8 @@ const DEAD = /void|cancel|withdraw|denied|revoked|expired|hold/i;
 /** Small things filed under commercial permits. */
 export const SMALL = /\b(decks?|canopy|canopies|carports?|sheds?|trailers?|mail (structure|kiosk|room)|patio|signs?|fenc(e|ing)|retaining wall|pergola|gazebo|trash enclosure|dumpster|shade structure|generator|tent|solar|ramp|warming hut)\b/i;
 const HOUSING = /\b(apartments?|apts|townho\w*|lofts?|villas?|flats|duplex|condos?|bungalows?|residences?(?! inn)|remodel|parking)\b/i;
+/** Work on a space already in use: not a sign that anything new is opening. */
+const REWORK = /\b(renovations?|replacement|landlord|shell|addition)\b/i;
 const PERSONAL = /\bresidence\b(?! inn)|\bhome of\b/i;
 
 /** Rows that are live and not dated in the future, with the newest date among them; nothing when the file has gone stale. */
@@ -56,9 +58,9 @@ export function projects(rows: Row[], now: number): Draft[] {
   });
 }
 
-/** "Fleet Feet at Brookside Shops Tenant Finish" -> "Fleet Feet at Brookside Shops"; "A Person / Acme Auto" -> "Acme Auto" */
+/** "Fleet Feet at Brookside Shops Tenant Finish" -> "Fleet Feet at Brookside Shops" */
 export function business(project: string): string {
-  const s = owner(project), cut = s.replace(/\s*[-–]?\s*\b(tenant (finish|improvements?)|interior (finish|renovation)|renovations?|addition)\b.*$/i, '').trim();
+  const s = owner(project), cut = s.replace(/\s*[-–]?\s*\b(tenant (finish|improvements?)|interior finish)\b.*$/i, '').trim();
   return cut.length > 2 ? cut : s;
 }
 
@@ -67,7 +69,7 @@ export function openings(rows: Row[], now: number): Draft[] {
   for (const { r, t } of ok) {
     if (t < newest - 90 * DAY) continue;
     const raw = text(r.project), line = text(r.main_address_line1, 80);
-    if (!raw || HOUSING.test(raw) || SMALL.test(`${raw} ${line}`) || PERSONAL.test(raw)) continue;
+    if (!raw || HOUSING.test(raw) || REWORK.test(raw) || SMALL.test(`${raw} ${line}`) || PERSONAL.test(raw)) continue;
     const name = business(raw), address = streetAddress(line), key = slug(`${name} ${address}`); if (seen.has(key)) continue; seen.add(key);
     out.push({ id: `kcmo-openings:${key}`, kind: 'business', source: 'kcmo-openings', basis: 'observed', title: `Cleared to occupy: ${name}`, detail: `Commercial certificate of occupancy issued ${day(t)}. The city's approval to use the space, not an opening date.`,
       place: `${address}, Kansas City`, t, severity: 0, url: PAGE, expires: newest + STALE, address: `${address}, ${text(r.main_address_line2, 60)}`, props: { certificate: 'Commercial occupancy' } });
@@ -75,7 +77,7 @@ export function openings(rows: Row[], now: number): Draft[] {
   return out;
 }
 
-const UTILITY: [RegExp, string][] = [[/water/i, 'water line'], [/sanitary|sewer/i, 'sewer'], [/storm/i, 'storm drain'], [/gas|spire/i, 'gas line'], [/electric/i, 'power line'], [/communication/i, 'data and phone lines'], [/minor infrastructure/i, 'small public works']];
+const UTILITY: [RegExp, string][] = [[/water/i, 'water line'], [/sanitary|sewer/i, 'sewer'], [/storm/i, 'storm drain'], [/gas|spire/i, 'gas line'], [/electric/i, 'power line'], [/communication/i, 'data and phone lines']];
 
 export function digs(rows: Row[], now: number): Draft[] {
   const { ok, newest } = fresh(rows, now), seen = new Set<string>(), out: Draft[] = [];
@@ -120,6 +122,6 @@ const issued = (now: number, days: number) => `issue_date > '${iso(now - days * 
 export default [
   feed('kcmo-projects', (now) => `${issued(now, 185)} AND permit_type = 'CPPU - Building (Commercial)' AND work_class in ('New','Addition','Addition with Change of Occupancy')`, projects, 300),
   feed('kcmo-openings', (now) => `${issued(now, 155)} AND work_class = 'Certificate of Occupancy (Commercial)'`, openings, 300),
-  // excavation permits run for months, minor infrastructure for a year
-  feed('kcmo-street-digs', (now) => `${issued(now, 400)} AND expiration_date >= '${iso(now)}' AND permit_status = 'Issued' AND permit_type in ('PW - Excavation','PW - Minor Infrastructure (NEW)')`, digs, 900),
+  // excavation permits run for months
+  feed('kcmo-street-digs', (now) => `${issued(now, 400)} AND expiration_date >= '${iso(now)}' AND permit_status = 'Issued' AND permit_type = 'PW - Excavation'`, digs, 900),
 ];

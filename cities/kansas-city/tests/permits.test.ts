@@ -40,14 +40,18 @@ describe('kcmo-openings', () => {
     co('2026-11-17T09:49:35.000', 'Fleet Feet at Brookside Shops Tenant Finish', '314 W 63rd St B'),
     co('2026-11-09T07:16:09.000', 'Amer Abbas / KC Metro Auto Sales', '1035 N Kansas Ave'),
     co('2026-11-19T14:11:40.000', 'Katz on Main Apartment Building', '3948 Main St'),
+    co('2026-11-30T13:08:55.000', 'Mayfair 500 Renovation', '12940 Wornall Rd BLDG 500'),
+    co('2026-11-09T14:10:49.000', 'CARRIAGE CLUB ICE RINK REPLACEMENT', '5301 State Line Rd'),
+    co('2026-11-23T15:23:50.000', 'Rediscover Addition and Renovation on Blue Ridge', '9550 Blue Ridge Blvd'),
+    co('2026-11-10T10:00:00.000', 'Landlord Work at 4630 Troost', '4630 Troost Ave'),
     co('2026-11-06T12:00:54.000', 'Hudson Pointe Decks', '8810 Old Santa Fe Rd'),
   ], NOW);
-  it('names the business, not the person or the construction job, and leaves housing and decks out', () => {
+  it('names the business, not the person or the construction job, and leaves out housing, decks and rework of spaces already in use', () => {
     expect(out.map((e) => e.title)).toEqual(['Cleared to occupy: Fleet Feet at Brookside Shops', 'Cleared to occupy: KC Metro Auto Sales']);
     expect(JSON.stringify(out)).not.toContain('Abbas');
     expect(out[0].kind).toBe('business');
   });
-  it('does not take "Addition and Renovation" for part of the name', () => { expect(business('Rediscover Addition and Renovation on Blue Ridge')).toBe('Rediscover'); });
+  it('keeps a name that only has a tenant finish note', () => { expect(business('Goodwill Tenant Finish On E Bannister')).toBe('Goodwill'); });
 });
 
 describe('kcmo-street-digs', () => {

@@ -37,8 +37,8 @@
   "license": "As kcmo-projects: public domain under city ordinance, with the data.kcmo.org/terms disclaimer",
   "class": "historical",
   "status": "integrated",
-  "tested": { "at": "2026-12-21", "result": "HTTP 200; 43 certificates after filters, 39 placed" },
-  "limitations": "Certificates issued in the 90 days before the newest one. A certificate is approval to use a space, not proof that a business has opened. Housing is left out. Names are the permit's project name.",
+  "tested": { "at": "2026-12-21", "result": "HTTP 200; 32 certificates after filters, 29 placed" },
+  "limitations": "Certificates issued in the 90 days before the newest one. A certificate is approval to use a space, not proof that a business has opened. Housing, renovations, additions, shells and replacements are left out. Names are the permit's project name.",
   "adapter": "cities/kansas-city/adapters/civic/permits.ts"
  },
  {
@@ -58,8 +58,8 @@
   "license": "As kcmo-projects: public domain under city ordinance, with the data.kcmo.org/terms disclaimer",
   "class": "historical",
   "status": "integrated",
-  "tested": { "at": "2026-12-21", "result": "HTTP 200; 443 permits in force, 361 placed" },
-  "limitations": "Permits, not sightings of work. Only the street name is shown, at a point rounded to about 100 m, because many are at house addresses. Permit numbers are kept only inside the item's id.",
+  "tested": { "at": "2026-12-21", "result": "HTTP 200; 354 excavation permits in force, 276 placed" },
+  "limitations": "Excavation permits, not sightings of work and not capital projects. Only the street name is shown, at a point rounded to about 100 m, because many are at house addresses. Permit numbers are kept only inside the item's id.",
   "adapter": "cities/kansas-city/adapters/civic/permits.ts"
  }
 ]
