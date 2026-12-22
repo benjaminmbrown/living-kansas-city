@@ -1,10 +1,12 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["duckdb>=1.1"]
+# dependencies = ["duckdb>=1.1", "osmium>=4"]
 # ///
 """Bake cities/kansas-city/places/places.json from one Overture Maps release.
 
-    uv run cities/kansas-city/bake/places.py --release 2026-12-16.0
+    uv run cities/kansas-city/bake/places.py --release 2026-12-16.0 --osm .geo/kansas-city/osm/region.osm.pbf
+    uv run cities/kansas-city/bake/places.py --recheck --osm ...   # apply FOUND_CLOSED and the OpenStreetMap check to the
+                                                                   # list already in the repo, asking no website anything
 
 Release names are listed at https://stac.overturemaps.org/catalog.json (Overture keeps only recent ones). Reads the public
 S3 copy with DuckDB. Keeps three visitor topics, businesses only, and prints how many rows each rule dropped.
@@ -19,6 +21,12 @@ place is dropped when its website no longer answers, is a parked domain, or now 
 request per host; any HTTP status counts as an answer; a silent host shared by several places is left alone, as that is
 more likely our network than all of them closing). A lapsed hosting page only loses the link. So the bake calls several
 hundred business websites once each and takes a few minutes.
+
+Last, a place must also be on OpenStreetMap: a mapped cafe, restaurant, brewery or shop of the same name within 250 m, edited
+in the last three calendar years. The two maps are made separately, so a place both show is far more likely to be there. Of
+the 593 places before this rule about 1 in 5 could not be confirmed open; of 40 drawn at random after it, 39 were judged
+open and 1 closed (checked 2026-12-22, about half of them from third-party pages). It also loses real places OpenStreetMap lacks.
+OpenStreetMap only decides what stays; nothing from it is written to the file.
 """
 import argparse, json, math, re, sys, urllib.error, urllib.request
 from collections import Counter
@@ -42,6 +50,7 @@ NOT_THE_TOPIC = re.compile(r'wingstreet|barbecue systems|food stop|food truck|th
                            r'vending|coffee (services?|systems|equipment)|farmer brothers|bus tours|wine international|mobile cafe|barnes & noble', re.I)
 # Overture still marks these open; a check of the business's own site or local news said otherwise. (name, street number)
 FOUND_CLOSED = {
+    ("dunkin'", '10143'): 'another restaurant is taking over the space (local news), 2026-12-22',
     ('gates bar b-q', '1026'): 'listed as closed by a review directory, 2026-12-21',
     ("joe's kansas city bbq of olathe", '1455'): 'not a Joe\'s address; the company lists its Olathe restaurant on Strang Line Road, 2026-12-21',
     ('harp barbecue', '6633'): 'moved to Overland Park (local news), 2026-12-21',
@@ -225,6 +234,46 @@ def drop_dead_sites(places, check=look):
     return kept
 
 
+OSM_KEYS = ('amenity', 'shop', 'craft', 'tourism', 'microbrewery')
+
+
+def alike(a, b):
+    x, y = core(a), core(b)
+    return x == y or (min(len(x), len(y)) >= 5 and (x.startswith(y) or y.startswith(x))) or SequenceMatcher(None, x, y).ratio() >= 0.85
+
+
+def read_osm(path):
+    """[(name, lat, lon, year of last edit)] for every named shop, restaurant, craft or sight in use."""
+    import osmium
+    out = []
+    for o in osmium.FileProcessor(path).with_locations().with_filter(osmium.filter.KeyFilter(*OSM_KEYS)):
+        name = o.tags.get('name') or o.tags.get('brand')
+        if not name:
+            continue
+        if o.is_node():
+            at = [o.location]
+        elif o.is_way():
+            at = [n.location for n in o.nodes if n.location.valid()]
+        else:
+            continue
+        if at:
+            out.append((name, sum(a.lat for a in at) / len(at), sum(a.lon for a in at) / len(at), o.timestamp.year))
+    return out
+
+
+def on_osm(places, mapped, year):
+    """The places a second, separately made map also shows, with an edit in `year` or the three years before it."""
+    grid = {}
+    for m in mapped:
+        if m[3] >= year - 3:
+            grid.setdefault((round(m[1] * 200), round(m[2] * 200)), []).append(m)
+    def shown(p):
+        i, j = round(p['lat'] * 200), round(p['lon'] * 200)
+        return any(metres(p, {'lat': m[1], 'lon': m[2]}) <= 250 and alike(p['name'], m[0])
+                   for a in (-1, 0, 1) for b in (-1, 0, 1) for m in grid.get((i + a, j + b), ()))
+    return [p for p in places if shown(p)]
+
+
 def fetch(release, b):
     import duckdb
     con = duckdb.connect()
@@ -243,16 +292,29 @@ def fetch(release, b):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--release', required=True, help='e.g. 2026-12-16.0')
-    release = ap.parse_args().release
+    ap.add_argument('--release', help='e.g. 2026-12-16.0')
+    ap.add_argument('--recheck', action='store_true', help='start from the list in the repo instead of a release')
+    ap.add_argument('--osm', required=True, help='an OpenStreetMap extract (.osm.pbf) that covers the city')
+    args = ap.parse_args()
+    out = CITY / 'places' / 'places.json'
+    had = json.loads(out.read_text(encoding='utf-8')) if args.recheck else None
+    release = had['release'] if had else args.release or ''
     if not re.fullmatch(r'\d{4}-\d{2}-\d{2}\.\d+', release):
         sys.exit('--release looks like 2026-12-16.0')
     bounds = json.loads((CITY / 'city.json').read_text(encoding='utf-8'))['bounds']
-    rows = fetch(release, bounds)
-    places, dropped = pick(rows, bounds, date.fromisoformat(release[:10]))
+    if had:
+        rows, dropped = had['places'], Counter()
+        places = [p for p in rows if (p['name'].lower(), p['address'].split()[0]) not in FOUND_CLOSED]
+        dropped['found closed'] = len(rows) - len(places)
+    else:
+        rows = fetch(release, bounds)
+        places, dropped = pick(rows, bounds, date.fromisoformat(release[:10]))
+        listed = len(places)
+        places = drop_dead_sites(places)
+        dropped['website gone'] = listed - len(places)
     listed = len(places)
-    places = drop_dead_sites(places)
-    dropped['website gone'] = listed - len(places)
+    places = on_osm(places, read_osm(args.osm), int(release[:4]))
+    dropped['not on OpenStreetMap lately'] = listed - len(places)
     count = Counter(p['topic'] for p in places)
     print(f'{len(rows)} rows in the topic categories; dropped {dict(dropped.most_common())}')
     print(f'kept {len(places)}: {dict(count)}')
@@ -261,7 +323,6 @@ def main():
     head = {'release': release, 'from': 'Overture Maps Foundation, places theme (https://overturemaps.org)',
             'licences': 'CDLA-Permissive-2.0, Apache-2.0 and CC0-1.0 by upstream source; see NOTICE beside this file'}
     body = ',\n'.join(json.dumps(p, ensure_ascii=False, sort_keys=True, separators=(',', ':')) for p in places)
-    out = CITY / 'places' / 'places.json'
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps(head, ensure_ascii=False)[:-1] + ',"places":[\n' + body + '\n]}\n', encoding='utf-8', newline='\n')
     print(f'wrote {out} ({out.stat().st_size // 1024} KB)')

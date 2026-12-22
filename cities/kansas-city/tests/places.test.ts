@@ -64,6 +64,19 @@ describe('the places bake', () => {
   });
 });
 
+// About 1 in 5 listings turned out closed or unconfirmed when Overture was trusted alone.
+describe('the OpenStreetMap check', () => {
+  const cafe = { id: 'a', name: 'Crows Coffee', lat: 38.92, lon: -94.58 };
+  const kept = (...mapped: [string, number, number, number][]) => py('print(json.dumps([p["id"] for p in m.on_osm(x[0], x[1], 2026)]))', [[cafe], mapped]) as string[];
+  it('keeps a place another map shows nearby under the same name, however each writes it', () => expect(kept(['Crow\'s Coffee', 38.9205, -94.5803, 2025])).toEqual(['a']));
+  it('drops one it does not show: another business there, the same name across town, or an entry nobody touched for years', () => {
+    expect(kept()).toEqual([]);
+    expect(kept(['Jones BBQ', 38.92, -94.58, 2026])).toEqual([]);
+    expect(kept(['Crows Coffee', 38.93, -94.58, 2026])).toEqual([]);
+    expect(kept(['Crows Coffee', 38.92, -94.58, 2022])).toEqual([]);
+  });
+});
+
 describe('kc-places', () => {
   const data = JSON.parse(readFileSync(FILE, 'utf8')) as { release: string; places: Place[] };
   const all = data.places.map((p) => toEntity(p, data.release));
@@ -71,7 +84,7 @@ describe('kc-places', () => {
     expect(all.every(Boolean)).toBe(true);
     for (const topic of ['bbq', 'coffee', 'drinks']) {
       const n = data.places.filter((p) => p.topic === topic).length;
-      expect(n, topic).toBeGreaterThan(50);
+      expect(n, topic).toBeGreaterThan(25);
       expect(n, topic).toBeLessThanOrEqual(700);
     }
     expect(new Set(data.places.map((p) => p.id)).size).toBe(data.places.length);

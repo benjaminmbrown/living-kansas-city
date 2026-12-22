@@ -17,10 +17,10 @@
   "class": "static",
   "status": "integrated",
   "tested": {
-   "at": "2026-12-21",
-   "result": "593 places from release 2026-12-16.0 (87 barbecue, 413 coffee, 93 breweries, wineries and distilleries), 151 KB; dropped 766 of 1,359 rows"
+   "at": "2026-12-22",
+   "result": "252 places from release 2026-12-16.0 (30 barbecue, 184 coffee, 38 breweries, wineries and distilleries), 65 KB, after a cross-check against OpenStreetMap"
   },
-  "limitations": "Automated listings, not checked one by one. In a random sample of 20 about four in five could be confirmed real and open; the rest had closed or could not be confirmed. No opening hours. Chains are included.",
+  "limitations": "Automated listings, not checked one by one. Only places OpenStreetMap also shows, edited there since 2023, are kept, so real ones it lacks are missing. In a random sample of 40, 39 were judged open and 1 had closed and was removed; about half of those rest on third-party pages. No opening hours. Chains are included.",
   "adapter": "cities/kansas-city/adapters/culture/places.ts"
  }
 ]
