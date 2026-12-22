@@ -99,6 +99,8 @@ export interface City {
     /** what the picture shown with a shared link (static/media/social.jpg, 1200 by 630) is of */
     picture?: string;
     searchHint?: string;
+    /** The empty search box, when the usual "A place, route, flight, vessel or event" does not suit the city. */
+    searchBox?: string;
     /** what moves here and what the scene follows, said in About after the description; Boston's words when left out */
     moving?: string;
     /** the first line of the welcome card, before "Click one to ride along"; Boston's words when left out */

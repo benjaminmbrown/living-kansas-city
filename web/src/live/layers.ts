@@ -55,6 +55,8 @@ const choose = (ls: Layer[] | undefined, src: string, props?: Record<string, unk
 let present: (id: string) => boolean = () => false;
 export const setPresence = (f: (id: string) => boolean) => { present = f; };
 const dup = (p: any) => typeof p?.same === 'string' && present(p.same);
+/** The layer an item belongs to, even while it is hidden as a repeat of another. */
+export const homeLayer = (e: Entity) => choose(eMap.get(e.kind), e.source, e.props);
 export const layerOfEntity = (e: Entity) => dup(e.props) ? undefined : choose(eMap.get(e.kind), e.source, e.props);
 export const layerOfEvent = (e: CityEvent) => dup(e.props) ? undefined : choose(vMap.get(e.kind), e.source, e.props);
 const KEY = 'lb.layers';
