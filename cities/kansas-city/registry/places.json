@@ -1,0 +1,26 @@
+[
+ {
+  "id": "kc-places",
+  "name": "Barbecue, coffee, breweries and wineries (Overture Maps)",
+  "provider": "Overture Maps Foundation places theme (records from Meta, Microsoft, Foursquare, BrightQuery, AllThePlaces and others)",
+  "category": "culture",
+  "docs": "https://docs.overturemaps.org/guides/places/",
+  "endpoint": "s3://overturemaps-us-west-2/release/2026-12-16.0/theme=places/type=place/",
+  "dataType": "GeoParquet, baked to a JSON file in the repo",
+  "coverage": "Map bounds",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none while serving; the bake reads public S3 once and asks each business website host once",
+  "updateFrequency": "Overture releases monthly; re-bake by hand with cities/kansas-city/bake/places.py",
+  "observedLatency": null,
+  "license": "CDLA-Permissive-2.0 (https://cdla.dev/permissive-2-0/), Apache-2.0 for Foursquare records (https://www.apache.org/licenses/LICENSE-2.0) and CC0-1.0 for AllThePlaces; per source at https://docs.overturemaps.org/attribution/; notices in cities/kansas-city/places/",
+  "class": "static",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-22",
+   "result": "252 places from release 2026-12-16.0 (30 barbecue, 184 coffee, 38 breweries, wineries and distilleries), 65 KB, after a cross-check against OpenStreetMap"
+  },
+  "limitations": "Automated listings, not checked one by one. Only places OpenStreetMap also shows, edited there since 2023, are kept, so real ones it lacks are missing. In a random sample of 40, 39 were judged open and 1 had closed and was removed; about half of those rest on third-party pages. No opening hours. Chains are included.",
+  "adapter": "cities/kansas-city/adapters/culture/places.ts"
+ }
+]

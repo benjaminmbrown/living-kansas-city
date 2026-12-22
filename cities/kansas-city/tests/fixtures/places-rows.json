@@ -1,0 +1,348 @@
+{
+"jones": [
+{
+"id": "383f4568-9be6-4764-b17d-2b3416dc7b61",
+"name": "Jones Barbecue",
+"primary_cat": "barbecue_restaurant",
+"confidence": 0.962,
+"operating_status": "open",
+"websites": [
+"http://www.jonesbbqkc.com/"
+],
+"addresses": [
+{
+"freeform": "6706 Kaw Dr",
+"locality": "Kansas City",
+"region": "US-KS"
+}
+],
+"sources": [
+{
+"dataset": "meta",
+"update_time": "2026-11-16"
+},
+{
+"dataset": "Overture",
+"update_time": "2026-12-11"
+},
+{
+"dataset": "Overture-signals",
+"update_time": "2026-12-07"
+}
+],
+"brand": "Jones BBQ",
+"lat": 39.08884048461914,
+"lon": -94.7339859008789
+},
+{
+"id": "8236e9e6-7f50-422a-9148-6c8a152ab11b",
+"name": "Jones Bar-b-q",
+"primary_cat": "barbecue_restaurant",
+"confidence": 0.962,
+"operating_status": "open",
+"websites": [
+"https://www.jonesbbqkc.com"
+],
+"addresses": [
+{
+"freeform": "6706 Kaw Dr",
+"locality": "Kansas City",
+"region": "US-KS"
+}
+],
+"sources": [
+{
+"dataset": "BrightQuery",
+"update_time": "2026-11-23"
+},
+{
+"dataset": "Overture",
+"update_time": "2026-12-11"
+},
+{
+"dataset": "Overture-signals",
+"update_time": "2026-12-07"
+}
+],
+"brand": null,
+"lat": 39.089698791503906,
+"lon": -94.73400497436523
+}
+],
+"dutch": [
+{
+"id": "526125a6-a915-43b8-b08e-b32f4e8373d0",
+"name": "101",
+"primary_cat": "coffee_shop",
+"confidence": 0.8,
+"operating_status": "open",
+"websites": [
+"https://locations.dutchbros.com/dutch-bros-coffee-ks/lenexa/18181-w-101st-st"
+],
+"addresses": [
+{
+"freeform": "18181 W 101st St",
+"locality": "Lenexa",
+"region": "US-KS"
+}
+],
+"sources": [
+{
+"dataset": "AllThePlaces",
+"update_time": "2026-12-02"
+},
+{
+"dataset": "Overture",
+"update_time": "2026-12-11"
+},
+{
+"dataset": "Overture-signals",
+"update_time": "2026-12-07"
+}
+],
+"brand": "Dutch Bros. Coffee",
+"lat": 38.94278907775879,
+"lon": -94.79581451416016
+},
+{
+"id": "eaf4fdce-66ba-4903-a2e3-b17f34d5eb34",
+"name": "Dutch Bros. Coffee",
+"primary_cat": "coffee_shop",
+"confidence": 0.92,
+"operating_status": "open",
+"websites": [
+"https://www.dutchbros.com/locations/ks/lenexa/18181-w-101st-st?y_source=1_NjY1MDIyMTktNTU5LWxvY2F0aW9uLndlYnNpdGU%3D"
+],
+"addresses": [
+{
+"freeform": "18181 W 101st St",
+"locality": "Lenexa",
+"region": "US-KS"
+}
+],
+"sources": [
+{
+"dataset": "meta",
+"update_time": "2026-12-07"
+},
+{
+"dataset": "Overture",
+"update_time": "2026-12-11"
+},
+{
+"dataset": "Overture-signals",
+"update_time": "2026-12-07"
+}
+],
+"brand": "Dutch Bros Coffee",
+"lat": 38.942848205566406,
+"lon": -94.79581451416016
+}
+],
+"closed": [
+{
+"id": "a8eac626-b4e2-45fa-96c0-4ee79159643f",
+"name": "Billy Sims Barbecue",
+"primary_cat": "barbecue_restaurant",
+"confidence": 0.92,
+"operating_status": "permanently_closed",
+"websites": [
+"http://www.billysimsbbq.com"
+],
+"addresses": [
+{
+"freeform": "9222 Metcalf Ave",
+"locality": "Overland Park",
+"region": "US-KS"
+}
+],
+"sources": [
+{
+"dataset": "Foursquare",
+"update_time": "2026-09-04"
+},
+{
+"dataset": "Overture",
+"update_time": "2026-12-11"
+},
+{
+"dataset": "Overture-signals",
+"update_time": "2026-12-07"
+}
+],
+"brand": null,
+"lat": 38.961503982543945,
+"lon": -94.66869354248047
+}
+],
+"noStreet": [
+{
+"id": "909d0b78-8466-498e-a7f3-04d7087fa2e7",
+"name": "Poio Mexican BBQ",
+"primary_cat": "barbecue_restaurant",
+"confidence": 0.851,
+"operating_status": null,
+"websites": [
+"http://www.goldenbrownkc.com/"
+],
+"addresses": [
+{
+"freeform": null,
+"locality": "Kansas City",
+"region": "US-MO"
+}
+],
+"sources": [
+{
+"dataset": "meta",
+"update_time": "2026-12-07"
+},
+{
+"dataset": "Overture",
+"update_time": "2026-12-11"
+}
+],
+"brand": null,
+"lat": 39.083791732788086,
+"lon": -94.59663391113281
+}
+],
+"wingstreet": [
+{
+"id": "79d880db-551e-49f4-8db7-a6ae96b9de9e",
+"name": "Wingstreet",
+"primary_cat": "barbecue_restaurant",
+"confidence": 0.92,
+"operating_status": "open",
+"websites": [
+"http://order.pizzahut.com/wingstreet"
+],
+"addresses": [
+{
+"freeform": "9100 Santa Fe Dr",
+"locality": "Overland Park",
+"region": "US-KS"
+}
+],
+"sources": [
+{
+"dataset": "Foursquare",
+"update_time": "2025-07-03"
+},
+{
+"dataset": "Overture",
+"update_time": "2026-12-11"
+},
+{
+"dataset": "Overture-signals",
+"update_time": "2026-12-07"
+}
+],
+"brand": null,
+"lat": 38.97183418273926,
+"lon": -94.69100952148438
+}
+],
+"countyCafe": [
+{
+"id": "fa3f76a7-2e0e-4a32-82fc-aac42524a4d6",
+"name": "County Cafe",
+"primary_cat": "coffee_shop",
+"confidence": 0.92,
+"operating_status": "open",
+"websites": [
+"http://www.treasurer.jocogov.org"
+],
+"addresses": [
+{
+"freeform": "111 S Cherry St",
+"locality": "Olathe",
+"region": "US-KS"
+}
+],
+"sources": [
+{
+"dataset": "Foursquare",
+"update_time": "2025-05-15"
+},
+{
+"dataset": "Overture",
+"update_time": "2026-12-11"
+},
+{
+"dataset": "Overture-signals",
+"update_time": "2026-12-07"
+}
+],
+"brand": null,
+"lat": 38.88148307800293,
+"lon": -94.82012176513672
+}
+],
+"harpRaytown": [
+{
+"id": "bde78924-8225-4216-bbaf-523ced8bc360",
+"name": "Harp Barbecue",
+"primary_cat": "barbecue_restaurant",
+"confidence": 0.77,
+"operating_status": null,
+"websites": [
+"http://harpbarbecue.com"
+],
+"addresses": [
+{
+"freeform": "6633 Raytown Rd",
+"locality": "Raytown",
+"region": "US-MO"
+}
+],
+"sources": [
+{
+"dataset": "Foursquare",
+"update_time": "2025-03-22"
+},
+{
+"dataset": "Overture",
+"update_time": "2026-12-11"
+}
+],
+"brand": null,
+"lat": 39.00475883483887,
+"lon": -94.46248626708984
+},
+{
+"id": "cddebe3e-994c-4284-9cb1-61d06576ba93",
+"name": "Harp Barbecue",
+"primary_cat": "barbecue_restaurant",
+"confidence": 0.95,
+"operating_status": "open",
+"websites": [
+"http://harpbarbecue.com"
+],
+"addresses": [
+{
+"freeform": "6633 Raytown Rd",
+"locality": "Raytown",
+"region": "US-MO"
+}
+],
+"sources": [
+{
+"dataset": "BrightQuery",
+"update_time": "2026-11-23"
+},
+{
+"dataset": "Overture",
+"update_time": "2026-12-11"
+},
+{
+"dataset": "Overture-signals",
+"update_time": "2026-12-07"
+}
+],
+"brand": null,
+"lat": 39.00187110900879,
+"lon": -94.46307373046875
+}
+]
+}
