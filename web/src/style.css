@@ -74,7 +74,8 @@ label.ly .hl{flex:none;width:24px;height:24px;display:grid;place-items:center;bo
 .feat.bottom{top:auto;bottom:16px}.feat .who img{border-radius:5px}
 body:has(.feat.bottom) #tourbar,body:has(.feat.bottom) #radiobar{bottom:70px}
 /* on a phone a long name takes two lines instead of running under the button */
-@media(max-width:480px){.feat{gap:8px}.feat .who{flex:0 1 auto}.feat .who b{min-width:0;white-space:normal;line-height:1.15}}
+@media(max-width:480px){.feat{gap:7px;padding-left:9px}.feat .who{flex:0 1 auto;gap:6px}.feat .who b{min-width:0;white-space:normal;font-size:12px;line-height:1.15}.feat .tag{font-size:9px;letter-spacing:.05em;padding:2px 4px}.feat .cta{padding:0 9px;font-size:12px}}
+@media(max-width:350px){.feat .who img{display:none}}
 @media(max-width:760px){.feat.bottom{top:auto;bottom:58px}.feat.bottom .who span{display:none}body:has(.feat.bottom) #tourbar,body:has(.feat.bottom) #radiobar{bottom:108px}}
 @media(max-width:1500px){body:has(.feat.bottom) .sharebar{bottom:66px}}
 @media(max-width:760px){body:has(.feat.bottom) .sharebar{bottom:12px}}
