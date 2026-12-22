@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { business, digs, openings, place, projects } from '../adapters/civic/permits.ts';
+import { business, digs, openings, place, projects, safeName } from '../adapters/civic/permits.ts';
 import { streetAddress, streetName } from '../adapters/civic/_geocode.ts';
 
 // Rows trimmed from data.kcmo.org w8jz-wjgn, read 2026-12-21
@@ -80,4 +80,13 @@ describe('street addresses', () => {
     expect(streetAddress('3817 Paseo')).toBe('3817 Paseo');
     expect(streetName('901 E 24th Ter')).toBe('E 24th Ter');
   });
+});
+
+describe('names that may be a person', () => {
+  it('shows the address instead, and keeps the name out of the id as well', () => {
+    const made = [...projects([row('2026-12-01T10:00:00.000', 'New', 'Jordan Q. Sample', '100 Main St')], NOW), ...openings([row('2026-12-01T10:00:00.000', 'Certificate of Occupancy (Commercial)', 'Sample, Jordan', '100 Main St')], NOW)];
+    expect(made.map((e) => e.title)).toEqual(['New building: 100 Main St', 'Cleared to occupy: 100 Main St']);
+    expect(JSON.stringify(made)).not.toMatch(/jordan|sample/i);
+  });
+  it('keeps names that read as a business or a building', () => { for (const n of ['KC Metro Auto Sales', 'Promise Place', 'Goodwill', 'Building 7 Lot 2']) expect(safeName(n)).toBe(n); });
 });

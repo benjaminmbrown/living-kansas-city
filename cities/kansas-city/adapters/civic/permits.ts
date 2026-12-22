@@ -42,12 +42,20 @@ function fresh(rows: Row[], now: number) {
 /** "A Person / Acme Auto" -> "Acme Auto": what follows a spaced slash is the business. */
 const owner = (project: string) => project.split(/\s+\/\s+/).pop()!;
 
+/** Words that mark a name as a business, a building or a job rather than a person. */
+const ORG = /\b(\w*(shop|store|mart|market|house|works|center|centre)s?|plaza|place|park|tower|building|bldg|office|suites?|hotel|inn|school|academy|college|university|church|temple|mosque|ministries|hospital|clinic|medical|dental|health|pharmacy|bank|credit union|restaurant|cafe|coffee|grill|kitchen|pizza|bar|brewery|bakery|foods?|auto|motors?|sales|services?|supply|storage|logistics|industrial|manufacturing|plant|facility|station|airport|terminal|hangar|garage|gym|fitness|salon|spa|studio|gallery|museum|theat(er|re)|library|arena|stadium|club|association|foundation|company|co|inc|llc|corp|group|partners|elevator|addition|expansion|phase|project|development|crossing|landing|village|square|commons|campus|pavilion|retail|commercial|kc|kansas|usa|america)\b/i;
+/** The file has no field that says whether a name is a person's, so a name with nothing to mark it as a business is not shown. */
+export function safeName(name: string): string {
+  const words = name.replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+  return words.length < 2 || /\d/.test(name) || ORG.test(name) ? name : '';
+}
+
 export function projects(rows: Row[], now: number): Draft[] {
   const { ok, newest } = fresh(rows, now), by = new Map<string, { name: string; line: string; city: string; t: number; addition: boolean; n: number }>();
   for (const { r, t } of ok) {
     if (t < newest - 120 * DAY) continue;
-    const name = owner(text(r.project)), line = text(r.main_address_line1, 80);
-    if (SMALL.test(`${name} ${line}`) || PERSONAL.test(name)) continue;
+    const full = owner(text(r.project)), name = safeName(full), line = text(r.main_address_line1, 80);
+    if (SMALL.test(`${full} ${line}`) || PERSONAL.test(full)) continue;
     const key = slug(name || streetAddress(line)), g = by.get(key);
     if (g) g.n++; else by.set(key, { name, line, city: text(r.main_address_line2, 60), t, addition: /addition/i.test(r.work_class ?? ''), n: 1 });
   }
@@ -70,8 +78,8 @@ export function openings(rows: Row[], now: number): Draft[] {
     if (t < newest - 90 * DAY) continue;
     const raw = text(r.project), line = text(r.main_address_line1, 80);
     if (!raw || HOUSING.test(raw) || REWORK.test(raw) || SMALL.test(`${raw} ${line}`) || PERSONAL.test(raw)) continue;
-    const name = business(raw), address = streetAddress(line), key = slug(`${name} ${address}`); if (seen.has(key)) continue; seen.add(key);
-    out.push({ id: `kcmo-openings:${key}`, kind: 'business', source: 'kcmo-openings', basis: 'observed', title: `Cleared to occupy: ${name}`, detail: `Commercial certificate of occupancy issued ${day(t)}. The city's approval to use the space, not an opening date.`,
+    const name = safeName(business(raw)), address = streetAddress(line), key = slug(`${name} ${address}`); if (seen.has(key)) continue; seen.add(key);
+    out.push({ id: `kcmo-openings:${key}`, kind: 'business', source: 'kcmo-openings', basis: 'observed', title: `Cleared to occupy: ${name || address}`, detail: `Commercial certificate of occupancy issued ${day(t)}. The city's approval to use the space, not an opening date.`,
       place: `${address}, Kansas City`, t, severity: 0, url: PAGE, expires: newest + STALE, address: `${address}, ${text(r.main_address_line2, 60)}`, props: { certificate: 'Commercial occupancy' } });
   }
   return out;

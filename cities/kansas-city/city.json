@@ -123,7 +123,7 @@
     ]
   ],
   "text": {
-    "standing": "An independent experiment. Not affiliated with or endorsed by any data provider. Not for navigation, safety or travel decisions.",
+    "standing": "An independent experiment. Not affiliated with or endorsed by any data provider. Not for navigation, safety or travel decisions. City of Kansas City data: This site provides applications using data that has been modified for use from its original source, www.data.kcmo.gov, the official open data website of the City of Kansas City. The City of Kansas City makes no claims as to the content, accuracy, timeliness, or completeness of any of the data provided at this site. The data provided at this site is subject to change at any time. It is understood that the data provided at this site is being used at one's own risk.",
     "moving": "The planes around MCI are real and moving where they were last reported, a few seconds behind. The sun and weather follow the real ones.",
     "welcome": "Every plane here is real and moving now.",
     "privacy": "https://livingkc.org/privacy.html"
@@ -140,6 +140,7 @@
   },
   "repo": "https://github.com/benjaminmbrown/living-kansas-city",
   "icons": {
+    "rail": "M8 3v18M16 3v18M6 7h12M6 12h12M6 17h12",
     "pin": "M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10zM12 9a2 2 0 1 0 0 4a2 2 0 1 0 0-4",
     "briefcase": "M4 8h16v11H4zM9 8V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M4 13h16",
     "radio": "M12 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8M12 14v7",
@@ -150,6 +151,7 @@
     "worship": "M12 3l7 6v12H5V9zM10 21v-5h4v5M12 5.5v3.5M10.6 7h2.8"
   },
   "layers": [
+    { "id": "rail", "name": "Rail traffic", "group": "Streets", "on": true, "kinds": ["place"], "sources": "^kc-rail$", "icon": "rail", "color": "#8a6d5a", "far": 5, "size": 11 },
     {
       "id": "featured",
       "name": "Featured places",
