@@ -97,3 +97,4 @@ body:has(.feat.bottom) .card{bottom:70px}
 body:has(#radiobar:not([hidden])) .feedbox{bottom:150px}body:has(#radiobar:not([hidden])) .status{visibility:hidden}
 @media(max-width:1000px){body:has(#radiobar:not([hidden])) .sharebar{display:none}}
 @media(max-width:760px){body:has(#radiobar:not([hidden])) .feedbox{bottom:190px}}
+.renew{position:absolute;left:50%;top:76px;transform:translateX(-50%);z-index:6;background:var(--bg);color:var(--acc);border:1px solid var(--acc);border-radius:11px;padding:10px 16px;max-width:calc(100vw - 32px);pointer-events:auto}@media(max-width:760px){.renew{top:206px;width:max-content}}

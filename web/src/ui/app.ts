@@ -53,6 +53,8 @@ export class App {
   private cineHold = 0; private opts: DisplayOptions;
   say(s: string) { this.toast.textContent = s; this.toast.classList.add('on'); clearTimeout((this.toast as any).t); (this.toast as any).t = setTimeout(() => this.toast.classList.remove('on'), 2800); }
   private key(e: KeyboardEvent) { if ((e.target as HTMLElement).closest('input,textarea')) { if (e.key === 'Escape') this.close(); return; } if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape' && this.opts.back()) return; const k = e.key.toLowerCase(); if (k === '/') { e.preventDefault(); this.toggle('search'); } else if (k === '?') this.toggle('about'); else if (k === 'l') this.toggle('layers'); else if (k === 'p') this.toggle('places'); else if (k === 't') this.toggle('time'); else if (k === 'm') this.setAmbient(!this.ambient); else if (k === 'h') document.body.classList.toggle('bare'); else if (k === 'u') this.underground(!this.fleet.xray); else if (k === 'n') this.en.rig.flyTo({ az: 0 }, 0.8); else if (k === 'escape') { if (this.ambient) this.setAmbient(false); else if (this.open) this.close(); else this.select(null); } }
+  /** A newer version of the site is out. Stays until used: the view is in the address, so a reload comes back to it. */
+  renew() { if (!this.root.querySelector('.renew')) this.root.append(h('button', { class: 'renew', onclick: () => location.reload() }, 'The map was updated. Reload to see what\u2019s new.')); }
   underground(on: boolean) { this.fleet.xray = on ? 1 : 0; this.say(on ? 'Underground view' : 'Surface view'); }
   // ------------------------------------------------------------ masthead
   private renderMast() {

@@ -13,6 +13,7 @@ import { Live } from './live/store.ts';
 import { Fleet } from './live/fleet.ts';
 import { World } from './live/world.ts';
 import { layer, layerOfEntity, setPresence } from './live/layers.ts';
+import { outdated, script } from './live/fresh.ts';
 import { App, VIEWS, type Poi } from './ui/app.ts';
 import { startAnalytics, consentCard } from './ui/analytics.ts';
 import { Clock } from './ui/clock.ts';
@@ -59,6 +60,8 @@ const future = new Future(en.scene); void future.load().then((any) => { if (any 
 const tours = new Tours(en.scene, (x, z) => en.city.height(x, z)); void tours.load();
 const past = new PastMaps(en.scene, (x, z) => en.city.height(x, z), () => ({ x: en.rig.pose.x, z: en.rig.pose.z, mpp: en.mpp })); void past.load(); setInterval(() => { if (past.current) past.update(); }, 400);
 const overlays = new Overlays(en.scene, (x, z) => en.city.height(x, z)); void overlays.load().then((any) => { if (any) overlays.sync(); });
+// a deploy restarts the server, so a stream that comes back is the moment to ask whether this page is an old one
+const mine = script(document.documentElement.outerHTML); let met = false; live.onState.push(() => { if (!live.connected) return; if (met) void outdated(mine).then((old) => { if (old) app.renew(); }); met = true; });
 startAnalytics();
 const app = new App(en, live, fleet, world, clock, { radar, drawHood, plain: (v) => (U.uPlain.value = v ? 1 : 0), overlays: () => overlays.sync(), past, future, tours }); app.learnYears(); app.hoods = en.city.meta.hoods; app.labelsOn = () => labels.on; app.setLabels = (v) => { labels.on = v; try { localStorage.setItem('lb.labels', JSON.stringify(v)); } catch { /* ignore */ } };
 fetch('/api/sources', { priority: 'low' }).then((r) => r.json()).then((l) => app.setNames(l)).catch(() => {});
