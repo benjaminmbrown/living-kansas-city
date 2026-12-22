@@ -71,6 +71,15 @@ describe('aircraft from FlyItalyADSB', () => {
     expect(calls).toMatchObject([{ url: URL_IA, headers: { 'x-api-key': 'k' } }]);
     expect(out).toMatchObject([{ t: Date.now() - 400, props: { callsign: 'SWA123', type: 'A20N', via: 'flyitalyadsb' } }]);
   });
+  it('hides private aeroplanes unless asked, then shows the type and nothing that names the owner', async () => {
+    const a = await load(); on(); env.FLYITALYADSB_MONTHLY = '1000000'; const ga = { category: 'A1', t: 'C172', r: 'N123AB', squawk: '4512' };
+    reply = () => ({ now: Date.now(), ac: [plane('a00001', 'SWA123 '), plane('a00002', 'N123AB ', ga), plane('a00003', 'N5LD ', { ...ga, dbFlags: 8 }), plane('a00004', 'N6PI ', { ...ga, dbFlags: 4 }), plane('a00005', 'N7MI ', { ...ga, dbFlags: 1 }),
+      plane('a00006', 'N8HE ', { t: 'B407', category: 'A7' }), plane('a00007', 'N9HE ', { t: 'EC30' }), plane('a00008', 'N1XX ', { t: undefined, category: 'A1' }), plane('a00009', 'POLICE1 ', ga)] });
+    await tick(a); expect(out!.map((e) => e.label)).toHaveLength(1);
+    env.AIRCRAFT_PRIVATE = 'type'; vi.advanceTimersByTime(60000); await tick(a);
+    expect(out).toHaveLength(2); expect(out![1]).toMatchObject({ label: 'Cessna 172 Skyhawk', props: { type: 'C172' } });
+    expect(JSON.stringify(out![1])).not.toMatch(/N123AB|a00002|4512/);
+  });
   it('can be chosen by the city file, and the environment has the last word', async () => {
     let a = await load('flyitalyadsb'); env.FLYITALYADSB_API_KEY = 'k'; await tick(a); expect(hosts()).toEqual(['api.flyitalyadsb.com']);
     a = await load('flyitalyadsb'); env.AIRCRAFT_PROVIDER = 'adsb.lol'; calls = []; await tick(a); expect(hosts()).toEqual(['api.adsb.lol']);

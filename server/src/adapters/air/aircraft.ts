@@ -1,6 +1,6 @@
 import { defineAdapter, distM, FT, HttpError, MPS_PER_KNOT, ts, type AdapterContext } from '../../core/adapter.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
-import { AIRLINE, CARRIERS, isHeli, privateId, withhold, type Ac } from './_privacy.ts';
+import { AIRLINE, byTypeAlone, CARRIERS, isHeli, privateId, TYPE_NAMES, withhold, type Ac } from './_privacy.ts';
 import { airlineName, route, warm } from './_routes.ts';
 import { AIRPORT, classify, RunwayLog } from './_runways.ts';
 import { CITY } from '../../../../shared/city.ts';
@@ -69,7 +69,7 @@ export default defineAdapter({
   id: 'aircraft',
   intervalMs: 5000,
   staleAfterMs: 60e3,
-  optional: ['AIRCRAFT_PROVIDER', 'ADSB_LOL_API_KEY', 'FLYITALYADSB_API_KEY', 'FLYITALYADSB_MONTHLY'],
+  optional: ['AIRCRAFT_PROVIDER', 'ADSB_LOL_API_KEY', 'FLYITALYADSB_API_KEY', 'FLYITALYADSB_MONTHLY', 'AIRCRAFT_PRIVATE'],
   async poll(ctx) {
     const snap = await snapshot(ctx); if (!snap) return;
     const { list, now, via } = snap, t0 = Date.now();
@@ -77,13 +77,15 @@ export default defineAdapter({
     // regional pressure setting, from what crews have dialled in, turns pressure altitude into height near the ground
     const qnhs = list.map((a) => a.nav_qnh).filter((q): q is number => !!q && q > 940 && q < 1060 && Math.abs(q - 1013.25) > 0.3).sort((a, b) => a - b);
     const qnh = qnhs.length >= 5 ? qnhs[qnhs.length >> 1] : 1013.25;
+    // the choice to show private aeroplanes with no owner on record is the site's to make, so it is off until asked for
+    const byType = ctx.secret('AIRCRAFT_PRIVATE') === 'type';
     const out: Entity[] = [], calls: string[] = []; let withheld = 0;
     for (const a of list) {
       if (a.lat == null || a.lon == null) continue;
       const ground = a.alt_baro === 'ground', age = a.seen_pos ?? 0;
       if (age > (ground ? 120 : 60)) continue;
       // only adsb.fi names owners; from anyone else a private, police or medical aircraft cannot be told apart
-      if (via !== 'adsb.fi' ? withhold(a) || !(cleared.has(a.hex) || CARRIERS.has(a.flight?.slice(0, 3) ?? '') && AIRLINE.test(a.flight?.trim() ?? '')) : withhold(a)) { withheld++; cleared.delete(a.hex); continue; }
+      if (via === 'flyitalyadsb' && byType ? !(AIRLINE.test(a.flight?.trim() ?? '') && CARRIERS.has(a.flight!.slice(0, 3)) && !withhold(a)) && !byTypeAlone(a) : via !== 'adsb.fi' ? withhold(a) || !(cleared.has(a.hex) || CARRIERS.has(a.flight?.slice(0, 3) ?? '') && AIRLINE.test(a.flight?.trim() ?? '')) : withhold(a)) { withheld++; cleared.delete(a.hex); continue; }
       if (via === 'adsb.fi') cleared.set(a.hex, t0);
       const t = now - age * 1000, call = a.flight?.trim() || undefined, airline = call && AIRLINE.test(call) ? call : undefined;
       const alt = ground ? (AIRPORT && distM(a.lat, a.lon, AIRPORT.lat, AIRPORT.lon) < 4000 ? AIRPORT.groundM ?? 0 : undefined)
@@ -99,7 +101,7 @@ export default defineAdapter({
       }
       if (airline) calls.push(airline);
       const leg = airline ? route(airline, a.lat, a.lon, rw?.op) : undefined, name = airline && airlineName(airline);
-      const typeName = a.desc ? typeTitle(a.desc) : undefined;
+      const typeName = a.desc ? typeTitle(a.desc) : a.t ? TYPE_NAMES[a.t] : undefined;
       out.push({
         id: 'aircraft:' + (airline ? a.hex : privateId(a.hex)), kind: heli ? 'helicopter' : 'aircraft', source: 'aircraft', basis: 'observed',
         // a registration used as a callsign identifies its owner, so private aircraft are described by type only
@@ -108,7 +110,7 @@ export default defineAdapter({
         expires: t0 + (via === 'adsb.fi' ? 60e3 : 200e3),
         props: {
           callsign: airline, type: a.t, typeName, category: a.category, onGround: ground || undefined, vr: vr == null ? undefined : +vr.toFixed(1), tr: typeof (a as any).track_rate === 'number' ? +(a as any).track_rate.toFixed(1) : undefined,
-          squawk: a.squawk, airline: name, from: leg?.from, to: leg?.to, routeBasis: leg ? 'scheduled' : undefined,
+          squawk: airline || via === 'adsb.fi' ? a.squawk : undefined, airline: name, from: leg?.from, to: leg?.to, routeBasis: leg ? 'scheduled' : undefined,
           runway: rw?.rwy, phase: rw ? (rw.op === 'arr' ? `Landing runway ${rw.rwy}` : `Departing runway ${rw.rwy}`) : undefined, via,
         },
       });

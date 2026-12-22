@@ -43,6 +43,20 @@ export const CARRIERS = new Set(('JBU DAL AAL UAL SWA ASA NKS FFT HAL RPA EDV JI
   'BAW VIR AFR KLM DLH SWR AUA BEL IBE TAP EIN ICE SAS FIN LOT ITY AZA DLA AEA THY UAE QTR ETD ELY JAL KAL HAL AMX CMP AVA LAN TAM GTI FDX UPS CLX GEC ' +
   'ISR ETH RAM TVF CFG NBT PGT SIA CPA CSN CES CHH HVN SVA EVA ANA').split(' '));
 
+/**
+ * For a source that marks military and opted-out aircraft but names no owners: a private aeroplane that may be shown by its type
+ * alone. Helicopters over a city are mostly police and medical, and a record without a type could be one, so both stay hidden.
+ */
+export const byTypeAlone = (a: Ac) => !withhold(a) && !!a.t && !isHeli(a);
+/** Plain names for common private types, for a source that sends only the code. */
+export const TYPE_NAMES: Record<string, string> = {
+  C150: 'Cessna 150', C152: 'Cessna 152', C172: 'Cessna 172 Skyhawk', C72R: 'Cessna 172 Cutlass', C177: 'Cessna 177 Cardinal', C180: 'Cessna 180', C182: 'Cessna 182 Skylane',
+  C206: 'Cessna 206', C208: 'Cessna 208 Caravan', C210: 'Cessna 210 Centurion', C310: 'Cessna 310', C414: 'Cessna 414', C421: 'Cessna 421', P28A: 'Piper Cherokee', P28R: 'Piper Arrow',
+  PA24: 'Piper Comanche', PA32: 'Piper Cherokee Six', PA34: 'Piper Seneca', PA44: 'Piper Seminole', PA46: 'Piper Malibu', SR20: 'Cirrus SR20', SR22: 'Cirrus SR22', S22T: 'Cirrus SR22T', SF50: 'Cirrus Vision Jet',
+  BE33: 'Beechcraft Bonanza', BE35: 'Beechcraft Bonanza', BE36: 'Beechcraft Bonanza', BE55: 'Beechcraft Baron', BE58: 'Beechcraft Baron', BE9L: 'Beechcraft King Air', BE20: 'Beechcraft King Air 200', B350: 'Beechcraft King Air 350',
+  M20P: 'Mooney M20', M20T: 'Mooney M20', DA40: 'Diamond DA40', DA42: 'Diamond DA42', PC12: 'Pilatus PC-12', TBM7: 'TBM 700', TBM8: 'TBM 850', TBM9: 'TBM 900',
+};
+
 /** Private aircraft get a salted id so neither the registration nor the ICAO address is published. */
 const salt = randomBytes(16);
 export const privateId = (hex: string) => createHash('sha256').update(salt).update(hex).digest('hex').slice(0, 10);
