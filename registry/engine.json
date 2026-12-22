@@ -1,8 +1,8 @@
 [
  {
   "id": "aircraft",
-  "name": "Live aircraft positions (adsb.fi, fallback adsb.lol)",
-  "provider": "adsb.fi / adsb.lol",
+  "name": "Live aircraft positions",
+  "provider": "adsb.fi, adsb.lol or FlyItalyADSB",
   "category": "aviation",
   "docs": "https://github.com/adsbfi/opendata",
   "endpoint": "https://opendata.adsb.fi/api/v3/lat/{lat}/lon/{lon}/dist/{nm}",
