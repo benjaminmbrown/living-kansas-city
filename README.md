@@ -3,11 +3,16 @@
 **A miniature Kansas City that moves with the real city.** Buses, the streetcar and planes are drawn where they really are. The sky follows
 the weather over the city, and dusk falls when the sun sets over the river bluffs.
 
-**Coming to [livingkc.org](https://livingkc.org).** Part of [Living World](https://world.pja.fyi), a globe of places people have built.
+**Live at [livingkc.org](https://livingkc.org).** Part of [Living World](https://world.pja.fyi), a globe of places people have built.
 Built on [Living Boston](https://github.com/RealMithrandir/living-boston).
 
 The map covers both sides of the state line: downtown and the Crossroads, the Plaza, KCK, the Northland out to MCI, and Johnson County
 down to Olathe.
+
+## Contributing
+
+Contributions and pull requests are welcome: a missing place, a local feed, a fix, an idea. Start with [CONTRIBUTING.md](CONTRIBUTING.md), or
+[report a bug or suggest a feature](https://github.com/benjaminmbrown/living-kansas-city/issues/new/choose).
 
 ## Status
 

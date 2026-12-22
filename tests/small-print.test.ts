@@ -1,5 +1,6 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { check, CITY, featuredRel, policies } from '../shared/city.ts';
+import { check, CITY, featuredRel, issueForm, policies } from '../shared/city.ts';
 
 /** A paid link that is not marked as one misleads search engines, and a policy link that is wrong is worse than none. */
 describe('policy links in About', () => {
@@ -18,5 +19,22 @@ describe('featured links', () => {
   it('refuse a "sponsored" that is not true or false, so a typo cannot hide a paid link', () => {
     const c = (sponsored: unknown) => () => check({ ...CITY, featured: { name: 'A', url: 'https://a.example', sponsored } }, CITY.id);
     expect(c(true)).not.toThrow(); expect(c('yes')).toThrow(/sponsored/);
+  });
+});
+
+describe('welcoming contributions', () => {
+  // The links are built from `repo`, so a city that is not on GitHub would send people to pages that do not exist.
+  it('needs a GitHub repository to send people to', () => {
+    const base = { ...JSON.parse(JSON.stringify(CITY)) };
+    expect(() => check({ ...base, contribute: true, repo: 'https://github.com/someone/some-city' }, CITY.id)).not.toThrow();
+    expect(() => check({ ...base, contribute: true, repo: 'https://git.example/someone/some-city' }, CITY.id)).toThrow(/contribute/);
+    expect(() => check({ ...base, contribute: true, repo: undefined }, CITY.id)).toThrow(/contribute/);
+    expect(() => check({ ...base, contribute: 'yes' }, CITY.id)).toThrow(/contribute/);
+  });
+  it('links only to issue forms that exist, or GitHub opens an empty page', () => {
+    for (const f of ['bug', 'feature'] as const) {
+      const file = new URL(issueForm('https://github.com/a/b', f)).searchParams.get('template')!;
+      expect(existsSync(new URL('../.github/ISSUE_TEMPLATE/' + file, import.meta.url)), file).toBe(true);
+    }
   });
 });

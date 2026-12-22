@@ -1,5 +1,11 @@
 # Contributing
 
+**Living Kansas City** welcomes contributions and pull requests: a missing place, a new local feed, a fix, an idea. Kansas City's own
+files are in `cities/kansas-city/`, and pull requests for them go to
+[benjaminmbrown/living-kansas-city](https://github.com/benjaminmbrown/living-kansas-city/pulls). You can also
+[report a bug or suggest a feature](https://github.com/benjaminmbrown/living-kansas-city/issues/new/choose). Run the checks below with
+`CITY=kansas-city` as well. The rest of this page is from the engine this site is built on, Living Boston, and says where an engine change goes.
+
 Living Boston is two things in one repository: an engine that names no place, and Boston, the city it was built for. Other
 cities live in their makers' forks and are listed on [Living World](https://world.pja.fyi).
 

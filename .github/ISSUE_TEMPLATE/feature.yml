@@ -1,0 +1,17 @@
+name: A feature or an idea
+description: Something you would like the map to show or do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What you would like, description: "And what you would use it for." }
+    validations: { required: true }
+  - type: textarea
+    id: data
+    attributes: { label: Where the data could come from, description: "A link, if you know of one. Leave empty if not." }
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Lending a hand
+      options:
+        - label: I would like to work on this myself

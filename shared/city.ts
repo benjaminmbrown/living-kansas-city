@@ -123,6 +123,8 @@ export interface City {
   };
   /** where the code is, for the About panel */
   repo?: string;
+  /** true: About gains "Help build this", which welcomes pull requests to `repo` (on GitHub) and links to its bug and feature forms */
+  contribute?: boolean;
   /** who made this city's site: shown as "by <name>" under the title and in About, linked when there is a `url` */
   /** who made this city's map; `also` adds links shown after the name, such as the maker's company */
   /** `links` are the maker's own pages as [label, https address], shown after the name; `footer` repeats the name and links at the foot of the map */
@@ -215,6 +217,7 @@ export function check(c: any, id: string): City {
   if (c.feedback !== undefined && !(typeof c.feedback?.turnstile === 'string' && /^[0-9a-zA-Z_-]{10,64}$/.test(c.feedback.turnstile))) bad('"feedback" needs "turnstile", the site key of a Cloudflare Turnstile widget');
   if (c.home !== undefined && !web(c.home)) bad('"home" must be an https address');
   if (c.repo !== undefined && !web(c.repo)) bad('"repo" must be an https address');
+  if (c.contribute !== undefined && (typeof c.contribute !== 'boolean' || (c.contribute && !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(c.repo ?? '')))) bad('"contribute" is true or false, and needs "repo" to be a GitHub repository');
   const an = c.analytics;
   if (an !== undefined && (typeof an !== 'object' || (an.umami !== undefined && (!web(an.umami?.script) || !/^[0-9a-f-]{36}$/i.test(an.umami?.website ?? ''))) || (an.ga4 !== undefined && !/^G-[A-Z0-9]{6,12}$/.test(an.ga4))))
     bad('"analytics" takes umami: { script: https address, website: id } and ga4: "G-..."');
@@ -232,6 +235,8 @@ export function check(c: any, id: string): City {
 
 /** The pages About links to for the small print: those the city file names, and none otherwise. */
 export const policies = (c: Pick<City, 'text'>): [string, string][] => ([['Privacy policy', c.text?.privacy], ['Terms of use', c.text?.terms]] as [string, string | undefined][]).filter((x): x is [string, string] => !!x[1]);
+/** The repository's own issue forms, by file name in .github/ISSUE_TEMPLATE. */
+export const issueForm = (repo: string, form: 'bug' | 'feature') => `${repo}/issues/new?template=${form}.yml`;
 /** How a featured bar's links are marked. */
 export const featuredRel = (f: Pick<Featured, 'sponsored'>) => (f.sponsored ? 'sponsored noopener' : 'noopener');
 

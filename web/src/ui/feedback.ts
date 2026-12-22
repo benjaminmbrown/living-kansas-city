@@ -11,7 +11,7 @@ import { h } from './dom.ts';
  */
 export interface Item { t: 'entity' | 'event' | 'obs' | 'building' | 'place'; id: string; name: string }
 export interface Context { about: Item | null; view: string; tier: string }
-const MAX = 2000, KINDS = [['bug', 'Bug'], ['suggestion', 'Suggestion'], ['data', 'Wrong data'], ['other', 'Other']] as const;
+const MAX = 2000, KINDS = [['bug', 'Bug'], ['suggestion', 'Feature or suggestion'], ['data', 'Wrong data'], ['other', 'Other']] as const;
 const API = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 let on = false;
 /** what was typed and not sent, so that closing the form by accident loses nothing */

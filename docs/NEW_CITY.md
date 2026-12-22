@@ -162,6 +162,8 @@ warning that coincides with fallen-tree reports. A city without the file runs fi
   that address, so a copy of your folder published elsewhere does not carry your signup.
   `by.links` are further pages of yours, `[label, https address]`, shown after the name in both places. `by.footer` repeats the
   line in small type at the foot of the map.
+- **Contributions.** `"contribute": true`, with `repo` set to your GitHub repository, adds "Help build this" to About: a line that
+  welcomes pull requests, and links to the bug and feature forms in `.github/ISSUE_TEMPLATE`.
 - **Feedback**, off unless you set it up. "Send feedback" in About and "Report a problem with this" on every card open a form, and
   each report becomes an issue in a GitHub repository you name, labelled `from:app`, `status:triage`, a `type:` and an `area:`.
   Use a private repository: people write personal things. It needs both halves, or nothing shows and the server takes no posts:

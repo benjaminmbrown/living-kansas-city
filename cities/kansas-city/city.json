@@ -140,9 +140,12 @@
         "name": "Oaken AI",
         "url": "https://oakenai.tech"
       }
-    ]
+    ],
+    "links": [["GitHub", "https://github.com/benjaminmbrown/living-kansas-city"]],
+    "footer": true
   },
   "repo": "https://github.com/benjaminmbrown/living-kansas-city",
+  "contribute": true,
   "icons": {
     "basketball": "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M4 12h16M12 4v16M6.500 6.200a8 8 0 0 1 0 11.600M17.500 6.200a8 8 0 0 0 0 11.600",
     "tennis": "M10 3a6 6 0 1 0 0 12a6 6 0 1 0 0-12M4.500 9h11M10 3v12M14 13.500l6 7",
