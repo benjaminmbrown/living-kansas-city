@@ -1,6 +1,6 @@
 import { previewFor } from './core/preview.ts';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { createReadStream, readFileSync, statSync, type Stats } from 'node:fs';
+import { createReadStream, readFileSync, readdirSync, statSync, type Stats } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { brotliCompressSync, constants, gunzipSync, gzip, gzipSync } from 'node:zlib';
@@ -279,19 +279,29 @@ async function wiki(req: IncomingMessage, res: ServerResponse, rel: string) {
 }
 async function image(req: IncomingMessage, res: ServerResponse, q: URLSearchParams) {
   const url = q.get('u') ?? '';
-  if (!allowedImage(url)) return send(req, res, { error: 'not allowed' }, 403);
+  // a picture on a neighborhood's card does not change, so it is asked for once a day at most and browsers keep it a month
+  const kept = cardPictures().has(url);
+  if (!kept && !allowedImage(url)) return send(req, res, { error: 'not allowed' }, 403);
   try {
-    const { type, body } = await cached('i:' + url, 60000, () => relay.run(async () => {
+    const { type, body } = await cached('i:' + url, kept ? 86400e3 : 60000, () => relay.run(async () => {
       const r = await fetch(url, { signal: AbortSignal.timeout(15000), headers: { 'user-agent': userAgent() }, redirect: 'error' });
       const type = r.headers.get('content-type') ?? '';
       if (!r.ok || !/^image\/(png|jpe?g|gif|webp)/.test(type)) throw new Error('upstream ' + r.status);
       const body = Buffer.from(await r.arrayBuffer()); if (body.length > 6e6) throw new Error('too large');
       return { type, body };
     }));
-    res.writeHead(200, { 'content-type': type, 'cache-control': 'public, max-age=60', 'x-content-type-options': 'nosniff' }).end(body);
+    res.writeHead(200, { 'content-type': type, 'cache-control': `public, max-age=${kept ? 2592000 : 60}`, 'x-content-type-options': 'nosniff' }).end(body);
   } catch { res.writeHead(502).end(); }
 }
 let imgAt = 0, relayed: (url: string) => boolean = () => false;
+let pictures: Set<string> | undefined;
+/** The pictures named in the city's neighborhood cards (web/src/live/community.ts); only those are relayed. */
+function cardPictures(): Set<string> {
+  if (pictures) return pictures;
+  pictures = new Set(); const dir = CITY.labels?.names && join(DIST, CITY.labels.names, 'd');
+  if (dir) try { for (const f of readdirSync(dir)) if (f.endsWith('.json')) for (const d of Object.values(JSON.parse(readFileSync(join(dir, f), 'utf8'))) as any[]) for (const p of d.p ?? []) if (/^https:\/\/upload\.wikimedia\.org\//.test(p.u)) pictures.add(p.u); } catch { /* this city has none */ }
+  return pictures;
+}
 function allowedImage(url: string) {
   if (Date.now() - imgAt > 15000) { imgAt = Date.now(); relayed = relayList(store.entities.values() as Iterable<Entity>, store.envs.get('radar')?.value, store.envs.get('clouds')?.value); }
   return relayed(url);

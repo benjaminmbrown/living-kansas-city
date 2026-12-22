@@ -24,6 +24,17 @@ steps again.
 `bake.json` `gtfs` is RideKC's static GTFS (`https://ridekc.org/static-gtfs`, which redirects to the current zip). It has 30 KCATA routes,
 the KC Streetcar among them as a tram line.
 
+## Neighborhood cards
+
+Clicking a neighborhood, subdivision or complex name opens a card (`bake/NAMES.md` says how it is baked). Its sources:
+
+| Used for | Source | Terms |
+|---|---|---|
+| Names, outlines, buildings, websites | OpenStreetMap, Overture Maps Foundation | ODbL 1.0, credited; the baked files are offered under it (`static/names/NOTICE`) |
+| Lot counts, some outlines | City of Parkville and Platte County, Missouri | use and distribution allowed with attribution |
+| Neighborhood outlines and association websites | data.kcmo.org `vq6h-tqrf`, `58bj-mewu` | City ordinance 150865, sec. 2-2134(a): "datasets published on the Open Data Portal shall be explicitly placed into the public domain". The datasets' own pages state no licence or refer to data.kcmo.org/terms, whose disclaimer the site carries. Text of the ordinance read at https://opendatapolicyhub.sunlightfoundation.com/collection/kansas-city-mo-2015-10-08/ |
+| Pictures | Wikimedia Commons | each file's own licence (public domain, CC0, CC BY, CC BY-SA), shown with its author under the picture; relayed, not copied |
+
 ## Settings worth knowing
 
 - `airport.geoidM` is -33: the EGM2008 geoid at MCI (pyproj, EPSG:4979 to 4326+3855) puts sea level 32.9 m above the ellipsoid.

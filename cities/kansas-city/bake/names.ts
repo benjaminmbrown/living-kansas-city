@@ -101,7 +101,7 @@ export function build(raw: Raw[]): Name[] {
 
 export function cells(list: Name[], cell: number): Record<string, Row[]> {
   const o: Record<string, Row[]> = {};
-  for (const p of list) (o[`${Math.floor(p.x / cell)}_${Math.floor(p.z / cell)}`] ??= []).push([p.n, p.x, p.z, Math.round(Math.sqrt(p.a)), p.c ? 1 : 0, ...(p.id ? [p.id] as const : [])]);
+  for (const p of list) { const row: Row = [p.n, p.x, p.z, Math.round(Math.sqrt(p.a)), p.c ? 1 : 0]; if (p.id) row.push(p.id); (o[`${Math.floor(p.x / cell)}_${Math.floor(p.z / cell)}`] ??= []).push(row); }
   return o;
 }
 

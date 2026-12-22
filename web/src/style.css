@@ -98,3 +98,4 @@ body:has(#radiobar:not([hidden])) .feedbox{bottom:150px}body:has(#radiobar:not([
 @media(max-width:1000px){body:has(#radiobar:not([hidden])) .sharebar{display:none}}
 @media(max-width:760px){body:has(#radiobar:not([hidden])) .feedbox{bottom:190px}}
 .renew{position:absolute;left:50%;top:76px;transform:translateX(-50%);z-index:6;background:var(--bg);color:var(--acc);border:1px solid var(--acc);border-radius:11px;padding:10px 16px;max-width:calc(100vw - 32px);pointer-events:auto}@media(max-width:760px){.renew{top:206px;width:max-content}}
+.lb.hov{opacity:1;color:#ffe2a6;text-decoration:underline;text-underline-offset:3px}figure.com{margin:10px 0 0}figure.com img{display:block;width:100%;border-radius:8px;background:#ffffff10}figure.com figcaption{font-size:11.500px;color:var(--faint);margin-top:4px}figure.com a{color:var(--dim);text-decoration:underline}
