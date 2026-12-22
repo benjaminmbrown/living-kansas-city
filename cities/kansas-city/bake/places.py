@@ -273,7 +273,8 @@ def on_osm(places, mapped, year, checked=None):
         i, j = round(p['lat'] * 200), round(p['lon'] * 200)
         return any(metres(p, {'lat': m[1], 'lon': m[2]}) <= 250 and alike(p['name'], m[0])
                    for a in (-1, 0, 1) for b in (-1, 0, 1) for m in grid.get((i + a, j + b), ()))
-    return [{**p, **checked.get(p['id'], {}).get('set', {})} for p in places if (checked[p['id']]['open'] if p['id'] in checked else shown(p))]
+    # a None in `set` takes the field away, such as a web address that now belongs to someone else
+    return [{k: v for k, v in {**p, **checked.get(p['id'], {}).get('set', {})}.items() if v is not None} for p in places if (checked[p['id']]['open'] if p['id'] in checked else shown(p))]
 
 
 def fetch(release, b):

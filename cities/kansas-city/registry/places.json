@@ -18,9 +18,9 @@
   "status": "integrated",
   "tested": {
    "at": "2026-12-22",
-   "result": "331 places from release 2026-12-16.0 (70 barbecue, 184 coffee, 77 breweries, wineries and distilleries), 85 KB, after a cross-check against OpenStreetMap and a check of the ones it lacks"
+   "result": "496 places from release 2026-12-16.0 (70 barbecue, 349 coffee, 77 breweries, wineries and distilleries), 127 KB, after a cross-check against OpenStreetMap and a check of the ones it lacks"
   },
-  "limitations": "Automated listings. Kept when OpenStreetMap also shows them, edited there since 2023; those are not checked one by one. The barbecue, brewery, winery and distillery places it lacks were each looked up on 2026-12-22 (places/checked.json); coffee places it lacks were not, so real ones are missing. In a random sample of 40 from the first group, 39 were judged open and 1 had closed and was removed; about half of those rest on third-party pages. No opening hours. Chains are included.",
+  "limitations": "Automated listings. Kept when OpenStreetMap also shows them, edited there since 2023; those are not checked one by one. The ones it lacks were each looked up on 2026-12-22 (places/checked.json), some only in a dated directory; those that could not be confirmed are left out. In a random sample of 40 from the first group, 39 were judged open and 1 had closed and was removed; about half of those rest on third-party pages. No opening hours. Chains are included.",
   "adapter": "cities/kansas-city/adapters/culture/places.ts"
  }
 ]
