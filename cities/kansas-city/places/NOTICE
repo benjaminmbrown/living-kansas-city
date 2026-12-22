@@ -1,7 +1,7 @@
 places.json is derived from the Overture Maps Foundation places theme (https://overturemaps.org), release named in the file.
 Changed from the original: limited to barbecue, coffee, brewery, winery and distillery places in the map area, filtered,
 de-duplicated, reshaped to a few columns, and tracking parameters removed from web addresses. Provided "as is", without
-warranty.
+warranty. ../tests/fixtures/places-rows.json holds a few rows of the same release under the same licences.
 
 Attribution and licence by upstream source (https://docs.overturemaps.org/attribution/):
   Meta, Microsoft, PinMeTo, Krick, RenderSEO, DAC, BrightQuery, Birdeye, Uberall, OpenTravel Alliance, Overture:

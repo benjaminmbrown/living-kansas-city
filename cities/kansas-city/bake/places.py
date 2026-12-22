@@ -7,15 +7,18 @@
     uv run cities/kansas-city/bake/places.py --release 2026-12-16.0
 
 Release names are listed at https://stac.overturemaps.org/catalog.json (Overture keeps only recent ones). Reads the public
-S3 copy with DuckDB (about a minute). Keeps three visitor topics, businesses only, and prints how many rows each rule dropped.
+S3 copy with DuckDB. Keeps three visitor topics, businesses only, and prints how many rows each rule dropped.
 No phone numbers, emails or social handles are read.
 
 A place is kept when: confidence >= 0.8; operating_status is "open"; its upstream record was updated in the year before
 the release; it has a street address; it is inside the city bounds in Missouri or Kansas; it is not an obvious wrong
 category (NOT_THE_TOPIC) or a place found closed by hand (FOUND_CLOSED); and it is not known only from business
-registration records with no website (those addresses can be someone's home). Copies of one place are then merged, and a
+registration records with no website (those addresses can be someone's home). Copies of one place are then merged, a place
+with no website is kept only when it is a chain's shop (the rest proved much less reliable), and a
 place is dropped when its website no longer answers, is a parked domain, or now redirects to an unrelated domain (one
-request per host; any HTTP status counts as an answer). A lapsed hosting page only loses the link.
+request per host; any HTTP status counts as an answer; a silent host shared by several places is left alone, as that is
+more likely our network than all of them closing). A lapsed hosting page only loses the link. So the bake calls several
+hundred business websites once each and takes a few minutes.
 """
 import argparse, json, math, re, sys, urllib.error, urllib.request
 from collections import Counter
@@ -130,7 +133,7 @@ def pick(rows, bounds, released):
         place = {'id': r['id'], 'topic': topic[0], 'category': topic[1], 'name': name, 'street': line,
                  'address': ', '.join(p for p in (line, addr.get('locality'), region) if p),
                  'lat': round(r['lat'], 5), 'lon': round(r['lon'], 5), 'sources': datasets or ['Overture'],
-                 'confidence': r['confidence']}
+                 'confidence': r['confidence'], 'chain': bool(r.get('brand'))}
         if url:
             place['website'] = url
         kept.append(place)
@@ -142,10 +145,15 @@ def pick(rows, bounds, released):
             dropped['duplicate'] += 1
             if 'website' in p:
                 twin.setdefault('website', p['website'])
+            twin['chain'] = twin['chain'] or p['chain']
             continue
         out.append(p)
+    listed = len(out)
+    out = [p for p in out if 'website' in p or p['chain']]
+    if listed > len(out):
+        dropped['no website, not a chain'] = listed - len(out)
     for p in out:
-        del p['street'], p['confidence']
+        del p['street'], p['confidence'], p['chain']
     return sorted(out, key=lambda p: (p['topic'], p['name'].lower(), p['id'])), dropped
 
 
@@ -194,7 +202,7 @@ def drop_dead_sites(places, check=look):
     urls = {}
     for p in places:
         if 'website' in p:
-            urls.setdefault(urlsplit(p['website']).netloc, set()).add(p['website'])
+            urls.setdefault(urlsplit(p['website']).netloc, []).append(p['website'])
     first = {host: min(found) for host, found in urls.items()}
     with ThreadPoolExecutor(8) as pool:
         seen = dict(zip(first, pool.map(check, first.values())))
@@ -202,7 +210,8 @@ def drop_dead_sites(places, check=look):
     for host, url in first.items():
         why = verdict(url, seen[host])
         # one page of a chain says nothing about its other shops, so only a silent host counts there
-        if why and (why[1] == 'no answer' or len(urls[host]) == 1):
+        # several shops behind one silent host, or one page of a chain, say nothing about each shop
+        if why and len(urls[host] if why[1] == 'no answer' else set(urls[host])) == 1:
             bad[host] = why
     for host, (what, why) in sorted(bad.items()):
         print(f'  drop {what}: {host}: {why}')

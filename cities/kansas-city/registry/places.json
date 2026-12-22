@@ -18,7 +18,7 @@
   "status": "integrated",
   "tested": {
    "at": "2026-12-21",
-   "result": "637 places from release 2026-12-16.0 (93 barbecue, 448 coffee, 96 breweries, wineries and distilleries), 160 KB; dropped 722 of 1,359 rows"
+   "result": "593 places from release 2026-12-16.0 (87 barbecue, 413 coffee, 93 breweries, wineries and distilleries), 151 KB; dropped 766 of 1,359 rows"
   },
   "limitations": "Automated listings, not checked one by one. In a random sample of 20 about four in five could be confirmed real and open; the rest had closed or could not be confirmed. No opening hours. Chains are included.",
   "adapter": "cities/kansas-city/adapters/culture/places.ts"

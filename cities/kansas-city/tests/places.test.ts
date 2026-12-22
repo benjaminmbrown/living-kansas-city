@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { FILE, toEntity, type Place } from '../adapters/culture/places.ts';
 import city from '../city.json';
@@ -11,7 +12,7 @@ const rows = JSON.parse(readFileSync(ROWS, 'utf8')) as Record<string, any[]>;
 /** Run the bake's own selection rules (and website verdicts) over rows, with no network. */
 function py(code: string, input: unknown): any {
   const run = `import json,sys,importlib.util\nfrom datetime import date\nspec=importlib.util.spec_from_file_location('places',sys.argv[1]); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m)\nx=json.load(sys.stdin)\n${code}`;
-  return JSON.parse(execFileSync('python3', ['-B', '-c', run, BAKE.pathname], { input: JSON.stringify(input), encoding: 'utf8' }));
+  return JSON.parse(execFileSync('python3', ['-B', '-c', run, fileURLToPath(BAKE)], { input: JSON.stringify(input), encoding: 'utf8' }));
 }
 const pick = (list: any[]) => py(`out,dropped=m.pick(x,json.loads(${JSON.stringify(JSON.stringify(city.bounds))}),date(2026,12,16)); print(json.dumps([out,dropped]))`, list) as [Place[], Record<string, number>];
 
@@ -39,6 +40,15 @@ describe('the places bake', () => {
     const r = rows.jones[0], other = { ...r, id: 'other', name: 'Plowboys Barbeque' };
     expect(pick([r, other])[0]).toHaveLength(2);
   });
+  it('keeps a place with no website only when it is a chain shop', () => {
+    const r = { ...rows.jones[0], websites: [], brand: null };
+    expect(pick([r])).toEqual([[], { 'no website, not a chain': 1 }]);
+    expect(pick([{ ...r, brand: 'Jones BBQ' }])[0]).toHaveLength(1);
+  });
+  it('does not delete a chain because its host was silent once', () => {
+    const places = [{ id: 'a', website: 'https://chain.example/1' }, { id: 'b', website: 'https://chain.example/2' }, { id: 'c', website: 'https://gone.example/' }];
+    expect(py('print(json.dumps([p["id"] for p in m.drop_dead_sites(x, check=lambda url: None)]))', places)).toEqual(['a', 'b']);
+  });
   it('reads no phone numbers and strips tracking from websites', () => {
     const [out] = pick([{ ...rows.jones[0], websites: ['https://example.com/kc?utm_source=bing&id=4&y_source=1_x'], phones: ['+19135550100'] }]);
     expect(out[0].website).toBe('https://example.com/kc?id=4');
@@ -65,6 +75,10 @@ describe('kc-places', () => {
     }
     expect(new Set(data.places.map((p) => p.id)).size).toBe(data.places.length);
     expect(Object.keys(Object.assign({}, ...data.places)).sort()).toEqual(['address', 'category', 'id', 'lat', 'lon', 'name', 'sources', 'topic', 'website']);
+  });
+  it('falls in exactly one of the three layers, chosen by type', () => {
+    const layers = [/^Barbecue$/, /^(Coffee shop|Cafe|Coffee roaster)$/, /^(Brewery|Winery|Distillery)$/];
+    expect(all.filter((e) => layers.filter((re) => re.test(String(e!.props.type))).length !== 1)).toEqual([]);
   });
   it('says on the card where the listing came from and which release', () => {
     const e = toEntity({ id: 'a', topic: 'bbq', category: 'Barbecue', name: 'Q', address: '1 Main St, Kansas City, MO', lat: 39.1, lon: -94.58, website: 'https://www.example.com/x', sources: ['meta', 'Foursquare'] }, '2026-12-16.0')!;
