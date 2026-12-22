@@ -71,7 +71,7 @@ export interface City {
   wildlife?: { days?: number; max?: number };
   /** allow live audio streams (radio) from any https host; off, media plays only from this site */
   streams?: boolean;
-  layers?: { id: string; name: string; group: 'Moving' | 'Harbor & sky' | 'Streets' | 'City life' | 'Nature' | 'Under the city' | 'World'; on?: boolean; kinds: string[]; sources: string; icon: string; color: string; far?: number; /** marker size in pixels (the engine default is 9.5) */ size?: number; /** solid discs in the layer colour, as live items are drawn */ filled?: boolean; /** only items whose props match these regular expressions (prop name to pattern), so one layer can gather a topic from many sources */ where?: Record<string, string> }[];
+  layers?: { id: string; name: string; group: 'Moving' | 'Harbor & sky' | 'Streets' | 'City life' | 'Nature' | 'Play' | 'Under the city' | 'World'; on?: boolean; kinds: string[]; sources: string; icon: string; color: string; far?: number; /** marker size in pixels (the engine default is 9.5) */ size?: number; /** solid discs in the layer colour, as live items are drawn */ filled?: boolean; /** only items whose props match these regular expressions (prop name to pattern), so one layer can gather a topic from many sources */ where?: Record<string, string> }[];
   /** Icons of the city's own: name to an SVG path drawn as a stroke on a 24 by 24 grid, as the engine's icons are. */
   icons?: Record<string, string>;
   /**
@@ -197,7 +197,7 @@ export function check(c: any, id: string): City {
   if (c.units !== undefined && c.units !== 'us' && c.units !== 'metric') bad('"units" is "us" or "metric"');
   if (c.icons !== undefined && (typeof c.icons !== 'object' || Object.entries(c.icons).some(([k, v]) => !/^[a-z][a-z0-9-]*$/.test(k) || typeof v !== 'string' || !/^[MLHVCSQTAZmlhvcsqtaz0-9 .,-]+$/.test(v as string))))
     bad('"icons" maps lowercase names to SVG path data (commands and numbers only)');
-  const GROUPS = ['Moving', 'Harbor & sky', 'Streets', 'City life', 'Nature', 'Under the city', 'World'];
+  const GROUPS = ['Moving', 'Harbor & sky', 'Streets', 'City life', 'Nature', 'Play', 'Under the city', 'World'];
   if (c.groupNames !== undefined && (typeof c.groupNames !== 'object' || c.groupNames === null || Array.isArray(c.groupNames) || Object.entries(c.groupNames).some(([k, v]) => !GROUPS.includes(k) || typeof v !== 'string' || !v)))
     bad('"groupNames" maps a layer group (' + GROUPS.join(', ') + ') to the heading to show');
   if (c.layersOn !== undefined && c.layersOn !== 'all' && (typeof c.layersOn !== 'object' || c.layersOn === null || Array.isArray(c.layersOn) || Object.values(c.layersOn).some((v) => typeof v !== 'boolean')))
