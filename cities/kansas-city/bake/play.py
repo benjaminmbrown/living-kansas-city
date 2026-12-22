@@ -11,7 +11,7 @@ courts of one sport that stand in the same park, school, campus, church or club,
 
 Left out, because a court there is part of somebody's home: anything tagged private, residents or no access, and anything
 inside a housing area or in no known place at all (a backyard hoop looks exactly like that), unless it is tagged open to the
-public, has a name of its own, or is a field too big for a yard (FIELD_M2). Golf clubs are kept when private and say so.
+public, has a name of its own, is a field too big for a yard (FIELD_M2), or stands in a row of several (TOGETHER). Golf clubs are kept when private and say so.
 Schools are kept and say they may be closed to the public. Places marked closed or former are left out. Prints how many shapes each rule dropped.
 """
 import argparse, json, math, re
@@ -70,6 +70,7 @@ CLOSED = {'private', 'no', 'residents', 'resident'}
 OPEN = {'yes', 'public', 'permissive'}
 FIELD = {'baseball', 'softball', 'soccer', 'american_football', 'cricket', 'running', 'athletics'}
 FIELD_M2 = 1500
+TOGETHER = 4  # this many courts of a sport side by side are nobody's back yard
 BUSINESS = {'golf', 'miniature_golf', 'driving_range', 'ice', 'bowling', 'axe_throwing', 'trampoline', 'karting', 'climbing', 'roller_skating'}
 
 GONE = re.compile(r'\(closed\)|^former\b|\babandoned\b', re.I)
@@ -110,7 +111,7 @@ def sports_of(t):
     return list(dict.fromkeys(s for s in found if s in SPORTS and s != 'golf' or s == 'golf' and l == 'sports_centre'))
 
 
-def verdict(sport, t, site, area):
+def verdict(sport, t, site, area, s_together=1):
     """Why a shape is left out, or None to keep it."""
     access, name = t.get('access'), t.get('name')
     if GONE.search(name or ''):
@@ -123,12 +124,14 @@ def verdict(sport, t, site, area):
         return 'disc golf practice'
     if access in OPEN or name or sport in BUSINESS:
         return None
+    if site is None and (access in ('customers', 'members') or s_together >= TOGETHER):
+        return None
     if site is None:
         return None if sport in FIELD and area >= FIELD_M2 else 'no known place'
     return 'housing' if site['kind'] == 'housing' else None
 
 
-def who(sport, tags, kind):
+def who(sport, tags, kind, place=None):
     """Who may play, only as far as the map says."""
     a = {t.get('access') for t in tags} - {None}
     if a & CLOSED:
@@ -139,6 +142,8 @@ def who(sport, tags, kind):
         return 'For customers'
     if a and a <= OPEN:
         return 'Open to the public'
+    if kind == 'club' and sport != 'golf' and re.search(r'\bclub\b', place or '', re.I):
+        return 'At a club: may be members only'
     return {'school': 'At a school: may be closed to the public', 'campus': 'On a campus: may be closed to the public',
             'church': 'At a church: ask first'}.get(kind)
 
@@ -155,9 +160,12 @@ def common(tags, key):
 
 def group(shapes):
     """Shapes {id, sport, lat, lon, area, tags, site} -> (rows, Counter of dropped shapes by reason)."""
-    dropped, kept = Counter(), defaultdict(list)
+    dropped, kept, loose = Counter(), defaultdict(list), defaultdict(list)
     for s in shapes:
-        why = verdict(s['sport'], s['tags'], s['site'], s['area'])
+        if s['site'] is None:
+            loose[s['sport']].append(s)
+    for s in shapes:
+        why = verdict(s['sport'], s['tags'], s['site'], s['area'], sum(metres(s, o) < 60 for o in loose[s['sport']]) if s['site'] is None else 1)
         if why:
             dropped[why] += 1
             continue
@@ -185,13 +193,13 @@ def group(shapes):
     rows = []
     for (what, key), groups in kept.items():
         if what == 'disc golf course' and key[0] != 'own':
-            loose = [g for g in groups if any(metres(g[0], c) <= 1500 for c in courses)]
-            dropped['part of a named course'] += sum(map(len, loose))
-            groups = [g for g in groups if g not in loose]
+            theirs = [g for g in groups if any(metres(g[0], c) <= 1500 for c in courses)]
+            dropped['part of a named course'] += sum(map(len, theirs))
+            groups = [g for g in groups if g not in theirs]
         for g in groups:
             tags, site = [s['tags'] for s in g], g[0]['site'] if g[0]['site'] and g[0]['site']['kind'] != 'housing' else None
             topic, one, many = SPORTS[g[0]['sport']]
-            place = key[1] if key[0] == 'own' else site['name'] if site else None
+            place = key[1] if key[0] == 'own' else site['name'] if site else None  # an unnamed park gives a plain name
             single = topic in ('golf', 'discgolf') or g[0]['sport'] in BUSINESS or one in ('skate park', 'running track')
             n = 1 if single else len(g)
             title = one if n == 1 else many
@@ -204,7 +212,7 @@ def group(shapes):
             row = {'id': min(s['id'] for s in g), 'topic': topic, 'type': one[0].upper() + one[1:], 'name': label,
                    'lat': round(sum(s['lat'] for s in g) / len(g), 5), 'lon': round(sum(s['lon'] for s in g) / len(g), 5)}
             more = {'count': None if single else n, 'at': site['name'] if site and site['name'] != place else None,
-                    'access': who(g[0]['sport'], tags, site['kind'] if site else None), 'surface': common(tags, 'surface'),
+                    'access': who(g[0]['sport'], tags, site['kind'] if site else None, site['name'] if site else None), 'surface': common(tags, 'surface'),
                     'lit': common(tags, 'lit'), 'holes': common(tags, 'holes'), 'par': common(tags, 'par'),
                     'website': common(tags, 'website')}
             if not (more['holes'] or '1').isdigit():
@@ -247,7 +255,7 @@ def read(path, b):
         at = geom.centroid
         m2 = geom.area * 111_200 ** 2 * math.cos(math.radians(at.y))
         kind = site_kind(t)
-        if kind and o.is_area() and (t.get('name') or kind == 'housing'):
+        if kind and o.is_area() and (t.get('name') or kind in ('housing', 'park', 'school', 'campus', 'church')):
             sites.append({'id': oid, 'name': t.get('name'), 'kind': kind, 'geom': geom, 'm2': m2})
         for sport in sports_of(t):
             if b['south'] <= at.y <= b['north'] and b['west'] <= at.x <= b['east']:
@@ -255,8 +263,8 @@ def read(path, b):
     tree = shapely.STRtree([s['geom'] for s in sites])
     for s in shapes:
         inside = [sites[i] for i in tree.query(shapely.Point(s['lon'], s['lat']), predicate='within') if sites[i]['id'] != s['oid']]
-        # the smallest real place it stands in; housing only when nothing else holds it
-        inside.sort(key=lambda x: (x['kind'] == 'housing', x['m2']))
+        # the smallest real place it stands in, one with a name if there is one; housing only when nothing else holds it
+        inside.sort(key=lambda x: (x['kind'] == 'housing', not x['name'], x['m2']))
         s['site'] = {k: inside[0][k] for k in ('id', 'name', 'kind')} if inside else None
     return shapes, newest
 

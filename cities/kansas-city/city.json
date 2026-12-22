@@ -391,7 +391,7 @@
       ],
       "sources": "^kc-play$",
       "where": {
-        "topic": "^basketball$"
+        "layer": "^basketball$"
       },
       "icon": "basketball",
       "color": "#cf6f2e",
@@ -409,7 +409,7 @@
       ],
       "sources": "^kc-play$",
       "where": {
-        "topic": "^tennis$"
+        "layer": "^tennis$"
       },
       "icon": "tennis",
       "color": "#8fae3c",
@@ -427,7 +427,7 @@
       ],
       "sources": "^kc-play$",
       "where": {
-        "topic": "^pickleball$"
+        "layer": "^pickleball$"
       },
       "icon": "pickleball",
       "color": "#3f9d8f",
@@ -445,7 +445,7 @@
       ],
       "sources": "^kc-play$",
       "where": {
-        "topic": "^volleyball$"
+        "layer": "^volleyball$"
       },
       "icon": "volleyball",
       "color": "#c9a23f",
@@ -463,7 +463,7 @@
       ],
       "sources": "^kc-play$",
       "where": {
-        "topic": "^golf$"
+        "layer": "^golf$"
       },
       "icon": "golf",
       "color": "#4f9a5a",
@@ -481,7 +481,7 @@
       ],
       "sources": "^kc-play$",
       "where": {
-        "topic": "^discgolf$"
+        "layer": "^discgolf$"
       },
       "icon": "discgolf",
       "color": "#7a6fb0",
@@ -499,7 +499,7 @@
       ],
       "sources": "^kc-play$",
       "where": {
-        "topic": "^ballfields$"
+        "layer": "^ballfields$"
       },
       "icon": "ballfield",
       "color": "#b5654d",
@@ -517,7 +517,7 @@
       ],
       "sources": "^kc-play$",
       "where": {
-        "topic": "^fields$"
+        "layer": "^fields$"
       },
       "icon": "goal",
       "color": "#5f9a7a",
@@ -535,7 +535,7 @@
       ],
       "sources": "^kc-play$",
       "where": {
-        "topic": "^skate$"
+        "layer": "^skate$"
       },
       "icon": "skate",
       "color": "#6f7fb8",
@@ -553,7 +553,7 @@
       ],
       "sources": "^kc-play$",
       "where": {
-        "topic": "^more$"
+        "layer": "^more$"
       },
       "icon": "target",
       "color": "#8a7f6a",

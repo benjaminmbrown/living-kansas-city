@@ -40,6 +40,17 @@ describe('the bake of places to play', () => {
     expect(rows.map((r) => r.name)).toEqual([course.name]);
     expect(group([shape('disc_golf', { name: '1' }), shape('disc_golf', { name: '2' })])[0].map((r) => r.name)).toEqual(['Loose Park disc golf course']);
   });
+  it('keeps a court in a park or school nobody named, under a plain name', () => {
+    expect(group([shape('basketball', {}, { id: 'w5', name: null, kind: 'park' })])[0].map((r) => r.name)).toEqual(['Basketball court']);
+  });
+  it('says a country club court may be for members, but not that a public golf course is', () => {
+    expect(group([shape('pickleball', {}, { id: 'w6', name: 'Homestead Country Club', kind: 'club' })])[0][0].access).toBe('At a club: may be members only');
+    expect(group([shape('golf', { leisure: 'golf_course', name: 'Royal Meadows Golf Club' }, null)])[0][0].access).toBeUndefined();
+  });
+  it('keeps a row of courts in no known place, which no yard holds, but not one or two', () => {
+    const row = (k: number) => Array.from({ length: k }, () => shape('tennis', {}, null));
+    expect(group(row(4))[0]).toMatchObject([{ name: 'Tennis courts', count: 4 }]); expect(group(row(2))[0]).toEqual([]);
+  });
   it('counts a mini golf mapped hole by hole once', () => {
     const hole = (i: number) => shape('miniature_golf', { leisure: 'miniature_golf', name: `#${i} Wee Golf` }, null);
     expect(group([hole(1), hole(2), hole(3)])[0].map((r) => r.name)).toEqual(['Wee Golf mini golf']);
@@ -51,8 +62,8 @@ describe('kc-play', () => {
   const data = JSON.parse(readFileSync(FILE, 'utf8')) as { asOf: string; places: Site[] }, all = data.places.map((s) => toEntity(s, data.asOf)!);
   it('puts every site in a layer of its own sport, none in a leftover layer', () => {
     const want: Record<string, string> = { basketball: 'basketball-courts', tennis: 'tennis-courts', pickleball: 'pickleball-courts', volleyball: 'volleyball-courts', golf: 'golf', discgolf: 'disc-golf', ballfields: 'ball-fields', fields: 'fields', skate: 'skate-parks', more: 'more-play' };
-    expect(all.filter((e) => layerOfEntity(e)?.id !== want[String(e.props.topic)])).toEqual([]);
-    expect(new Set(all.map((e) => e.props.topic)).size).toBe(10); expect(new Set(all.map((e) => e.id)).size).toBe(all.length);
+    expect(all.filter((e) => layerOfEntity(e)?.id !== want[String(e.props.layer)])).toEqual([]);
+    expect(new Set(all.map((e) => e.props.layer)).size).toBe(10); expect(new Set(all.map((e) => e.id)).size).toBe(all.length);
   });
   it('holds no private court and carries a date', () => { expect(data.places.filter((p) => p.access === 'Private')).toEqual([]); expect(data.asOf).toMatch(/^20\d\d-\d\d-\d\d$/); });
   it('stays small enough for the map', () => expect(all.length).toBeLessThan(2500));
