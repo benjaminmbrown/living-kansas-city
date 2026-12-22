@@ -72,8 +72,8 @@ const HI = 'lb.highlight';
 try { const s: string[] = JSON.parse(localStorage.getItem(HI) ?? '[]'); for (const l of LAYERS) if (s.includes(l.id)) l.hi = true; } catch { /* private mode */ }
 export const saveHighlights = () => { try { localStorage.setItem(HI, JSON.stringify(LAYERS.filter((l) => l.hi).map((l) => l.id))); } catch { /* ignore */ } };
 export const saveLayers = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(LAYERS.map((l) => [l.id, l.on])))); } catch { /* ignore */ } };
-/** Moving things and drawn overlays have no larger form, so they are never highlighted. */
-export const canHighlight = (l: Layer) => l.group !== 'Moving' && !l.overlay;
+/** Drawn overlays, the weather and the simulated street cars have nothing to single out. Moving things glow; markers grow. */
+export const canHighlight = (l: Layer) => !l.overlay && !['traffic', 'clouds', 'radar'].includes(l.id);
 /** What a category's own buttons should say: is everything on, is everything that can be highlighted highlighted and showing? */
 export const groupState = (ls: Layer[]) => { const hi = ls.filter(canHighlight); return { on: ls.filter((l) => l.on).length, all: ls.length > 0 && ls.every((l) => l.on), can: hi.length > 0, hi: hi.length > 0 && hi.every((l) => l.hi && l.on) }; };
 /** Everything in a category on; or, when it all is, everything off. */

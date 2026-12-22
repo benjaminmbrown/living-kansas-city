@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { groupState, highlightGroup, switchGroup, type Layer } from '../web/src/live/layers.ts';
+import { haloPx } from '../web/src/live/fleet.ts';
 
 const make = (id: string, on: boolean, more: Partial<Layer> = {}): Layer => ({ id, name: id, group: 'Play', on, icon: 'ball', color: '#fff', far: 4, ...more });
 
@@ -14,14 +15,17 @@ describe('a category of layers as one', () => {
     highlightGroup(ls); expect(ls.every((l) => l.on && l.hi)).toBe(true);
     highlightGroup(ls); expect(ls.map((l) => [l.on, !!l.hi])).toEqual([[true, false], [true, false]]);
   });
-  it('does not touch layers that have no larger form', () => {
+  it('does not touch layers with nothing to single out, but lets moving things glow', () => {
     const ls = [make('line', false, { overlay: 'x' }), make('a', false)];
     highlightGroup(ls); expect([ls[0].on, !!ls[0].hi]).toEqual([false, false]); expect(groupState(ls).hi).toBe(true);
-    const moving = [make('bus', true, { group: 'Moving' })];
-    expect(groupState(moving).can).toBe(false); highlightGroup(moving); expect(moving[0].hi).toBeFalsy();
+    const moving = [make('air', false, { group: 'Moving' }), make('traffic', true, { group: 'Moving' })];
+    highlightGroup(moving); expect(moving.map((l) => [l.on, !!l.hi])).toEqual([[true, true], [true, false]]); expect(groupState(moving).hi).toBe(true);
   });
   it('does not call a category highlighted once one of its layers is switched off', () => {
     const ls = [make('a', true), make('b', true)]; highlightGroup(ls); ls[1].on = false;
     expect(groupState(ls)).toMatchObject({ on: 1, all: false, hi: false });
+  });
+  it('draws a glow that a distant Cessna can be found by and a close airliner is not buried in', () => {
+    expect(haloPx(14)).toBeGreaterThanOrEqual(40); expect(haloPx(60)).toBeGreaterThan(60 * 1.5); expect(haloPx(900)).toBeLessThan(200);
   });
 });

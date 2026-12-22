@@ -95,6 +95,7 @@ fetch('/city/places.json?v=' + en.city.version, { priority: 'low' }).then((r) =>
 }).catch(() => {});
 const names = CITY.labels?.names ? new Names(CITY.labels.names, (l) => labels.add(l)) : null; if (names) setInterval(() => { const p = en.rig.pose; if (labels.on) void names.update(performance.now(), en.mpp, p.x, p.z, p.dist); }, 500);
 live.onEntity.push((e) => { if (clock.isLive) fleet.set(e); }); live.onDrop.push((id) => { if (clock.isLive) fleet.drop(id); }); live.onEnv.push((k) => { if (k === 'radar') radar(); });
+fleet.glow = (t) => !!layerOfEntity(t.e)?.hi;
 fleet.show = (t) => { const l = layerOfEntity(t.e); return !l || l.on || t.e.id === fleet.selected; };
 live.start(); void fleet.load().catch(() => {});
 
