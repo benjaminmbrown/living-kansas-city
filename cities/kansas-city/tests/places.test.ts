@@ -12,7 +12,8 @@ const rows = JSON.parse(readFileSync(ROWS, 'utf8')) as Record<string, any[]>;
 /** Run the bake's own selection rules (and website verdicts) over rows, with no network. */
 function py(code: string, input: unknown): any {
   const run = `import json,sys,importlib.util\nfrom datetime import date\nspec=importlib.util.spec_from_file_location('places',sys.argv[1]); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m)\nx=json.load(sys.stdin)\n${code}`;
-  return JSON.parse(execFileSync('python3', ['-B', '-c', run, fileURLToPath(BAKE)], { input: JSON.stringify(input), encoding: 'utf8' }));
+  const printed = execFileSync('python3', ['-B', '-c', run, fileURLToPath(BAKE)], { input: JSON.stringify(input), encoding: 'utf8' });
+  return JSON.parse(printed.trim().split('\n').pop()!); // the bake's own messages come first
 }
 const pick = (list: any[]) => py(`out,dropped=m.pick(x,json.loads(${JSON.stringify(JSON.stringify(city.bounds))}),date(2026,12,16)); print(json.dumps([out,dropped]))`, list) as [Place[], Record<string, number>];
 
