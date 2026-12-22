@@ -3,7 +3,8 @@ import type { IncomingMessage } from 'node:http';
 /** Token buckets per visitor and class of request. Memory is bounded; nothing about visitors is stored or logged. */
 export class RateLimiter {
   private m = new Map<string, { n: number; t: number }>();
-  constructor(private max = 20000) {}
+  /** `idle`: how long a quiet visitor is remembered. A bucket forgotten is a full one, so a slow one needs longer. */
+  constructor(private max = 20000, private idle = 120e3) {}
   /** true when allowed; `rate` tokens per second up to `burst` */
   take(key: string, rate: number, burst: number, now = Date.now(), cost = 1): boolean {
     let b = this.m.get(key);
@@ -11,7 +12,7 @@ export class RateLimiter {
     b.n = Math.min(burst, b.n + ((now - b.t) / 1000) * rate); b.t = now;
     if (b.n < cost) return false; b.n -= cost; return true;
   }
-  prune(now = Date.now()) { for (const [k, b] of this.m) if (now - b.t > 120e3) this.m.delete(k); if (this.m.size >= this.max) { let i = this.max >> 2; for (const k of this.m.keys()) { if (!i--) break; this.m.delete(k); } } }
+  prune(now = Date.now()) { for (const [k, b] of this.m) if (now - b.t > this.idle) this.m.delete(k); if (this.m.size >= this.max) { let i = this.max >> 2; for (const k of this.m.keys()) { if (!i--) break; this.m.delete(k); } } }
   get size() { return this.m.size; }
 }
 

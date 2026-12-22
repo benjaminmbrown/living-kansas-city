@@ -29,6 +29,9 @@ COPY --chown=node:node shared shared
 COPY --chown=node:node registry registry
 COPY --chown=node:node cities cities
 RUN mkdir -p data web/public/city && chown -R node:node data web
+# the commit this was built from, named in feedback reports
+ARG APP_COMMIT=
+ENV APP_COMMIT=$APP_COMMIT
 USER node
 EXPOSE 8787
 STOPSIGNAL SIGTERM
