@@ -73,7 +73,7 @@ export function follow(s: Flight, f: Fix, age: number, dt: number) {
   const u = Math.hypot(s.ux, s.uz), to = u > 5 ? a.h + wrap(Math.atan2(s.ux, -s.uz) - a.h) * LEAN : a.h, dh = wrap(s.h - to + a.w * dt), eh = Math.exp(-SWING * dt), ch = s.uh - a.w + SWING * dh; s.h = to + (dh + ch * dt) * eh; s.uh = a.w + (s.uh - a.w - SWING * ch * dt) * eh; s.w += (a.w - s.w) * (1 - e);
 }
 
-/** The plain rule ships use: carry on straight, and close a share of the error every frame. */
+/** The plain rule, for ships and for playback at 1x: carry on straight, and close a share of the error every frame. */
 export function chase(s: { x: number; z: number }, f: { x1: number; z1: number; vx: number; vz: number }, age: number, dt: number) {
   const tx = f.x1 + f.vx * age, tz = f.z1 + f.vz * age, e = 1 - Math.exp(-dt * 1.6); if (Math.hypot(tx - s.x, tz - s.z) > 6000) { s.x = tx; s.z = tz; }
   s.x += f.vx * dt; s.z += f.vz * dt; s.x += (tx - s.x) * e; s.z += (tz - s.z) * e;
