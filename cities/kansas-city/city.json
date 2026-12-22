@@ -144,6 +144,16 @@
   },
   "repo": "https://github.com/benjaminmbrown/living-kansas-city",
   "icons": {
+    "basketball": "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M4 12h16M12 4v16M6.500 6.200a8 8 0 0 1 0 11.600M17.500 6.200a8 8 0 0 0 0 11.600",
+    "tennis": "M10 3a6 6 0 1 0 0 12a6 6 0 1 0 0-12M4.500 9h11M10 3v12M14 13.500l6 7",
+    "pickleball": "M7 3h7a3 3 0 0 1 3 3v6a4 4 0 0 1-4 4h-5a4 4 0 0 1-4-4V6a3 3 0 0 1 3-3zM10.500 16v5M20 18a1.500 1.500 0 1 0 0.100 0",
+    "volleyball": "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M12 12c-3-2-4-5-3-7.400M12 12c3.500 0 6 1.500 7.500 4M12 12c-1 3.500-3.500 5.500-6 5.300",
+    "golf": "M8 21V3l9 4-9 4M5 21h10",
+    "discgolf": "M12 3v18M7 6h10M7 6l2 7M17 6l-2 7M6 13h12l-2 4H8zM8 21h8",
+    "ballfield": "M12 4l8 8-8 8-8-8zM12 14a1.500 1.500 0 1 0 0.100 0",
+    "goal": "M3 18V7h18v11M7 18v-7h10v7M3 7l4 4M21 7l-4 4",
+    "skate": "M3 9c1 2 2 2 4 2h10c2 0 3 0 4-2M8 14a1.500 1.500 0 1 0 0.100 0M16 14a1.500 1.500 0 1 0 0.100 0",
+    "target": "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6",
     "rail": "M8 3v18M16 3v18M6 7h12M6 12h12M6 17h12",
     "bbq": "M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4c0 2 1 3 2 3c1-2 0-5 1-9",
     "coffee": "M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h1a2.5 2.5 0 0 1 0 5h-1M8 3v3M12 3v3",
@@ -370,6 +380,186 @@
       "far": 12,
       "size": 11,
       "filled": true
+    },
+    {
+      "id": "basketball-courts",
+      "name": "Basketball courts",
+      "group": "Play",
+      "on": true,
+      "kinds": [
+        "place"
+      ],
+      "sources": "^kc-play$",
+      "where": {
+        "topic": "^basketball$"
+      },
+      "icon": "basketball",
+      "color": "#cf6f2e",
+      "far": 6,
+      "size": 10,
+      "filled": true
+    },
+    {
+      "id": "tennis-courts",
+      "name": "Tennis courts",
+      "group": "Play",
+      "on": true,
+      "kinds": [
+        "place"
+      ],
+      "sources": "^kc-play$",
+      "where": {
+        "topic": "^tennis$"
+      },
+      "icon": "tennis",
+      "color": "#8fae3c",
+      "far": 6,
+      "size": 10,
+      "filled": true
+    },
+    {
+      "id": "pickleball-courts",
+      "name": "Pickleball courts",
+      "group": "Play",
+      "on": true,
+      "kinds": [
+        "place"
+      ],
+      "sources": "^kc-play$",
+      "where": {
+        "topic": "^pickleball$"
+      },
+      "icon": "pickleball",
+      "color": "#3f9d8f",
+      "far": 8,
+      "size": 10,
+      "filled": true
+    },
+    {
+      "id": "volleyball-courts",
+      "name": "Volleyball courts",
+      "group": "Play",
+      "on": true,
+      "kinds": [
+        "place"
+      ],
+      "sources": "^kc-play$",
+      "where": {
+        "topic": "^volleyball$"
+      },
+      "icon": "volleyball",
+      "color": "#c9a23f",
+      "far": 6,
+      "size": 10,
+      "filled": true
+    },
+    {
+      "id": "golf",
+      "name": "Golf courses, ranges & mini golf",
+      "group": "Play",
+      "on": true,
+      "kinds": [
+        "place"
+      ],
+      "sources": "^kc-play$",
+      "where": {
+        "topic": "^golf$"
+      },
+      "icon": "golf",
+      "color": "#4f9a5a",
+      "far": 14,
+      "size": 10,
+      "filled": true
+    },
+    {
+      "id": "disc-golf",
+      "name": "Disc golf courses",
+      "group": "Play",
+      "on": true,
+      "kinds": [
+        "place"
+      ],
+      "sources": "^kc-play$",
+      "where": {
+        "topic": "^discgolf$"
+      },
+      "icon": "discgolf",
+      "color": "#7a6fb0",
+      "far": 14,
+      "size": 10,
+      "filled": true
+    },
+    {
+      "id": "ball-fields",
+      "name": "Baseball & softball fields",
+      "group": "Play",
+      "on": true,
+      "kinds": [
+        "place"
+      ],
+      "sources": "^kc-play$",
+      "where": {
+        "topic": "^ballfields$"
+      },
+      "icon": "ballfield",
+      "color": "#b5654d",
+      "far": 4,
+      "size": 10,
+      "filled": true
+    },
+    {
+      "id": "fields",
+      "name": "Soccer & football fields",
+      "group": "Play",
+      "on": true,
+      "kinds": [
+        "place"
+      ],
+      "sources": "^kc-play$",
+      "where": {
+        "topic": "^fields$"
+      },
+      "icon": "goal",
+      "color": "#5f9a7a",
+      "far": 4,
+      "size": 10,
+      "filled": true
+    },
+    {
+      "id": "skate-parks",
+      "name": "Skate parks, BMX & roller rinks",
+      "group": "Play",
+      "on": true,
+      "kinds": [
+        "place"
+      ],
+      "sources": "^kc-play$",
+      "where": {
+        "topic": "^skate$"
+      },
+      "icon": "skate",
+      "color": "#6f7fb8",
+      "far": 10,
+      "size": 10,
+      "filled": true
+    },
+    {
+      "id": "more-play",
+      "name": "More places to play",
+      "group": "Play",
+      "on": true,
+      "kinds": [
+        "place"
+      ],
+      "sources": "^kc-play$",
+      "where": {
+        "topic": "^more$"
+      },
+      "icon": "target",
+      "color": "#8a7f6a",
+      "far": 5,
+      "size": 10,
+      "filled": true
     }
   ],
   "analytics": {
@@ -381,7 +571,7 @@
   },
   "layersOn": "all",
   "hideEmptyLayers": true,
-  "groupNames": { "Harbor & sky": "Rivers & sky" },
+  "groupNames": { "Play": "Places to play", "Harbor & sky": "Rivers & sky" },
   "streams": true,
   "wildlife": {
     "days": 30,

@@ -1,0 +1,26 @@
+[
+ {
+  "id": "kc-play",
+  "name": "Courts, fields and courses (OpenStreetMap)",
+  "provider": "OpenStreetMap contributors",
+  "category": "culture",
+  "docs": "https://wiki.openstreetmap.org/wiki/Key:sport",
+  "endpoint": "https://www.openstreetmap.org/",
+  "dataType": "OpenStreetMap extract, baked to a JSON file in the repo",
+  "coverage": "Map bounds",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none while serving",
+  "updateFrequency": "re-bake by hand with cities/kansas-city/bake/play.py",
+  "observedLatency": null,
+  "license": "ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/); notice in cities/kansas-city/play/",
+  "class": "static",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-22",
+   "result": "1,789 sites: 606 tennis, 281 basketball and 163 pickleball courts, 68 golf and 14 disc golf courses, and fields, volleyball, skate parks and others"
+  },
+  "limitations": "Only what volunteers have mapped: disc golf and indoor places are thin. One row per site and sport. Courts at homes, in housing areas and marked private are left out, and so are some real public ones nobody placed in a named park or school. Public access is mostly not mapped; school courts say so.",
+  "adapter": "cities/kansas-city/adapters/culture/play.ts"
+ }
+]
