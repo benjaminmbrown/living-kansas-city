@@ -15,6 +15,9 @@ describe('neighborhood cards', () => {
     for (const c of cells) for (const r of read(`${c}.json`)) { expect(r[5], `${r[0]} has no id`).toBeTruthy(); expect(ids.has(r[5]), r[5]).toBe(false); ids.add(r[5]); rows.set(`${c} ${r[5]}`, r); }
     for (const f of readdirSync(new URL('d/', DIR))) if (f !== 'places.json') for (const id of Object.keys(read(`d/${f}`))) expect(rows.has(`${f.slice(0, -5)} ${id}`), `${f} ${id}`).toBe(true);
     expect(index.length).toBe(rows.size);
+    // the search box calls each what its card calls it
+    const kind = new Map(cards.map(([id, d]) => [id, d.k as string]));
+    for (const [n, , , k, id] of index) if (kind.has(id)) expect(k === 2, n).toBe(kind.get(id) === 'Neighborhood');
     for (const [n, x, z, , id, , c] of index) expect(rows.get(`${c} ${id}`)?.slice(0, 3), n).toEqual([n, x, z]);
   });
   it('credit every picture, with a licence that allows commercial use', () => {

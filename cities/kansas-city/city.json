@@ -122,7 +122,7 @@
       }
     ]
   ],
-  "labels": { "names": "/names" },
+  "labels": { "names": "/names", "area": "City or town" },
   "text": {
     "layers": { "buoys": "River gauges", "infra": "Satellites & radio" },
     "credits": ["Map: © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], " and Overture Maps Foundation. Some subdivision names: City of Parkville and Platte County, Missouri. "],

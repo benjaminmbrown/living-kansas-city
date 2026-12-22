@@ -8,7 +8,7 @@ const check = (name, ok, detail) => { results.push(`${ok ? 'PASS' : 'FAIL'}  ${n
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 
 // each kind of name: where to look from, and the lettering's class
-const CASES = [['neighborhood', 'sub', '#-2014,5043,2600,0,50', 'Volker'], ['subdivision', 'subd', process.env.SUBD ?? '', ''], ['complex', 'cplx', process.env.CPLX ?? '', '']];
+const CASES = [['neighborhood', 'sub', '#-2014,5043,2600,0,50', 'Volker'], ['subdivision', 'subd', process.env.SUBD ?? '#-7462,-11405,2500,0,50', ''], ['complex', 'cplx', process.env.CPLX ?? '#-4273,-15409,900,0,50', '']];
 for (const [size, viewport, touch] of [['desktop', { width: 1280, height: 800 }, false], ['phone', { width: 390, height: 780 }, true]]) {
   const ctx = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch });
   await ctx.addInitScript(() => { sessionStorage.setItem('lb.force', '1'); localStorage.setItem('lb.consent', 'denied'); localStorage.setItem('lb.met', 'true'); });

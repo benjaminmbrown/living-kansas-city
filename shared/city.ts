@@ -88,6 +88,8 @@ export interface City {
   /** saved views offered under Places */
   places?: [string, Partial<Pose>][];
   labels?: {
+    /** what a card calls a named area (meta.hoods) that OpenStreetMap has no settlement for; without it the areas are neighborhoods */
+    area?: string;
     /** names drawn on water and other open ground: [name, x, z, most kilometres of camera distance it shows at] */
     water?: [string, number, number, number][];
     /** squares worth a label, as a regular expression on the name */

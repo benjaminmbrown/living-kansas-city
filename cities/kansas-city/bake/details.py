@@ -288,7 +288,8 @@ def main(shapes, osm, pbf, parquet):
     for cell, rows in cells.items(): (OUT / "d" / f"{cell}.json").write_text(dump(rows))
     (OUT / "d" / "places.json").write_text(dump(points))
     # every name, for the search box
-    index = [[l["n"], l["x"], l["z"], 1 if l["c"] else 0, l["id"], town_at(Point(l["x"], -l["z"])) or "", l["cell"]] for l in labels]
+    hoods_ = {i for rows in cells.values() for i, d in rows.items() if d["k"] == "Neighborhood"}
+    index = [[l["n"], l["x"], l["z"], 2 if l["id"] in hoods_ else 1 if l["c"] else 0, l["id"], town_at(Point(l["x"], -l["z"])) or "", l["cell"]] for l in labels]
     (OUT / "index.json").write_text(dump(index))
     print(json.dumps(dict(sorted(stats.items())), indent=1))
     print("point neighborhoods:", len(points), "with an official outline:", sum(1 for i in items if i.get("official")))

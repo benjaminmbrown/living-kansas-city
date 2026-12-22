@@ -31,7 +31,7 @@ Clicking a neighborhood, subdivision or complex name opens a card (`bake/NAMES.m
 | Used for | Source | Terms |
 |---|---|---|
 | Names, outlines, buildings, websites | OpenStreetMap, Overture Maps Foundation | ODbL 1.0, credited; the baked files are offered under it (`static/names/NOTICE`) |
-| Lot counts, some outlines | City of Parkville and Platte County, Missouri | use and distribution allowed with attribution |
+| Lot counts, some outlines | City of Parkville and Platte County, Missouri | "Users are granted permission to use, copy, and distribute the data for personal, educational, or commercial purposes, provided attribution is given to the City of Parkville and/or Platte County as appropriate" (https://www.arcgis.com/home/item.html?id=cf03ccebd72548c0a4e9b07d78a51450) |
 | Neighborhood outlines and association websites | data.kcmo.org `vq6h-tqrf`, `58bj-mewu` | City ordinance 150865, sec. 2-2134(a): "datasets published on the Open Data Portal shall be explicitly placed into the public domain". The datasets' own pages state no licence or refer to data.kcmo.org/terms, whose disclaimer the site carries. Text of the ordinance read at https://opendatapolicyhub.sunlightfoundation.com/collection/kansas-city-mo-2015-10-08/ |
 | Pictures | Wikimedia Commons | each file's own licence (public domain, CC0, CC BY, CC BY-SA), shown with its author under the picture; relayed, not copied |
 
