@@ -14,4 +14,4 @@ dialog.fb::backdrop{background:#0b0e1299}
 /* the line under the title stops short of a featured bar, and the end of About can be scrolled clear of one */
 @media(min-width:761px){body:has(.feat:not(.bottom)) .mast .by{max-width:max(250px,calc(50vw - 372px))}body:has(.feat.bottom) .d-about{padding-bottom:62px}}
 /* on a phone the share buttons fill the foot, and the same line stands under the title */
-@media(max-width:760px){.foot{display:none}.fb-form textarea,.fb-form input[type=email]{font-size:16px}}
+@media(max-width:760px){.foot{display:none}aside.panel{bottom:56px}body:has(.feat.bottom) aside.panel{bottom:106px}.fb-form textarea,.fb-form input[type=email]{font-size:16px}}
