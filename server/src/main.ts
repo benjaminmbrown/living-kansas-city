@@ -299,7 +299,7 @@ let pictures: Set<string> | undefined;
 function cardPictures(): Set<string> {
   if (pictures) return pictures;
   pictures = new Set(); const dir = CITY.labels?.names && join(DIST, CITY.labels.names, 'd');
-  if (dir) try { for (const f of readdirSync(dir)) if (f.endsWith('.json')) for (const d of Object.values(JSON.parse(readFileSync(join(dir, f), 'utf8'))) as any[]) for (const p of d.p ?? []) if (/^https:\/\/upload\.wikimedia\.org\//.test(p.u)) pictures.add(p.u); } catch { /* this city has none */ }
+  if (dir) try { for (const f of readdirSync(dir)) if (f.endsWith('.json')) for (const d of Object.values(JSON.parse(readFileSync(join(dir, f), 'utf8'))) as any[]) for (const p of d.p ?? []) if (/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(p.u)) pictures.add(p.u); } catch { /* this city has none */ }
   return pictures;
 }
 function allowedImage(url: string) {

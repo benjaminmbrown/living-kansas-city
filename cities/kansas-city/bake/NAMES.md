@@ -8,7 +8,7 @@ that the ids in the names and in the details are the same.
 uv run --with osmium python cities/kansas-city/bake/names_osm.py .geo/kansas-city/osm/region.osm.pbf osm.json   # about a minute
 CITY=kansas-city npx tsx cities/kansas-city/bake/names.ts osm.json cities/kansas-city/static/names shapes.json
 uv run cities/kansas-city/bake/details.py shapes.json osm.json .geo/kansas-city/osm/region.osm.pbf .geo/kansas-city/overture/building.parquet
-uv run cities/kansas-city/bake/pictures.py                                                                     # only to look for new pictures
+uv run cities/kansas-city/bake/pictures.py osm.json    # only to look for new pictures
 ```
 
 ## Names (`names.ts`)
@@ -41,9 +41,12 @@ uv run cities/kansas-city/bake/pictures.py                                      
 
 ## Pictures (`pictures.py`)
 
-Looks on Wikimedia Commons for freely licensed pictures of the neighborhoods and prints candidates to `pictures-found.json`, which is not
-committed. Look at each before copying it to `pictures.json`: it must show that neighborhood, and not be a picture of a person or a private
-home. Only public domain, CC0, CC BY and CC BY-SA are offered.
+Looks on Wikimedia Commons and writes candidates to `pictures-found.json`, which is not committed. A file is offered only when it is in
+one of Commons' categories of the area's neighborhoods, or is the picture or category Wikidata records for the item OpenStreetMap tags the
+neighborhood with, and only under public domain, CC0, CC BY or CC BY-SA. Geotags are not used. It asks once every three seconds and waits
+when told to. Look at each candidate before copying it to `pictures.json`: it must show that neighborhood, and its subject must not be a
+person, a private home or a sculpture (outdoor sculpture stays its maker's work). Check the author reads as a name: some files hold a
+description in that field, and the file's page says who took it.
 
 ## License
 

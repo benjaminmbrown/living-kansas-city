@@ -19,7 +19,7 @@ describe('neighborhood cards', () => {
   });
   it('credit every picture, with a licence that allows commercial use', () => {
     for (const [id, d] of cards) for (const p of d.p ?? []) {
-      expect(p.u, id).toMatch(/^https:\/\/upload\.wikimedia\.org\//); expect(p.f, id).toMatch(/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
+      expect(p.u, id).toMatch(/^https:\/\/(upload|thumb)\.wikimedia\.org\//); expect(p.f, id).toMatch(/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
       expect(p.a?.trim(), id).toBeTruthy(); expect(p.c, id).toMatch(/^(Public domain|CC0|CC BY(-SA)? \d\.\d)/i); expect(p.c, id).not.toMatch(/\b(NC|ND)\b/);
     }
   });
