@@ -39,7 +39,7 @@ function turnstile(): Promise<any> {
 
 function open(title: string, c: Context) {
   if (document.querySelector('dialog.fb')) return;
-  let token = '', widget: string | null = null, api: any = null, sending = false;
+  let token = '', widget: string | null = null, api: any = null, sending = false, /** the note is about the check itself, so passing it clears the note; any other stays to be read */ waiting = false;
   const note = h('p', { class: 'fb-note', role: 'alert' }), count = h('span', { id: 'fb-count', class: 'fb-count' }), check = h('div', { class: 'fb-check' });
   const text = h('textarea', { id: 'fb-text', name: 'text', required: true, maxLength: MAX, rows: 5, 'aria-describedby': 'fb-count' }); text.value = draft.text;
   const email = h('input', { id: 'fb-email', type: 'email', name: 'email', maxLength: 254, autocomplete: 'email', 'aria-describedby': 'fb-why' }); email.value = draft.email;
@@ -55,9 +55,9 @@ function open(title: string, c: Context) {
   const box = h('dialog', { class: 'fb', 'aria-labelledby': 'fb-title' }, h('h2', { id: 'fb-title' }, title), c.about?.name ? h('p', { class: 'fb-item' }, c.about.name) : null, form);
 
   form.addEventListener('submit', async (e) => {
-    e.preventDefault(); if (sending) return; note.textContent = '';
+    e.preventDefault(); if (sending) return; note.textContent = ''; waiting = false;
     if (!text.value.trim()) { note.textContent = 'Write a few words first.'; text.focus(); return; }
-    if (!token) { note.textContent = widget == null ? note.dataset.why ?? 'Still loading the check that you are a person. Please try again in a moment.' : 'Please finish the check that you are a person, then send.'; return; }
+    if (!token) { waiting = true; note.textContent = widget == null ? note.dataset.why ?? 'Still loading the check that you are a person. Please try again in a moment.' : 'Please finish the check that you are a person, then send.'; return; }
     sending = true; send.setAttribute('aria-disabled', 'true'); send.textContent = 'Sending…';
     let ok = false, why = 'It could not be sent. Check your connection and try again.';
     try {
@@ -83,6 +83,6 @@ function open(title: string, c: Context) {
   document.body.append(box); box.showModal(); (c.about ? text : form.querySelector<HTMLElement>('input[type=radio]'))?.focus();
   turnstile().then((t) => {
     if (!box.open || !form.isConnected) return; api = t;
-    widget = t.render(check, { sitekey: CITY.feedback!.turnstile, theme: 'dark', size: check.clientWidth < 300 ? 'compact' : 'flexible', action: 'feedback', callback: (k: string) => { token = k; note.textContent = ''; }, 'expired-callback': () => { token = ''; }, 'error-callback': () => { token = ''; note.textContent = 'The check that you are a person could not run. Please try again in a minute.'; return true; } });
+    widget = t.render(check, { sitekey: CITY.feedback!.turnstile, theme: 'dark', size: check.clientWidth < 300 ? 'compact' : 'flexible', action: 'feedback', callback: (k: string) => { token = k; if (waiting) { waiting = false; note.textContent = ''; } }, 'expired-callback': () => { token = ''; }, 'error-callback': () => { token = ''; waiting = true; note.textContent = 'The check that you are a person could not run. Please try again in a minute.'; return true; } });
   }, () => { note.dataset.why = note.textContent = 'The check that you are a person could not load. A content blocker may be stopping it.'; });
 }

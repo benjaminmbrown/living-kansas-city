@@ -11,4 +11,7 @@ dialog.fb::backdrop{background:#0b0e1299}
 .fb-check{min-height:65px}.fb-note{color:#ffb59e;min-height:1.42em;margin-top:6px}.fb .acts{margin:8px 0 0}.fb .acts [aria-disabled]{opacity:.6}.fb-done{margin-top:12px}
 .foot{position:absolute;left:24px;bottom:4px;font-size:10.5px;line-height:14px;color:var(--dim);text-shadow:0 1px 6px #000a}.foot a{color:inherit;text-decoration:underline;text-decoration-color:#f2eee54d;text-underline-offset:2px}.foot a:hover{color:var(--ink)}
 .ambient .foot{opacity:0;pointer-events:none!important}
-@media(max-width:760px){.foot{left:16px}.fb-form textarea,.fb-form input[type=email]{font-size:16px}body:has(.card) .foot{visibility:hidden}}
+/* the line under the title stops short of a featured bar, and the end of About can be scrolled clear of one */
+@media(min-width:761px){body:has(.feat:not(.bottom)) .mast .by{max-width:max(250px,calc(50vw - 372px))}body:has(.feat.bottom) .d-about{padding-bottom:62px}}
+/* on a phone the share buttons fill the foot, and the same line stands under the title */
+@media(max-width:760px){.foot{display:none}.fb-form textarea,.fb-form input[type=email]{font-size:16px}}
