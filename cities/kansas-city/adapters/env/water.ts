@@ -12,11 +12,13 @@ import { CITY } from '../../../../shared/city.ts';
 const B0 = CITY.bounds, BBOX = `${B0.west},${B0.south},${B0.east},${B0.north}`;
 const r = (v: number, n = 2) => Math.round(v * 10 ** n) / 10 ** n;
 
-const PARAM: Record<string, [string, string, (v: number) => number]> = {
-  '00060': ['Flow', 'm³/s', (v) => v * 0.0283168], '00065': ['Gauge height', 'm', (v) => v * FT], '00062': ['Reservoir elevation', 'm', (v) => v * FT],
-  '62623': ['Estuary elevation', 'm', (v) => v * FT], '63160': ['Elevation', 'm NAVD88', (v) => v * FT], '00010': ['Water', '°C', (v) => v], '00020': ['Air', '°C', (v) => v],
+const F = (c: number) => c * 1.8 + 32;
+/** Shown in the units the river gauges are published in here: feet, cubic feet a second, and Fahrenheit like the weather. */
+export const PARAM: Record<string, [string, string, (v: number) => number]> = {
+  '00060': ['Flow', 'cubic ft/s', (v) => v], '00065': ['Gauge height', 'ft', (v) => v], '00062': ['Reservoir elevation', 'ft', (v) => v],
+  '62623': ['Estuary elevation', 'ft', (v) => v], '63160': ['Elevation', 'ft NAVD88', (v) => v], '00010': ['Water', '°F', F], '00020': ['Air', '°F', F],
   '00095': ['Conductance', 'µS/cm', (v) => v], '00300': ['Dissolved oxygen', 'mg/L', (v) => v], '00400': ['pH', '', (v) => v], '63680': ['Turbidity', 'FNU', (v) => v],
-  '00045': ['Rain', 'mm', (v) => v * 25.4], '72019': ['Depth to groundwater', 'm', (v) => v * FT], '00035': ['Wind', 'm/s', (v) => v * 0.44704], '00036': ['Wind from', '°', (v) => v],
+  '00045': ['Rain', 'in', (v) => v], '72019': ['Depth to groundwater', 'ft', (v) => v], '00035': ['Wind', 'mph', (v) => v], '00036': ['Wind from', '°', (v) => v],
 };
 const title = (s: string) => s.toLowerCase().replace(/(^|[\s,(/-])([a-z])/g, (_, a, b) => a + b.toUpperCase())
   .replace(/\b(At|Near|Nr|In|Of|On|To|The|Below|Above)\b/g, (w) => (w === 'Nr' ? 'near' : w.toLowerCase())).replace(/,?\s+(Mo|MO|Ks|KS)$/, '')

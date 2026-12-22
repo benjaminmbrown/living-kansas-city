@@ -92,3 +92,7 @@ body:has(.feat.bottom) .card{bottom:70px}
 /* the activity feed and the status line stand clear of a bottom featured bar where there is no room beside it */
 @media(max-width:1000px){body:has(.feat.bottom) .status{bottom:68px}body:has(.feat.bottom) .feedbox{bottom:98px}}
 @media(max-width:760px){body:has(.feat.bottom) .status{bottom:108px}body:has(.feat.bottom) .feedbox{bottom:136px}}
+/* the radio player: nothing underneath it. The feed moves up, and on small screens the share bar steps aside */
+body:has(#radiobar:not([hidden])) .feedbox{bottom:150px}body:has(#radiobar:not([hidden])) .status{visibility:hidden}
+@media(max-width:1000px){body:has(#radiobar:not([hidden])) .sharebar{display:none}}
+@media(max-width:760px){body:has(#radiobar:not([hidden])) .feedbox{bottom:190px}}
