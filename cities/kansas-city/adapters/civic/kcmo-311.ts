@@ -43,6 +43,7 @@ export function event(r: Record<string, any>, newest: number): CityEvent | null 
 
 export default defineAdapter({
   id: 'kcmo-311',
+  version: 1, // 1: no street for an address with a unit
   intervalMs: 6 * 3600e3,
   async poll(ctx) {
     const q = new URLSearchParams({ $select: 'reported_issue,current_status,open_date_time,issue_type,issue_sub_type,incident_address,latitude,longitude', $order: 'open_date_time DESC', $limit: '3000' });

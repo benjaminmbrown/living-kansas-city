@@ -64,7 +64,7 @@ export function spread(hits: Hit[], max = MAX): Hit[] {
 
 export default defineAdapter({
   id: 'kc-photos',
-  version: 1,
+  version: 2, // 2: whole dates
   intervalMs: DAY,
   staleAfterMs: 7 * DAY,
   async poll(ctx) {
