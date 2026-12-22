@@ -75,6 +75,11 @@ describe('the OpenStreetMap check', () => {
     expect(kept(['Crows Coffee', 38.93, -94.58, 2026])).toEqual([]);
     expect(kept(['Crows Coffee', 38.92, -94.58, 2022])).toEqual([]);
   });
+  it('lets a check by hand settle it either way, and use the name on the door', () => {
+    const by = (check: object, mapped: unknown[]) => py('print(json.dumps([p["name"] for p in m.on_osm(x[0], x[1], 2026, x[2])]))', [[cafe], mapped, { a: check }]) as string[];
+    expect(by({ open: true, set: { name: 'New Crow' } }, [])).toEqual(['New Crow']);
+    expect(by({ open: false }, [['Crows Coffee', 38.92, -94.58, 2026]])).toEqual([]);
+  });
 });
 
 describe('kc-places', () => {

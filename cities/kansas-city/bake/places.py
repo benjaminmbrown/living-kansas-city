@@ -261,8 +261,10 @@ def read_osm(path):
     return out
 
 
-def on_osm(places, mapped, year):
-    """The places a second, separately made map also shows, with an edit in `year` or the three years before it."""
+def on_osm(places, mapped, year, checked=None):
+    """The places a second, separately made map also shows, with an edit in `year` or the three years before it.
+    `checked` {id: {open, set}} was settled by hand and wins either way."""
+    checked = checked or {}
     grid = {}
     for m in mapped:
         if m[3] >= year - 3:
@@ -271,7 +273,7 @@ def on_osm(places, mapped, year):
         i, j = round(p['lat'] * 200), round(p['lon'] * 200)
         return any(metres(p, {'lat': m[1], 'lon': m[2]}) <= 250 and alike(p['name'], m[0])
                    for a in (-1, 0, 1) for b in (-1, 0, 1) for m in grid.get((i + a, j + b), ()))
-    return [p for p in places if shown(p)]
+    return [{**p, **checked.get(p['id'], {}).get('set', {})} for p in places if (checked[p['id']]['open'] if p['id'] in checked else shown(p))]
 
 
 def fetch(release, b):
@@ -313,7 +315,9 @@ def main():
         places = drop_dead_sites(places)
         dropped['website gone'] = listed - len(places)
     listed = len(places)
-    places = on_osm(places, read_osm(args.osm), int(release[:4]))
+    # places/checked.json: found open or not at that address by the business's own site, local news or a dated listing
+    checked = json.loads((CITY / 'places' / 'checked.json').read_text(encoding='utf-8'))
+    places = on_osm(places, read_osm(args.osm), int(release[:4]), checked)
     dropped['not on OpenStreetMap lately'] = listed - len(places)
     count = Counter(p['topic'] for p in places)
     print(f'{len(rows)} rows in the topic categories; dropped {dict(dropped.most_common())}')
