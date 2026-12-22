@@ -99,3 +99,6 @@ body:has(#radiobar:not([hidden])) .feedbox{bottom:150px}body:has(#radiobar:not([
 @media(max-width:760px){body:has(#radiobar:not([hidden])) .feedbox{bottom:190px}}
 .renew{position:absolute;left:50%;top:76px;transform:translateX(-50%);z-index:6;background:var(--bg);color:var(--acc);border:1px solid var(--acc);border-radius:11px;padding:10px 16px;max-width:calc(100vw - 32px);pointer-events:auto}@media(max-width:760px){.renew{top:206px;width:max-content}}
 .lb.hov{opacity:1;color:#ffe2a6;text-decoration:underline;text-underline-offset:3px}figure.com{margin:10px 0 0}figure.com img{display:block;width:100%;border-radius:8px;background:#ffffff10}figure.com figcaption{font-size:11.500px;color:var(--faint);margin-top:4px}figure.com a{color:var(--dim);text-decoration:underline}
+/* an open card ends above the share bar, and on a phone nothing shows through it */
+@media(min-width:761px){body:has(.sharebar) .panel{max-height:calc(100vh - 190px)}}
+@media(max-width:760px){body:has(.panel:not([hidden])) .status,body:has(.panel:not([hidden])) .feedbox,body:has(.panel:not([hidden])) .card{visibility:hidden}}

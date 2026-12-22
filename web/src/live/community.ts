@@ -15,7 +15,7 @@ export function facts(d: Detail, count: (n: number) => string = String): [string
   const out: [string, string][] = [];
   if (num(d.h)) out.push(['Homes', `About ${count(d.h)} houses, counted from mapped buildings`]);
   if (num(d.l)) out.push(['Lots', `${count(d.l)} lots on the county's plat`]);
-  if (num(d.b)) out.push(['Buildings', `${count(d.b)} buildings, counted from mapped buildings`]);
+  if (num(d.b)) out.push(['Buildings', `About ${count(d.b)} buildings, counted from mapped buildings`]);
   return out;
 }
 
