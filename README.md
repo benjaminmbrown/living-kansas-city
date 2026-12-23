@@ -68,7 +68,7 @@ Privacy by design: nothing about a named person, no medical calls, and crime and
 
 ## Known limits
 
-- Where OpenStreetMap and Overture have no height for a building, the bake estimates it from the building's kind, so some towers come out too short.
+- Building heights come from public lidar (Missouri mostly 2020, Kansas mostly 2018) where it has them. A tower built since then, with no recorded height, comes out too short.
 - Street cars, lit windows and some lamps are simulated.
 - Tuned on desktop GPUs in Chrome. Safari, Firefox and integrated graphics get lighter settings and little testing.
 

@@ -71,6 +71,24 @@ aerial imagery is still to do.
 Run `--sample PATH.npz` to draw a new stratified sample for labelling. It writes `PATH.npz.key.json` with the hidden
 tag/prediction.
 
+## Tall buildings: `towers.py`
+
+`roof_forms.py` gives one ridge height per footprint, so a hotel tower on a wide base would be drawn as a block as wide as the base
+and as high as the tower. `towers.py` reads the points again for buildings of 18 m and more and splits each footprint into a base
+and the parts that stand at least 7 m above it.
+
+```sh
+EPT_CACHE_DIR=... uv run --no-project --with "laspy[lazrs]" --with pyproj --with shapely --with duckdb --with scipy --with numpy \
+  python cities/kansas-city/bake/roofs/towers.py [--min 18] [--only NAME] [--out FILE]
+```
+
+- **Reads** `.geo/kansas-city/roofs/*.geojson` to know which buildings are tall, and the newest survey that covers each one.
+- **Writes** `.geo/kansas-city/roofs/towers.json`: `{Overture id: {base_m, spread, parts: [{top_m, ring}]}}`. The bake uses it when it is there, except where there are no parts and the returns in a cell spread over more than 6 m: that is a pylon, or trees over a house.
+- **Trees and wires:** under 35 m, a part whose cells hold returns at many levels is a tree and is dropped. Nothing that grows here is taller.
+- **Newer than the survey:** where the recorded height is over 25 m, the survey saw less than 60% of it, and the recorded floors would not fit in what it saw, the bake keeps the record. A height alone is not enough: Arrowhead's record says 79 m.
+- `--only NAME`, or `--min 80` and up, prints what it found for each building. Every run prints how many were skipped and why.
+- **Resumes:** each finished building is saved in `OUT.part` as it goes; run it again to go on. Delete that file after changing how it splits.
+
 ## Disk space
 
 Each cell keeps its lidar as `<cell>.laz` (about 290 MB on average; about 695 GB for the whole metro) and the EPT fetcher caches index and data nodes (about 112 GB). On WSL that all lands in the Linux disk image, which never shrinks by itself. To put them somewhere else, set:

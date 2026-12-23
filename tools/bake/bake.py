@@ -401,6 +401,14 @@ for _f in sorted(glob.glob(f'{GEO}/roofs/*.geojson')):
         _p = _ft.get('properties') or {}
         if _p.get('id') and _p.get('roof') and _p.get('part', 0) == 0: ROOFS[_p['id']] = _p
 log('measured roofs', len(ROOFS))
+# Tall buildings split by height, when a city has made that too: {GEO}/roofs/towers.json, {Overture id: {base_m, spread, parts: [{top_m, ring}]}},
+# metres above ground and lon/lat rings; spread is how far the returns inside one cell differ in height (a roof is one level, a pylon or a
+# tree is many). A tower on a wide base is then not a block as wide as the base.
+TOWERS = {}
+if os.path.exists(f'{GEO}/roofs/towers.json'):
+    for _i, _t in json.load(open(f'{GEO}/roofs/towers.json')).items():
+        TOWERS[_i] = (_t['base_m'], [(_q['top_m'], shapely.Polygon(np.column_stack(fwd(*np.array(_q['ring']).T)))) for _q in _t['parts'] if _q['top_m'] > _t['base_m'] + 3], _t.get('spread') or 0)  # a stadium's lower seats lie below the ground around it
+    log('split towers', len(TOWERS))
 bg = shapely.from_wkb([bytes(r[8]) for r in rows]) if rows else np.array([], dtype=object)
 if len(bg):
     bg = shapely.transform(bg, lambda c: np.column_stack(fwd(c[:, 0], c[:, 1])))
@@ -538,6 +546,13 @@ def building_tile(tx, ty):
         bcls = cls or osm_ty or ''
         h = float(hgt) if (hgt and hgt > 2) else osm_h
         floors = fl or osm_fl
+        if h and floors and h > 9 * float(floors) and h > 60: h /= 3.2808  # a height in feet: no building has storeys of 9 m
+        tw = TOWERS.get(bid)
+        if tw:
+            top = max([tw[0]] + [t for t, _ in tw[1]])
+            if not tw[1] and tw[2] > 6: tw = mr = None  # a pylon, or trees over a house: neither is this building's height
+            elif h and h > 25 and top < .6 * h and floors and top < 2 * float(floors): tw = mr = None  # more storeys than fit in what the survey saw: built since
+            else: h, mr = top, None
         if h is None and floors: h = float(floors) * 3.2 + 1.2
         hood = hood_at(x, n)
         if h is None:
@@ -550,8 +565,8 @@ def building_tile(tx, ty):
             elif BAREA[k] < 45: h = 3.4
             elif BAREA[k] < 240: h = 6.8 + rnd01(x, n) * 2.2
             else: h = 8.0
-        if mr and (mr.get('ridge_m') or 0) > 2.6: h = float(mr['ridge_m'])
-        h = float(np.clip(h, 2.6, 120)); r = rnd01(x, n)
+        if not tw and mr and (mr.get('ridge_m') or 0) > 2.6: h = float(mr['ridge_m'])
+        h = float(np.clip(h, 2.6, 500)); r = rnd01(x, n)
         lm = landmark(nm)
         for p in polys(g):
             c = shapely.get_coordinates(p); z0 = float(height(c[:, 0], c[:, 1]).min()); area = p.area
@@ -559,6 +574,11 @@ def building_tile(tx, ty):
             sty = STY[sty_name]; o = obb(p)
             if o is None: continue
             rec(*p.bounds, z0, z0 + h, nm)
+            if tw:
+                for hh, q in [(tw[0], p)] + [(t, q_) for t, g_ in tw[1] for q_ in polys(shapely.intersection(g_ if g_.is_valid else g_.buffer(0), p.buffer(.6))) if q_.area > 30]:
+                    if q.geom_type != 'Polygon' or not q.is_valid: continue
+                    qs = q.simplify(.35); v, t = extrude(qs if qs.geom_type == 'Polygon' and qs.is_valid else q, z0, z0 + hh); B.add(v, z0, sty, r, t, z0 + hh, ox, on, tint); emit_mid(q, z0, z0 + hh, sty, r, tint)
+                continue
             pitched = (sty in (0, 1, 3) and area < 500 and o[3] and area / o[3] > 0.58 and 4.0 < h < 14.5 and o[2] > 3.8 and tint == 0)
             if mr and tint == 0 and o[3]: pitched = mr['roof'] in ('gabled', 'hipped') and area < 900 and area / o[3] > 0.5 and o[2] > 3.0
             if pitched:
@@ -648,7 +668,7 @@ def building_tile(tx, ty):
 def run(job):
     k, tx, ty = job
     try: return k, {'g': ground_tile, 'f': far_tile, 'b': building_tile}[k](tx, ty)
-    except Exception: print('ERR', job, traceback.format_exc()[-900:], flush=True); return k, None
+    except Exception: print('ERR', job, traceback.format_exc()[-900:], flush=True); return k, job
 
 if __name__ == '__main__':
     jobs = []
@@ -659,10 +679,12 @@ if __name__ == '__main__':
     jobs.sort(key=lambda j: (abs(j[1]) + abs(j[2])) * (4 if j[0] == 'f' else 1))
     man = {'g': [], 'f': [], 'b': [], 'm': [], 'l': [], 't': []}; far = collections.defaultdict(list); tot = collections.Counter()
     ncpu = min(16, max(4, (os.cpu_count() or 8) - 1))
+    failed = []
     with Pool(ncpu) as p:
         for c, (k, r) in enumerate(p.imap_unordered(run, jobs, chunksize=2)):
             if c % 500 == 0: log(c, '/', len(jobs), dict(tot))
             if r is None: continue
+            if r[0] == k: failed.append(r); continue  # run() gave the job back: it raised
             if k == 'g': man['g'].append(r[:2]); tot['gbase'] += r[2]; tot['gover'] += r[3]
             elif k == 'f': man['f'].append(r[:2]); tot['fover'] += r[3]
             else:
@@ -675,6 +697,8 @@ if __name__ == '__main__':
         B = BMesh(); ox, on = tx * 4000 + 2000, ty * 4000 + 2000
         for v, z0, sty, r, i, top, a, tint in items: B.add(v, z0, sty, r, i, top, ox, on, tint)
         if B.n: write(f'{OUT}/l/{tx}_{ty}.bin', {}, B.secs()); man['l'].append((tx, ty)); tot['lv'] += B.n
+    # A square that raised would be a hole in the city, and nothing downstream would say so.
+    if failed: raise SystemExit(f'{len(failed)} tiles failed: {failed[:8]} (see ERR above)')
     # A place always has buildings. Zero vertices means the Overture clip or the frame transform is
     # wrong, and an empty city ships silently otherwise.
     if not tot['bv']:
