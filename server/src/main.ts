@@ -14,7 +14,8 @@ import { startWatchdog } from './core/watchdog.ts';
 import { Streams } from './core/stream.ts';
 import { Db } from './core/db.ts';
 import { loadEnv } from './core/env.ts';
-import { cityHelper, loadAdapters, loadRegistry, loadRules, ROOT, tilesCity, tilesDir } from './core/load.ts';
+import { cityHelper, loadAdapters, loadRegistry, loadRules, ROOT, tilesBuild, tilesCity, tilesDir } from './core/load.ts';
+import { early } from '../../shared/tilefiles.ts';
 import type { AdapterContext } from './core/adapter.ts';
 import { CITY } from '../../shared/city.ts';
 import { Runner } from './core/runtime.ts';
@@ -105,7 +106,7 @@ function itemPreview(u: URL) {
   return { image: img, alt: name, title: `${name} · ${CITY.title}`, text: [what, where].filter(Boolean).join(', ') + (where || what ? '. ' : '') + `On the live map of ${CITY.name}.` + credit, url: `${PUBLIC_URL}/?item=${encodeURIComponent(id)}${v ? '&v=' + v : ''}` };
 }
 function index(req: IncomingMessage, res: ServerResponse, u?: URL) {
-  indexHtml ??= Buffer.from(readFileSync(join(DIST, 'index.html'), 'utf8').replaceAll('%PUBLIC_URL%', PUBLIC_URL));
+  indexHtml ??= Buffer.from(early(readFileSync(join(DIST, 'index.html'), 'utf8').replaceAll('%PUBLIC_URL%', PUBLIC_URL), tilesBuild()));
   const p = u ? itemPreview(u) : null, body = p ? Buffer.from(previewFor(indexHtml.toString('utf8'), p)) : indexHtml;
   res.writeHead(200, { ...SECURITY, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': CSP, 'content-length': String(body.length) }); res.end(req.method === 'HEAD' ? undefined : body);
 }

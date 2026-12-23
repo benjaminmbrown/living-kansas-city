@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { SourceRecord } from '../../../shared/model.ts';
 import { cityId } from '../../../shared/city.ts';
+import { tilesVersion } from '../../../shared/tilefiles.ts';
 import type { Adapter } from './adapter.ts';
 import type { Rule } from '../intel/engine.ts';
 
@@ -13,6 +14,8 @@ export const CITY_DIR = join(ROOT, 'cities', cityId());
 export const tilesDir = () => join(process.env.TILES_DIR ? resolve(ROOT, process.env.TILES_DIR) : join(ROOT, 'web/public'), 'city');
 /** Tiles record the place they were baked for; ones baked before that was recorded are Boston's. */
 export function tilesCity(): string | undefined { try { return JSON.parse(readFileSync(join(tilesDir(), 'meta.json'), 'utf8')).city ?? 'boston'; } catch { return undefined; } }
+/** Which bake the tiles are, as the page will read it. */
+export function tilesBuild(): string | undefined { try { return tilesVersion(JSON.parse(readFileSync(join(tilesDir(), 'meta.json'), 'utf8'))); } catch { return undefined; } }
 /** Feeds that work anywhere live with the engine; a city's own live in its folder. */
 export const ADAPTER_DIRS = [join(CITY_DIR, 'adapters'), join(ROOT, 'server/src/adapters')];
 export const REGISTRY_DIRS = [join(CITY_DIR, 'registry'), join(ROOT, 'registry')];
