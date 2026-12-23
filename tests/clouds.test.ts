@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agrees, cover, usable, type CloudFeed } from '../web/src/live/clouds.ts';
+import { agrees, cover, echo, storm, usable, type CloudFeed } from '../web/src/live/clouds.ts';
 import { relayList } from '../server/src/core/relay.ts';
 
 const NOW = Date.UTC(2026, 11, 22, 19, 30);
@@ -30,6 +30,26 @@ describe('satellite clouds', () => {
     // and it fades with the temperature rather than switching, so a degree does not blink the sky clear
     const [a, b, c] = [18, 20, 22].map((t) => at(flat(113), t)!);
     expect(a).toBeGreaterThan(b); expect(b).toBeGreaterThan(c); expect(c).toBeGreaterThan(0);
+  });
+  it('tells a storm from plain overcast, which are both full cloud', () => {
+    const b = feed.bounds, deep = (p: Uint8ClampedArray) => storm(p, 40, 40, grey, 12, b)[820];
+    expect(at(flat(133), 18)! > 180 && at(flat(0, 255, 0), 18)! > 180).toBe(true);
+    expect(deep(flat(133))).toBeLessThan(20); expect(deep(flat(0, 255, 0))).toBeGreaterThan(120);
+  });
+  it('puts deep cloud over the rain and only there, on the ground the radar covers', () => {
+    // radar over the eastern half only; heavy (red) in its north, nothing in its south
+    const rgba = new Uint8ClampedArray(20 * 20 * 4); for (let i = 0; i < 200; i++) rgba.set([220, 0, 0, 255], i * 4);
+    const d = storm(flat(133), 40, 40, grey, 12, feed.bounds, { rgba, w: 20, h: 20, bounds: { ...feed.bounds, west: (feed.bounds.west + feed.bounds.east) / 2 } });
+    const v = (x: number, y: number) => d[y * 40 + x];
+    expect(v(30, 8)).toBeGreaterThan(220); expect(v(30, 32)).toBeLessThan(20); expect(v(8, 8)).toBeLessThan(20);
+  });
+  it('lets the rain lead where there is radar: a cold top without rain under it stays a thin veil', () => {
+    const cold = flat(0, 255, 0), dry = { rgba: new Uint8ClampedArray(1600), w: 20, h: 20, bounds: feed.bounds };
+    expect(storm(cold, 40, 40, grey, 12, feed.bounds, dry)[820]).toBeLessThan(storm(cold, 40, 40, grey, 12, feed.bounds)[820] / 2);
+  });
+  it('reads heavier rain as deeper cloud along the radar colours', () => {
+    const v = [[0, 0, 0, 0], [80, 130, 190, 255], [15, 183, 20, 255], [9, 111, 12, 255], [255, 220, 0, 255], [255, 120, 0, 255], [210, 0, 0, 255], [255, 120, 255, 255]].map(([r, g, b, a]) => echo(r, g, b, a));
+    expect(v).toEqual([...v].sort((a, b) => a - b)); expect(new Set(v).size).toBe(v.length); expect(v[0]).toBe(0);
   });
   it('rejects a blank picture instead of showing a clear sky', () => {
     expect(cover(flat(0, 0, 0, 0), 40, 40, grey, 18)).toBeNull();

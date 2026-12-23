@@ -9,7 +9,7 @@ import { isPhone } from './engine/device.ts';
 import { U } from './engine/env.ts';
 import { applySky, phenology } from './engine/sky.ts';
 import { Weather } from './engine/weather.ts';
-import { agrees, cover, usable, type CloudFeed } from './live/clouds.ts';
+import { agrees, cover, storm, usable, type CloudFeed, type Radar } from './live/clouds.ts';
 import { Live } from './live/store.ts';
 import { Fleet } from './live/fleet.ts';
 import { World } from './live/world.ts';
@@ -54,20 +54,28 @@ const live = new Live(), fleet = new Fleet(en), world = new World(en, live, flee
 document.body.insertBefore(labels.el, document.getElementById('ui')); labels.on = pref('labels', true);
 // the two layers that are weather, not things: the clouds overhead and the radar drape
 weather.cloudsOn = layer('clouds').on;
-const radar = () => { weather.cloudsOn = layer('clouds').on; const on = layer('radar').on, r: any = live.get('radar'), m = weather.radar, u = r?.url, b = r?.bounds; m.visible = false; if (!on || !u || !b || u.includes('{')) return; const [w, s, e, n] = Array.isArray(b) ? b : [b.west, b.south, b.east, b.north]; new THREE.TextureLoader().load('/api/img?u=' + encodeURIComponent(u), (t) => { (m.material as THREE.ShaderMaterial).uniforms.t.value?.dispose?.(); (m.material as THREE.ShaderMaterial).uniforms.t.value = t; const x0 = toX(w), x1 = toX(e), z0 = toZ(n), z1 = toZ(s); m.position.set((x0 + x1) / 2, 900, (z0 + z1) / 2); m.scale.set(x1 - x0, 1, z1 - z0); m.visible = layer('radar').on; }); };
+const radar = () => { weather.cloudsOn = layer('clouds').on; const on = layer('radar').on, r: any = live.get('radar'), m = weather.radar, u = r?.url, b = r?.bounds; m.visible = false; if (!on || !u || !b || u.includes('{')) return; const [w, s, e, n] = Array.isArray(b) ? b : [b.west, b.south, b.east, b.north]; new THREE.TextureLoader().load('/api/img?u=' + encodeURIComponent(u), (t) => { (m.material as THREE.ShaderMaterial).uniforms.t.value?.dispose?.(); (m.material as THREE.ShaderMaterial).uniforms.t.value = t; const x0 = toX(w), x1 = toX(e), z0 = toZ(n), z1 = toZ(s); m.position.set((x0 + x1) / 2, 900, (z0 + z1) / 2); m.scale.set(x1 - x0, 1, z1 - z0); m.visible = layer('radar').on; }, undefined, () => setTimeout(() => { if (live.get<any>('radar')?.url === u) radar(); }, 20000)); };
 // where a feed has a recent satellite picture, it places the clouds; otherwise they are drawn as before
+let rainImg: (Radar & { url: string; t: number }) | null = null, rainAsked = '';
+const pixels = (im: HTMLImageElement) => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(im, 0, 0); return g.getImageData(0, 0, im.width, im.height).data; };
+/** the radar picture as numbers, whether or not its layer is on: rain says where the cloud is deep. Older than half an hour, it says nothing. */
+function rain(): Radar | null {
+  const r: any = live.get('radar'), u = r?.url, b = r?.bounds;
+  if (u && b && !u.includes('{') && rainAsked !== u) { rainAsked = u; const im = new Image(), [west, south, east, north] = Array.isArray(b) ? b : [b.west, b.south, b.east, b.north], t = r.frames?.at?.(-1)?.t ?? live.now(); im.onload = () => { rainImg = { url: u, t, w: im.width, h: im.height, rgba: pixels(im), bounds: { west, south, east, north } }; }; im.onerror = () => setTimeout(() => { if (rainAsked === u) rainAsked = ''; }, 20000); im.src = '/api/img?u=' + encodeURIComponent(u); }
+  return rainImg && live.now() - rainImg.t < 30 * 60e3 ? rainImg : null;
+}
 let satImg: { url: string; t: number; w: number; h: number; rgba: Uint8ClampedArray } | null = null, satAsked = '', satKey = '';
 function satellite() {
   const f = live.get<CloudFeed>('clouds'), w: any = clock.weather(), air: number | undefined = w?.tempC;
   if (!weather.cloudsOn || !clock.isLive || clock.preview || !usable(f, live.now()) || air === undefined) { if (satKey) { satKey = ''; weather.satellite(null); } return; }
   if (satImg?.url !== f.url) {
-    if (satAsked !== f.url) { satAsked = f.url; const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(im, 0, 0); satImg = { url: f.url, t: f.t, w: im.width, h: im.height, rgba: g.getImageData(0, 0, im.width, im.height).data }; }; im.onerror = () => setTimeout(() => { satAsked = ''; }, 60000); im.src = '/api/img?u=' + encodeURIComponent(f.url); }
+    if (satAsked !== f.url) { satAsked = f.url; const im = new Image(); im.onload = () => { satImg = { url: f.url, t: f.t, w: im.width, h: im.height, rgba: pixels(im) }; }; im.onerror = () => setTimeout(() => { satAsked = ''; }, 60000); im.src = '/api/img?u=' + encodeURIComponent(f.url); }
     if (satImg && live.now() - satImg.t > f.maxAgeMs && satKey) { satKey = ''; weather.satellite(null); }
     return; // the last picture stays until the new one is in, or until it is too old
   }
-  const key = [f.url, Math.round(air), w.cloud].join(); if (key === satKey) return; satKey = key;
+  const wet = rain(), key = [f.url, Math.round(air), w.cloud, wet ? rainImg!.url : ''].join(); if (key === satKey) return; satKey = key;
   const data = cover(satImg.rgba, satImg.w, satImg.h, f.grey, air), b = f.bounds, x0 = toX(b.west), x1 = toX(b.east), z0 = toZ(b.north), z1 = toZ(b.south);
-  weather.satellite(data && agrees(data, satImg.w, satImg.h, -x0 / (x1 - x0), -z0 / (z1 - z0), w.cloud) ? { data, w: satImg.w, h: satImg.h, x0, z0, x1, z1 } : null);
+  weather.satellite(data && agrees(data, satImg.w, satImg.h, -x0 / (x1 - x0), -z0 / (z1 - z0), w.cloud) ? { data, deep: storm(satImg.rgba, satImg.w, satImg.h, f.grey, air, b, wet), w: satImg.w, h: satImg.h, x0, z0, x1, z1 } : null);
 }
 setInterval(satellite, 1000);
 // neighbourhood outline

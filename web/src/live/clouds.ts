@@ -28,6 +28,36 @@ export function cover(rgba: ArrayLike<number>, w: number, h: number, grey: [numb
   return seen < (w * h) / 2 ? null : blur(blur(out, w, h, 4), w, h, 4);
 }
 
+/** How hard a radar pixel says it is raining, 0..1, from the usual colours: blue, green (deeper is heavier), yellow, red, then magenta and white. */
+export function echo(r: number, g: number, b: number, a: number): number {
+  if (a < 128) return 0;
+  if (r > 180 && b > 120) return 1;
+  if (r > 150) return g > 190 ? 0.75 : g > 90 ? 0.85 : 0.95;
+  if (g > b + 40) return 0.4 + 0.25 * Math.min(1, Math.max(0, (230 - g) / 130));
+  return 0.2;
+}
+/** A radar picture and the ground it covers. */
+export interface Radar { rgba: ArrayLike<number>; w: number; h: number; bounds: CloudFeed['bounds'] }
+/**
+ * Where the cloud is deep: tops far colder than the ground, and wherever radar sees rain, which always falls from cloud. One byte a
+ * pixel on the satellite picture's grid. Without it every overcast looks the same from end to end, storm or not.
+ */
+export function storm(rgba: ArrayLike<number>, w: number, h: number, grey: [number, number][], airC: number, bounds: CloudFeed['bounds'], radar?: Radar | null): Uint8Array<ArrayBuffer> {
+  const out = new Uint8Array(w * h), air = airC + 273.15;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4, r = rgba[i], g = rgba[i + 1], b = rgba[i + 2]; let v = 0;
+    if (rgba[i + 3] >= 128) v = Math.max(r, g, b) - Math.min(r, g, b) > 40 ? 0.55 : 0.45 * smooth(18, 32, air - kelvin(grey, r));
+    if (radar) v *= 0.36; // a storm's cold top spreads far past its rain, so where there is radar the rain leads
+    if (radar) {
+      const lon = bounds.west + ((x + 0.5) / w) * (bounds.east - bounds.west), lat = bounds.north - ((y + 0.5) / h) * (bounds.north - bounds.south), q = radar.bounds;
+      const u = Math.floor(((lon - q.west) / (q.east - q.west)) * radar.w), t = Math.floor(((q.north - lat) / (q.north - q.south)) * radar.h);
+      if (u >= 0 && t >= 0 && u < radar.w && t < radar.h) { const j = (t * radar.w + u) * 4, e = echo(radar.rgba[j], radar.rgba[j + 1], radar.rgba[j + 2], radar.rgba[j + 3]); if (e) v = Math.max(v, 0.35 + 0.65 * e); }
+    }
+    out[y * w + x] = Math.round(255 * v);
+  }
+  return blur(out, w, h, 2);
+}
+
 function blur(a: Uint8Array<ArrayBuffer>, w: number, h: number, R: number) {
   const pass = (src: Uint8Array<ArrayBuffer>, n: number, m: number, step: number, line: number) => {
     const dst = new Uint8Array(src.length), at = (j: number, i: number) => src[j * line + Math.min(n - 1, Math.max(0, i)) * step];
