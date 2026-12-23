@@ -1,5 +1,6 @@
 {
   "osm": "https://download.geofabrik.de/north-america/us-midwest-latest.osm.pbf",
+  "landmarks": [["Kauffman Center", "structure", 9], ["Arrowhead|Kauffman Stadium", "concrete", 0]],
   "gtfs": [
     "https://ridekc.org/static-gtfs"
   ]

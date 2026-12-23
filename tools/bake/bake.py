@@ -409,6 +409,12 @@ if os.path.exists(f'{GEO}/roofs/towers.json'):
     for _i, _t in json.load(open(f'{GEO}/roofs/towers.json')).items():
         TOWERS[_i] = (_t['base_m'], [(_q['top_m'], shapely.Polygon(np.column_stack(fwd(*np.array(_q['ring']).T)))) for _q in _t['parts'] if _q['top_m'] > _t['base_m'] + 3], _t.get('spread') or 0)  # a stadium's lower seats lie below the ground around it
     log('split towers', len(TOWERS))
+# Landmarks with their real roof surface: {GEO}/roofs/surfaces.json, {Overture id: {name, pts: [[lon, lat, m above ground]], tris, rings}}
+SURFACES = {}
+if os.path.exists(f'{GEO}/roofs/surfaces.json'):
+    for _i, _t in json.load(open(f'{GEO}/roofs/surfaces.json')).items():
+        _p = np.array(_t['pts']); SURFACES[_i] = (np.column_stack([*fwd(_p[:, 0], _p[:, 1]), _p[:, 2]]), np.array(_t['tris']).reshape(-1, 3), _t['rings'], _t['name'])
+    log('landmark surfaces', len(SURFACES))
 bg = shapely.from_wkb([bytes(r[8]) for r in rows]) if rows else np.array([], dtype=object)
 if len(bg):
     bg = shapely.transform(bg, lambda c: np.column_stack(fwd(c[:, 0], c[:, 1])))
@@ -465,6 +471,15 @@ def extrude(p, z0, z1, below=4.0):
         A = v[t]; cr = (A[:, 1, 0] - A[:, 0, 0]) * (A[:, 2, 1] - A[:, 0, 1]) - (A[:, 1, 1] - A[:, 0, 1]) * (A[:, 2, 0] - A[:, 0, 0]); t = np.where((cr < 0)[:, None], t[:, ::-1], t)
         V.append(np.column_stack([v, np.full(len(v), z1)])); I.append(t + n)
     return np.concatenate(V), np.concatenate([x.reshape(-1) for x in I])
+def surface(s, z0, below=4.0):
+    """a measured roof (SURFACES) with walls under its outline"""
+    P, t, rings, _ = s; V, I, n = [np.column_stack([P[:, :2], z0 + P[:, 2]])], [t.reshape(-1)], len(P)
+    for ring in rings:
+        q = P[ring]; k = len(q); a = np.arange(k); j = (a + 1) % k; e = P[ring, :2]; ccw = np.sum(e[a, 0] * e[j, 1] - e[j, 0] * e[a, 1]) > 0
+        if ccw != (ring is rings[0]): q = q[::-1]  # outside runs one way round, a hole the other
+        V += [np.column_stack([q[:, :2], np.full(k, z0 - below)]), np.column_stack([q[:, :2], z0 + q[:, 2]])]
+        I.append(np.column_stack([n + a, n + j, n + k + a, n + j, n + k + j, n + k + a]).reshape(-1)); n += 2 * k
+    return np.concatenate(V), np.concatenate(I)
 def obb(p):
     r = shapely.minimum_rotated_rectangle(p)
     if r.geom_type != 'Polygon': return None
@@ -576,13 +591,17 @@ def building_tile(tx, ty):
         if mr and not tw and over_trees(mr, hgt if hgt and hgt > 2 else osm_h, floors, BAREA[k]): h, mr = (h + 1.8 if hgt or osm_h else h), None  # a recorded height is near the eaves
         if not tw and mr and (mr.get('ridge_m') or 0) > 2.6: h = float(mr['ridge_m'])
         h = float(np.clip(h, 2.6, 500)); r = rnd01(x, n)
-        lm = landmark(nm)
+        surf = SURFACES.get(bid); nm = nm or (surf[3] if surf else ''); lm = landmark(nm); whole = max((q.area for q in polys(g)), default=0)
         for p in polys(g):
             c = shapely.get_coordinates(p); z0 = float(height(c[:, 0], c[:, 1]).min()); area = p.area
             sty_name, tint = lm if lm else (style(hood, h, area, bcls, sub or '', r), 0)
             sty = STY[sty_name]; o = obb(p)
             if o is None: continue
             rec(*p.bounds, z0, z0 + h, nm)
+            if surf and area == whole:
+                log('landmark roof drawn:', surf[3]); v, t = surface(surf, z0); B.add(v, z0, sty, r, t, z0 + float(surf[0][:, 2].max()), ox, on, tint)
+                for hh, q in [(tw[0], p)] + [(t_, q_) for t_, g_ in tw[1] for q_ in polys(shapely.intersection(g_ if g_.is_valid else g_.buffer(0), p.buffer(.6))) if q_.area > 30] if tw else [(h, p)]: emit_mid(q, z0, z0 + hh, sty, r, tint)
+                continue
             if tw:
                 for hh, q in [(tw[0], p)] + [(t, q_) for t, g_ in tw[1] for q_ in polys(shapely.intersection(g_ if g_.is_valid else g_.buffer(0), p.buffer(.6))) if q_.area > 30]:
                     if q.geom_type != 'Polygon' or not q.is_valid: continue
