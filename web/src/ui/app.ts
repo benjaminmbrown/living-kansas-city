@@ -1,3 +1,4 @@
+import { cardPhoto } from '../../../shared/cardphoto.ts';
 import type { CityEvent, Entity, Observation, SourceHealth, SourceRecord } from '../../../shared/model.ts';
 import { MOVING } from '../../../shared/model.ts';
 import { toLat, toLon, toX, toZ } from '../../../shared/geo.ts';
@@ -192,7 +193,7 @@ export class App {
     const hood = this.hoods.find((x) => x.n === s.com!.area), town = d?.t ?? (hood ? null : this.hoodAt(s.x, s.z)), link = (text: string, href: string) => (safeUrl(href) ? h('a', { href, target: '_blank', rel: 'noopener noreferrer nofollow' }, text) : null);
     const rows = [...facts(d ?? {}, (n) => n.toLocaleString(LOCALE)).map(([k, v]) => this.row(k, v)), d?.u && safeUrl(d.u) ? this.row('Website', link(new URL(d.u).hostname.replace(/^www\./, ''), d.u)) : null].filter(Boolean) as Node[];
     return [h('p', { class: 'kick' }, [d?.k ?? s.kind, town].filter(Boolean).join(' · ')), h('h2', {}, s.name), rows.length ? h('dl', {}, ...rows) : null,
-      ...(d?.p ?? []).map((p) => h('figure', { class: 'com' }, h('img', { src: '/api/img?u=' + encodeURIComponent(p.u), alt: p.d ?? s.name, loading: 'lazy', onerror: (e: Event) => (e.target as HTMLElement).closest('figure')?.remove() }), h('figcaption', {}, link(`${p.d ? p.d + '. ' : ''}Picture: ${p.a}`, p.f), ', ', (p.cu && link(p.c, p.cu)) || p.c))),
+      ...(d?.p ?? []).map((p) => h('figure', { class: 'com' }, h('img', { src: cardPhoto(p.u), alt: p.d ?? s.name, loading: 'lazy', onerror: (e: Event) => (e.target as HTMLElement).closest('figure')?.remove() }), h('figcaption', {}, link(`${p.d ? p.d + '. ' : ''}Picture: ${p.a}`, p.f), ', ', (p.cu && link(p.c, p.cu)) || p.c))),
       hood ? h('div', { class: 'acts' }, h('button', { class: 'pri', onclick: () => this.explore(hood.n) }, 'Explore')) : null,
       d?.h || d?.b || d?.r ? h('p', { class: 'prov soft' }, 'Outline and counts: © OpenStreetMap contributors and Overture Maps Foundation, with county and city records.') : null];
   }

@@ -1,3 +1,4 @@
+import { CARD_PHOTO } from '../../shared/cardphoto.ts';
 import { previewFor } from './core/preview.ts';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createReadStream, readFileSync, readdirSync, statSync, type Stats } from 'node:fs';
@@ -146,7 +147,7 @@ let predictBudget = 3; setInterval(() => { predictBudget = Math.min(3, predictBu
 const num = (v: string | null, d: number) => { const n = Number(v); return v && Number.isFinite(n) ? n : d; };
 async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
   const q = u.searchParams;
-  const key = clientKey(req, TRUST), P = u.pathname, cls = P === '/api/stream' ? 'stream' : P.startsWith('/api/history/') || P === '/api/snapshot' ? 'history' : P === '/api/predictions' || P === '/api/img' ? 'lookup' : 'api';
+  const key = clientKey(req, TRUST), P = u.pathname, cls = P === '/api/stream' ? 'stream' : P.startsWith('/api/history/') || P === '/api/snapshot' ? 'history' : P === '/api/predictions' || P === '/api/img' || P === CARD_PHOTO ? 'lookup' : 'api';
   if (P !== '/api/health' && !allow(key, cls)) return tooMany(res);
   switch (u.pathname) {
     case '/api/stream': if (streams.open(req, res, key) === 'full') tooMany(res, 30); return;
@@ -196,6 +197,7 @@ async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
       return send(req, res, await cached('p:' + id, 25000, () => { predictBudget--; return p.run(r.ctx, id); }));
     }
     case '/api/img': return image(req, res, q);
+    case CARD_PHOTO: return image(req, res, q, true);
     case '/api/feedback': return send(req, res, { on: feedback.on });
   }
   send(req, res, { error: 'not found' }, 404);
@@ -277,11 +279,11 @@ async function wiki(req: IncomingMessage, res: ServerResponse, rel: string) {
     return send(req, res, k.v, 200, 'public, max-age=86400');
   } catch { res.writeHead(502, { 'cache-control': 'no-store' }).end(); }
 }
-async function image(req: IncomingMessage, res: ServerResponse, q: URLSearchParams) {
+async function image(req: IncomingMessage, res: ServerResponse, q: URLSearchParams, card = false) {
   const url = q.get('u') ?? '';
   // a picture on a neighborhood's card does not change, so it is asked for once a day at most and browsers keep it a month
   const kept = cardPictures().has(url);
-  if (!kept && !allowedImage(url)) return send(req, res, { error: 'not allowed' }, 403);
+  if (!kept && (card || !allowedImage(url))) return send(req, res, { error: 'not allowed' }, 403);
   try {
     const { type, body } = await cached('i:' + url, kept ? 86400e3 : 60000, () => relay.run(async () => {
       const r = await fetch(url, { signal: AbortSignal.timeout(15000), headers: { 'user-agent': userAgent() }, redirect: 'error' });
@@ -291,7 +293,7 @@ async function image(req: IncomingMessage, res: ServerResponse, q: URLSearchPara
       return { type, body };
     }));
     res.writeHead(200, { 'content-type': type, 'cache-control': `public, max-age=${kept ? 2592000 : 60}`, 'x-content-type-options': 'nosniff' }).end(body);
-  } catch { res.writeHead(502).end(); }
+  } catch { res.writeHead(502, { 'cache-control': 'no-store' }).end(); }
 }
 let imgAt = 0, relayed: (url: string) => boolean = () => false;
 let pictures: Set<string> | undefined;
