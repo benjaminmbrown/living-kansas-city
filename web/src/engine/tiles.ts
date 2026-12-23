@@ -1,4 +1,4 @@
-import { heightFile, shoreFile, tilesVersion } from '../../../shared/tilefiles.ts';
+import { heightFile, shoreFile, tileList, tilesVersion } from '../../../shared/tilefiles.ts';
 import * as THREE from 'three';
 import { U } from './env.ts';
 import { groundMaterial } from './ground.ts';
@@ -49,8 +49,7 @@ export class City {
     return new Promise((ok, no) => { const id = ++this.jid; this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, url: new URL(url, location.href).href }); });
   }
   async init(onProgress: (s: string) => void) {
-    // The minute in the address: a CDN in front may hold this file for hours whatever the server says, and it names the tiles' version.
-    this.meta = await (await fetch(`/city/meta.json?t=${Math.floor(Date.now() / 60000)}`, { cache: 'no-cache' })).json(); this.version = tilesVersion(this.meta)!;
+    this.meta = await tileList<CityMeta>(document.querySelector('link[rel=preload][href^="/city/meta.json"]')?.getAttribute('href'), (u, i) => fetch(u, i)); this.version = tilesVersion(this.meta)!;
     for (const [k, v] of Object.entries(this.meta.tiles)) this.have[k] = new Set(v.map(([x, y]) => `${x}_${y}`));
     onProgress('terrain');
     const m = this.meta, h = decodeHeight(await (await fetch(heightFile(this.version))).arrayBuffer(), m.gw, m.gh);
