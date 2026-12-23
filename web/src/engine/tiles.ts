@@ -118,7 +118,10 @@ export class City {
   private want(t: Tile | null, pri: number) { if (!t) return; t.used = this.frame; t.wantT = pri; if (t.state === 0) { t.state = 1; this.queue.push(t); } }
   private pump() {
     if (this.queue.length > 1) this.queue.sort((a, b) => a.wantT - b.wantT);
-    while (this.inflight < 10 && this.queue.length) {
+    // The opening view is some hundreds of tiles behind a loading screen, and each costs a round trip: ask for more at once. After
+    // that fewer, so that when the view moves the nearest tiles do not stand behind a crowd already on its way.
+    const most = this.loadedOnce ? 10 : 24;
+    while (this.inflight < most && this.queue.length) {
       const t = this.queue.shift()!;
       if (this.frame - t.used > 90) { t.state = 0; continue; }
       this.inflight++;
