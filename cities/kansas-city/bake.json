@@ -1,6 +1,6 @@
 {
   "osm": "https://download.geofabrik.de/north-america/us-midwest-latest.osm.pbf",
-  "landmarks": [["Kauffman Center", "structure", 9], ["Arrowhead|Kauffman Stadium", "concrete", 0]],
+  "landmarks": [["Kauffman Center", "structure", 4], ["(Arrowhead|Kauffman) Stadium", "concrete", 7], ["^(Kansas City )?Union Station$", "stone", 8]],
   "gtfs": [
     "https://ridekc.org/static-gtfs"
   ]
