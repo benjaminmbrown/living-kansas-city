@@ -1,10 +1,13 @@
 import { CITY } from '../../../shared/city.ts';
 import { h } from './dom.ts';
+import { flush, plainUrl } from './actions.ts';
 
 /**
  * Visit analytics, when a city turns them on in city.json ("analytics"). Off by default, and nothing here runs without it.
  *
- * - Umami is cookieless and records no personal data, so it loads straight away.
+ * - Umami is cookieless and records no personal data, so it loads straight away. It counts visits, and which features are used
+ *   (see actions.ts).
+ * - Neither is told what a shared link opens or where its camera is: the address and title they get are the plain page's.
  * - Google Analytics 4 sets cookies, so it is not even requested until the visitor accepts. Reject, or no answer yet, means no
  *   request to Google at all. A browser sending Global Privacy Control counts as a rejection and is not asked.
  *   Google signals and ad personalisation stay off.
@@ -17,15 +20,15 @@ const saved = (): Choice | null => { try { const v = localStorage.getItem(KEY); 
 const save = (c: Choice) => { try { localStorage.setItem(KEY, c); } catch { /* private mode: ask again next visit */ } };
 let gaOn = false;
 
-function script(src: string, attrs: Record<string, string> = {}) {
+function script(src: string, attrs: Record<string, string> = {}, ready?: () => void) {
   const s = document.createElement('script'); s.src = src; s.defer = true; s.async = true;
-  for (const [k, v] of Object.entries(attrs)) s.setAttribute(k, v); document.head.append(s);
+  for (const [k, v] of Object.entries(attrs)) s.setAttribute(k, v); if (ready) s.onload = ready; document.head.append(s);
 }
 
 function startGA() {
   if (gaOn || !A?.ga4) return; gaOn = true;
   const w = window as any; w.dataLayer = w.dataLayer || []; w.gtag = function () { w.dataLayer.push(arguments); };
-  w.gtag('js', new Date()); w.gtag('config', A.ga4, { allow_google_signals: false, allow_ad_personalization_signals: false });
+  w.gtag('js', new Date()); w.gtag('config', A.ga4, { page_location: location.origin + plainUrl(location.href, location.href), page_title: CITY.title, allow_google_signals: false, allow_ad_personalization_signals: false });
   script(`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(A.ga4)}`);
 }
 
@@ -34,7 +37,10 @@ export const needsConsent = () => !!A?.ga4 && !gpc() && saved() === null;
 
 export function startAnalytics() {
   if (!A) return;
-  if (A.umami) script(A.umami.script, { 'data-website-id': A.umami.website, 'data-exclude-hash': 'true' }); // the map keeps its camera in the URL hash: do not count each move as a page
+  if (A.umami) {
+    (window as any).lbPlain = (_type: string, p: any) => ({ ...p, title: CITY.title, url: plainUrl(p.url ?? location.href, location.href), referrer: p.referrer ? plainUrl(p.referrer, location.href) : p.referrer });
+    script(A.umami.script, { 'data-website-id': A.umami.website, 'data-exclude-hash': 'true', 'data-before-send': 'lbPlain' }, flush); // the map keeps its camera in the URL hash: do not count each move as a page
+  }
   if (A.ga4 && !gpc() && saved() === 'granted') startGA();
 }
 

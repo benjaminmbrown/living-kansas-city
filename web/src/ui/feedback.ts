@@ -1,6 +1,7 @@
 import './feedback.css';
 import { CITY } from '../../../shared/city.ts';
 import { h } from './dom.ts';
+import { track } from './actions.ts';
 
 /**
  * The feedback form, when city.json has "feedback" and the server says it is set up for it. Until both are true there is no
@@ -66,6 +67,7 @@ function open(title: string, c: Context) {
     } catch { /* said below */ }
     sending = false; send.removeAttribute('aria-disabled'); send.textContent = 'Send';
     if (!ok) { note.textContent = why; renew(); return; }        // a token works once, so a second try needs a new one
+    track('feedback', { kind: String(new FormData(form).get('kind') ?? 'other') });
     draft = { text: '', email: '' }; text.value = ''; email.value = '';
     if (widget != null) { api.remove(widget); widget = null; }
     const done = h('button', { type: 'button', class: 'pri', onclick: () => close() }, 'Close');
