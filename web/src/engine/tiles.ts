@@ -54,7 +54,9 @@ export class City {
     onProgress('terrain');
     const m = this.meta, h = decodeHeight(await (await fetch(heightFile(this.version))).arrayBuffer(), m.gw, m.gh);
     this.heightData = new Float32Array(h.length); const tex = new Uint16Array(m.gw * m.gh);
-    for (let r = 0; r < m.gh; r++) for (let c = 0; c < m.gw; c++) { const v = h[r * m.gw + c] / 16; this.heightData[r * m.gw + c] = v; tex[(m.gh - 1 - r) * m.gw + c] = THREE.DataUtils.toHalfFloat(v); }
+    // the grid has millions of points but only so many different heights: each is turned into a half float once
+    const half = new Uint16Array(65536); for (let i = -32768; i < 32768; i++) half[i & 65535] = THREE.DataUtils.toHalfFloat(i / 16);
+    for (let r = 0; r < m.gh; r++) for (let c = 0; c < m.gw; c++) { const v = h[r * m.gw + c]; this.heightData[r * m.gw + c] = v / 16; tex[(m.gh - 1 - r) * m.gw + c] = half[v & 65535]; }
     const t = new THREE.DataTexture(tex, m.gw, m.gh, THREE.RedFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
     U.uHeight.value = t; const z0 = -(m.gn0 + (m.gh - 1) * m.cell); U.uHeightBox.value.set(m.gx0 - m.cell / 2, z0 - m.cell / 2, m.gw * m.cell, m.gh * m.cell);
     try {
