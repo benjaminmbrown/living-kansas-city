@@ -19,7 +19,16 @@ def write(path, head, secs):
         b = enc(np.ascontiguousarray(a)); tab[k] = [len(body), int(a.size), a.dtype.str[1:], int(a.shape[-1]) if a.ndim > 1 else 1]; body += b + b'\0' * (-len(b) % 4)
     h = json.dumps({**head, 's': tab}, separators=(',', ':')).encode(); h += b' ' * (-len(h) % 4)
     with open(path + '.gz', 'wb') as f: f.write(gzip.compress(struct.pack('<4sI', b'LBT2', len(h)) + h + body, 9, mtime=0))
-def height(path, a): open(path, 'wb').write(gzip.compress(b'LBH2' + b''.join(enc(np.diff(a.astype('i4'), axis=1, prepend=0).astype('i2').reshape(-1, 1)) for _ in (0,)), 9, mtime=0))
+def height_step(a):
+    """Units of 1/16 m worth keeping. The graphics card holds the ground in half floats, whose steps are 1/8 m or coarser from
+    128 m up: where all the land is that high, the finer half is dropped here and not downloaded first. Lower land stays exact."""
+    return 2 if a.min() >= 128 * 16 else 1
+def height(path, a):
+    """LBH3: the step, then what a plane through the three neighbours already read (left, above, above left) did not foresee."""
+    k = height_step(a); q = (a.astype('i4') + k // 2) // k; p = np.pad(q, ((1, 0), (1, 0)))
+    d = q - (p[:-1, 1:] + p[1:, :-1] - p[:-1, :-1]); assert np.abs(d).max() < 16384, 'ground too steep to pack'
+    z = ((d << 1) ^ (d >> 31)).astype('<u2').ravel()
+    open(path, 'wb').write(gzip.compress(b'LBH3' + struct.pack('<I', k) + (z & 255).astype('u1').tobytes() + (z >> 8).astype('u1').tobytes(), 9, mtime=0))
 def convert(f):
     b = gzip.open(f).read()
     if b[:4] == b'LBT2': return 0
@@ -31,7 +40,7 @@ if __name__ == '__main__':
     C = sys.argv[1]; fs = [f for k in 'gfbmlt' for f in glob.glob(f'{C}/{k}/*.gz')]
     with Pool() as p: print('converted', sum(p.imap_unordered(convert, fs, 32)), 'of', len(fs))
     m = json.load(open(C + '/meta.json')); raw = gzip.open(C + '/height.bin.gz').read()
-    if raw[:4] != b'LBH2': height(C + '/height.bin.gz', np.frombuffer(raw, '<i2').reshape(m['gh'], m['gw']))
+    if raw[:4] not in (b'LBH2', b'LBH3'): height(C + '/height.bin.gz', np.frombuffer(raw, '<i2').reshape(m['gh'], m['gw']))
     H = hashlib.sha256()
     for f in sorted(fs) + [C + '/height.bin.gz', C + '/shore.bin.gz', C + '/shapes.json', C + '/places.json']: H.update(open(f, 'rb').read())
     m['v'] = H.hexdigest()[:10]; json.dump(m, open(C + '/meta.json', 'w'), separators=(',', ':'))

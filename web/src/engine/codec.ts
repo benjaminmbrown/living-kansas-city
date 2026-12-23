@@ -14,7 +14,15 @@ export function decodeTile(buf: ArrayBuffer): { head: any; s: Sections } {
   for (const [k, [off, n, t, c]] of Object.entries<any>(head.s)) s[k] = t === 'i2' ? unI2(src, o + off, n / c, c) : t === 'u1' ? unU1(src, o + off, n / c, c) : t === 'u2' ? unU2(src, o + off, n) : unU4(src, o + off, n);
   delete head.s; return { head, s };
 }
+/** The ground, in 1/16 m, row by row from the south. Three packings are read: LBH3 (now), LBH2 and bare numbers (older tiles). */
 export function decodeHeight(buf: ArrayBuffer, w: number, h: number): Int16Array {
-  const src = new Uint8Array(buf); if (new DataView(buf).getUint32(0) !== 0x4c424832) return new Int16Array(buf); // "LBH2"
+  const src = new Uint8Array(buf), kind = new DataView(buf).getUint32(0), n = w * h;
+  if (kind === 0x4c424833) { // "LBH3": the step, then what is left after a plane through the left, upper and upper left neighbours
+    const step = new DataView(buf).getUint32(4, true), out = new Int16Array(n);
+    for (let r = 0, i = 0; r < h; r++) for (let c = 0, left = 0, corner = 0; c < w; c++, i++) { const z = src[8 + i] | (src[8 + n + i] << 8), up = r ? out[i - w] : 0; left = out[i] = up + left - corner + ((z >>> 1) ^ -(z & 1)); corner = up; }
+    if (step > 1) for (let i = 0; i < n; i++) out[i] *= step;
+    return out;
+  }
+  if (kind !== 0x4c424832) return new Int16Array(buf); // "LBH2"
   const d = unI2(src, 4, w * h, 1); for (let r = 0; r < h; r++) { let v = 0; for (let i = r * w, e = i + w; i < e; i++) { v = (v + d[i]) | 0; d[i] = v; } } return d;
 }
