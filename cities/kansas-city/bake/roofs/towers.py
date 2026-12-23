@@ -6,7 +6,7 @@ that separates low from high best, again inside the high part for a setback. Tre
 the returns spread inside a cell: a roof is one level, a tree is many.
 
   uv run --no-project --with "laspy[lazrs]" --with pyproj --with shapely --with duckdb --with scipy --with numpy \
-    python cities/kansas-city/bake/roofs/towers.py [--min 18] [--only NAME] [--workers 10]
+    python cities/kansas-city/bake/roofs/towers.py [--min 18] [--area 500] [--only NAME] [--workers 10]
 
 Reads {GEO}/roofs/*.geojson (which buildings are tall) and writes {GEO}/roofs/towers.json, {Overture id: {name, survey, base_m,
 parts: [{top_m, ring}]}}; heights are metres above ground, rings are lon/lat. The bake uses it in place of the single height.
@@ -99,7 +99,7 @@ def cell(job):
                 r.update(name=name, survey=s); del todo[i]
     return res
 
-ap = argparse.ArgumentParser(); ap.add_argument("--min", type=float, default=18); ap.add_argument("--only", default=""); ap.add_argument("--workers", type=int, default=10); ap.add_argument("--out", default=str(GEO / "roofs/towers.json")); A = ap.parse_args(); MIN = A.min
+ap = argparse.ArgumentParser(); ap.add_argument("--min", type=float, default=18); ap.add_argument("--area", type=float, default=500, help="smallest footprint, m2, for buildings under 25 m: below it they are nearly all houses under trees"); ap.add_argument("--only", default=""); ap.add_argument("--workers", type=int, default=10); ap.add_argument("--out", default=str(GEO / "roofs/towers.json")); A = ap.parse_args(); MIN = A.min
 if __name__ == "__main__":
     import duckdb
     t0 = time.time()
@@ -110,7 +110,7 @@ if __name__ == "__main__":
     for i, n, w in duckdb.connect().execute(f"select id, name, wkb from '{GEO}/overture/building.parquet'").fetchall():
         if i not in R or (A.only and A.only.lower() not in (n or "").lower()): continue
         g = shapely.from_wkb(bytes(w)); q = g.centroid
-        if g.area * 9.6e9 >= 100: jobs[(int(q.x // .006), int(q.y // .005))].append((i, n or "", g))
+        if g.area * 9.6e9 >= (100 if R[i]["ridge_m"] >= 25 else A.area): jobs[(int(q.x // .006), int(q.y // .005))].append((i, n or "", g))
     J = []
     for items in jobs.values(): q = items[0][2].centroid; J.append(([n for n, g in res if g.contains(q)], items))
     N = sum(len(j[1]) for j in J); print(f"{N} buildings of {MIN:g} m and more in {len(J)} cells, {time.time() - t0:.0f} s", flush=True)
@@ -132,7 +132,7 @@ if __name__ == "__main__":
             if k % 50 == 49: print(f"{k + 1}/{len(J)} cells, {len(out)} buildings, {time.time() - t0:.0f} s", flush=True)
     for v in out.values():
         if not isinstance(v, dict): why[v.split(":")[0]] += 1
-    out = {i: v for i, v in out.items() if isinstance(v, dict)}
+    want = {x[0] for j in jobs.values() for x in j}; out = {i: v for i, v in out.items() if isinstance(v, dict) and i in want}
     json.dump(out, open(A.out, "w"))
     print(f"{len(out)} split; with towers {sum(1 for v in out.values() if v['parts'])}; asked for {N}; skipped {dict(why)}; {time.time() - t0:.0f} s")
     if A.only or A.min >= 80:

@@ -84,6 +84,8 @@ EPT_CACHE_DIR=... uv run --no-project --with "laspy[lazrs]" --with pyproj --with
 
 - **Reads** `.geo/kansas-city/roofs/*.geojson` to know which buildings are tall, and the newest survey that covers each one.
 - **Writes** `.geo/kansas-city/roofs/towers.json`: `{Overture id: {base_m, spread, parts: [{top_m, ring}]}}`. The bake uses it when it is there, except where there are no parts and the returns in a cell spread over more than 6 m: that is a pylon, or trees over a house.
+- **Trees over houses:** the ridge of a small building is often the top of the trees over it. In 183,000 clean roofs the ridge is 1.8 m above the recorded height in the middle case and under 5.1 m in 99 of 100, so the bake (`over_trees` in `tools/bake/bake.py`) drops a poor fit under 500 m2 that stands more than 5 m above its record, or over 11 m with no record. That is about 189,000 buildings. They get their recorded height and a guessed roof.
+- **Under 25 m** only footprints of 500 m2 and more are split (`--area`).
 - **Trees and wires:** under 35 m, a part whose cells hold returns at many levels is a tree and is dropped. Nothing that grows here is taller.
 - **Newer than the survey:** where the recorded height is over 25 m, the survey saw less than 60% of it, and the recorded floors would not fit in what it saw, the bake keeps the record. A height alone is not enough: Arrowhead's record says 79 m.
 - `--only NAME`, or `--min 80` and up, prints what it found for each building. Every run prints how many were skipped and why.

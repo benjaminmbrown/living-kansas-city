@@ -506,6 +506,13 @@ LIGHTS = {k: np.array(v[:1200]) for k, v in LIGHTS.items()}
 # Canopy areas for organic tree synthesis in woods, parks & nature reserves 
 CANOPY_DENSITY = {'wood': 18.0, 'park': 28.0, 'reserve': 34.0, 'golf': 48.0, 'scrub': 42.0, 'cemetery': 38.0}
 
+def over_trees(mr, rec, floors, area):
+    """the measured roof of a small building is really the trees over it. In 183,000 clean Kansas City roofs the ridge is 1.8 m above the
+    recorded height in the middle case and under 5.1 m in 99 of 100."""
+    ridge, eave = mr.get('ridge_m') or 0, mr.get('eave_m') or 0
+    if area >= 500 or (floors and float(floors) >= 4) or ((mr.get('rmse_m') or 0) < .5 and ridge - eave <= 6): return False
+    return ridge > (float(rec) + 5 if rec else 11)
+
 def building_tile(tx, ty):
     x0, n0 = tx * TILE, ty * TILE; ox, on = x0 + 500, n0 + 500; bx = box(x0, n0, x0 + TILE, n0 + TILE)
     B, M = BMesh(), BMesh(); names = {}; info = []; tall = []
@@ -548,6 +555,7 @@ def building_tile(tx, ty):
         floors = fl or osm_fl
         if h and floors and h > 9 * float(floors) and h > 60: h /= 3.2808  # a height in feet: no building has storeys of 9 m
         tw = TOWERS.get(bid)
+        if tw and tw[1] and BAREA[k] < 500 and not (nm or h or floors) and max(t for t, _ in tw[1]) - tw[0] >= 20: tw = (tw[0], [], 0)  # a mast beside a shed
         if tw:
             top = max([tw[0]] + [t for t, _ in tw[1]])
             if not tw[1] and tw[2] > 6: tw = mr = None  # a pylon, or trees over a house: neither is this building's height
@@ -565,6 +573,7 @@ def building_tile(tx, ty):
             elif BAREA[k] < 45: h = 3.4
             elif BAREA[k] < 240: h = 6.8 + rnd01(x, n) * 2.2
             else: h = 8.0
+        if mr and not tw and over_trees(mr, hgt if hgt and hgt > 2 else osm_h, floors, BAREA[k]): h, mr = (h + 1.8 if hgt or osm_h else h), None  # a recorded height is near the eaves
         if not tw and mr and (mr.get('ridge_m') or 0) > 2.6: h = float(mr['ridge_m'])
         h = float(np.clip(h, 2.6, 500)); r = rnd01(x, n)
         lm = landmark(nm)
