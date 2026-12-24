@@ -68,3 +68,16 @@ export function waterMaterial(kind: 'sea' | 'inland' | 'far') {
   if (kind === 'sea') { m.polygonOffset = true; m.polygonOffsetFactor = 2.5; m.polygonOffsetUnits = 16; } else m.side = THREE.DoubleSide;
   return m;
 }
+/**
+ * A creek: the same moving water along a line, between banks of mud. Its mesh carries `off`, the way sideways and the width in metres
+ * (negative on one side). Not thinner than `min` pixels on screen; with 0, it is gone once it would be a shimmer.
+ * Drawn after the ground, its parks and its roads, before bridges. It leaves no depth, so a bridge lies over it; where a creek runs in a pipe
+ * under a road there is no line to draw.
+ */
+export function creekMaterial(min: number) {
+  const m = waterMaterial('inland'); Object.assign(m.uniforms, { uMpp: { value: 1 }, uMin: { value: min } });
+  m.vertexShader = COMMON_VERT + 'attribute vec3 off; uniform float uMpp,uMin; varying vec3 vW; varying vec2 vL; varying float vS; void main(){ float a=abs(off.z), w=uMin>0.?max(a,uMin*uMpp):(a<.55*uMpp?0.:a); vS=sign(off.z); vec4 p=modelMatrix*vec4(position,1.); p.xz+=off.xy*w*.5*vS; vW=p.xyz; vL=p.xz; gl_Position=projectionMatrix*viewMatrix*p; gl_Position.z-=.0016*gl_Position.w; }';
+  m.fragmentShader = FRAG.replace('void main(){\n', 'varying float vS;\nvoid main(){\n  float bank=abs(vS)+(noise(vW.xz*.009)-.5)*.55*(1.-smoothstep(1.5,5.,length(fwidth(vW.xz)))); if(bank>1.) discard;\n')
+    .replace('  if(uXray>.01) c=mix', '  { float g=smoothstep(.56,.78,bank)*(1.-smoothstep(1.5,5.,px)); vec3 mud=mix(vec3(.27,.23,.15),vec3(.19,.23,.11),noise(vW.xz*.021)); c=mix(c,mud*(uSunCol*(.18+.45*max(uSunDir.y,0.))*(.35+.65*sh)+uSkyCol*.8),g*.85); }\n  if(uXray>.01) c=mix');
+  m.depthWrite = false; return m;
+}

@@ -1,0 +1,3 @@
+The files in this folder are a database made from OpenStreetMap, (c) OpenStreetMap contributors (https://www.openstreetmap.org/copyright), by
+../../bake/waters.py. They are offered under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).
+Changed from the original: waterways only, lines simplified to 3 m, joined into one water per creek, drawn widths added.

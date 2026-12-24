@@ -7,7 +7,7 @@ import type { Engine } from '../engine/engine.ts';
 import { LAYERS, layerOfEntity, layerOfEvent, type Layer } from './layers.ts';
 import { Fans, type Fan } from './cones.ts';
 import { Walk } from './slices.ts';
-import { insideWay, nearWay, strip } from './ways.ts';
+import { fillWay, insideWay, nearWay, strip, wayMesh } from './ways.ts';
 import type { Live } from './store.ts';
 import type { Fleet } from './fleet.ts';
 
@@ -35,8 +35,7 @@ export class World {
     this.coneMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uA: { value: 0 } }, vertexShader: 'attribute vec4 col; varying vec4 vC; void main(){ vC=col; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position.z-=.0006*gl_Position.w; }', fragmentShader: 'precision highp float; uniform float uA; varying vec4 vC; void main(){ gl_FragColor=vec4(vC.rgb,uA*.42*(1.-.75*vC.a)); }' });
     this.cones = new THREE.Mesh(new THREE.BufferGeometry(), this.coneMat); this.cones.frustumCulled = false; this.cones.renderOrder = 41; this.cones.visible = false; this.group.add(this.cones);
     const pg = new THREE.BufferGeometry(); this.paths = new THREE.LineSegments(pg, lm.clone()); this.paths.frustumCulled = false; this.paths.renderOrder = 42; this.group.add(this.paths);
-    const way = (min: number, depthTest: boolean, order: number) => { const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest, side: THREE.DoubleSide, uniforms: { uMpp: { value: 1 }, uMin: { value: min } }, vertexShader: 'attribute vec4 col; attribute vec3 off; uniform float uMpp,uMin; varying vec4 vC; void main(){ vC=col; vec3 p=position; p.xz+=off.xy*max(abs(off.z),(uMin+(off.z<0.?3.5:0.))*uMpp)*.5; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); gl_Position.z-=.0008*gl_Position.w; }', fragmentShader: 'precision highp float; varying vec4 vC; void main(){ gl_FragColor=vC; }' })); m.frustumCulled = false; m.renderOrder = order; m.visible = false; this.group.add(m); return m; };
-    this.ways = way(1.5, true, 41); this.lit = way(5, false, 43);
+    this.ways = wayMesh(1.5, true, 41); this.lit = wayMesh(5, false, 43); this.group.add(this.ways, this.lit);
     const cg = new THREE.CylinderGeometry(1, 0.55, 1, 28, 1, true); cg.translate(0, 0.5, 0); this.beams = new THREE.InstancedMesh(cg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { ...U }, vertexShader: COMMON_VERT + 'varying vec3 vP; varying vec3 vC; varying vec3 vW; void main(){ vP=position; vC=instanceColor; vec4 w=modelMatrix*instanceMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }', fragmentShader: COMMON_FRAG + 'varying vec3 vP; varying vec3 vC; varying vec3 vW; void main(){ float a=atan(vP.x,vP.z); float s=.55+.45*sin(a*3.+uTime*.35+vW.x*.01)*sin(a*5.-uTime*.22); float f=pow(clamp(1.-vP.y,0.,1.),1.7); gl_FragColor=vec4(vC*f*f*s*(.02+.2*uLamps),1.); }' }), 160); this.beams.frustumCulled = false; this.beams.renderOrder = 50; this.beams.setColorAt(0, new THREE.Color()); this.group.add(this.beams);
     live.onStatic.push(() => (this.dirty = true)); live.onEvents.push((_added, snapshot) => { this.dirty = true;
       // Everything is new at once: finding each thing's layer and its ground is most of the first drawing, and both are remembered, so
@@ -64,9 +63,8 @@ export class World {
   private light() {
     const ids = [...new Set([this.selected, this.overWay])].filter((i): i is string => !!i && this.wayList.has(i)), key = ids.join(' '); if (key === this.litKey) return; this.litKey = key;
     const P: number[] = [], C: number[] = [], O: number[] = []; for (const id of ids) { const w = this.wayList.get(id)!; strip(w.q, [1, 1, 1, id === this.selected ? 0.95 : 0.7], -8, P, C, O); strip(w.q, [w.c.r, w.c.g, w.c.b, 1], 5, P, C, O); }
-    this.fill(this.lit, P, C, O);
+    fillWay(this.lit, P, C, O);
   }
-  private fill(m: THREE.Mesh, P: number[], C: number[], O: number[]) { m.geometry.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(C, 4)); g.setAttribute('off', new THREE.Float32BufferAttribute(O, 3)); m.geometry = g; m.visible = P.length > 0; }
   private cols = new Map<string, THREE.Color>(); private col(s: string) { let c = this.cols.get(s); if (!c) this.cols.set(s, (c = new THREE.Color(s))); return c; }
   isLive(ev: CityEvent, t: number) { if (ev.props.state === 'live') return true; if (!ev.start) return false; const end = ev.end && ev.end > ev.start ? ev.end : ev.start + (ev.kind === 'sports' ? 3 : 2.5) * 3600e3; return t > ev.start - 45 * 60e3 && t < end && end - ev.start < 26 * 3600e3; }
   /** where each still thing stands on the ground, kept between rebuilds: thousands of them, and they do not move */
@@ -97,7 +95,7 @@ export class World {
     }
     this.fans.set(fans);
     this.paths.geometry.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(C, 4)); this.paths.geometry = g; this.paths.visible = P.length > 0;
-    this.fill(this.ways, WP, WC, WO);
+    fillWay(this.ways, WP, WC, WO);
     const M = new THREE.Matrix4(); this.beamList.slice(0, 160).forEach((b, i) => { M.makeScale(b.r, b.h, b.r).setPosition(b.x, b.y, b.z); this.beams.setMatrixAt(i, M); this.beams.setColorAt(i, b.c); }); this.beams.count = Math.min(160, this.beamList.length); this.beams.instanceMatrix.needsUpdate = true; if (this.beams.instanceColor) this.beams.instanceColor.needsUpdate = true;
     this.order = [...this.marks.values()].sort((a, b) => b.state - a.state);
   }
