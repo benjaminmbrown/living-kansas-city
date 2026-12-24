@@ -573,6 +573,7 @@
     "ga4": "G-L4BFQKMNYX"
   },
   "layersOn": "all",
+  "layersOffAtStart": ["clouds", "radar"],
   "hideEmptyLayers": true,
   "groupNames": { "Play": "Places to play", "Harbor & sky": "Rivers & sky" },
   "streams": true,

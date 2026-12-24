@@ -5,9 +5,9 @@ import { check, CITY } from '../shared/city.ts';
  * A city can choose which layers start switched on (city.json "layersOn"). Kansas City starts with all of them on; without the
  * setting the engine's own defaults hold (some layers start off). A visitor's saved choices still win over the city's.
  */
-async function layers(layersOn: unknown) {
+async function layers(layersOn: unknown, layersOffAtStart?: string[]) {
   vi.resetModules();
-  vi.doMock('../shared/city.ts', async (orig) => { const m = await orig<typeof import('../shared/city.ts')>(); return { ...m, CITY: { ...m.CITY, layersOn } }; });
+  vi.doMock('../shared/city.ts', async (orig) => { const m = await orig<typeof import('../shared/city.ts')>(); return { ...m, CITY: { ...m.CITY, layersOn, layersOffAtStart } }; });
   return import('../web/src/live/layers.ts');
 }
 const store = new Map<string, string>();
@@ -33,6 +33,17 @@ describe('layersOn', () => {
     const { LAYERS } = await (async () => { vi.resetModules(); vi.doMock('../shared/city.ts', async (orig) => { const m = await orig<typeof import('../shared/city.ts')>(); return { ...m, CITY: { ...m.CITY, layersOn: 'all' } }; }); return import('../web/src/live/layers.ts'); })();
     expect(LAYERS.find((l) => l.id === id)!.on).toBe(false);
   });
+  // Clouds and rain hide the city. A visitor who once changed any layer has all of them saved, so the default alone would not clear the view.
+  it('opens without the layers that cover the city, even when they were left on', async () => {
+    store.clear(); const off = ['clouds', 'radar'], on = (m: any) => off.map((id) => m.layer(id).on);
+    const first = await layers('all', off); expect(on(first)).toEqual([false, false]); expect(first.LAYERS.filter((l) => !l.on)).toHaveLength(2);
+    for (const id of off) first.layer(id).on = true; first.layer('bus').on = false; first.saveLayers();
+    const again = await layers('all', off); expect(on(again)).toEqual([false, false]); expect(again.layer('bus').on).toBe(false);
+    expect(on(await layers('all'))).toEqual([true, true]); store.clear();
+  });
+  it('Kansas City opens with a clear view', async () => {
+    if (CITY.id !== 'kansas-city') return; const { LAYERS } = await layers('all'); expect(CITY.layersOffAtStart).toEqual(['clouds', 'radar']); for (const id of CITY.layersOffAtStart!) expect(LAYERS.some((l) => l.id === id), id).toBe(true);
+  });
   // A misspelled group would silently keep the engine's heading (a river city showing "Harbor"), so it must be refused.
   it('renames only groups that exist', () => {
     expect(() => check({ ...CITY, groupNames: { 'Harbor & sky': 'Rivers & sky' } }, CITY.id)).not.toThrow();
@@ -42,6 +53,7 @@ describe('layersOn', () => {
   it('rejects a malformed setting', () => {
     expect(() => check({ ...CITY, layersOn: ['a'] }, CITY.id)).toThrow(/layersOn/);
     expect(() => check({ ...CITY, layersOn: { a: 'yes' } }, CITY.id)).toThrow(/layersOn/);
+    expect(() => check({ ...CITY, layersOffAtStart: 'clouds' }, CITY.id)).toThrow(/layersOffAtStart/);
     expect(() => check({ ...CITY, streams: 'yes' }, CITY.id)).toThrow(/streams/);
     expect(() => check({ ...CITY, layersOn: 'all', streams: true }, CITY.id)).not.toThrow();
   });

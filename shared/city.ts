@@ -65,6 +65,8 @@ export interface City {
    */
   /** which layers start switched on: "all", or ids to switch on or off. A visitor's own choices still win. */
   layersOn?: 'all' | Record<string, boolean>;
+  /** layer ids that are off whenever the page opens, even for a visitor who had them on: those that cover the city, such as clouds */
+  layersOffAtStart?: string[];
   /** a featured business in a bar at the top middle: logo is a path to the city's own static file (svg or png) */
   featured?: Featured | Featured[];
   /** wildlife sightings window: days back (2 when unset) and at most this many sightings (1500), newest first */
@@ -204,6 +206,7 @@ export function check(c: any, id: string): City {
   const GROUPS = ['Moving', 'Harbor & sky', 'Streets', 'City life', 'Nature', 'Play', 'Under the city', 'World'];
   if (c.groupNames !== undefined && (typeof c.groupNames !== 'object' || c.groupNames === null || Array.isArray(c.groupNames) || Object.entries(c.groupNames).some(([k, v]) => !GROUPS.includes(k) || typeof v !== 'string' || !v)))
     bad('"groupNames" maps a layer group (' + GROUPS.join(', ') + ') to the heading to show');
+  if (c.layersOffAtStart !== undefined && (!Array.isArray(c.layersOffAtStart) || c.layersOffAtStart.some((v: unknown) => typeof v !== 'string' || !v))) bad('"layersOffAtStart" is a list of layer ids');
   if (c.layersOn !== undefined && c.layersOn !== 'all' && (typeof c.layersOn !== 'object' || c.layersOn === null || Array.isArray(c.layersOn) || Object.values(c.layersOn).some((v) => typeof v !== 'boolean')))
     bad('"layersOn" is "all" or an object of layer id to true or false');
   if (c.streams !== undefined && typeof c.streams !== 'boolean') bad('"streams" is true or false');
