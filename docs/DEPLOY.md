@@ -48,7 +48,7 @@ DigitalOcean Basic, 1 vCPU, 1 GB, 1 TB transfer, $6, or 2 GB for $12. Any Ubuntu
    - **SSL/TLS**: Always Use HTTPS on.
 
 Check it: `curl -sN -H 'accept-encoding: gzip' https://your.domain/api/stream --max-time 5 | gunzip 2>/dev/null | head -c 80` should print
-`retry: 3000` and `event: s`. If the stream arrives late or garbled through a proxy, set `STREAM_GZIP=0`.
+`id: ` and a change number, then `event: s`. If the stream arrives late or garbled through a proxy, set `STREAM_GZIP=0`.
 
 ### Without Cloudflare
 

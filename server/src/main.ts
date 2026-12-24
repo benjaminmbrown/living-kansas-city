@@ -151,8 +151,8 @@ async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
   const key = clientKey(req, TRUST), P = u.pathname, cls = P === '/api/stream' ? 'stream' : P.startsWith('/api/history/') || P === '/api/snapshot' ? 'history' : P === '/api/predictions' || P === '/api/img' || P === CARD_PHOTO ? 'lookup' : 'api';
   if (P !== '/api/health' && !allow(key, cls)) return tooMany(res);
   switch (u.pathname) {
-    case '/api/stream': if (streams.open(req, res, key) === 'full') tooMany(res, 30); return;
-    case '/api/snapshot': { const raw = streams.snapshot().raw; return body(res, await cachedBody('snap', 2000, () => gz(raw, { level: 4 })), 'no-store'); }
+    case '/api/stream': if (streams.open(req, res, key, q.get('after')) === 'full') tooMany(res, 30); return;
+    case '/api/snapshot': return body(res, await streams.snapshot((raw) => gz(raw, { level: 4 })), 'no-store');
     case '/api/health': {
       const up = runners.filter((r) => r.health.state === 'ok').length;
       return send(req, res, { ok: up > 0, sources: { ok: up, total: runners.length }, entities: store.entities.size, events: store.events.size, viewers: streams.size, uptimeS: Math.round(process.uptime()), rssMb: Math.round(process.memoryUsage().rss / 1e6) });

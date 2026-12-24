@@ -157,6 +157,8 @@ export type EntityPatch = Partial<Entity> & { id: string };
 
 export interface Delta {
   now: number;
+  /** in a snapshot: the change it is up to, for joining the stream from there */
+  at?: string;
   up?: Entity[];
   patch?: EntityPatch[];
   del?: string[];
