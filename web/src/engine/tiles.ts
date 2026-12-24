@@ -29,6 +29,9 @@ function geom(p: Int16Array, a: Uint8Array, i: Uint16Array | Uint32Array, r: num
   return g;
 }
 
+/** Is a square of distant buildings so far off that a 60 m one stands under two pixels tall? `spread` is the view's height at one metre. */
+export const tooSmall = (dist: number, spread: number, screen: number) => (60 / (dist * spread)) * screen < 2;
+
 /** Streams and level-of-details the baked city. */
 export class City {
   group = new THREE.Group();
@@ -38,7 +41,7 @@ export class City {
   private queue: Tile[] = []; private inflight = 0; private ready: (() => void)[] = [];
   private mats = { base: groundMaterial('base'), overlay: groundMaterial('overlay'), structure: groundMaterial('structure'), far: groundMaterial('far'), farov: groundMaterial('faroverlay'), bld: buildingMaterial(false), bldFar: buildingMaterial(true), water: waterMaterial('inland'), waterFar: waterMaterial('far'), sea: waterMaterial('sea') }; /** for building the shaders early: `tiles` are drawn on shapes with pos4 only, `sheet` on a plain plane */ materials() { const { sea, ...tiles } = this.mats; return { tiles: Object.values(tiles) as THREE.Material[], sheet: [sea] as THREE.Material[] }; }
   private treeGeo = [treeGeometry(1), treeGeometry(0)];
-  quality = 1; showTrees = true; frame = 0; /** counts tiles built, so dependants know the city changed */ built = 0; sea!: THREE.Mesh; loadedOnce = false; pending = 0;
+  quality = 1; showTrees = true; frame = 0; /** counts tiles built, so dependants know the city changed */ built = 0; sea!: THREE.Mesh; loadedOnce = false; /** the first view has everything big enough to see, though specks on the horizon may still be on their way */ whole = false; pending = 0;
   casters: THREE.Object3D[] = []; /** street lamps, for the water to reflect */ lights: THREE.Object3D[] = [];
   /** bytes of decoded tiles kept on the GPU */
   budget = 260e6;
@@ -48,9 +51,12 @@ export class City {
     if (!this.workers.length) for (let i = 0; i < Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 1)); i++) { const w = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = (e) => { const j = this.jobs.get(e.data.id); this.jobs.delete(e.data.id); if (e.data.error) j?.no(e.data.error); else j?.ok(e.data); }; this.workers.push(w); }
     return new Promise((ok, no) => { const id = ++this.jid; this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, url: new URL(url, location.href).href }); });
   }
+  /** Called when the list of tiles is in, before there are heights: a chance to look at the first view and ask for its tiles. */ ahead?: () => void;
   async init(onProgress: (s: string) => void) {
     this.meta = await tileList<CityMeta>(document.querySelector('link[rel=preload][href^="/city/meta.json"]')?.getAttribute('href'), (u, i) => fetch(u, i)); this.version = tilesVersion(this.meta)!;
     for (const [k, v] of Object.entries(this.meta.tiles)) this.have[k] = new Set(v.map(([x, y]) => `${x}_${y}`));
+    // The first view's tiles are known now. Asked for here, they download beside the heights instead of after them; they are built once those are in.
+    this.ahead?.();
     onProgress('terrain');
     const m = this.meta, h = decodeHeight(await (await fetch(heightFile(this.version))).arrayBuffer(), m.gw, m.gh);
     this.heightData = new Float32Array(h.length); const tex = new Uint16Array(m.gw * m.gh);
@@ -143,7 +149,7 @@ export class City {
     const NEAR_G = (3300 * q) / pxScale, FULL = (2100 * q) / pxScale, MID = (6400 * q) / pxScale, TREE = (2700 * q) / pxScale, TREE1 = (1000 * q) / pxScale; let water = false;
     for (const t of this.tiles.values()) if (t.state === 2) for (const o of t.objs) o.visible = false;
     const gmask = new Map<string, number>(), bmask = new Map<string, number>(); this.casters.length = 0; this.lights.length = 0;
-    const cp = cam.position; let miss = 0;
+    const cp = cam.position; let miss = 0, specks = 0;
     const X0 = this.meta.gx0 / 1000, X1 = X0 + (this.meta.gw - 1) / 32, Y0 = this.meta.gn0 / 1000, Y1 = Y0 + (this.meta.gh - 1) / 32;
     // near tiles in a window around the focus
     const reach = Math.ceil(Math.min(MID, cp.distanceTo(focus) * 2.2) / 1000) + 1, fx = Math.floor(focus.x / 1000), fy = Math.floor(-focus.z / 1000), rr = Math.min(reach, 20);
@@ -164,14 +170,14 @@ export class City {
       const [tx, ty] = k.split('_').map(Number), cx = tx * 4000 + 2000, cz = -(ty * 4000 + 2000); sph.center.set(cx, 60, cz); sph.radius = 3000;
       const full = (kind === 'f' ? gmask : bmask).get(k) ?? 0; if (!frustum.intersectsSphere(sph)) continue;
       const d = Math.hypot(cp.x - cx, cp.y, cp.z - cz), t = this.get(kind, tx, ty)!; this.want(t, d * 0.5 + (kind === 'l' ? 3000 : 0)); (t as any).gmask = (t as any).bmask = full;
-      if (t.state === 2 && full < 65535) { for (const o of t.objs) { o.visible = true; if (kind === 'l' && d < MID * 1.6) this.casters.push(o); } } else if (t.state !== 2) miss++;
+      if (t.state === 2 && full < 65535) { for (const o of t.objs) { o.visible = true; if (kind === 'l' && d < MID * 1.6) this.casters.push(o); } } else if (t.state !== 2) { miss++; if (kind === 'l' && tooSmall(d, pxScale, innerHeight)) specks++; }
     }
     // Distant terrain and skyline are small. Once the first view is in, fetch all of it so no flight ever outruns the ground.
     if (this.loadedOnce && q >= 0.7 && this.queue.length === 0 && this.inflight < 3) for (const kind of ['f', 'l'] as const) { let n = 0; for (const k of this.have[kind]) { const [tx, ty] = k.split('_').map(Number), t = this.get(kind, tx, ty)!; if (t.state === 0 && n++ < 2) this.want(t, 9e5); else if (t.state !== 0) t.used = this.frame; } }
     this.waterInView = water || this.seaInView(cam);
-    this.pending = miss + this.ready.length; if (!this.loadedOnce && miss === 0 && this.frame > 5) this.loadedOnce = true;
+    this.pending = miss + this.ready.length; if (this.frame > 5) { if (miss === specks) this.whole = true; if (miss === 0) this.loadedOnce = true; }
     this.pump(); if (this.frame % 120 === 0) this.evict();
-    this.sea.position.set(0, U.uTide.value, 0);
+    this.sea?.position.set(0, U.uTide.value, 0); // not there yet when looking ahead
     treeUniforms.uKeep.value = 1;
   }
   private evict() {
