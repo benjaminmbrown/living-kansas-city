@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { defineAdapter, plain } from '../../../../server/src/core/adapter.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
+import { updated } from './_updated.ts';
 
 /**
  * Mountain bike trails, drawn along their lines in the colour of their rating, from play/trails.json (OpenStreetMap, by bake/trails.py, which
@@ -19,7 +20,7 @@ export function toEntity(t: Trail, asOf: string): Entity | null {
   const props = {
     type: t.parking ? 'Trail parking' : 'Mountain bike trail', at: t.system, difficulty: t.rating, direction: t.direction, openTo: t.who, length: miles ? `${miles < 0.095 ? miles.toFixed(2) : miles.toFixed(1)} miles` : undefined,
     beforeYouRide: t.parking ? 'No parking on Holmes Road. Park here and ride the River Trail south.' : 'Stay off when muddy or closed. Check the trail status first.',
-    from: `OpenStreetMap, ${asOf}`, layer: 'trail', color: t.rating ? COLOR[t.rating] : undefined, path: t.path, url: t.url,
+    from: 'OpenStreetMap', lastUpdated: updated(asOf), layer: 'trail', color: t.rating ? COLOR[t.rating] : undefined, path: t.path, url: t.url,
   };
   return { id: `kc-trails:${t.id}`, kind: 'place', source: 'kc-trails', basis: 'observed', label, lat, lon, t: Date.parse(asOf), props: Object.fromEntries(Object.entries(props).filter(([, v]) => v != null)) as Entity['props'] };
 }
@@ -27,7 +28,7 @@ export const load = () => JSON.parse(readFileSync(FILE, 'utf8')) as { asOf: stri
 
 export default defineAdapter({
   id: 'kc-trails',
-  version: 1,
+  version: 2,
   intervalMs: 86400e3,
   async poll(ctx) {
     const d = load(), out = d.trails.map((t) => toEntity(t, d.asOf)).filter(Boolean) as Entity[];

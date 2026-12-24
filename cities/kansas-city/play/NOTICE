@@ -9,3 +9,7 @@ access notes corrected. Licences by upstream source, their full texts and the Fo
 
 trails.json is a database made from OpenStreetMap, (c) OpenStreetMap contributors, by ../bake/trails.py, also under the Open Database
 License 1.0. Changed from the original: a few named trails only, lines simplified to 2 m, ratings and rules added by hand.
+
+complexes.json is a database made from OpenStreetMap, (c) OpenStreetMap contributors, by ../bake/complexes.py, also under the Open Database
+License 1.0. Changed from the original: two sports complexes only, outlines simplified to 1 m, facilities, areas and a few approximate points
+added by hand.

@@ -155,6 +155,8 @@
     "discgolf": "M12 3v18M7 6h10M7 6l2 7M17 6l-2 7M6 13h12l-2 4H8zM8 21h8",
     "ballfield": "M12 4l8 8-8 8-8-8zM12 14a1.500 1.500 0 1 0 0.100 0",
     "bike": "M6 12a3.500 3.500 0 1 0 0.100 0M18 12a3.500 3.500 0 1 0 0.100 0M6 15.500l4-7h4.500l3.500 7M14.500 8.500l1-2.500h2.500",
+    "restroom": "M7.500 4.500a1.500 1.500 0 1 0 0.100 0M5 9.500h5v5h-1v5h-3v-5h-1zM16.500 4.500a1.500 1.500 0 1 0 0.100 0M15.500 9.500h2l2 6h-1.500v4h-3v-4h-1.500zM12 4v16",
+    "playground": "M4 19l4-14 4 14M8 5h8l4 14M16 5v14M10.500 5v7M14 5v7M10 12h4.500",
     "goal": "M3 18V7h18v11M7 18v-7h10v7M3 7l4 4M21 7l-4 4",
     "skate": "M3 9c1 2 2 2 4 2h10c2 0 3 0 4-2M8 14a1.500 1.500 0 1 0 0.100 0M16 14a1.500 1.500 0 1 0 0.100 0",
     "target": "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6",
@@ -548,6 +550,7 @@
       "filled": true
     },
     { "id": "bike-trails", "name": "Mountain bike trails", "group": "Play", "on": true, "kinds": ["place"], "sources": "^kc-trails$", "icon": "bike", "color": "#8c6b3f", "far": 10, "size": 11, "filled": true },
+    { "id": "complexes", "name": "Sports complex maps", "group": "Play", "on": true, "kinds": ["place"], "sources": "^kc-complexes$", "icon": "goal", "color": "#4f6d8a", "far": 4, "size": 12, "filled": true },
     {
       "id": "more-play",
       "name": "More places to play",

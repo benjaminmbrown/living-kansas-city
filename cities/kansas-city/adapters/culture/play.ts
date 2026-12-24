@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { defineAdapter, plain } from '../../../../server/src/core/adapter.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
+import { updated } from './_updated.ts';
 
 /**
  * Courts, fields and courses, one entity per site and sport ("Loose Park tennis courts", 6), from two files in the repo:
@@ -16,7 +17,7 @@ export function toEntity(s: Site, asOf: string, from = 'OpenStreetMap'): Entity 
   const url = /^https?:\/\//.test(s.website ?? '') ? s.website : undefined, words = (v?: string) => v && plain(v.replace(/[_;]+/g, ' '), 40);
   const props = {
     type: s.type, howMany: s.count && s.count > 1 ? s.count : undefined, at: s.at && plain(s.at, 80), access: s.access, holes: s.holes, par: s.par, surface: words(s.surface),
-    lights: s.lit === 'yes' ? 'Yes' : s.lit === 'no' ? 'No' : undefined, from: `${from}, ${asOf}`, layer: s.topic, url,
+    lights: s.lit === 'yes' ? 'Yes' : s.lit === 'no' ? 'No' : undefined, from, lastUpdated: updated(asOf), layer: s.topic, url,
   };
   return { id: `kc-play:${s.id}`, kind: 'place', source: 'kc-play', basis: 'observed', label, lat: s.lat, lon: s.lon, t: Date.parse(asOf), props: Object.fromEntries(Object.entries(props).filter(([, v]) => v != null)) as Entity['props'] };
 }
@@ -27,7 +28,7 @@ export const entities = (files = load()) => files.flatMap((d) => d.places.map((s
 
 export default defineAdapter({
   id: 'kc-play',
-  version: 1,
+  version: 2,
   intervalMs: 86400e3,
   async poll(ctx) {
     const files = load(), out = entities(files);

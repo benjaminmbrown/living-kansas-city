@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { defineAdapter, plain } from '../../../../server/src/core/adapter.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
+import { updated } from './_updated.ts';
 
 /**
  * Barbecue, coffee, and breweries/wineries/distilleries, from the Overture Maps places theme. The list is a file in the repo,
@@ -23,6 +24,7 @@ export function toEntity(p: Place, release: string): Entity | null {
     props: {
       type: p.category, address, website: url ? new URL(url).hostname.replace(/^www\./, '') : undefined,
       from: `Overture Maps ${release} (${p.sources.map((s) => SOURCE_NAMES[s] ?? s).join(', ')})`,
+      lastUpdated: updated(release),
       note: 'Automated listing; check it is open before you go', url,
     },
   };
@@ -30,7 +32,7 @@ export function toEntity(p: Place, release: string): Entity | null {
 
 export default defineAdapter({
   id: 'kc-places',
-  version: 1,
+  version: 2,
   intervalMs: DAY,
   async poll(ctx) {
     const d = JSON.parse(readFileSync(FILE, 'utf8')) as { release: string; places: Place[] };
