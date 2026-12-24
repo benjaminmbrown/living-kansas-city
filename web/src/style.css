@@ -91,12 +91,12 @@ body:has(.feat.bottom) .card{bottom:70px}
 @media(min-width:761px) and (max-width:1000px){.feat:not(.bottom){top:66px;left:auto;right:16px;transform:none}.feat.bottom{max-width:calc(100vw - 32px)}body:has(.panel:not([hidden]),.drawer:not([hidden])) .feat:not(.bottom){display:none}}
 @media(max-width:1000px){body:has(.drawer:not([hidden])) .feat{display:none}}
 /* the activity feed and the status line stand clear of a bottom featured bar where there is no room beside it */
-@media(max-width:1000px){body:has(.feat.bottom) .status{bottom:68px}body:has(.feat.bottom) .feedbox{bottom:98px}}
-@media(max-width:760px){body:has(.feat.bottom) .status{bottom:108px}body:has(.feat.bottom) .feedbox{bottom:136px}}
+@media(max-width:1000px){body:has(.feat.bottom) .status{bottom:68px}body:has(.feat.bottom) .feedbox{bottom:98px}body:has(.feat.bottom) .feedbox:before{bottom:-98px}} /* its shade reaches the screen's edge */
+@media(max-width:760px){body:has(.feat.bottom) .status{bottom:108px}body:has(.feat.bottom) .feedbox{bottom:136px}body:has(.feat.bottom) .feedbox:before{bottom:-136px}}
 /* the radio player: nothing underneath it. The feed moves up, and on small screens the share bar steps aside */
 body:has(#radiobar:not([hidden])) .feedbox{bottom:150px}body:has(#radiobar:not([hidden])) .status{visibility:hidden}
 @media(max-width:1000px){body:has(#radiobar:not([hidden])) .sharebar{display:none}}
-@media(max-width:760px){body:has(#radiobar:not([hidden])) .feedbox{bottom:190px}}
+@media(max-width:760px){body:has(#radiobar:not([hidden])) .feedbox{bottom:190px}body:has(#radiobar:not([hidden])) .feedbox:before{bottom:-190px}}
 .renew{position:absolute;left:50%;top:76px;transform:translateX(-50%);z-index:6;background:var(--bg);color:var(--acc);border:1px solid var(--acc);border-radius:11px;padding:10px 16px;max-width:calc(100vw - 32px);pointer-events:auto}@media(max-width:760px){.renew{top:206px;width:max-content}}
 .lb.hov{opacity:1;color:#ffe2a6;text-decoration:underline;text-underline-offset:3px}figure.com{margin:10px 0 0}figure.com img{display:block;width:100%;border-radius:8px;background:#ffffff10}figure.com figcaption{font-size:11.500px;color:var(--faint);margin-top:4px}figure.com a{color:var(--dim);text-decoration:underline}
 /* an open card ends above the share bar, and on a phone nothing shows through it */
