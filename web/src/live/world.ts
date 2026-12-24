@@ -5,6 +5,8 @@ import { CITY } from '../../../shared/city.ts';
 import { COMMON_FRAG, COMMON_VERT, U } from '../engine/env.ts';
 import type { Engine } from '../engine/engine.ts';
 import { LAYERS, layerOfEntity, layerOfEvent, type Layer } from './layers.ts';
+import { Fans, type Fan } from './cones.ts';
+import { Walk } from './slices.ts';
 import type { Live } from './store.ts';
 import type { Fleet } from './fleet.ts';
 
@@ -33,7 +35,11 @@ export class World {
     this.cones = new THREE.Mesh(new THREE.BufferGeometry(), this.coneMat); this.cones.frustumCulled = false; this.cones.renderOrder = 41; this.cones.visible = false; this.group.add(this.cones);
     const pg = new THREE.BufferGeometry(); this.paths = new THREE.LineSegments(pg, lm.clone()); this.paths.frustumCulled = false; this.paths.renderOrder = 42; this.group.add(this.paths);
     const cg = new THREE.CylinderGeometry(1, 0.55, 1, 28, 1, true); cg.translate(0, 0.5, 0); this.beams = new THREE.InstancedMesh(cg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { ...U }, vertexShader: COMMON_VERT + 'varying vec3 vP; varying vec3 vC; varying vec3 vW; void main(){ vP=position; vC=instanceColor; vec4 w=modelMatrix*instanceMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }', fragmentShader: COMMON_FRAG + 'varying vec3 vP; varying vec3 vC; varying vec3 vW; void main(){ float a=atan(vP.x,vP.z); float s=.55+.45*sin(a*3.+uTime*.35+vW.x*.01)*sin(a*5.-uTime*.22); float f=pow(clamp(1.-vP.y,0.,1.),1.7); gl_FragColor=vec4(vC*f*f*s*(.02+.2*uLamps),1.); }' }), 160); this.beams.frustumCulled = false; this.beams.renderOrder = 50; this.beams.setColorAt(0, new THREE.Color()); this.group.add(this.beams);
-    live.onStatic.push(() => (this.dirty = true)); live.onEvents.push(() => (this.dirty = true)); setInterval(() => (this.dirty = true), 30000);
+    live.onStatic.push(() => (this.dirty = true)); live.onEvents.push((_added, snapshot) => { this.dirty = true;
+      // Everything is new at once: finding each thing's layer and its ground is most of the first drawing, and both are remembered, so
+      // they are found over a few frames and the markers drawn after. Until then the map keeps the ones it has.
+      if (snapshot) this.ahead = new Walk(live.entities.values(), (e) => { if (!MOVING.has(e.kind) && layerOfEntity(e)) this.at(e, e.lat, e.lon); });
+    }); setInterval(() => (this.dirty = true), 30000);
   }
   invalidate() { this.dirty = true; }
   private cols = new Map<string, THREE.Color>(); private col(s: string) { let c = this.cols.get(s); if (!c) this.cols.set(s, (c = new THREE.Color(s))); return c; }
@@ -47,31 +53,32 @@ export class World {
   private rebuild() {
     this.dirty = false; const t = this.time(), old = this.marks; this.marks = new Map(); this.activeVenues.clear(); this.venues.clear(); const P: number[] = [], C: number[] = [];
     const line = (path: any, c: THREE.Color, a: number) => { if (!Array.isArray(path)) return; for (let i = 0; i + 1 < path.length; i++) { const [la, lo] = path[i], [lb, lp] = path[i + 1], x0 = toX(lo), z0 = toZ(la), x1 = toX(lp), z1 = toZ(lb), n = Math.min(12, Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 60))); for (let k = 0; k < n; k++) for (const f of [k / n, (k + 1) / n]) { const x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f; P.push(x, this.en.city.height(x, z) + 2.5, z); C.push(c.r, c.g, c.b, a); } } };
-    const CP: number[] = [], CC: number[] = [];
-    // a fan of thin triangles from the camera out along its heading; colour alpha carries 0 at the camera, 1 at the far edge
-    const cone = (lat: number, lon: number, hd: number, len: number, wide: number, c: THREE.Color) => {
-      if (!(len > 0 && len < 500 && wide > 0 && wide < 180)) return; const x0 = toX(lon), z0 = toZ(lat), y0 = this.en.city.height(x0, z0) + 1.5, n = 6;
-      const at = (b: number) => { const r = (b * Math.PI) / 180, la = lat + (len * Math.cos(r)) / 111320, lo = lon + (len * Math.sin(r)) / (111320 * Math.cos((lat * Math.PI) / 180)), x = toX(lo), z = toZ(la); return [x, Math.max(this.en.city.height(x, z) + 1.5, y0 - 8), z]; };
-      for (let i = 0; i < n; i++) { const a = at(hd - wide / 2 + (wide * i) / n), b = at(hd - wide / 2 + (wide * (i + 1)) / n); CP.push(x0, y0, z0, ...a, ...b); CC.push(c.r, c.g, c.b, 0, c.r, c.g, c.b, 1, c.r, c.g, c.b, 1); }
-    };
+    const fans: Fan[] = [];
     for (const e of this.live.entities.values()) if (e.kind === 'venue') this.venues.set(String(e.props.venue), e);
     const spots = new Map<number, number>(), taken = new Map<Layer, Set<number>>(), icons = new Map<string, number>(); NAMES.forEach((n, i) => icons.set(n, i));
     const put = (id: string, lat: number, lon: number, l: Layer, o: Partial<Mark>) => { const { x, y, z, cell: k } = this.at((o.e ?? o.ev)!, lat, lon), n = spots.get(k) ?? 0; let mine = taken.get(l); if (!mine) taken.set(l, (mine = new Set())); if (n && id !== this.selected && mine.has(k)) return; mine.add(k); spots.set(k, n + 1); this.marks.set(id, { id, x, y, z, lift: 1 + n * 0.9, size: o.size ?? l.size ?? 9.5, color: o.color ?? this.col(l.color), icon: icons.get(l.icon) ?? -1, layer: l, state: o.state ?? 0, fill: o.fill ?? -1, n: 1, a: old.get(id)?.a ?? 0, far: o.far, e: o.e, ev: o.ev }); };
-    for (const e of this.live.entities.values()) { if (MOVING.has(e.kind)) continue; const l = layerOfEntity(e); if (!l) continue; if (!l.on && e.id !== this.selected) continue; const p = e.props as any; if (e.kind === 'roadsegment') { line(p.path, this.col(p.ratio > 0.85 ? '#5f9a5d' : p.ratio > 0.6 ? '#d9b02b' : p.ratio > 0.35 ? '#d9772b' : '#b8322b'), 0.8); continue; } const o: Partial<Mark> = { e }; if (e.kind === 'bikeshare') { o.fill = p.capacity ? Math.min(1, (p.bikes ?? 0) / p.capacity) : 0; o.size = 7.5; } if (e.kind === 'station') { const c = this.col(/^#[0-9a-f]{6}$/i.test(p.color ?? '') ? p.color : '#3a3f45'); o.color = Math.min(c.r, c.g, c.b) > 0.6 ? this.col('#3a3f45') : c; o.size = p.lines?.length > 1 ? 9.5 : 8.5; } if (e.kind === 'venue') o.size = 8.5; if (e.kind === 'ev' || e.kind === 'art') o.size = 8; if (l.filled || l.hi) o.state = 2; put(e.id, e.lat, e.lon, l, o); if (Array.isArray(p.cone) && e.heading != null) cone(e.lat, e.lon, e.heading, +p.cone[0], +p.cone[1], this.col(l.color)); }
+    for (const e of this.live.entities.values()) { if (MOVING.has(e.kind)) continue; const l = layerOfEntity(e); if (!l) continue; if (!l.on && e.id !== this.selected) continue; const p = e.props as any; if (e.kind === 'roadsegment') { line(p.path, this.col(p.ratio > 0.85 ? '#5f9a5d' : p.ratio > 0.6 ? '#d9b02b' : p.ratio > 0.35 ? '#d9772b' : '#b8322b'), 0.8); continue; } const o: Partial<Mark> = { e }; if (e.kind === 'bikeshare') { o.fill = p.capacity ? Math.min(1, (p.bikes ?? 0) / p.capacity) : 0; o.size = 7.5; } if (e.kind === 'station') { const c = this.col(/^#[0-9a-f]{6}$/i.test(p.color ?? '') ? p.color : '#3a3f45'); o.color = Math.min(c.r, c.g, c.b) > 0.6 ? this.col('#3a3f45') : c; o.size = p.lines?.length > 1 ? 9.5 : 8.5; } if (e.kind === 'venue') o.size = 8.5; if (e.kind === 'ev' || e.kind === 'art') o.size = 8; if (l.filled || l.hi) o.state = 2; put(e.id, e.lat, e.lon, l, o); if (Array.isArray(p.cone) && e.heading != null) { const c = this.col(l.color); fans.push({ lat: e.lat, lon: e.lon, heading: e.heading, len: +p.cone[0], wide: +p.cone[1], r: c.r, g: c.g, b: c.b }); } }
     this.beamList = [];
     for (const ev of this.live.events.values()) {
       if (!this.playback && ev.end && ev.end < t - 3600e3 && ev.basis === 'scheduled') continue; const l = layerOfEvent(ev); if (!l) continue; const live = this.isLive(ev, t), v = ev.props.venue ? this.venues.get(String(ev.props.venue)) : undefined, lat = ev.lat ?? v?.lat, lon = ev.lon ?? v?.lon;
       if (live && v) { const a = this.activeVenues.get(String(ev.props.venue)) ?? []; a.push(ev); this.activeVenues.set(String(ev.props.venue), a); if (l.on && ['sports', 'concert', 'theater', 'festival', 'fireworks'].includes(ev.kind) && a.length === 1) { const x = toX(v.lon), z = toZ(v.lat), cap = Number(v.props.capacity) || 1500; this.beamList.push({ x, z, y: this.en.city.height(x, z), c: this.col(ev.kind === 'sports' ? '#ffe2b0' : ev.kind === 'concert' ? '#e07ac0' : '#f0b070'), r: 22 + Math.sqrt(cap) * 0.55, h: 110 + Math.sqrt(cap) * 2.2 }); } }
       if (!l.on && ev.id !== this.selected) continue; const pth = (ev.props as any).path ?? (ev.props as any).polygon; if (pth && l.id !== 'weatheralerts' && (ev.id === this.selected || (!['marine', 'fireworks', 'community', 'port-call'].includes(ev.kind) && (!ev.start || ev.start < t + 3 * 3600e3)))) line(pth, this.col(l.color), 0.75); if (lat == null || lon == null) continue; if (['sports', 'concert', 'theater', 'film', 'museum', 'lecture', 'university', 'community', 'market', 'festival'].includes(ev.kind) && ev.start && (ev.start > t + 20 * 3600e3)) continue; put(ev.id, lat, lon, l, { ev, state: live || ev.severity >= 2 ? 1 : 0, size: live ? 11.5 : ev.severity >= 2 ? 11 : l.icon === 'dot' ? 6.5 : 9, far: ev.kind === 'elevator-outage' ? 1.5 : ev.kind === 'transit-alert' && ev.severity < 2 ? 2.4 : undefined });
     }
-    this.cones.geometry.dispose(); const cgm = new THREE.BufferGeometry(); cgm.setAttribute('position', new THREE.Float32BufferAttribute(CP, 3)); cgm.setAttribute('col', new THREE.Float32BufferAttribute(CC, 4)); this.cones.geometry = cgm; this.coneCount = CP.length;
+    this.fans.set(fans);
     this.paths.geometry.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(C, 4)); this.paths.geometry = g; this.paths.visible = P.length > 0;
     const M = new THREE.Matrix4(); this.beamList.slice(0, 160).forEach((b, i) => { M.makeScale(b.r, b.h, b.r).setPosition(b.x, b.y, b.z); this.beams.setMatrixAt(i, M); this.beams.setColorAt(i, b.c); }); this.beams.count = Math.min(160, this.beamList.length); this.beams.instanceMatrix.needsUpdate = true; if (this.beams.instanceColor) this.beams.instanceColor.needsUpdate = true;
     this.order = [...this.marks.values()].sort((a, b) => b.state - a.state);
   }
-  private coneCount = 0;
+  private ahead: Walk<Entity> | null = null;
+  private fans = new Fans();
+  /** the camera views, once the map is close enough to show them */
+  private showFans() {
+    const m = this.en.mpp, a = m < 2 ? 1 : m > 4 ? 0 : (4 - m) / 2; this.coneMat.uniforms.uA.value = a; this.cones.visible = a > 0.01 && this.fans.count > 0; if (!this.cones.visible) return;
+    const s = this.fans.shape((x, z) => this.en.city.height(x, z)); if (!s) return;
+    this.cones.geometry.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(s.pos, 3)); g.setAttribute('col', new THREE.BufferAttribute(s.col, 4)); this.cones.geometry = g;
+  }
   update(dt: number) {
-    if (this.dirty) this.rebuild(); { const m = this.en.mpp, a = m < 2 ? 1 : m > 4 ? 0 : (4 - m) / 2; this.coneMat.uniforms.uA.value = a; this.cones.visible = a > 0.01 && this.coneCount > 0; }
+    if (this.ahead?.step(10)) this.ahead = null; if (this.dirty && !this.ahead) this.rebuild(); this.showFans();
     const mpp = this.en.mpp, fr = this.en.frustum, p = new THREE.Vector3(), cam = this.en.rig.cam, W = this.en.canvas.clientWidth, H = this.en.canvas.clientHeight; this.mat.uniforms.uRes.value.set(W, H); const A = this.geo.getAttribute('iPos') as THREE.InstancedBufferAttribute, B = this.geo.getAttribute('iCol') as THREE.InstancedBufferAttribute, I = this.geo.getAttribute('iInf') as THREE.InstancedBufferAttribute, sp = this.stem.geometry.getAttribute('position') as THREE.BufferAttribute, sc = this.stem.geometry.getAttribute('col') as THREE.BufferAttribute; let n = 0; this.shown.length = 0; const occ = new Map<number, Mark>();
     for (const m of this.order) {
       const far = m.layer.hi ? Infinity : (m.far ?? m.layer.far) * (m.state === 1 ? 2.6 : 1), want = m.id === this.selected || mpp < far ? 1 : 0; p.set(m.x, m.y, m.z); if (!want && m.a <= 0.01) continue; if (!fr.containsPoint(p)) { m.a = want; continue; }
