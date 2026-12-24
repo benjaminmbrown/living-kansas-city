@@ -29,7 +29,7 @@ export const load = () => JSON.parse(readFileSync(FILE, 'utf8')) as { asOf: stri
 
 export default defineAdapter({
   id: 'kc-trails',
-  version: 3,
+  version: 4,
   intervalMs: 86400e3,
   async poll(ctx) {
     const d = load(), out = d.trails.map((t) => toEntity(t, d.asOf)).filter(Boolean) as Entity[];

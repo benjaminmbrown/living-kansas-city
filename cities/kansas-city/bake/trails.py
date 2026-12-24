@@ -87,7 +87,7 @@ def main():
         for name, ws in groups.items():
             club = {r for _, raw in ws for r in rate.get(raw, [])}; tags = [w['tags'] for w, _ in ws]
             got = sorted(club or {IMBA[t['mtb:scale:imba']] for t in tags if t.get('mtb:scale:imba') in IMBA}, key=ORDER.index); scale = sorted({t['mtb:scale'][0] for t in tags if t.get('mtb:scale', 'x')[0].isdigit()})
-            one = any(raw in s.get('one', ()) for _, raw in ws) or all(t.get('oneway') == 'yes' for t in tags) and any('ownhill' in t.get('name', '') for t in tags)
+            one = any(raw in s.get('one', ()) for _, raw in ws) or any('Downhill Only' in t.get('name', '') for t in tags)  # the name on the card drops those words, so the direction must say it
             lines = join([w['p'] for w, _ in ws]); total = sum(map(length, lines))
             if total < 25: continue
             rows.append({'id': re.sub(r'[^a-z0-9]+', '-', f'{system} {name}'.lower()).strip('-'), 'name': name, 'system': system, 'rating': got[-1] if got else None, 'grade': f'{got[0]} to {got[-1].lower()}, by section' if len(got) > 1 else None,

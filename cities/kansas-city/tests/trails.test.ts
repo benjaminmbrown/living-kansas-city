@@ -21,6 +21,7 @@ describe('kc-trails', () => {
   it('keeps hikers off the downhill trails and says which run one way', () => {
     for (const n of ['Truffle Shuffle', 'Jack Burton']) expect(rows(at(MC, n))).toMatchObject({ openTo: 'Bicycles only', direction: 'One way, downhill' });
     for (const n of ['Flowride', 'Back Alley', 'Customline', 'Highline Express']) expect(rows(at(BRP, n)).direction, n).toBe('One way, downhill');
+    expect(rows(at('Swope Park', 'Jetpack')).direction, 'named "Downhill Only" in OpenStreetMap').toBe('One way, downhill'); expect(d.trails.filter((t) => /only/i.test(t.name))).toEqual([]);
     expect(rows(at(MC, "UPnAT'EM")).openTo).toBe('Bicycles and hikers'); expect(rows(at(MC, "UPnAT'EM")).direction).toBeUndefined();
   });
   it('covers the fifteen trail systems on the map, each with its own status page and way in', () => {
