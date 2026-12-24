@@ -12,7 +12,6 @@ import type { Entity } from '../../../../shared/model.ts';
  *   per day for the next 7 days, 5 s apart as its robots.txt asks. Coordinates come with each listing.
  * - City calendars on CivicPlus (Shawnee, Prairie Village, De Soto, Spring Hill, Lansing): the public RSS.aspx calendar feeds.
  *   Addresses are placed with the US Census geocoder (public domain), cached a month; an address it cannot place is left off.
- * - KU (calendar.ku.edu, Localist's documented public API): events inside the map only.
  */
 const H = 3600e3, DAY = 24 * H;
 export const slug = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50);
@@ -107,24 +106,4 @@ const civic = CITIES.map(([id, host, city]) => defineAdapter({
   },
 }));
 
-// ---- KU (Localist) -------------------------------------------------------------------------------
-const ku = defineAdapter({
-  id: 'ku-events',
-  intervalMs: 6 * H,
-  async poll(ctx: AdapterContext) {
-    const raws: Raw[] = [];
-    for (let page = 1; page <= 3; page++) {
-      const d = await ctx.json<any>(`https://calendar.ku.edu/api/2/events?days=7&pp=100&page=${page}`, { timeoutMs: 40000 });
-      for (const { event: e } of d.events ?? []) {
-        if (e.private || e.experience === 'virtual' || e.status !== 'live') continue;
-        for (const { event_instance: i } of e.event_instances ?? []) raws.push({ id: i.id, title: e.title, start: ts(i.start), end: ts(i.end), t: ts(e.updated_at), kind: guess(e.title, 'university'), where: [e.location_name, e.address].filter(Boolean).join(', '),
-          lat: +e.geo?.latitude || undefined, lon: +e.geo?.longitude || undefined, url: e.localist_url, allDay: i.all_day });
-      }
-      if (!d.page || d.page.current >= d.page.total) break;
-      await wait(1500);
-    }
-    emit(ctx, 'ku-events', raws, { kind: 'university', requirePlace: true }); // events outside the map (most of Lawrence) are dropped
-  },
-});
-
-export default [visitkc, ...civic, ku];
+export default [visitkc, ...civic];

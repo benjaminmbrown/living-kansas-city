@@ -192,30 +192,6 @@
   "limitations": "Items without a street address (holidays, closures, trash days) are left off the map."
  },
  {
-  "category": "events",
-  "auth": "none",
-  "pricing": "free",
-  "class": "scheduled",
-  "status": "integrated",
-  "observedLatency": null,
-  "adapter": "cities/kansas-city/adapters/culture/events.ts",
-  "id": "ku-events",
-  "name": "KU events (inside the map)",
-  "provider": "University of Kansas (Localist)",
-  "docs": "https://developer.localist.com/doc/api",
-  "endpoint": "https://calendar.ku.edu/api/2/events",
-  "dataType": "Localist JSON",
-  "coverage": "KU events whose venue is inside the map (most of Lawrence is outside)",
-  "rateLimit": "up to 3 pages every 6 h",
-  "updateFrequency": "continuous",
-  "license": "Localist public API",
-  "tested": {
-   "at": "2026-12-21",
-   "result": "0 inside the map this week (events are in Lawrence)"
-  },
-  "limitations": "Lawrence is outside the map bounds."
- },
- {
   "id": "venues",
   "name": "Kansas City venues",
   "provider": "OpenStreetMap contributors (positions)",
