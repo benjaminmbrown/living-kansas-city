@@ -51,7 +51,10 @@ const own = new Set((CITY.layers ?? []).map((c) => c.id));
 for (const l of [...LAYERS.filter((x) => own.has(x.id)), ...LAYERS.filter((x) => !own.has(x.id))]) { for (const k of l.kinds ?? []) eMap.set(k, [...(eMap.get(k) ?? []), l]); for (const k of l.events ?? []) vMap.set(k, [...(vMap.get(k) ?? []), l]); }
 const fits = (l: Layer, props: Record<string, unknown> | undefined) => !l.where || Object.entries(l.where).every(([k, re]) => re.test(String(props?.[k] ?? '')));
 // a place that names its own layer is never filed under the catch-all: this page is older than that layer
-const choose = (ls: Layer[] | undefined, src: string, props?: Record<string, unknown>) => ls?.find((l) => !(l.id === 'infra' && typeof props?.layer === 'string') && (!l.sources || l.sources.test(src)) && (!l.notSources || !l.notSources.test(src)) && fits(l, props));
+const find = (ls: Layer[] | undefined, src: string, props?: Record<string, unknown>) => ls?.find((l) => !(l.id === 'infra' && typeof props?.layer === 'string') && (!l.sources || l.sources.test(src)) && (!l.notSources || !l.notSources.test(src)) && fits(l, props));
+/** The answer is kept with the item's props, which are replaced and never edited when it changes: thousands of items ask again at every redraw of the markers. */
+const chosen = new WeakMap<object, { ls: Layer[] | undefined; src: string; l: Layer | undefined }>();
+const choose = (ls: Layer[] | undefined, src: string, props?: Record<string, unknown>) => { if (!props) return find(ls, src); let c = chosen.get(props); if (!c || c.ls !== ls || c.src !== src) chosen.set(props, (c = { ls, src, l: find(ls, src, props) })); return c.l; };
 /** An item that repeats one from another source names it in props.same; it stays hidden while that item is on the map. */
 let present: (id: string) => boolean = () => false;
 export const setPresence = (f: (id: string) => boolean) => { present = f; };
