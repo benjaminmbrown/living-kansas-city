@@ -51,14 +51,16 @@ export class City {
     if (!this.workers.length) for (let i = 0; i < Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 1)); i++) { const w = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = (e) => { const j = this.jobs.get(e.data.id); this.jobs.delete(e.data.id); if (e.data.error) j?.no(e.data.error); else j?.ok(e.data); }; this.workers.push(w); }
     return new Promise((ok, no) => { const id = ++this.jid; this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, url: new URL(url, location.href).href }); });
   }
-  /** Called when the list of tiles is in, before there are heights: a chance to look at the first view and ask for its tiles. */ ahead?: () => void;
+  /** Called when the heights have downloaded, before they are unpacked: a chance to look at the first view and ask for its tiles. */ ahead?: () => void;
   async init(onProgress: (s: string) => void) {
     this.meta = await tileList<CityMeta>(document.querySelector('link[rel=preload][href^="/city/meta.json"]')?.getAttribute('href'), (u, i) => fetch(u, i)); this.version = tilesVersion(this.meta)!;
     for (const [k, v] of Object.entries(this.meta.tiles)) this.have[k] = new Set(v.map(([x, y]) => `${x}_${y}`));
-    // The first view's tiles are known now. Asked for here, they download beside the heights instead of after them; they are built once those are in.
-    this.ahead?.();
     onProgress('terrain');
-    const m = this.meta, h = decodeHeight(await (await fetch(heightFile(this.version))).arrayBuffer(), m.gw, m.gh);
+    const m = this.meta, packed = await (await fetch(heightFile(this.version))).arrayBuffer();
+    // Nothing can be drawn without the heights, so they get the connection to themselves: over HTTP/2 two dozen tiles beside them would
+    // take most of it. Unpacking them, and all else before the first frame, takes a phone a second or more, and the tiles download meanwhile.
+    this.ahead?.(); await new Promise((r) => setTimeout(r)); // let the requests out before the page is busy
+    const h = decodeHeight(packed, m.gw, m.gh);
     this.heightData = new Float32Array(h.length); const tex = new Uint16Array(m.gw * m.gh);
     // the grid has millions of points but only so many different heights: each is turned into a half float once
     const half = new Uint16Array(65536); for (let i = -32768; i < 32768; i++) half[i & 65535] = THREE.DataUtils.toHalfFloat(i / 16);
