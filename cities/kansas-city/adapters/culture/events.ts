@@ -74,12 +74,15 @@ export function civicTimes(dates: string, times: string) {
   const all = !a || (a === '00:00' && b === '23:59'); // "12:00 AM - 11:59 PM" is how CivicPlus writes a whole day
   return { start: localTime(all ? d : `${d} ${a}`)!, end: !all && b && b !== '23:59' ? localTime(`${d} ${b}`) : undefined, allDay: all };
 }
-/** The address lines of a CivicPlus description ("Location: <br>11110 Johnson Drive<br>Shawnee, KS 66203<br>"). */
+/** The address lines of a CivicPlus description ("Location: <br>11110 Johnson Drive<br>Shawnee, KS 66203<br>"). The location is the last
+ *  part when the event has no description of its own. */
 export function civicAddress(description: string) {
   const html = description.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-  const m = /Location:<\/strong>\s*(?:<br\s*\/?>)?([\s\S]*?)<strong>/i.exec(html); if (!m) return '';
+  const m = /Location:<\/strong>\s*(?:<br\s*\/?>)?([\s\S]*?)(?:<strong>|$)/i.exec(html); if (!m) return '';
   return m[1].split(/<br\s*\/?>/i).map((s) => plain(s, 120)).filter(Boolean).join(', ');
 }
+/** Cities mark a cancelled meeting only in its title ("Canceled - City Council Meeting"). */
+export const calledOff = (title: string) => /\b(cancel(l?ed|lation)|postponed)\b/i.test(title);
 async function geocode(ctx: AdapterContext, address: string): Promise<[number, number] | null> {
   if (!/\d/.test(address)) return null;
   const k = 'geo:' + address.toLowerCase(), hit = ctx.cacheGet<[number, number] | null>(k); if (hit !== undefined) return hit;
@@ -93,6 +96,7 @@ async function geocode(ctx: AdapterContext, address: string): Promise<[number, n
 }
 const civic = CITIES.map(([id, host, city]) => defineAdapter({
   id,
+  version: 1, // read again at once after the address fix, not when the saved copy runs out
   intervalMs: 6 * H,
   async poll(ctx: AdapterContext) {
     const xml = await ctx.text(`https://${host}/RSSFeed.aspx?ModID=58&CID=All-calendar.xml`, { timeoutMs: 30000 }), raws: Raw[] = [];
@@ -100,7 +104,7 @@ const civic = CITIES.map(([id, host, city]) => defineAdapter({
       const tm = civicTimes(xmlText(x, 'calendarEvent:EventDates'), xmlText(x, 'calendarEvent:EventTimes')); if (!tm?.start) continue;
       const title = plain(xmlText(x, 'title'), 110), address = civicAddress(xmlText(x, 'description')), at = address ? await geocode(ctx, address) : null, link = xmlText(x, 'link');
       raws.push({ id: /EID=(\d+)/.exec(link)?.[1] ?? link, title, start: tm.start, end: tm.end, allDay: tm.allDay, t: ts(xmlText(x, 'pubDate')), kind: guess(title, /council|commission|board|committee|hearing/i.test(title) ? 'public-meeting' : 'community'),
-        where: address || city, lat: at?.[0], lon: at?.[1], url: link, detail: address || undefined });
+        cancelled: calledOff(title), where: address || city, lat: at?.[0], lon: at?.[1], url: link, detail: address || undefined });
     }
     emit(ctx, id, raws, { kind: 'community', requirePlace: true });
   },
