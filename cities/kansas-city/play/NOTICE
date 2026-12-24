@@ -6,3 +6,6 @@ with private courts and those of unknown access labelled.
 venues.json and picks.json are a separate list, derived from the Overture Maps Foundation places theme (https://overturemaps.org), and are
 not under the ODbL. Changed from the original: a few dozen places to play picked and checked by hand, with some names, positions and
 access notes corrected. Licences by upstream source, their full texts and the Foursquare NOTICE are in ../places/.
+
+trails.json is a database made from OpenStreetMap, (c) OpenStreetMap contributors, by ../bake/trails.py, also under the Open Database
+License 1.0. Changed from the original: a few named trails only, lines simplified to 2 m, ratings and rules added by hand.

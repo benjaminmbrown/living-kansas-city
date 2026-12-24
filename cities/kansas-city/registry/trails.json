@@ -1,0 +1,26 @@
+[
+ {
+  "id": "kc-trails",
+  "name": "Mountain bike trails (OpenStreetMap)",
+  "provider": "OpenStreetMap contributors",
+  "category": "culture",
+  "docs": "https://wiki.openstreetmap.org/wiki/Mountain_biking",
+  "endpoint": "https://overpass-api.de/api/interpreter",
+  "dataType": "OpenStreetMap ways, baked to a JSON file in the repo",
+  "coverage": "Martin City Downhill, the River Trail and Wagon; other trail systems are not in it yet",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none while serving",
+  "updateFrequency": "re-bake by hand with cities/kansas-city/bake/trails.py",
+  "observedLatency": null,
+  "license": "ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/)",
+  "class": "static",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-24",
+   "result": "10 trails and the parking lot; the lines laid over the trail builder's map agree with it"
+  },
+  "limitations": "Ratings, directions and rules were read by hand from Urban Trail Co's map and status page. Whether a trail is open today is not shown; the card links the status page.",
+  "adapter": "cities/kansas-city/adapters/culture/trails.ts"
+ }
+]
