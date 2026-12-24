@@ -22,6 +22,17 @@ describe('golf courses', () => {
   });
   it('tell apart the two courses at The National, whose holes run between each other', () => { for (const n of ['The National Golf Club', 'The Bluffs']) expect(file(byName(n).id).holes.map((h) => h[0]).sort((a, b) => a! - b!)).toEqual(Array.from({ length: 18 }, (_, i) => i + 1)); });
   it('add up to the par of the course where every hole has one', () => { const h = file(byName('Swope Memorial').id).holes; expect(h).toHaveLength(18); expect(h.reduce((s, q) => s + q[2]!, 0)).toBeGreaterThanOrEqual(70); expect(h.reduce((s, q) => s + q[2]!, 0)).toBeLessThanOrEqual(73); });
+  it('number holes matched from a scorecard as a round is walked: right par, and each tee near the green before it', () => {
+    const par: Record<string, number> = { 'Gardner Golf Course': 36, 'Heritage Park': 71, 'Hillcrest': 72, 'Nicklaus': 72, 'Staley Farms': 72, 'Tomahawk Hills': 70 };
+    for (const [n, want] of Object.entries(par)) {
+      const c = byName(n), h = file(c.id).holes; expect(c.fitted, n).toBe(true); expect(h.map((q) => q[0]), n).toEqual(Array.from({ length: h.length }, (_, i) => i + 1)); expect(h.reduce((s, q) => s + q[2]!, 0), n).toBe(want);
+      for (let i = 1; i < h.length; i++) { if (i === 9) continue; const g = unpack(h[i - 1][5]).at(-1)!, t = unpack(h[i][5])[0]; expect(Math.hypot(g[0] - t[0], g[1] - t[1]), `${n}: from green ${i} to tee ${i + 1}`).toBeLessThan(400); }
+    }
+  });
+  it('leave out the holes that could only be guessed, and say how the others were numbered', () => {
+    const c = byName('Shawnee Golf'), d = file(c.id), n = d.holes.map((h) => h[0]); for (const q of [4, 6, 7, 8, 9, 18]) expect(n).not.toContain(q); expect(n).toHaveLength(21);
+    expect(links(c, d, '2026-12-20')[0].rows).toEqual(expect.arrayContaining([['Hole number', 'Matched from the scorecard'], ['Holes on the map', '21 so far']])); expect(links(byName('Swope Memorial'), file(byName('Swope Memorial').id), '2026-12-20')[0].rows.map((r) => r[0])).not.toContain('Hole number');
+  });
   it('say a length measured off the map is that, and leave out what nobody mapped', () => {
     const bare = holeRows([3, null, null, null, null, [3900000, -9450000, 270, 0]], 'X'); expect(bare.map((r) => r[0])).toEqual(['Course', 'Length']); expect(bare[1][1]).toMatch(/^About 3\d\d yards, measured/); expect(holeRows([3, null, 4, 7, 375, [0, 0, 1, 1]], 'X').at(-1)).toEqual(['Length', '375 yards']);
     expect(links({ id: 'a', name: 'X', carts: 0, holes: 16 }, { holes: [[1, null, null, null, null, [0, 0, 1, 1]]], greens: [], tees: [], fairways: [], carts: [] }, '2026-12-20')[0].rows).toContainEqual(['Holes on the map', '16 so far']);

@@ -5,6 +5,9 @@
 ways.json is what ways.py pulls out of the OpenStreetMap extracts, and the date is the extracts'. Courses are the named ones of play/play.json.
   index.json  {"asOf", "courses": [{"id" (as in play.json), "name", "box": [south, west, north, east], "holes", "carts" (metres)}]}
   <id>.json   {"holes": [[number, loop, par, handicap, yards, line]], "greens": [line], "tees": [line], "fairways": [line], "carts": [line]}
+golf_numbers.json numbers holes that OpenStreetMap has greens and tees for but no holes: [number, par, tee way, green way], worked out by fitting
+the published scorecard (every tee's yards) and the walk from each green to the next tee to the mapped greens and tees, then checked by eye on a
+plot. Holes that could be told apart only by guessing are left out. Such courses carry "fitted": true.
 A line is [lat, lon, dlat, dlon, ...] in hundred-thousandths of a degree. A hole runs from tee to green. Par, handicap and yards are what
 OpenStreetMap has, null where it has none. `loop` names the course a hole belongs to where a club has several. Standard library only.
 """
@@ -33,6 +36,17 @@ def inside(p, edges):
         for (a, b), (c, d) in zip(e, e[1:]):
             if (a > p[0]) != (c > p[0]) and p[1] < (d - b) * (p[0] - a) / (c - a) + b: n += 1
     return n % 2 == 1
+def middle(p): return [sum(q[i] for q in p) / len(p) for i in (0, 1)]
+def played(tee, green, fairways):
+    """From tee to green by way of the fairways that lie between them, so that a hole that bends is drawn bent."""
+    a, b = middle(tee), middle(green); line, L = [a, b], metres(a, b); mids = []
+    for f in fairways:
+        m = middle(f); near = min(metres(b, q) for q in f)
+        if L > 230 and near < 90 and metres(a, m) + metres(m, b) < 1.22 * L and min(metres(a, m), metres(m, b)) > 60: mids.append((near, m))
+    if mids:
+        m = min(mids)[1]; off = length([a, m, b]) - L
+        if off > 8: line = [a, m, b]
+    return [[round(x, 6) for x in q] for q in line]
 def yards(t):
     v = t.get('dist') or t.get('distance') or t.get('dist:white') or ''; m = re.fullmatch(r'(\d+)\s*(yds?|yards|y|m)?', v.strip())
     return None if not m else round(int(m[1]) * (1.0936 if m[2] == 'm' else 1))
@@ -40,7 +54,7 @@ def whole(v, lo, hi): return int(v) if v and v.isdigit() and lo <= int(v) <= hi 
 
 def main():
     ways = json.load(open(sys.argv[1])); day = sys.argv[2]
-    named = {p['id'][:-5]: p for p in json.load(open(ROOT / 'play' / 'play.json'))['places'] if p['type'] == 'Golf course'}; land = {}
+    named = {p['id'][:-5]: p for p in json.load(open(ROOT / 'play' / 'play.json'))['places'] if p['type'] == 'Golf course'}; land = {}; numbers = json.load(open(Path(__file__).with_name('golf_numbers.json'))); byid = {w['id']: w for w in ways if 'p' in w}
     club = {n: k for k, p in named.items() for n in ('Bluffs', 'National') if n in p['name'] and not (n == 'National' and ('Bluffs' in p['name'] or 'Creek' in p['name']))}  # two courses that wind through each other: the name on the hole decides
     for w in ways:
         k = w['id'] if isinstance(w['id'], str) else f"w{w['id']}"
@@ -72,6 +86,8 @@ def main():
             t = w['tags']; m = re.fullmatch(r'(\D+?)\s+\d+', t.get('name', '')); loop = m[1] if m and m[1].lower() != 'hole' else None
             par = whole(t.get('par'), 3, 6); loop = None if loop in club else loop
             holes.append([whole(t.get('ref'), 1, 36), loop, par, whole(t.get('handicap'), 1, 18) if par or 'par' not in t else None, yards(t), pack(w['p'], 0.5)])
+        fitted = p['id'] in numbers and not holes
+        if fitted: holes = [[n, None, par, None, None, pack(played(byid[t]['p'], byid[g]['p'], [w['p'] for w in c.get('fairways', []) if min(c['greens'], key=lambda v: min(metres(middle(v['p']), q) for q in w['p']))['id'] == g]), 0.5)] for n, par, t, g in numbers[p['id']]['holes']]
         have = [h[0] for h in holes]; gap = [n for n in range(1, len(holes) + 1) if n not in have]
         if have.count(None) == 1 and len(holes) in (9, 18) and len(gap) == 1: print('  the one without a number must be', gap[0]); holes[have.index(None)][0] = gap[0]
         if len(holes) == 27 and not any(h[1] for h in holes):  # a second nine under the same numbers: the one without handicaps
@@ -80,7 +96,7 @@ def main():
         print(f"{p['name']}: {len(holes)} holes, par {sum(h[2] is not None for h in holes)}, handicap {sum(h[3] is not None for h in holes)}, yards {sum(h[4] is not None for h in holes)}, {len(c.get('greens', []))} greens, {round(sum(length(w['p']) for w in c.get('carts', [])) / 1609, 1)} miles of cart path", f'TWICE OR UNNUMBERED {sorted(twice, key=str)}' if twice else '')
         if not any(c.values()): continue
         pts = [q for l in c.values() for w in l for q in w['p']]
-        index.append({'id': p['id'], 'name': re.sub(r' golf course$', '', p['name']), 'box': [round(f(q[i] for q in pts), 5) for f in (min, max) for i in (0, 1)], 'holes': len(holes), 'carts': round(sum(length(w['p']) for w in c.get('carts', [])))})
+        index.append({'id': p['id'], 'name': re.sub(r' golf course$', '', p['name']), 'box': [round(f(q[i] for q in pts), 5) for f in (min, max) for i in (0, 1)], 'holes': len(holes), **({'fitted': True} if fitted else {}), 'carts': round(sum(length(w['p']) for w in c.get('carts', [])))})
         holes.sort(key=lambda h: (h[1] or '', h[0] or 99)); d = {'holes': holes, **{n: [pack(w['p'], 1.0) for w in c.get(n, [])] for n in ('greens', 'tees', 'fairways', 'carts')}}
         (OUT / f"{p['id']}.json").write_text(json.dumps(d, separators=(',', ':')), encoding='utf8')
     (OUT / 'index.json').write_text(json.dumps({'asOf': day, 'courses': index}, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
