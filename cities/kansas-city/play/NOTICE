@@ -8,7 +8,8 @@ not under the ODbL. Changed from the original: a few dozen places to play picked
 access notes corrected. Licences by upstream source, their full texts and the Foursquare NOTICE are in ../places/.
 
 trails.json is a database made from OpenStreetMap, (c) OpenStreetMap contributors, by ../bake/trails.py, also under the Open Database
-License 1.0. Changed from the original: a few named trails only, lines simplified to 2 m, ratings and rules added by hand.
+License 1.0. Changed from the original: mountain bike trails of 15 trail systems only, ways of one trail joined, lines simplified to 2 m,
+ratings and rules added by hand.
 
 complexes.json is a database made from OpenStreetMap, (c) OpenStreetMap contributors, by ../bake/complexes.py, also under the Open Database
 License 1.0. Changed from the original: two sports complexes only, outlines simplified to 1 m, facilities, areas and a few approximate points
