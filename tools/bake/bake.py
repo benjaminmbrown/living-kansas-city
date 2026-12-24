@@ -577,6 +577,9 @@ def building_tile(tx, ty):
             elif h and h > 25 and top < .6 * h and floors and top < 2 * float(floors): tw = mr = None  # more storeys than fit in what the survey saw: built since
             else: h, mr = top, None
         if h is None and floors: h = float(floors) * 3.2 + 1.2
+        # the same for a building the survey did not see as tall: three storeys or more on record, and less than two metres for each in
+        # what it measured. That is the lot before it was built, or the low building that stood there.
+        if mr and not tw and floors and float(floors) >= 3 and (mr.get('ridge_m') or 0) < min(2 * float(floors), .6 * h): log("newer than the survey:", nm or bid, floors, "floors"); mr = None
         hood = hood_at(x, n)
         if h is None:
             if re.search(r'windmill|lighthouse', nm, re.I): h = 21.0
