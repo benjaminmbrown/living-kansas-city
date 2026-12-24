@@ -1,0 +1,3 @@
+The files in this folder are a database made from OpenStreetMap, (c) OpenStreetMap contributors (https://www.openstreetmap.org/copyright), by
+../../bake/golf.py. They are offered under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).
+Changed from the original: golf features only, sorted by course, lines simplified to 1 m, yards rounded.

@@ -123,6 +123,7 @@
     ]
   ],
   "waters": "/waters",
+  "golf": "/golf",
   "labels": { "names": "/names", "area": "City or town" },
   "text": {
     "layers": { "buoys": "River gauges", "infra": "Satellites & radio" },

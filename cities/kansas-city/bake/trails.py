@@ -71,7 +71,7 @@ def join(lines):
         else: return lines
 
 def main():
-    ways = [w for w in json.load(open(sys.argv[1])) if 'golf' not in w['tags'] and 'leisure' not in w['tags']]; day = sys.argv[2]; rows = []; taken = set()
+    ways = [w for w in json.load(open(sys.argv[1])) if 'p' in w and 'golf' not in w['tags'] and 'leisure' not in w['tags']]; day = sys.argv[2]; rows = []; taken = set()
     for system, s in SYSTEMS.items():
         S, W, N, Ea = s['box']; groups = {}; rate = s.get('rate', {}); seen = set()
         for w in ways:

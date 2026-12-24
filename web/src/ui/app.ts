@@ -14,6 +14,7 @@ import { LAYERS, type Layer, homeLayer, layer, layerOfEntity, layerOfEvent, save
 const HI_ICON = 'M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6';
 import { COMP, fact } from './facts.ts';
 import type { Waters } from '../live/waters.ts';
+import type { Golf } from '../live/golf.ts';
 import { airSpeed, altitude, areaSqFt, boatSpeed, height, LOCALE, METRIC, speed, temp } from '../../../shared/units.ts';
 import { ago, dayKey, fDay, fTime, fWhen, h, keepFocus, safeUrl, svg } from './dom.ts';
 import type { Clock } from './clock.ts';
@@ -35,7 +36,7 @@ const AT_HOME = (() => { if (!CITY.home) return true; try { return [new URL(CITY
 
 const I = { search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4.500 4.500', layers: 'M12 4l8 4.500-8 4.500-8-4.500zM4 13l8 4.500 8-4.500', places: 'M12 21c-4-5-6-8-6-11a6 6 0 1 1 12 0c0 3-2 6-6 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4', film: 'M4 6h16v12H4zM8 6v12M16 6v12M4 12h16', pulse: 'M3 12h4l3-7 4 14 3-7h4', x: 'M6 6l12 12M18 6L6 18', play: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14', follow: 'M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 3v4M12 17v4M3 12h4M17 12h4', feed: 'M4 6h16M4 12h16M4 18h10', moon: 'M19 14a8 8 0 1 1-9-9 6.500 6.500 0 0 0 9 9z', bell: 'M6 16V11a6 6 0 1 1 12 0v5l1.500 2h-15zM10 20.500h4', info: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 11v5M12 8v.1', cog: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5' };
 export interface Poi { n: string; k: string; x: number; z: number; w: number }
-type Sel = { t: 'entity'; id: string } | { t: 'event'; id: string } | { t: 'building'; id?: string; name: string; x: number; z: number; top: number; base: number; rec?: BuildingRecord; recMeta?: RecordsMeta; /** said above the name in place of the neighbourhood */ kick?: string; /** where this shape comes from, when it is not the city's own model */ prov?: string } | { t: 'place'; name: string; kind: string; x: number; z: number; /** a tour stop's telling: text, the way on, picture (address, description, credit), a page to read, whose it is */ text?: string; next?: string | null; img?: [string, string, string] | null; more?: string | null; credit?: string; /** the last stop of a tour */ end?: boolean; /** a river or creek, to light on the map */ water?: string; rows?: [string, string][]; /** a neighborhood, subdivision or complex: its details once they arrive */ com?: { det?: Detail; /** set when this is one of the city's own areas */ area?: string } } | { t: 'obs'; id: string };
+type Sel = { t: 'entity'; id: string } | { t: 'event'; id: string } | { t: 'building'; id?: string; name: string; x: number; z: number; top: number; base: number; rec?: BuildingRecord; recMeta?: RecordsMeta; /** said above the name in place of the neighbourhood */ kick?: string; /** where this shape comes from, when it is not the city's own model */ prov?: string } | { t: 'place'; name: string; kind: string; x: number; z: number; /** a tour stop's telling: text, the way on, picture (address, description, credit), a page to read, whose it is */ text?: string; next?: string | null; img?: [string, string, string] | null; more?: string | null; credit?: string; /** the last stop of a tour */ end?: boolean; /** a river or creek, to light on the map */ water?: string; /** a golf hole or a course's cart paths, to light on the map */ golf?: string; rows?: [string, string][]; /** a neighborhood, subdivision or complex: its details once they arrive */ com?: { det?: Detail; /** set when this is one of the city's own areas */ area?: string } } | { t: 'obs'; id: string };
 const BASIS: Record<string, string> = { observed: 'Observed', estimated: 'Estimated', scheduled: 'Scheduled, not confirmed', historical: 'Historical record', simulated: 'Simulated' };
 const STAT: Record<string, string> = { IN_TRANSIT_TO: 'Next stop', STOPPED_AT: 'Stopped at', INCOMING_AT: 'Arriving at' };
 const OCC: Record<string, string> = { EMPTY: 'empty', MANY_SEATS_AVAILABLE: 'many seats', FEW_SEATS_AVAILABLE: 'few seats', STANDING_ROOM_ONLY: 'standing room', CRUSHED_STANDING_ROOM_ONLY: 'packed', FULL: 'full', NOT_ACCEPTING_PASSENGERS: 'not boarding' };
@@ -78,21 +79,27 @@ export class App {
   private feedKey = '';
   renderFeed() { if (this.feedEl.hidden) return; const items = this.feedItems(), now = this.clock.now(), key = items.map((i) => i.id + i.text).join('|') + this.hood + '|' + this.town; if (key !== this.feedKey) { const had = new Set([...this.feedEl.children].map((c) => (c as any).k)); this.feedKey = key; this.feedEl.replaceChildren(...items.map((i) => { const li = h('li', { class: i.c + (had.size && !had.has(i.id) ? ' new' : '') }, h('button', { onclick: i.act }, h('time', {}, ago(now - i.t)), h('span', {}, i.text, i.sub ? h('em', {}, i.sub) : null))); (li as any).k = i.id; (li as any).ts = i.t; return li; })); if (!items.length) this.feedEl.append(h('li', { class: 'quiet' }, this.area() ? `Nothing notable in ${this.area()} right now.` : 'Nothing notable right now.')); this.feedEl.append(h('li', { class: 'more' }, h('button', { onclick: () => this.toggle('activity') }, this.area() ? `${this.area()} · See all` : 'See all activity'))); } else for (const li of this.feedEl.children) { const tm = li.querySelector('time'); if (tm) tm.textContent = ago(now - (li as any).ts); } }
   // ------------------------------------------------------------ selection
-  communities: Communities | null = null; /** rivers and creeks, for a city that ships them */ waters: Waters | null = null; private outlined = false; private entries: Entry[] = [];
+  communities: Communities | null = null; /** rivers and creeks, for a city that ships them */ waters: Waters | null = null; /** golf courses hole by hole, likewise */ golf: Golf | null = null; private outlined = false; private entries: Entry[] = [];
   /** The card a lettered name opens. */
   /** The card of a river or creek, by id. `at` is where it was clicked. */
   water(id: string, at?: { x: number; z: number }, fly = false) {
     const w = this.waters?.find(id); if (!w) return; const [x, z] = at ? [at.x, at.z] : w.spots[w.spots.length >> 1] ?? w.lines[0].q[0], day = new Date(Date.parse(w.asOf)).toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' });
     this.select({ t: 'place', name: w.name, kind: w.kind, x, z, water: id, more: w.url ?? null, rows: [...(w.miles ? [['Length', METRIC ? `${Math.round(w.miles * 1.609344)} km on this map` : `${w.miles < 10 ? w.miles : Math.round(w.miles)} miles on this map`] as [string, string]] : []), ['From', 'OpenStreetMap'], ['Last updated', day]] }, fly);
   }
+  /** The card of a golf hole or a course's cart paths, by id. */
+  golfing(id: string, at?: { x: number; z: number }) {
+    const g = this.golf?.find(id); if (!g) return; const [x, z] = at ? [at.x, at.z] : g.at, day = new Date(Date.parse(g.asOf)).toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' });
+    this.select({ t: 'place', name: g.name, kind: g.kind, x, z, golf: id, rows: [...g.rows, ['Last updated', day]] });
+  }
   community(name: string, x: number, z: number, open: Opens, fly = false) {
+    if (open.golf) return this.golfing(open.golf);
     if (open.water) return this.water(open.water, { x, z }, fly);
     const s: Extract<Sel, { t: 'place' }> = { t: 'place', name, kind: open.kind, x, z, com: open.area ? { area: name } : {} }; this.select(s, fly);
     if (!open.area) void this.communities?.detail(name, x, z, open.ref).then((det) => { if (det && this.sel === s) { s.com!.det = det; this.outline(); this.refreshPanel(false); } });
   }
   /** Draw the outline of what is on the card; without one, that of the neighborhood being explored. */
   private outline() {
-    if (this.waters) this.waters.selected = (this.sel?.t === 'place' && this.sel.water) || null;
+    if (this.waters) this.waters.selected = (this.sel?.t === 'place' && this.sel.water) || null; if (this.golf) this.golf.selected = (this.sel?.t === 'place' && this.sel.golf) || null;
     const com = this.sel?.t === 'place' ? this.sel.com : undefined, rings = com ? com.det?.r ?? this.hoods.find((d) => d.n === com.area)?.r ?? null : null;
     if (!rings && !this.outlined) return; this.outlined = !!rings; this.hooks.drawHood(rings ?? this.hoods.find((d) => d.n === this.hood)?.r ?? null);
   }
