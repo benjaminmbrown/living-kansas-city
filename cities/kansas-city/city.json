@@ -124,13 +124,15 @@
   ],
   "labels": { "names": "/names", "area": "City or town" },
   "text": {
-    "layers": { "buoys": "River gauges", "infra": "Satellites & radio" },
+    "lightrail": "Streetcar",
+    "layers": { "rail": "Streetcar", "bus": "Buses", "buoys": "River gauges", "infra": "Satellites & radio" },
     "credits": ["Map: © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], " and Overture Maps Foundation. Some subdivision names: City of Parkville and Platte County, Missouri. "],
     "standing": "An independent experiment. Not affiliated with or endorsed by any data provider. Not for navigation, safety or travel decisions. City of Kansas City data: This site provides applications using data that has been modified for use from its original source, www.data.kcmo.gov, the official open data website of the City of Kansas City. The City of Kansas City makes no claims as to the content, accuracy, timeliness, or completeness of any of the data provided at this site. The data provided at this site is subject to change at any time. It is understood that the data provided at this site is being used at one's own risk.",
     "searchBox": "A place, street, flight or event",
-    "moving": "The planes around MCI are real and moving where they were last reported, a few seconds behind. The sun and weather follow the real ones.",
-    "welcome": "Every plane here is real and moving now.",
-    "privacy": "https://livingkc.org/privacy.html"
+    "moving": "The planes, RideKC buses and the KC Streetcar are real and moving where they were last reported, a few seconds behind. The sun and weather follow the real ones.",
+    "welcome": "Every plane, bus and streetcar here is real and moving now.",
+    "privacy": "https://livingkc.org/privacy.html",
+    "terms": "https://livingkc.org/terms.html"
   },
   "by": {
     "name": "Benjamin M. Brown",
@@ -170,6 +172,15 @@
     "photo": "M4 6h16v12H4zM4 15l4-4 3 3 4-5 5 6M9 9.5a1 1 0 1 0 0.1 0",
     "worship": "M12 3l7 6v12H5V9zM10 21v-5h4v5M12 5.5v3.5M10.6 7h2.8"
   },
+  "transit": [
+    { "id": "ridekc", "name": "RideKC",
+      "vehicles": "https://api.goswift.ly/real-time/kcata/gtfs-rt-vehicle-positions",
+      "gtfs": "https://ridekc.org/static-gtfs",
+      "key": { "env": "KCATA_SWIFTLY_KEY" },
+      "routes": { "601": { "name": "KC Streetcar", "type": 0 } },
+      "inService": true,
+      "history": false }
+  ],
   "layers": [
     { "id": "railtraffic", "name": "Rail crossings and yards", "group": "Streets", "on": true, "kinds": ["place"], "sources": "^kc-rail$", "icon": "rail", "color": "#8a6d5a", "far": 5, "size": 11 },
     {

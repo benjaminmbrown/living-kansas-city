@@ -46,9 +46,11 @@ export interface City {
    * Each needs a source record of that name in the city's registry. `key` is for a feed that needs an API key: `env` names the variable in .env that holds it, `header` the
    * request header it goes in (default "Authorization") and `prefix` anything written before it, such as "Bearer ". The key itself never
    * goes in city.json. Until the variable is set, the feed stays dormant. `history: false` keeps a feed's vehicles live only:
-   * they are never written to the database, so they are not in playback.
+   * they are never written to the database, so they are not in playback. `inService: true` leaves out vehicles that report no
+   * route, such as buses parked at the garage. `routes` names routes the agency's GTFS leaves out, by route id; `type` is the
+   * GTFS route_type (0 is a tram).
    */
-  transit?: { id: string; name: string; vehicles: string; gtfs?: string; key?: { env: string; header?: string; prefix?: string }; history?: boolean }[];
+  transit?: { id: string; name: string; vehicles: string; gtfs?: string; key?: { env: string; header?: string; prefix?: string }; history?: boolean; inService?: boolean; routes?: Record<string, { name: string; short?: string; type?: number; color?: string }> }[];
   /**
    * How leaves and grass follow the year. "north" is a northern temperate city, tuned on Boston, and is what a city gets
    * when this is left out. "south" is the same calendar six months on. "evergreen" has no seasons: trees stay in leaf and
@@ -118,6 +120,8 @@ export interface City {
     standing?: string;
     /** the local name of the bike share, and of any layer in the Layers panel by its id */
     bikeshare?: string; layers?: Record<string, string>;
+    /** what a light rail vehicle is called on its card, when "Trolley" is not the local word */
+    lightrail?: string;
     /** the address of the city's privacy policy, linked from the consent card */
     privacy?: string;
     /** the address of the city's terms of use; About links this and the privacy policy when they are set */
@@ -231,8 +235,8 @@ export function check(c: any, id: string): City {
   if (c.text?.terms !== undefined && !web(c.text.terms)) bad('"text.terms" is an https address');
   const n = c.newsletter;
   if (n !== undefined && (!web(n?.action) || typeof n.label !== 'string' || !n.label || (n.tag !== undefined && !/^[a-z0-9-]+$/.test(n.tag)) || (n.credit !== undefined && !(Array.isArray(n.credit) && typeof n.credit[0] === 'string' && web(n.credit[1]))))) bad('"newsletter" needs an https "action" and a "label"; "tag" is lowercase letters, digits and hyphens; "credit" is [text, https address]');
-  if (c.transit !== undefined && (!Array.isArray(c.transit) || c.transit.some((f: any) => !f || (f.history !== undefined && typeof f.history !== 'boolean') || (f.key !== undefined && (typeof f.key?.env !== 'string' || !f.key.env || !web(f.vehicles))))))
-    bad('each of "transit" takes history: true or false; one with a "key" needs key.env and an https "vehicles" address');
+  if (c.transit !== undefined && (!Array.isArray(c.transit) || c.transit.some((f: any) => !f || (f.history !== undefined && typeof f.history !== 'boolean') || (f.inService !== undefined && typeof f.inService !== 'boolean') || (f.routes !== undefined && (typeof f.routes !== 'object' || !f.routes || Object.values(f.routes).some((r: any) => typeof r?.name !== 'string' || !r.name))) || (f.key !== undefined && (typeof f.key?.env !== 'string' || !f.key.env || !web(f.vehicles))))))
+    bad('each of "transit" takes history and inService: true or false; each of its "routes" needs a name; one with a "key" needs key.env and an https "vehicles" address');
   if (c.credit !== undefined && typeof c.credit !== 'boolean') bad('"credit" is true or false');
   if (c.seasons !== undefined && !['north', 'south', 'evergreen'].includes(c.seasons)) bad('"seasons" is "north", "south" or "evergreen"');
   return c as City;
