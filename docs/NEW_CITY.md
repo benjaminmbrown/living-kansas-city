@@ -41,6 +41,10 @@ Then check what it guessed:
 - **`raceway`.** A racetrack to draw, with a made-up race on it: cars, now and then a crash, and the crews that clear it, with floodlights
   and headlights at night. Give its `name` and `track`, the middle of the racing surface as [latitude, longitude] in the direction of
   racing. The layer and every card say it is simulated. Left out, there is none.
+- **`records`.** Where building records are, when they are a folder among the city's static files and not beside the tiles as `r/`. Their
+  `meta.json` can name the `tiles` version they were matched to; on any other version the map shows none, and not a neighbour's.
+- **`districts`.** Outlines to switch on and click, such as tax districts: a `file` among the static files, in the form at the top of
+  `web/src/live/districts.ts`, and the layer's `name`. Off until the visitor switches it on. Left out, there is none.
 - **`seasons`.** How leaves and grass follow the year. Left out, trees leaf in spring, turn in October and stand bare in winter, on
   a calendar tuned on Boston. `"south"` is the same calendar six months on, for a temperate city south of the equator.
   `"evergreen"` keeps trees in leaf and grass green all year, for a place without a leafless winter.
