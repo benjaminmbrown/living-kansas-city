@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Districts, borders, drape, within } from '../web/src/live/districts.ts';
+import { Districts, borders, drape, within, cover } from '../web/src/live/districts.ts';
 
 const sq = (a: number, b: number): [number, number][] => [[a, a], [b, a], [b, b], [a, b], [a, a]];
 const file = { asOf: '2025-01-02', districts: [{ id: '1', name: 'One', sub: 'x', rows: [], rings: [] }] };
@@ -25,4 +25,14 @@ describe('districts', () => {
     const on = (h: number[]) => drape([0, h[0], 0], h.slice(1).map((y, i): [number, number, number] => [i + 1, y, 0])).map((p) => p[0]);
     expect(on([5, 5, 5, 5, 5])).toEqual([4]); expect(on([0, 10, 20, 30])).toEqual([3]); expect(on([0, 0, 12, 0, 0])).toEqual([1, 2, 3, 4]);
   });
+});
+describe('the tint over a district', () => {
+  const sq = (x: number, z: number, s: number): [number, number, number][] => [[x, 0, z], [x + s, 0, z], [x + s, 0, z + s], [x, 0, z + s], [x, 0, z]];
+  const size = (t: [number, number, number][]) => { let a = 0; for (let i = 0; i < t.length; i += 3) a += Math.abs((t[i + 1][0] - t[i][0]) * (t[i + 2][2] - t[i][2]) - (t[i + 2][0] - t[i][0]) * (t[i + 1][2] - t[i][2])) / 2; return a; };
+  const covers = (t: [number, number, number][], x: number, z: number) => { for (let i = 0; i < t.length; i += 3) { const s = [0, 1, 2].map((k) => { const a = t[i + k], b = t[i + ((k + 1) % 3)]; return (b[0] - a[0]) * (z - a[2]) - (b[2] - a[2]) * (x - a[0]); }); if (s.every((v) => v >= 0) || s.every((v) => v <= 0)) return true; } return false; };
+  it('leaves holes bare, tints an island in a hole, and takes separate pieces, in any order and direction', () => {
+    const rings = [sq(40, 40, 10), sq(0, 0, 100), [...sq(20, 20, 60)].reverse(), sq(200, 0, 10)], t = cover(rings); expect(size(t)).toBeCloseTo(10000 - 3600 + 100 + 100, 3);
+    expect([covers(t, 10, 10), covers(t, 30, 30), covers(t, 45, 45), covers(t, 205, 5), covers(t, 150, 5)]).toEqual([true, false, true, true, false]);
+  });
+  it('is not upset by a hole that touches the edge at a corner', () => { expect(size(cover([sq(0, 0, 100), [[0, 0, 0], [20, 0, 10], [10, 0, 20], [0, 0, 0]]]))).toBeCloseTo(10000 - 150, 3); });
 });
