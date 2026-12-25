@@ -139,7 +139,7 @@ def who(sport, tags, kind, place=None):
         return 'Private club' if sport == 'golf' else 'Marked private'
     if a & {'members'}:
         return 'Members only'
-    if a & {'customers'}:
+    if a & {'customers'} and kind != 'school':
         return 'For customers'
     if a and a <= OPEN:
         return 'Open to the public'
@@ -225,13 +225,14 @@ def group(shapes):
 def read(path, b):
     import osmium
     import shapely
-    wkb, sites, shapes, newest = osmium.geom.WKBFactory(), [], [], ''
+    from school_fields import GROUNDS as SHARED
+    wkb, sites, shapes, buildings, newest = osmium.geom.WKBFactory(), [], [], [], ''
     keep = ('name', 'access', 'leisure', 'surface', 'lit', 'holes', 'par', 'website')
     # only the tags site_kind() and sports_of() read: every farm field in two states has a landuse
     flt = osmium.filter.TagFilter(
         *(('leisure', v) for v in GROUNDS | {'park', 'recreation_ground', 'nature_reserve', 'dog_park', 'golf_course', 'stadium', 'water_park', 'fitness_centre', 'marina', 'resort', 'summer_camp'}),
         *(('amenity', v) for v in ('school', 'kindergarten', 'university', 'college', 'place_of_worship', 'community_centre', 'social_centre')),
-        *(('landuse', v) for v in ('education', 'religious', 'recreation_ground', 'residential')), ('golf', 'driving_range'))
+        *(('landuse', v) for v in ('education', 'religious', 'recreation_ground', 'residential')), ('golf', 'driving_range'), ('building', 'school'))
     def near(at):  # the extract can cover whole states: skip what is off the map before any slow work
         return b['south'] - 0.05 <= at.lat <= b['north'] + 0.05 and b['west'] - 0.05 <= at.lon <= b['east'] + 0.05
 
@@ -256,11 +257,16 @@ def read(path, b):
         at = geom.centroid
         m2 = geom.area * 111_200 ** 2 * math.cos(math.radians(at.y))
         kind = site_kind(t)
+        if t.get('building') == 'school' and t.get('name'):
+            buildings.append((t['name'], at))
         if kind and o.is_area() and (t.get('name') or kind in ('housing', 'park', 'school', 'campus', 'church')):
             sites.append({'id': oid, 'name': t.get('name'), 'kind': kind, 'geom': geom, 'm2': m2})
         for sport in sports_of(t):
             if b['south'] <= at.y <= b['north'] and b['west'] <= at.x <= b['east']:
                 shapes.append({'id': f'{oid}-{sport}', 'oid': oid, 'sport': sport, 'lat': at.y, 'lon': at.x, 'area': m2, 'tags': {k: t[k] for k in keep if k in t}})
+    for s in sites:  # school grounds without a name take the one of the school building on them
+        if s['kind'] == 'school' and not s['name']:
+            s['name'] = SHARED.get(s['id'], {}).get('site') or next((n for n, p in buildings if s['geom'].contains(p)), None)
     tree = shapely.STRtree([s['geom'] for s in sites])
     for s in shapes:
         inside = [sites[i] for i in tree.query(shapely.Point(s['lon'], s['lat']), predicate='within') if sites[i]['id'] != s['oid']]

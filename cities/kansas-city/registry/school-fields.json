@@ -1,0 +1,26 @@
+[
+ {
+  "id": "kc-schoolfields",
+  "name": "School sports fields, one by one (OpenStreetMap)",
+  "provider": "OpenStreetMap contributors",
+  "category": "culture",
+  "docs": "https://wiki.openstreetmap.org/wiki/Tag:leisure%3Dpitch",
+  "endpoint": "https://download.geofabrik.de/north-america/us.html",
+  "dataType": "OpenStreetMap ways, baked to a JSON file in the repo",
+  "coverage": "High schools in the map area, and the two schools that share grounds with Blue Valley West",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none while serving",
+  "updateFrequency": "re-bake by hand with cities/kansas-city/bake/school_fields.py",
+  "observedLatency": null,
+  "license": "ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/)",
+  "class": "static",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-25",
+   "result": "Blue Valley West: every outline compared with the USGS aerial photo of 2023-08-16. The other schools were not checked field by field."
+  },
+  "limitations": "Schools whose grounds or fields are not in OpenStreetMap are missing. No field numbers are given. Which of three schools uses a field at the Blue Valley West site was read from the layout. Two ball fields there were being rebuilt in the 2023 photo.",
+  "adapter": "cities/kansas-city/adapters/culture/school-fields.ts"
+ }
+]
