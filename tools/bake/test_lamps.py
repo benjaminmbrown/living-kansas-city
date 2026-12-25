@@ -23,6 +23,9 @@ class Rules(unittest.TestCase):
     def test_masts_only_where_two_freeways_meet(self):
         one = [road([(-600, 0), (600, 0)], 0, 14, name='A')]; ramps = [road([(-300, s * k), (300, s * k)], 0, 6, True, f'r{s}{k}') for s in (-1, 1) for k in (40, 70, 100)]
         n = lambda r: int((put(r)[0][:, 2] == KIND['high-mast']).sum()); self.assertEqual(n(one + ramps), 0); self.assertGreater(n(one + [road([(0, -600), (0, 600)], 0, 14, name='B')] + ramps), 0)
+    def test_a_freeway_past_the_houses_is_lit_and_one_in_the_country_is_not(self):
+        r = [road([(-300, 0), (300, 0)], 0, 14)]; off = [(x, y + 1040) for x, y in TOWN]; self.assertEqual(lamps.Built(off).at(0, -10), 0)
+        self.assertNotEqual(put(r, built=off)[1][0], DARK); self.assertEqual(put(r, built=[(0, 50)])[1][0], DARK)
     def test_every_bake_comes_out_the_same(self):
         r = [road([(-300, k), (300, k)], name=f's{k}') for k in range(-200, 201, 100)]; a, b = put(r, rules={'local': {'old': .5, 'share': .6}})[0], put(r, rules={'local': {'old': .5, 'share': .6}})[0]; self.assertTrue((a == b).all())
 

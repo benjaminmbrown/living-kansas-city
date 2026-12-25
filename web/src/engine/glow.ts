@@ -14,7 +14,7 @@ export const glowMaterial = new THREE.ShaderMaterial({
   uniforms: { uLamps: U.uLamps, uGlow: U.uGlow },
   transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   vertexShader: LAMP_GLSL + `attribute vec4 iGlow; attribute float iKind; varying vec2 vP; varying float vK; varying vec4 vC;
-    void main(){ vP=position.xz; vK=iKind; vC=iKind<.5?vec4(1.,.74,.46,1.):LAMP[int(iKind-.5)]; vec3 w=vec3(iGlow.x,iGlow.y+.6,iGlow.z)+vec3(position.x,0.,position.z)*iGlow.w; gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(w,1.); }`,
+    void main(){ vP=position.xz; vK=iKind; vC=iKind<.5?vec4(1.,.74,.46,1.):LAMP[int(iKind-.5)]; if(iKind>.5) vC.a*=min(1.,14./LAMP_H[int(iKind-.5)].y); /* the same light spread wider is weaker */ vec3 w=vec3(iGlow.x,iGlow.y+.6,iGlow.z)+vec3(position.x,0.,position.z)*iGlow.w; gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(w,1.); }`,
   fragmentShader: `precision highp float; uniform float uLamps,uGlow; varying vec2 vP; varying float vK; varying vec4 vC;
     void main(){ float d=dot(vP,vP); if(d>1.) discard;
       vec3 c=vC.rgb*(vK<.5?vec3(1.):vec3(1.,.94,.85)); float k=vK<.5?.2:.34*vC.a; float f=(exp(-d*2.2)-exp(-2.2))*(vK<.5?1.1:1.);
@@ -31,11 +31,17 @@ export function glowMesh(rows: Float32Array, kinds: Float32Array, at: THREE.Vect
   o.userData.glow = true; return o;
 }
 
-/** Street lamps: the tile's lamp points (normalized x, y, z, scaled by `scale`), each a pool as wide as its kind lights. */
-export function lampGlow(l: ArrayLike<number>, scale: number, norm: number): { rows: Float32Array; kinds: Float32Array } {
-  const n = Math.floor(l.length / 4), rows = new Float32Array(n * 4), kinds = new Float32Array(n);
-  for (let i = 0; i < n; i++) { rows[i * 4] = (l[i * 4] / norm) * scale; rows[i * 4 + 1] = (l[i * 4 + 1] / norm) * scale; rows[i * 4 + 2] = (l[i * 4 + 2] / norm) * scale; const k = lampKind(l[i * 4 + 3]); rows[i * 4 + 3] = LAMPS[k].reach; kinds[i] = 1 + k; }
-  return { rows, kinds };
+const WIDE = 25, RING = 7;
+/** Street lamps: the tile's lamp points (normalized x, y, z, scaled by `scale`), each a pool as wide as its kind lights. A very wide one is made
+ * of smaller ones that each lie on the ground where they are (`ground`, in the tile's frame), as a single disc would sink into a hillside. */
+export function lampGlow(l: ArrayLike<number>, scale: number, norm: number, ground?: (x: number, z: number) => number): { rows: Float32Array; kinds: Float32Array } {
+  const rows: number[] = [], kinds: number[] = [];
+  for (let i = 0; i + 3 < l.length; i += 4) {
+    const x = (l[i] / norm) * scale, y = (l[i + 1] / norm) * scale, z = (l[i + 2] / norm) * scale, k = lampKind(l[i + 3]), r = LAMPS[k].reach;
+    if (r <= WIDE || !ground) { rows.push(x, y, z, r); kinds.push(1 + k); continue; }
+    for (let j = 0; j <= RING; j++) { const a = (j / RING) * 2 * Math.PI, d = j ? r * 0.5 : 0, u = x + Math.cos(a) * d, v = z + Math.sin(a) * d; rows.push(u, ground(u, v), v, r * 0.5); kinds.push(1 + k); }
+  }
+  return { rows: new Float32Array(rows), kinds: new Float32Array(kinds) };
 }
 
 /** Buildings: the tile's footprint boxes (info rows of 7: x0, z1, x1, z0, base, top, name, in quarter metres); a pool a little wider than

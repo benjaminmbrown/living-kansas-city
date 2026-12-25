@@ -14,6 +14,10 @@ describe('kinds of street light', () => {
     const mast = LAMPS.findIndex((l) => l.id === 'high-mast'), g = lampGlow(new Int16Array([0, 0, 0, 0, 160, 0, 0, mast]), 1, 1);
     expect([g.rows[3], g.rows[7]]).toEqual([9, LAMPS[mast].reach]); expect([...g.kinds]).toEqual([1, 1 + mast]);
   });
+  it('spread a very wide pool over the ground it lies on, up a hill and down', () => {
+    const mast = LAMPS.findIndex((l) => l.id === 'high-mast'), g = lampGlow(new Int16Array([0, 5, 0, mast]), 1, 1, (x) => x * 0.2), ys = [...g.rows].filter((_, i) => i % 4 === 1);
+    expect(g.kinds.length).toBeGreaterThan(4); expect(Math.max(...ys)).toBeGreaterThan(4); expect(Math.min(...ys)).toBeLessThan(-4); for (let i = 0; i < g.kinds.length; i++) expect(Math.hypot(g.rows[i * 4], g.rows[i * 4 + 2]) + g.rows[i * 4 + 3]).toBeLessThanOrEqual(LAMPS[mast].reach + 0.01);
+  });
   it('are lit by highways harder and from higher up than by homes, and every one says where it comes from', () => {
     const k = (id: string) => LAMPS.find((l) => l.id === id)!; for (const s of ['3000', '4000']) { expect(k(`highway-${s}`).strength).toBeGreaterThan(k(`street-${s}`).strength); expect(k(`highway-${s}`).height).toBeGreaterThan(k(`street-${s}`).height); }
     for (const l of LAMPS) { expect(l.source.length).toBeGreaterThan(10); expect(l.color.every((c) => c >= 0 && c <= 1)).toBe(true); } expect(LAMP_GLSL).toContain(`LAMP[${LAMPS.length}]`);

@@ -161,7 +161,7 @@ export class City {
       if (s.l) {
         const kinds = new Uint8Array(s.l.length / 4).map((_, i) => lampKind(s.l[i * 4 + 3])), g = new THREE.BufferGeometry(); g.setAttribute('position', once(new THREE.BufferAttribute(s.l, 4, true))); g.setAttribute('lamp', new THREE.BufferAttribute(kinds, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 20 / SC, 0), R / SC);
         const o = new THREE.Points(g, lampMaterial); o.position.set(t.cx, 0, t.cz); o.scale.setScalar(SC); o.renderOrder = 30; o.visible = false; o.matrixAutoUpdate = false; o.updateMatrix(); o.userData.lamp = true; this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true);
-        const lg = lampGlow(s.l, SC, 32767), gm = glowMesh(lg.rows, lg.kinds, new THREE.Vector3(t.cx, 0, t.cz), R); if (gm) { this.group.add(gm); t.objs.push(gm); gm.updateMatrixWorld(true); }
+        const lg = lampGlow(s.l, SC, 32767, (x, z) => this.height(x + t.cx, z + t.cz)), gm = glowMesh(lg.rows, lg.kinds, new THREE.Vector3(t.cx, 0, t.cz), R); if (gm) { this.group.add(gm); t.objs.push(gm); gm.updateMatrixWorld(true); }
       }
     }
   }

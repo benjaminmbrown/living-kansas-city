@@ -29,11 +29,11 @@ def surface(kind):
 
 
 class Built:
-    """How many buildings stand around a point, in a square of 600 m."""
+    """How many buildings stand around a point, in a square of 600 m, or wider with r: 1400 m for 3."""
     def __init__(self, xy, cell=200):
         self.cell, self.n = cell, collections.Counter(map(tuple, np.floor(np.asarray(xy, float).reshape(-1, 2) / cell).astype(int).tolist()))
-    def at(self, x, y):
-        i, j = int(x // self.cell), int(y // self.cell); return sum(self.n[(i + a, j + b)] for a in (-1, 0, 1) for b in (-1, 0, 1))
+    def at(self, x, y, r=1):
+        i, j = int(x // self.cell), int(y // self.cell); return sum(self.n[(i + a, j + b)] for a in range(-r, r + 1) for b in range(-r, r + 1))
 
 
 def rule_at(rules, places, x, y):
@@ -106,15 +106,21 @@ def place(roads, mapped, built, areas, rules, places=None):
             for e in (lines[i].coords[0], lines[i].coords[-1]): ends[(round(e[0]), round(e[1]))] += 1
     masts = [(x, y) for x, y, k in out if k == KIND['high-mast']]; corners = set()
     for i in use:
-        g, c, w, br, link, name, lit = R[i]; L = g.length; name = name or f'way{round(g.centroid.x / 400)},{round(g.centroid.y / 400)}'; m = g.interpolate(.5, normalized=True); road = CLASS[c]; r, town = rule_at(rules, places, m.x, m.y); r = r[road]; n = built.at(m.x, m.y); t = kind_of(r, road, m.x, m.y)
+        g, c, w, br, link, name, lit = R[i]; L = g.length; name = name or f'way{round(g.centroid.x / 400)},{round(g.centroid.y / 400)}'; m = g.interpolate(.5, normalized=True); road = CLASS[c]; r, town = rule_at(rules, places, m.x, m.y); r = r[road]; n = built.at(m.x, m.y, 3) if c <= 1 else built.at(m.x, m.y); t = kind_of(r, road, m.x, m.y)
         said = lit not in ('', 'no'); have = per[i] * r['every'] / max(L, 1.)
         if have >= .35 or (said and L < 30): light[i] = surface(kinds[i].most_common(1)[0][0] if kinds[i] else t); continue
         light[i] = DARK
-        if lit == 'no' or L < 15: continue
+        if lit == 'no': continue
+        if c <= 1 and grand(m.x, m.y): # where two freeways meet, tall masts light everything at once
+            light[i] = surface(KIND['high-mast'])
+            if link and near(m.x, m.y, 200) < 3 and all((m.x - a) ** 2 + (m.y - b) ** 2 > 170 ** 2 for a, b in masts): x, y = beside(g, L / 2, w / 2 + 14); masts.append((x, y)); out.append((x, y, KIND['high-mast']))
+            continue
+        if L < 15: continue
         if not said:
             # somebody has mapped the lamps around here and found none on this one
             if c > 1 and near(m.x, m.y, 500) >= 25: continue
-            if n < (60 if c == 5 else 25 if c > 1 else 40): # the country: dark, but for some of the crossings of larger roads, and for ramps
+            if n < (60 if c == 5 else 25 if c > 1 else 200): # freeways keep clear of houses, so for them a wider look around
+                # the country: dark, but for some of the crossings of larger roads, and for ramps
                 if c in (2, 3) and town and not link:
                     e = g.coords[0]; k = (round(e[0]), round(e[1]))
                     if ends[k] > 2 and k not in corners and chance('crossing', *k) < r.get('crossings', .4) and not near(*e, 60): corners.add(k); out.append((*beside(g, min(6., L / 2), w / 2 + 2), t))
@@ -126,15 +132,11 @@ def place(roads, mapped, built, areas, rules, places=None):
                 k = (round(e[0]), round(e[1]))
                 if ends[k] > 2 and k not in corners and not near(*e, 40): corners.add(k); out.append((*beside(g, s, w / 2 + 1.5), t))
             continue
-        if c <= 1 and link and grand(m.x, m.y): # a large interchange is lit from masts
-            light[i] = surface(KIND['high-mast'])
-            if near(m.x, m.y, 200) < 3 and all((m.x - a) ** 2 + (m.y - b) ** 2 > 170 ** 2 for a, b in masts): x, y = beside(g, L / 2, w / 2 + 14); masts.append((x, y)); out.append((x, y, KIND['high-mast']))
-            continue
         step = r['every'] * (1.4 if c == 5 and n < 120 else 1); at_, lit_ = 0, 0
         for j, s in enumerate(np.arange(step * (.3 + .4 * chance(name)), L, step)):
             x, y = beside(g, float(s), (w / 2 + (3 if c <= 1 else 1.5)) * (1 if c == 5 or j % 2 else -1))
             # a long road can start in town and end among fields
-            at_ += 1; town_ = said or built.at(x, y) >= (50 if c == 5 else 25); lit_ += town_
+            at_ += 1; town_ = said or (built.at(x, y, 3) >= 200 if c <= 1 else built.at(x, y) >= (50 if c == 5 else 25)); lit_ += town_
             if town_ and not near(x, y, 45): out.append((x, y, t))
         if at_ and lit_ > at_ / 2: light[i] = surface(t)
     return np.array(out, float).reshape(-1, 3), light
