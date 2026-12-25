@@ -38,6 +38,8 @@ Then check what it guessed:
   near a border. If you widen the bounds, check the extract still contains them.
 - **`airport.geoidM`.** The geoid height at the airport, in metres. Left at 0, aircraft are drawn a few tens of metres too high or low.
 - **`sea`.** `[south, west, north, east]` of the water you want ships on. Left out, the bounds are used.
+- **`tanks`.** Water towers, `{ "tanks": [...] }` in a file among the static files: place, height, half the width of the tank, one of four shapes and the paint.
+  Kansas City's were measured from laser surveys and aerial photos; see `web/src/live/tanks.ts` for the fields.
 - **`trains`.** Freight trains on the city's real main lines, by a made-up timetable that repeats: the path of a file among the static files. Trains, cards and
   layer all say they are simulated. `cities/kansas-city/bake/trains.py` makes one from OpenStreetMap extracts.
 - **`raceway`.** A racetrack to draw, with a made-up race on it: cars, now and then a crash, and the crews that clear it, with floodlights

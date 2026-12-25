@@ -1,0 +1,4 @@
+index.json is made by ../../bake/tanks.py.
+Which water towers there are, their names and who runs them: OpenStreetMap, (c) OpenStreetMap contributors
+(https://www.openstreetmap.org/copyright); the file is offered under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).
+Heights, widths, shapes and paint: USGS 3D Elevation Program laser surveys and USGS aerial photos (public domain).

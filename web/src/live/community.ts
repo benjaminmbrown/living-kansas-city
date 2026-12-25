@@ -6,7 +6,7 @@
 export interface Picture { /** the picture, its page, its author, its licence and where that is set out */ u: string; f: string; a: string; c: string; cu?: string; d?: string }
 export interface Detail { k?: string; t?: string; /** outer rings, [x, north] metres */ r?: [number, number][][]; /** houses counted, lots on record, buildings counted */ h?: number; l?: number; b?: number; u?: string; p?: Picture[] }
 /** What a lettered name opens: what to call it, and where its details are kept. */
-export interface Opens { kind: string; ref?: [cell: string, id: string]; /** one of the city's own areas (meta.hoods), which has its outline already and can be explored */ area?: boolean; /** a river or creek, by its id in live/waters.ts */ water?: string; /** a tower, by its name in live/towers.ts */ tower?: string; /** a golf hole, by its id in live/golf.ts */ golf?: string }
+export interface Opens { kind: string; ref?: [cell: string, id: string]; /** one of the city's own areas (meta.hoods), which has its outline already and can be explored */ area?: boolean; /** a river or creek, by its id in live/waters.ts */ water?: string; /** a tower, by its name in live/towers.ts */ tank?: string; tower?: string; /** a golf hole, by its id in live/golf.ts */ golf?: string }
 export type Entry = [name: string, x: number, z: number, kind: 0 | 1 | 2, id: string, town: string, cell: string];
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v > 0;

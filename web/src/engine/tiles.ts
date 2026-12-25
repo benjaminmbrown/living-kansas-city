@@ -8,6 +8,7 @@ import { decodeHeight, type Sections } from './codec.ts';
 import { foliageGeometry, foliageMaterial, lampMaterial, treeDepth, treeGeometry, treeMaterial, treeUniforms } from './trees.ts';
 import { buildingGlow, glowMesh, lampGlow } from './glow.ts';
 import { bulbs } from './decor.ts';
+import type { Circle } from './clearing.ts';
 const glowOn = () => U.uLamps.value > 0.02 && U.uGlow.value > 0;
 
 export interface CityMeta {
@@ -79,9 +80,9 @@ export class City {
   budget = 260e6;
 
   private workers: Worker[] = []; private jobs = new Map<number, { ok: (d: Decoded) => void; no: (e: unknown) => void }>(); private jid = 0;
-  private decode(url: string, decor?: { share: number; all: number[][] }): Promise<Decoded> {
+  private decode(url: string, decor?: { share: number; all: number[][] }, clear?: Circle[]): Promise<Decoded> {
     if (!this.workers.length) for (let i = 0; i < Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 1)); i++) { const w = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = (e) => { const j = this.jobs.get(e.data.id); this.jobs.delete(e.data.id); if (e.data.error) j?.no(e.data.error); else j?.ok(e.data); }; this.workers.push(w); }
-    return new Promise((ok, no) => { const id = ++this.jid; this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, url: new URL(url, location.href).href, decor }); });
+    return new Promise((ok, no) => { const id = ++this.jid; this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, url: new URL(url, location.href).href, decor, clear }); });
   }
   /** Called when the heights have downloaded, before they are unpacked: a chance to look at the first view and ask for its tiles. */ ahead?: () => void;
   async init(onProgress: (s: string) => void) {
@@ -168,13 +169,19 @@ export class City {
     while (this.inflight < most && this.queue.length) {
       const t = this.queue.shift()!;
       if (this.frame - t.used > 90) { t.state = 0; continue; }
-      this.inflight++;
-      this.decode(`/city/${t.kind}/${t.tx}_${t.ty}.bin?v=${this.version}`, t.kind === 'b' && this.decor ? { share: this.decor.share, all: this.decor.all.map(([x, z, r]) => [x - t.cx, z - t.cz, r]) } : undefined)
-        .then((d) => this.ready.push(() => { this.build(t, d); t.state = 2; this.built++; }))
+      this.inflight++; const known = this.clear.length;
+      this.decode(`/city/${t.kind}/${t.tx}_${t.ty}.bin?v=${this.version}`, t.kind === 'b' && this.decor ? { share: this.decor.share, all: this.decor.all.map(([x, z, r]) => [x - t.cx, z - t.cz, r]) } : undefined, this.within(t))
+        .then((d) => this.ready.push(() => { if (known < this.clear.length && this.within(t)) { t.state = 0; return; } this.build(t, d); t.state = 2; this.built++; }))
         .catch(() => { t.fails++; setTimeout(() => { t.state = 0; }, Math.min(30000, 1000 * 2 ** t.fails)); })
         .finally(() => { this.inflight--; if (!this.loadedOnce) this.pump(); /* behind the loading screen frames can be far apart: do not wait for one to ask for the next */ });
     }
   }
+  private clear: Circle[] = [];
+  /** Circles in which the tiles' own buildings and trees are left out, as something better is drawn there. Tiles that are in already are fetched again. */
+  clearAt(c: Circle[]) { this.clear.push(...c); for (const t of this.tiles.values()) if (t.state === 2 && this.within(t)) this.drop(t); }
+  private drop(t: Tile) { for (const o of t.objs) { this.group.remove(o); (o as THREE.Mesh).geometry.dispose(); } t.objs = []; t.state = 0; t.info = undefined; }
+  private near(t: Tile, [x, z, r]: Circle) { const h = (t.kind === 'f' || t.kind === 'l' ? 2000 : 500) + r + 30; return Math.abs(x - t.cx) < h && Math.abs(z - t.cz) < h; }
+  private within(t: Tile): Circle[] | undefined { if (!'bmlt'.includes(t.kind)) return undefined; const l = this.clear.filter((q) => this.near(t, q)); return l.length ? l.map(([x, z, r]) => [x - t.cx, z - t.cz, r]) : undefined; }
   private show(t: Tile | null, on: boolean) { if (t && t.state === 2) for (const o of t.objs) o.visible = on; }
 
   /** Choose levels for this frame. `dist` is camera distance to each tile in metres. */
@@ -220,7 +227,7 @@ export class City {
   reach = 1;
   private evict() {
     const list = [...this.tiles.values()].filter((t) => t.state === 2 && t.kind !== 'f' && t.kind !== 'l').sort((a, b) => a.used - b.used); let bytes = list.reduce((s, t) => s + t.bytes, 0); const cap = this.budget * Math.min(1, this.quality) * this.reach ** 2;
-    for (const t of list) { if (bytes < cap || this.frame - t.used < 240) break; bytes -= t.bytes; for (const o of t.objs) { this.group.remove(o); (o as THREE.Mesh).geometry.dispose(); } t.objs = []; t.state = 0; t.info = undefined; }
+    for (const t of list) { if (bytes < cap || this.frame - t.used < 240) break; bytes -= t.bytes; this.drop(t); }
   }
   /** March a ray through building boxes of loaded tiles. Returns the first building hit; its id is the tile and the record's place in it. */
   // ---- the city in a chosen year. A city may bake, beside its tiles, the year of the building each vertex belongs to
