@@ -1,6 +1,7 @@
 import { defineAdapter } from '../../../../server/src/core/adapter.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
 import { CITY } from '../../../../shared/city.ts';
+import { updatedAt } from '../culture/_updated.ts';
 
 /**
  * Public hunting and fishing land on both sides of the state line, gathered into one "Hunting & fishing" layer.
@@ -13,7 +14,8 @@ import { CITY } from '../../../../shared/city.ts';
  *   dove fields.
  *
  * Areas are drawn as one marker at the middle of the area. Seasons and rules change every year and differ by area, so each card
- * links to the agency's own page for the area instead of repeating them. Polled daily; one source down keeps the others.
+ * links to the agency's own page for the area instead of repeating them. Kansas publishes the day each layer was last edited, shown as
+ * "Last updated"; Missouri does not, and its cards say so. Polled daily; one source down keeps the others.
  */
 const DAY = 86400e3, B = CITY.bounds;
 const MDC = 'https://gisblue.mdc.mo.gov/arcgis/rest/services/Discover_Nature';
@@ -51,11 +53,11 @@ export function middle(g: any): [number, number] | null {
   return best;
 }
 
-export function toEntities(key: string, features: any[], make: Layer['make'], t: number): Entity[] {
+export function toEntities(key: string, features: any[], make: Layer['make'], t: number, edited?: number): Entity[] {
   const out: Entity[] = [];
   for (const f of features) {
     const o = make(f.attributes ?? {}), at = middle(f.geometry); if (!o || !o.label || !at || !inBounds(at[0], at[1])) continue;
-    const props = Object.fromEntries(Object.entries({ type: o.type, ...o.props, from: o.agency === 'MDC' ? 'Missouri Department of Conservation' : 'Kansas Department of Wildlife and Parks' }).filter(([, v]) => v != null && v !== ''));
+    const props = Object.fromEntries(Object.entries({ type: o.type, ...o.props, from: o.agency === 'MDC' ? 'Missouri Department of Conservation' : 'Kansas Department of Wildlife and Parks', lastUpdated: updatedAt(edited) ?? 'Not given by the agency' }).filter(([, v]) => v != null && v !== ''));
     out.push({ id: `kc-outdoors:${o.id}`, kind: 'place', source: 'kc-outdoors', basis: 'observed', label: String(o.label), lat: Math.round(at[0] * 1e5) / 1e5, lon: Math.round(at[1] * 1e5) / 1e5, t, props: { ...props, layer: key } });
   }
   return out;
@@ -63,13 +65,14 @@ export function toEntities(key: string, features: any[], make: Layer['make'], t:
 
 export default defineAdapter({
   id: 'kc-outdoors',
+  version: 2, // 2: last updated
   intervalMs: DAY,
   staleAfterMs: 7 * DAY,
   async poll(ctx) {
     const q = new URLSearchParams({ where: '1=1', geometry: `${B.west},${B.south},${B.east},${B.north}`, geometryType: 'esriGeometryEnvelope', inSR: '4326', spatialRel: 'esriSpatialRelIntersects', outFields: '*', returnGeometry: 'true', outSR: '4326', resultRecordCount: '500', f: 'json' });
     const out: Entity[] = [], failed: string[] = [], now = Date.now();
     for (const l of LAYERS) {
-      try { const d = await ctx.json<any>(`${l.url}/query?${q}`, { timeoutMs: 40000 }); if (d?.error) throw new Error(d.error.message); out.push(...toEntities(l.key, d.features ?? [], l.make, now)); }
+      try { const d = await ctx.json<any>(`${l.url}/query?${q}`, { timeoutMs: 40000 }); if (d?.error) throw new Error(d.error.message); const edited = l.url.startsWith(KDWP) ? await ctx.json<any>(`${l.url}?f=json`, { timeoutMs: 20000 }).then((m) => Number(m?.editingInfo?.dataLastEditDate) || undefined, () => undefined) : undefined; out.push(...toEntities(l.key, d.features ?? [], l.make, now, edited)); }
       catch { failed.push(l.key); }
     }
     if (!out.length) throw new Error(`no layer answered (${failed.join(', ')})`);

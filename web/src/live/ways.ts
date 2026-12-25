@@ -1,0 +1,34 @@
+import * as THREE from 'three';
+
+/** Lines on the ground that can be pointed at: trails, and the edges of fields. Screen positions are pixels, null when behind the camera. */
+type P2 = readonly [number, number] | null;
+
+/** How far a point is from a line, in pixels. */
+export function nearWay(s: P2[], x: number, y: number): number {
+  let best = Infinity;
+  for (let i = 1; i < s.length; i++) {
+    const a = s[i - 1], b = s[i]; if (!a || !b) continue; const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L)) : 0;
+    best = Math.min(best, Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y));
+  }
+  return best;
+}
+/** The area in square pixels of a closed line around a point, 0 when the point is outside it or part of it is behind the camera. */
+export function insideWay(s: P2[], x: number, y: number): number {
+  let inside = false, area = 0;
+  for (let i = 1; i < s.length; i++) { const a = s[i - 1], b = s[i]; if (!a || !b) return 0; if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside; area += a[0] * b[1] - b[0] * a[1]; }
+  return inside ? Math.abs(area) / 2 : 0;
+}
+/** Adds a ribbon along `q` to a mesh's position, colour and sideways offset lists. `w` is its width in metres; below zero it is a casing, a little wider than the ribbon over it. */
+export function strip(q: [number, number, number][], c: [number, number, number, number], w: number, P: number[], C: number[], O: number[]) {
+  const n = q.map((_, i) => { const a = q[Math.max(0, i - 1)], b = q[Math.min(q.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1; return [-(b[2] - a[2]) / L, (b[0] - a[0]) / L]; });
+  for (let i = 0; i + 1 < q.length; i++) for (const [k, s] of [[i, 1], [i, -1], [i + 1, 1], [i, -1], [i + 1, -1], [i + 1, 1]]) { P.push(...q[k]); O.push(n[k][0] * s, n[k][1] * s, w); C.push(...c); }
+}
+
+/** A mesh for ribbons: `min` is the least width in pixels, kept by setting uMpp, metres per pixel, each frame. */
+export function wayMesh(min: number, depthTest: boolean, order: number): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
+  const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest, side: THREE.DoubleSide, uniforms: { uMpp: { value: 1 }, uMin: { value: min } }, vertexShader: 'attribute vec4 col; attribute vec3 off; uniform float uMpp,uMin; varying vec4 vC; void main(){ vC=col; vec3 p=position; p.xz+=off.xy*max(abs(off.z),(uMin+(off.z<0.?3.5:0.))*uMpp)*.5; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); gl_Position.z-=.0008*gl_Position.w; }', fragmentShader: 'precision highp float; varying vec4 vC; void main(){ gl_FragColor=vC; }' }));
+  m.frustumCulled = false; m.renderOrder = order; m.visible = false; return m;
+}
+export function fillWay(m: THREE.Mesh, P: number[], C: number[], O: number[]) {
+  m.geometry.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(C, 4)); g.setAttribute('off', new THREE.Float32BufferAttribute(O, 3)); m.geometry = g; m.visible = P.length > 0;
+}

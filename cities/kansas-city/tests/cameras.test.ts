@@ -18,7 +18,7 @@ describe('kc-cameras', () => {
   it('asks only for public and traffic cameras, never ones on private property', () => {
     expect(QUERY).toContain('"surveillance"~"^(public|traffic)$"');
     expect(QUERY).not.toMatch(/outdoor|indoor/);
-    expect(QUERY).toMatch(/out body/); // 'out tags' returns no coordinates, and every camera would be dropped
+    expect(QUERY).toMatch(/out meta/); // 'out tags' returns no coordinates, and every camera would be dropped
   });
   it('drops anything outside the map', () => {
     expect(toEntity(node(2, { 'surveillance:type': 'ALPR' }, 40.5, -94.6), 0)).toBeNull();

@@ -1,0 +1,26 @@
+[
+ {
+  "id": "kc-complexes",
+  "name": "Sports complexes, field by field (OpenStreetMap)",
+  "provider": "OpenStreetMap contributors",
+  "category": "culture",
+  "docs": "https://wiki.openstreetmap.org/wiki/Tag:leisure%3Dpitch",
+  "endpoint": "https://overpass-api.de/api/interpreter",
+  "dataType": "OpenStreetMap ways, baked to a JSON file in the repo",
+  "coverage": "Blue Valley Recreation Sports Complex and Scheels Overland Park Soccer Complex",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none while serving",
+  "updateFrequency": "re-bake by hand with cities/kansas-city/bake/complexes.py",
+  "observedLatency": null,
+  "license": "ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/)",
+  "class": "static",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-24",
+   "result": "every numbered outline checked against the complex's own map"
+  },
+  "limitations": "Fields 3, 4 and 26 to 29 at Blue Valley, and a few amenities, are not in OpenStreetMap yet: they are points without outlines, marked approximate. Restrooms, concessions and which lot serves which fields were read by hand from the complexes' maps.",
+  "adapter": "cities/kansas-city/adapters/culture/complexes.ts"
+ }
+]

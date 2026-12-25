@@ -76,7 +76,7 @@ describe('kc-play', () => {
     expect(data.asOf).toMatch(/^20\d\d-\d\d-\d\d$/);
   });
   it('names the source each place came from', () => {
-    expect(all.find((e) => e.id.startsWith('kc-play:ov-'))!.props.from).toMatch(/^Overture Maps, [\d-]+$/); expect(all.find((e) => e.id.startsWith('kc-play:w'))!.props.from).toMatch(/^OpenStreetMap, [\d-]+$/);
+    expect(all.find((e) => e.id.startsWith('kc-play:ov-'))!.props.from).toBe('Overture Maps'); expect(all.find((e) => e.id.startsWith('kc-play:w'))!.props.from).toBe('OpenStreetMap');
   });
   it('stays small enough for the map', () => expect(all.length).toBeLessThan(2500));
 });

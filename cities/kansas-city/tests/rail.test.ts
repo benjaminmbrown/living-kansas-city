@@ -24,7 +24,8 @@ describe('kc-rail crossings', () => {
   });
   it('does not pass the record date off as the count year', () => {
     const [e] = crossings([CAMPBELL]).entities;
-    expect(e.props!.countAsOf).toBe('Count year not given; record dated 2000');
+    expect(e.props!.countAsOf).toBe('Count year not given');
+    expect(e.props!.lastUpdated).toMatch(/ 2000$/);
     expect(e.label).toBe('Railroad crossing, Campbell');
   });
   it('words rare and empty counts plainly', () => {
@@ -65,13 +66,13 @@ describe('kc-rail yards', () => {
     expect(out.map((e) => e.id).sort()).toEqual(['kc-rail:yard:1', 'kc-rail:yard:113', 'kc-rail:yard:2436', 'kc-rail:yard:2446']);
     const main = out.find((e) => e.id === 'kc-rail:yard:113')!;
     expect(main).toMatchObject({ label: 'Argentine yard', basis: 'observed', t: Date.UTC(2026, 9, 19) });
-    expect(main.props).toMatchObject({ railroad: 'BNSF Railway', mapAsOf: '2026-10-19' });
+    expect(main.props).toMatchObject({ railroad: 'BNSF Railway', lastUpdated: 'October 18, 2026' }); // midnight UTC on the 19th is still the 18th here
   });
   it('names yards and owners readably and drops what is off the map', () => {
     const [e] = yards([yard(1252, 'MILL ST YARD (BNSF)', 'KCTL', [[[-94.6308, 39.0785], [-94.6294, 39.0785]]], 'KANSAS CITY TRANSPORTATION CO LLC')], undefined, 5);
     expect(e.label).toBe('Mill St yard (BNSF)');
     expect(e.props!.railroad).toBe('Kansas City Transportation Co LLC');
-    expect(e.props!.mapAsOf).toBeUndefined();
+    expect(e.props!.lastUpdated).toBeUndefined();
     expect(yards([yard(9, 'FAR', 'UP', [[[-97.3, 37.7], [-97.29, 37.7]]])], undefined, 0)).toEqual([]);
     expect(titled('LOGISTICS PARK KS CITY')).toBe('Logistics Park KS City');
   });

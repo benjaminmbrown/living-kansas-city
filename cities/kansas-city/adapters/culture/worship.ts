@@ -2,15 +2,17 @@ import { defineAdapter, plain } from '../../../../server/src/core/adapter.ts';
 import { userAgent } from '../../../../server/src/core/http.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
 import { CITY } from '../../../../shared/city.ts';
+import { updatedAt } from './_updated.ts';
 
 /**
  * Houses of worship: churches, synagogues, mosques, temples, gurdwaras and others, from OpenStreetMap (amenity=place_of_worship;
  * ODbL, "© OpenStreetMap contributors"), read through Overpass once a day. Buildings and grounds are placed at their centre.
+ * "Last updated" is the day the place's own OpenStreetMap entry was last edited; the editor's name comes with it and is not kept.
  * The card gives the faith and denomination as mapped, the street address and the website when the congregation has listed one.
  */
 const DAY = 86400e3, B = CITY.bounds;
 const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
-export const QUERY = `[out:json][timeout:120];nwr["amenity"="place_of_worship"](${B.south},${B.west},${B.north},${B.east});out center tags qt;`;
+export const QUERY = `[out:json][timeout:120];nwr["amenity"="place_of_worship"](${B.south},${B.west},${B.north},${B.east});out center meta qt;`;
 
 const FAITH: Record<string, string> = { christian: 'Christian', muslim: 'Muslim', jewish: 'Jewish', buddhist: 'Buddhist', hindu: 'Hindu', sikh: 'Sikh', unitarian_universalist: 'Unitarian Universalist', bahai: "Bahá'í", jain: 'Jain', shinto: 'Shinto', taoist: 'Taoist', pagan: 'Pagan', scientologist: 'Scientologist', multifaith: 'Multifaith' };
 const BUILDING: Record<string, string> = { christian: 'Church', muslim: 'Mosque', jewish: 'Synagogue', buddhist: 'Temple', hindu: 'Temple', sikh: 'Gurdwara', jain: 'Temple', bahai: 'Center' };
@@ -26,13 +28,13 @@ export function toEntity(n: any, t: number): Entity | null {
   return {
     id: `kc-worship:${n.type[0]}${n.id}`, kind: 'place', source: 'kc-worship', basis: 'observed', label: name.charAt(0).toUpperCase() + name.slice(1), lat, lon, t,
     props: { type: BUILDING[rel] ?? 'Place of worship', faith, denomination: den, address: plain([street, g['addr:city']].filter(Boolean).join(', '), 120) || undefined,
-      services: plain(g.service_times ?? '', 120) || undefined, from: 'OpenStreetMap contributors (ODbL)', url: /^https?:\/\//.test(web) ? web : `https://www.openstreetmap.org/${n.type}/${n.id}` },
+      services: plain(g.service_times ?? '', 120) || undefined, from: 'OpenStreetMap contributors (ODbL)', lastUpdated: updatedAt(n.timestamp), url: /^https?:\/\//.test(web) ? web : `https://www.openstreetmap.org/${n.type}/${n.id}` },
   };
 }
 
 export default defineAdapter({
   id: 'kc-worship',
-  version: 1,
+  version: 2, // 2: last updated
   intervalMs: DAY,
   staleAfterMs: 7 * DAY,
   async poll(ctx) {

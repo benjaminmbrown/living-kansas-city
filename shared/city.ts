@@ -91,6 +91,10 @@ export interface City {
   analytics?: { umami?: { script: string; website: string }; ga4?: string };
   /** saved views offered under Places */
   places?: [string, Partial<Pose>][];
+  /** a folder among the static files holding rivers and creeks to draw, letter and click, see web/src/live/waters.ts */
+  waters?: string;
+  /** a folder among the static files holding golf courses hole by hole, see web/src/live/golf.ts; shown with the layer named "golf" */
+  golf?: string;
   labels?: {
     /** what a card calls a named area (meta.hoods) that OpenStreetMap has no settlement for; without it the areas are neighborhoods */
     area?: string;

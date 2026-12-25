@@ -1,0 +1,26 @@
+[
+ {
+  "id": "kc-trails",
+  "name": "Mountain bike trails (OpenStreetMap)",
+  "provider": "OpenStreetMap contributors",
+  "category": "culture",
+  "docs": "https://wiki.openstreetmap.org/wiki/Mountain_biking",
+  "endpoint": "https://download.geofabrik.de/north-america/us.html",
+  "dataType": "OpenStreetMap ways, baked to a JSON file in the repo",
+  "coverage": "The 15 trail systems on Urban Trail Co's list that fall on this map; Landahl Park, Smithville Lake and Excelsior Springs are outside it",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none while serving",
+  "updateFrequency": "re-bake by hand with cities/kansas-city/bake/ways.py and trails.py",
+  "observedLatency": null,
+  "license": "ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/)",
+  "class": "static",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-24",
+   "result": "128 trails in 15 systems; miles for each system compared with the figures the trail builder gives"
+  },
+  "limitations": "Ratings, directions and rules were read by hand from maps published by Urban Trail Co, Johnson County Park & Recreation District and Kansas City Parks; several systems publish no ratings, and those trails say so. Whether a trail is open today is not shown; the card links the status page. A few Kessler Park trails and one on the Blue River Parkway are not in OpenStreetMap, and their systems' cards name them.",
+  "adapter": "cities/kansas-city/adapters/culture/trails.ts"
+ }
+]
