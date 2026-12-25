@@ -1,3 +1,4 @@
+import type { Try } from '../live/falling.ts';
 import type { SeasonName } from '../engine/sky.ts';
 import type { Entity, Observation } from '../../../shared/model.ts';
 import type { Live } from '../live/store.ts';
@@ -8,7 +9,7 @@ import { hourIn } from './dom.ts';
 type Frame = { t: number; rows: [string, string, number, number, number, number, number, string, string][] };
 /** One notion of "now": live, a lighting preview, or playback of recorded frames. */
 export class Clock {
-  onChange: (() => void)[] = []; isLive = true; paused = false; speed = 10; private pt = 0; private frames: Frame[] = []; private loading = false; private loadedTo = 0; private idx = 0; range = { from: 0, to: 0, frames: 0 }; lightOffset: number | null = null; /** weather and season are chosen apart, so that it can rain on a summer's day */ preview: null | 'clear' | 'snow' | 'rain' | 'fog' = null; season: SeasonName | null = null; pastEnv = new Map<string, any>(); pastObs: Observation[] = []; private ctxT = 0; private fired = 0;
+  onChange: (() => void)[] = []; isLive = true; paused = false; speed = 10; private pt = 0; private frames: Frame[] = []; private loading = false; private loadedTo = 0; private idx = 0; range = { from: 0, to: 0, frames: 0 }; lightOffset: number | null = null; /** weather and season are chosen apart, so that it can rain on a summer's day */ preview: Try | null = null; season: SeasonName | null = null; pastEnv = new Map<string, any>(); pastObs: Observation[] = []; private ctxT = 0; private fired = 0;
   constructor(private live: Live, private fleet: Fleet, private world: World) { void this.refreshRange(); }
   fire() { this.onChange.forEach((f) => f()); }
   now() { return this.isLive ? this.live.now() : this.pt; }

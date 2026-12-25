@@ -21,12 +21,12 @@ const r = (v: number | undefined, n = 1) => (v === undefined ? undefined : Math.
 const COVER: Record<string, number> = { CLR: 0, SKC: 0, NSC: 0, NCD: 0, CAVOK: 0, FEW: 0.19, SCT: 0.44, BKN: 0.75, OVC: 1, OVX: 1, VV: 1 };
 
 /** Weather groups → what the scene draws. Weather in the vicinity, and snow only blowing or drifting, is not falling here. */
-export function present(wxString: unknown): { wx?: Wx; strength: Strength } {
+export function present(wxString: unknown): { wx?: Wx; strength: Strength; hail: boolean } {
   const g = String(wxString ?? '').split(/\s+/).filter((x) => x && !/VC/.test(x) && !/(DR|BL)SN/.test(x)), has = (re: RegExp) => g.some((x) => re.test(x));
   const wx: Wx | undefined = has(/TS/) ? 'thunder' : has(/PL|FZRA|FZDZ|GS|GR/) || (has(/RA|DZ/) && has(/SN/)) ? 'sleet' : has(/SN|SG/) ? 'snow' : has(/RA|DZ|UP/) ? 'rain' : has(/FG/) ? 'fog' : undefined;
   // the sign belongs to the group that has the precipitation, not to a mist or fog group beside it
   const p = g.find((x) => /RA|DZ|SN|SG|PL|GS|GR|UP/.test(x)) ?? '';
-  return { wx, strength: p.startsWith('+') ? 'heavy' : p.startsWith('-') || (/DZ/.test(p) && !/RA/.test(p)) ? 'light' : 'moderate' };
+  return { wx, strength: p.startsWith('+') ? 'heavy' : p.startsWith('-') || (/DZ/.test(p) && !/RA/.test(p)) ? 'light' : 'moderate', hail: has(/GR|GS/) };
 }
 
 /** Rain bands: light to 2.5 mm/h, moderate to 7.6, heavy above. New snow is mm of depth an hour. */
@@ -35,7 +35,7 @@ const WET: Partial<Record<Wx, string>> = { rain: 'rain', snow: 'snow', sleet: 'w
 
 export interface Obs {
   station: string; t: number; tempC?: number; dewC?: number; windMps?: number; windDir?: number; gustMps?: number; pressureHpa?: number;
-  visibilityM?: number; wx?: Wx; strength: Strength; raining: boolean; layers?: { amount: number; baseM?: number }[];
+  visibilityM?: number; wx?: Wx; strength: Strength; hail: boolean; raining: boolean; layers?: { amount: number; baseM?: number }[];
 }
 export function parse(m: any): Obs | undefined {
   const t = ts(m?.obsTime); if (!t || typeof m.icaoId !== 'string') return undefined;
@@ -76,7 +76,7 @@ export function combine(rows: any[], now: number, snowDepthM?: number): { value:
   const low = band(layers, 0, 2000), mid = band(layers, 2000, 6000), high = tall ? band(tall.layers, 6000, 2e4) : undefined;
   const cloud = layers || tall ? Math.max(low ?? 0, mid ?? 0, high ?? 0) : undefined;
   const wx = lead.wx ?? (cloud !== undefined && cloud >= 0.6 ? 'cloudy' : 'clear'), hum = rh(lead.tempC, lead.dewC);
-  const wet = WET[wx], falling = !!wet || (wx === 'thunder' && lead.raining), snow = wx === 'snow';
+  const wet = WET[wx], falling = !!wet || (wx === 'thunder' && (lead.raining || lead.hail)), snow = wx === 'snow';
   const text = wet ? (lead.strength === 'moderate' ? wet : `${lead.strength} ${wet}`) : wx === 'thunder' ? 'thunderstorm' : wx === 'fog' ? 'fog'
     : cloud === undefined ? undefined : cloud < 0.1 ? 'clear' : cloud < 0.3 ? 'mostly clear' : cloud < 0.6 ? 'partly cloudy' : cloud < 0.9 ? 'mostly cloudy' : 'cloudy';
   const out = {
@@ -85,7 +85,7 @@ export function combine(rows: any[], now: number, snowDepthM?: number): { value:
     cloud: r(cloud, 2), cloudLow: r(low, 2), cloudMid: r(mid, 2), cloudHigh: r(high, 2),
     // the water in new snow is about a tenth of its depth
     precipMmH: !falling ? 0 : snow ? r(SNOW[lead.strength] / 10, 2) : RAIN[lead.strength], rainMmH: falling && !snow ? RAIN[lead.strength] : 0, snowMmH: snow ? SNOW[lead.strength] : 0,
-    snowDepthM: r(snowDepthM, 3), text: text && text[0].toUpperCase() + text.slice(1), wx,
+    snowDepthM: r(snowDepthM, 3), hail: lead.hail || undefined, text: text && text[0].toUpperCase() + text.slice(1), wx,
     sources: [`NWS airport observation, ${STATIONS.filter((s) => used.has(s)).join(', ')}`, snowDepthM === undefined ? undefined : 'NWS climate record (snow depth), KMCI'].filter(Boolean),
   };
   return { value: Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined)), t: lead.t };

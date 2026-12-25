@@ -45,6 +45,7 @@ describe('what is falling', () => {
   it('takes the intensity from the precipitation group', () => {
     expect(present('BR -RA').strength).toBe('light'); expect(present('RA BR').strength).toBe('moderate'); expect(present('+SN FZFG').strength).toBe('heavy');
   });
+  it('says hail only when the station does', () => { expect(val([{ ...MKC, wxString: '+TSRAGR' }])).toMatchObject({ wx: 'thunder', hail: true }); expect(val([{ ...MKC, wxString: 'TSGS' }]).precipMmH).toBeGreaterThan(0); expect(val([{ ...MKC, wxString: '+TSRA' }]).hail).toBeUndefined(); });
   it('rains harder in heavy rain, and snow is not also rain', () => {
     const [a, b, c] = ['-RA', 'RA', '+RA'].map((wxString) => val([{ ...MKC, wxString }]).precipMmH); expect(a).toBeLessThan(b); expect(b).toBeLessThan(c);
     const s = val([{ ...MKC, temp: -3, wxString: '-SN', visib: 1.5, clouds: [{ cover: 'OVX', base: 1500 }] }], now, 0.127);
