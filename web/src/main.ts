@@ -163,11 +163,11 @@ if (areas.length) en.onFrame.push((dt) => {
   if (next !== showing) { showing?.hide(); showing = next; U.uArea.value = 0; if (next) void next.load().then(() => { if (showing !== next || !next.meta) { if (!next.meta && showing === next) showing = null; return; } next.show(); layer(next.id).key = next.meta.classes; app.layersMoved(); }); }
   const to = showing?.meta ? 0.62 : 0; U.uArea.value += (to - U.uArea.value) * Math.min(1, dt * 6); if (Math.abs(to - U.uArea.value) < 0.01) U.uArea.value = to;
 });
-const mapsAt = (e: MouseEvent) => {
-  if (!showing && !outlines.some(({ o }) => layer(o.id).on)) return null; const p = en.city.ground(en.rig.ray(e.clientX, e.clientY)); if (!p) return null;
+const mapsOver = (p: { x: number; z: number }) => {
   const ls = outlines.flatMap(({ o, d }) => { const q = d.at(p.x, p.z); return q ? [{ o, q }] : []; }), k = showing?.at(p.x, p.z), a = k && areas.find(({ m }) => m === showing); return ls.length || a ? { x: p.x, z: p.z, ls, kind: a ? { a: a.a, name: k![0], asOf: showing!.meta!.asOf } : null } : null;
 };
-export type MapHit = NonNullable<ReturnType<typeof mapsAt>>;
+const mapsAt = (e: MouseEvent) => { if (!showing && !outlines.some(({ o }) => layer(o.id).on)) return null; const p = en.city.ground(en.rig.ray(e.clientX, e.clientY)); return p && mapsOver(p); };
+export type MapHit = NonNullable<ReturnType<typeof mapsOver>>; app.mapsOver = mapsOver;
 const towers = CITY.towers?.length || CITY.moreTowers ? new Towers(en, CITY.towers ?? [], () => layer('towers')?.on !== false) : null; app.towers = towers;
 if (towers) {
   const name = (ts: TowerSet[]) => labels.add(ts.map((t) => ({ n: t.name, x: toX(t.lon), z: toZ(t.lat), rank: t.height >= 304 ? 14 : 40, cls: 'mark', lo: 0, hi: t.height >= 304 ? 9 : 2.2, pad: 14, open: { kind: t.kind, tower: key(t) }, off: () => layer('towers')?.on === false })));
