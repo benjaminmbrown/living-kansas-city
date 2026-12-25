@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Place } from '../../../web/src/ui/labels.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
+import { Districts, read as outlines } from '../../../web/src/live/districts.ts';
 import { Golf, holeRows, links, tiles, unpack, type CourseFile } from '../../../web/src/live/golf.ts';
 
 const dir = new URL('../static/golf/', import.meta.url), read = (f: string) => JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
@@ -43,4 +44,13 @@ describe('golf courses', () => {
   });
   it('take their numbers away with the layer', async () => { let on = true; const { g, names, x, z } = await open('Swope Memorial', () => on); expect(names.length).toBeGreaterThanOrEqual(18); expect(names.every((n) => n.hi > 1)).toBe(true); on = false; g.update(2, 1, x, z, 1000); expect(names.every((n) => n.hi < 0)).toBe(true); expect(g.pick(x, z, 500)).toBeNull(); });
   it('cover a green with triangles of the same area, none too long to follow a slope', () => { const t = tiles([[0, 0], [100, 0], [100, 60], [0, 60], [0, 0]], 30), area = t.reduce((s, [a, b, c]) => s + Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2, 0); expect(area).toBeCloseTo(6000); expect(tiles([[0, 0], [1, 1]], 30)).toEqual([]); });
+  it('have outlines that hold their own holes, and answer to a point on the ground', async () => {
+    const d = new Districts('', flat, () => true, async () => read('edges.json'), [1, 1, 1, 1]); await d.load(); expect(d.list.length).toBeGreaterThanOrEqual(64);
+    for (const o of d.list) for (const r of o.rings) expect(r[0], o.name).toEqual(r.at(-1));
+    for (const n of ['Swope Memorial', 'Gardner Golf Course', 'Blue Hills']) { const c = byName(n), h = file(c.id).holes.map((q) => unpack(q[5])).map((q) => q[q.length >> 1]); expect(h.filter(([x, z]) => d.at(x, z)?.id === c.id).length, n).toBeGreaterThan(h.length * 0.9); }
+    expect(outlines(read('edges.json')).every((o) => { const a = Number(o.rows.find((r) => r[0] === 'Land')![1].match(/\d+/)![0]); return a >= 5 && a < 900; })).toBe(true);
+  });
+  it('show an outline only for the course pointed at or picked', async () => {
+    const d = new Districts('', flat, () => true, async () => read('edges.json'), [1, 1, 1, 1]); await d.load(); d.update(5); expect(d.group.visible).toBe(false); d.over = d.list[0].id; d.update(5); expect(d.group.visible).toBe(true); d.over = null; d.selected = d.list[1].id; d.update(5); expect(d.group.visible).toBe(true);
+  });
 });

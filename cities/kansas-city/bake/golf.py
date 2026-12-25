@@ -5,6 +5,7 @@
 ways.json is what ways.py pulls out of the OpenStreetMap extracts, and the date is the extracts'. Courses are the named ones of play/play.json.
   index.json  {"asOf", "courses": [{"id" (as in play.json), "name", "box": [south, west, north, east], "holes", "carts" (metres)}]}
   <id>.json   {"holes": [[number, loop, par, handicap, yards, line]], "greens": [line], "tees": [line], "fairways": [line], "carts": [line]}
+  edges.json  {"asOf", "districts": [{"id", "name", "sub", "rows", "rings": [line]}]}: the outline of every course that has one, as web/src/live/districts.ts reads it
 golf_numbers.json numbers holes that OpenStreetMap has greens and tees for but no holes: [number, par, tee way, green way], worked out by fitting
 the published scorecard (every tee's yards) and the walk from each green to the next tee to the mapped greens and tees, then checked by eye on a
 plot. Holes that could be told apart only by guessing are left out. Such courses carry "fitted": true.
@@ -50,6 +51,18 @@ def played(tee, green, fairways):
 def yards(t):
     v = t.get('dist') or t.get('distance') or t.get('dist:white') or ''; m = re.fullmatch(r'(\d+)\s*(yds?|yards|y|m)?', v.strip())
     return None if not m else round(int(m[1]) * (1.0936 if m[2] == 'm' else 1))
+def acres(l): return sum(abs(sum((a[1] * b[0] - b[1] * a[0]) for a, b in zip(e, e[1:]))) for e in l) / 2 * 111200 * 86500 / 4046.86
+def joined(l):
+    """A course's edge as closed rings: a relation has it in pieces."""
+    l = [list(e) for e in l if len(e) > 1]; out = []
+    while l:
+        r = l.pop(0)
+        while r[0] != r[-1]:
+            k = next((i for i, e in enumerate(l) if r[-1] in (e[0], e[-1])), None)
+            if k is None: return None
+            e = l.pop(k); r += e[1:] if e[0] == r[-1] else e[::-1][1:]
+        out.append(r)
+    return out
 def whole(v, lo, hi): return int(v) if v and v.isdigit() and lo <= int(v) <= hi else None
 
 def main():
@@ -75,7 +88,7 @@ def main():
         if k not in named: lost[(k, kind)] += 1; where[k] = w['p'][0]; continue
         by[k][kind].append(w)
     for (k, kind), n in lost.items(): print(f'left out: {n} {kind} at {k or "no course"} near {where[k]}')
-    OUT.mkdir(parents=True, exist_ok=True); [f.unlink() for f in OUT.glob('*.json')]; index = []
+    OUT.mkdir(parents=True, exist_ok=True); [f.unlink() for f in OUT.glob('*.json')]; index = []; edges = []
     for k, p in sorted(named.items(), key=lambda x: x[1]['name']):
         c = by.get(k, {}); holes = []
         away = lambda p, kind: min((metres(p, q) for g in c.get(kind, []) for q in g['p']), default=None)
@@ -94,12 +107,16 @@ def main():
             for h in holes: h[1] = None if h[3] else 'Separate nine'
         twice = [r for r, n in Counter((h[1], h[0]) for h in holes).items() if n > 1 or r[1] is None]
         print(f"{p['name']}: {len(holes)} holes, par {sum(h[2] is not None for h in holes)}, handicap {sum(h[3] is not None for h in holes)}, yards {sum(h[4] is not None for h in holes)}, {len(c.get('greens', []))} greens, {round(sum(length(w['p']) for w in c.get('carts', [])) / 1609, 1)} miles of cart path", f'TWICE OR UNNUMBERED {sorted(twice, key=str)}' if twice else '')
+        rings = joined(land[k]) if len(land[k][0]) > 2 or len(land[k]) > 1 else None
+        if rings: short = re.sub(r' golf course$', '', p['name']); miles = sum(length(w['p']) for w in c.get('carts', [])) / 1609.344; edges.append({'id': p['id'], 'name': short, 'sub': 'golf course', 'rows': [*([['Holes on the map', str(len(holes))]] if holes else []), *([['Cart paths', f'{miles:.1f} miles']] if miles > .05 else []), ['Land', f'About {round(acres(rings) / 5) * 5} acres'], ['From', 'OpenStreetMap']], 'rings': [pack(r, 2.0) for r in rings]})
+        else: print('  no closed outline:', p['name'])
         if not any(c.values()): continue
         pts = [q for l in c.values() for w in l for q in w['p']]
         index.append({'id': p['id'], 'name': re.sub(r' golf course$', '', p['name']), 'box': [round(f(q[i] for q in pts), 5) for f in (min, max) for i in (0, 1)], 'holes': len(holes), **({'fitted': True} if fitted else {}), 'carts': round(sum(length(w['p']) for w in c.get('carts', [])))})
         holes.sort(key=lambda h: (h[1] or '', h[0] or 99)); d = {'holes': holes, **{n: [pack(w['p'], 1.0) for w in c.get(n, [])] for n in ('greens', 'tees', 'fairways', 'carts')}}
         (OUT / f"{p['id']}.json").write_text(json.dumps(d, separators=(',', ':')), encoding='utf8')
     (OUT / 'index.json').write_text(json.dumps({'asOf': day, 'courses': index}, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
-    print(len(index), 'courses,', sum(c['holes'] for c in index), 'holes,', sum(f.stat().st_size for f in OUT.glob('*.json')), 'bytes')
+    (OUT / 'edges.json').write_text(json.dumps({'asOf': day, 'districts': edges}, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
+    print(len(edges), 'outlines'); print(len(index), 'courses,', sum(c['holes'] for c in index), 'holes,', sum(f.stat().st_size for f in OUT.glob('*.json')), 'bytes')
 
 if __name__ == '__main__': main()
