@@ -51,7 +51,7 @@ def main():
     for f in bare:
         l = load(f'{new}/t/{f}')[1].get('l')
         if l is not None: codec.write(f'{out}/t/{f[:-3]}', {}, {'l': l}); meta['tiles']['t'].append([int(v) for v in f.split('.')[0].split('_')]); lamps += len(l); added += 1
-    meta['tiles']['t'].sort(); H = hashlib.sha256(meta['v'].encode())
+    meta['lamps'] = True; meta['tiles']['t'].sort(); H = hashlib.sha256(meta['v'].encode())
     for k in 'gft':
         for f in sorted(os.listdir(f'{out}/{k}')): H.update(f.encode()); H.update(open(f'{out}/{k}/{f}', 'rb').read())
     meta['v'] = H.hexdigest()[:10]; d = json.dumps(meta, separators=(',', ':')).encode()

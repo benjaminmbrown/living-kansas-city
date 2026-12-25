@@ -13,7 +13,7 @@ import type { Circle } from './clearing.ts';
 const glowOn = () => U.uLamps.value > 0.02 && U.uGlow.value > 0;
 
 export interface CityMeta {
-  lat0: number; lon0: number; tile: number; cell: number; gx0: number; gn0: number; gw: number; gh: number; built: string; v?: string;
+  lat0: number; lon0: number; tile: number; cell: number; gx0: number; gn0: number; gw: number; gh: number; built: string; v?: string; /** the street lamps have kinds (lamps.ts) */ lamps?: boolean;
   tiles: Record<'g' | 'f' | 'b' | 'm' | 'l' | 't', [number, number][]>; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[]; styles: string[];
 }
 type Decoded = { head: any; s: Sections; bytes: number };
@@ -96,7 +96,7 @@ export class City {
   }
   /** Called when the heights have downloaded, before they are unpacked: a chance to look at the first view and ask for its tiles. */ ahead?: () => void;
   async init(onProgress: (s: string) => void) {
-    this.meta = await tileList<CityMeta>(document.querySelector('link[rel=preload][href^="/city/meta.json"]')?.getAttribute('href'), (u, i) => fetch(u, i)); this.version = tilesVersion(this.meta)!;
+    this.meta = await tileList<CityMeta>(document.querySelector('link[rel=preload][href^="/city/meta.json"]')?.getAttribute('href'), (u, i) => fetch(u, i)); this.version = tilesVersion(this.meta)!; U.uLampKinds.value = this.meta.lamps ? 1 : 0;
     for (const [k, v] of Object.entries(this.meta.tiles)) this.have[k] = new Set(v.map(([x, y]) => `${x}_${y}`));
     onProgress('terrain');
     const m = this.meta, packed = await (await fetch(heightFile(this.version))).arrayBuffer();

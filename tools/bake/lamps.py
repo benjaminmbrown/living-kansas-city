@@ -136,7 +136,7 @@ def place(roads, mapped, built, areas, rules, places=None):
         for j, s in enumerate(np.arange(step * (.3 + .4 * chance(name)), L, step)):
             x, y = beside(g, float(s), (w / 2 + (3 if c <= 1 else 1.5)) * (1 if c == 5 or j % 2 else -1))
             # a long road can start in town and end among fields
-            at_ += 1; town_ = said or (built.at(x, y, 3) >= 200 if c <= 1 else built.at(x, y) >= (50 if c == 5 else 25)); lit_ += town_
+            at_ += 1; p = g.interpolate(float(s)); town_ = said or (built.at(p.x, p.y, 3) >= 200 if c <= 1 else built.at(p.x, p.y) >= (50 if c == 5 else 25)); lit_ += town_
             if town_ and not near(x, y, 45): out.append((x, y, t))
         if at_ and lit_ > at_ / 2: light[i] = surface(t)
     return np.array(out, float).reshape(-1, 3), light
