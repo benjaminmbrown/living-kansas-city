@@ -49,7 +49,7 @@ const pref = (k: string, d: any) => { try { return JSON.parse(localStorage.getIt
 const canvas = document.getElementById('city') as HTMLCanvasElement;
 let en!: Engine;
 try { en = new Engine(canvas, !!sess('force')); } catch (e) { fallback(e instanceof SoftwareOnly ? 'This browser is drawing without a graphics card, so the live city would crawl. Here is a short film of it.' : 'The live city needs WebGL 2, which this browser does not offer. Here is a short film of it.', e instanceof SoftwareOnly); }
-en.setQuality(sess('lost') ? 'mini' : pref('quality', 'auto')); U.uGlow.value = pref('glow', en.tier === 'high') ? 1 : 0; en.post.dof = pref('dof', true) ? 1 : 0; U.uPlain.value = pref('plain', false) ? 1 : 0;
+en.setQuality(sess('lost') ? 'mini' : pref('quality', 'auto')); en.city.reach = sess('lost') ? 1 : Math.min(3, Math.max(1, Number(pref('reach', 1)) || 1)); U.uGlow.value = pref('glow', en.tier === 'high') ? 1 : 0; en.post.dof = pref('dof', true) ? 1 : 0; U.uPlain.value = pref('plain', false) ? 1 : 0;
 // first view: the city's own choice, with a wider one for a phone if it gives one
 const OPENING = isPhone() ? CITY.view.openPhone ?? CITY.view.open : CITY.view.open, OPEN_FROM = CITY.view.from ?? { dist: OPENING.dist * 1.22, az: OPENING.az - 16, tilt: OPENING.tilt + 5 }, FLY = CITY.view.flySeconds ?? 7;
 // shareable camera in the URL hash
