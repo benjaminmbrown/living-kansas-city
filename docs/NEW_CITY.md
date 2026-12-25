@@ -50,6 +50,11 @@ Then check what it guessed:
   `meta.json` can name the `tiles` version they were matched to; on any other version the map shows none, and not a neighbour's.
 - **`districts`.** Outlines to switch on and click, such as tax districts: a `file` among the static files, in the form at the top of
   `web/src/live/districts.ts`, and the layer's `name`. Off until the visitor switches it on. Left out, there is none.
+- **`outlines`.** More outlines of the same form, each a layer of its own, such as school areas: an `id`, the layer's `name`, the `word` for one of
+  them, its `file` and `color`, and a `credit` for the card. When several are on, one card names every area a spot lies in.
+- **`areas`.** Maps of kinds laid over the ground, such as zoning, one at a time, with a color key in the layer list. `web/src/live/areas.ts` says what
+  the files hold, and `cities/kansas-city/bake/aims.py` makes them, and `outlines`, from a county's PDF maps.
+- **`golf`.** A folder among the static files with golf holes and cart paths, and `edges.json`, the course outlines, in the form `districts` uses.
 - **`seasons`.** How leaves and grass follow the year. Left out, trees leaf in spring, turn in October and stand bare in winter, on
   a calendar tuned on Boston. `"south"` is the same calendar six months on, for a temperate city south of the equator.
   `"evergreen"` keeps trees in leaf and grass green all year, for a place without a leafless winter.

@@ -7,6 +7,8 @@ export interface Pose { x: number; z: number; dist: number; az: number; tilt: nu
 export type RunwayPair = [a: string, alat: number, alon: number, b: string, blat: number, blon: number];
 /** A featured business bar: at the top middle (default) or bottom middle. logo is a path to the city's own static file (svg or png). */
 export interface Featured { name: string; /** the small label at the start, "Featured" when unset */ tag?: string; tagline?: string; logo?: string; url: string; chip?: string; cta?: { label: string; url: string }; at?: 'top' | 'bottom'; /** a paid placement: its links say so to search engines (rel="sponsored") */ sponsored?: boolean }
+/** Who made a map that a layer shows, where to find them, and a line to go with it on every card. */
+export interface MapCredit { from: string; url: string; note?: string }
 export interface City {
   /** format of this file; the engine refuses one it does not know */
   v: 1;
@@ -99,6 +101,10 @@ export interface City {
   records?: string;
   /** outlines to switch on and click, such as tax districts: a file among the static files (see web/src/live/districts.ts) and the layer's name */
   districts?: { file: string; name: string };
+  /** more outlines of the same form, each a layer of its own, such as school areas. `word` says what one is ("Elementary school area"). Shown together, one card names all that a spot lies in */
+  outlines?: { id: string; name: string; word: string; file: string; color: string; credit: MapCredit }[];
+  /** maps of kinds laid over the ground, such as zoning; one shows at a time (see web/src/live/areas.ts, which says what the files hold). `word` goes before the kind on a card */
+  areas?: { id: string; name: string; word: string; file: string; credit: MapCredit }[];
   /** Tall lattice towers to draw, such as a broadcast tower, which no footprint gives (see web/src/live/towers.ts). Metres throughout: `height` to
    * the tip with its `antenna`, `base` the width at the foot, `taper` the height at which the straight sides would meet, `top` the least width;
    * `platforms` heights with a deck; `masts` slim ones beside it as [east, north, height]. `paint` is the steel's colour and `flood` that
@@ -234,6 +240,10 @@ export function check(c: any, id: string): City {
   const GROUPS = ['Moving', 'Harbor & sky', 'Streets', 'City life', 'Nature', 'Play', 'Under the city', 'World'];
   if (c.groupNames !== undefined && (typeof c.groupNames !== 'object' || c.groupNames === null || Array.isArray(c.groupNames) || Object.entries(c.groupNames).some(([k, v]) => !GROUPS.includes(k) || typeof v !== 'string' || !v)))
     bad('"groupNames" maps a layer group (' + GROUPS.join(', ') + ') to the heading to show');
+  for (const k of ['outlines', 'areas'] as const) if (c[k] !== undefined) {
+    if (!Array.isArray(c[k])) bad(`"${k}" is a list`);
+    for (const o of c[k]) { for (const f of ['id', 'name', 'word', 'file']) if (typeof o?.[f] !== 'string' || !o[f]) bad(`each of "${k}" needs a "${f}"`); if (k === 'outlines' && !/^#[0-9a-f]{6}$/i.test(o.color)) bad('each of "outlines" needs a "color" like "#d07cf0"'); if (!o.credit?.from || !/^https:/.test(o.credit.url ?? '')) bad(`each of "${k}" needs a "credit" with "from" and an https "url"`); }
+  }
   if (c.layersOffAtStart !== undefined && (!Array.isArray(c.layersOffAtStart) || c.layersOffAtStart.some((v: unknown) => typeof v !== 'string' || !v))) bad('"layersOffAtStart" is a list of layer ids');
   if (c.layersOn !== undefined && c.layersOn !== 'all' && (typeof c.layersOn !== 'object' || c.layersOn === null || Array.isArray(c.layersOn) || Object.values(c.layersOn).some((v) => typeof v !== 'boolean')))
     bad('"layersOn" is "all" or an object of layer id to true or false');

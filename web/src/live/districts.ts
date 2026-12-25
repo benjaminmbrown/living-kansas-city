@@ -24,7 +24,7 @@ export function read(d: any): District[] {
 export class Districts {
   group = new THREE.Group(); list: District[] = []; selected: string | null = null; over: string | null = null;
   private lines = wayMesh(2, false, 36); private lit = wayMesh(4, false, 37); private wait: Promise<void> | null = null; private drawn = false; private key = '';
-  constructor(private file: string, private ground: Ground, private on: () => boolean, private get: (url: string) => Promise<any> = async (u) => { const r = await fetch(u, { priority: 'low' }); if (!r.ok) throw new Error(String(r.status)); return r.json(); }, /** only the one pointed at or picked is drawn, in this colour */ private one: Colour | null = null) { this.group.add(this.lines, this.lit); this.group.visible = false; }
+  constructor(private file: string, private ground: Ground, private on: () => boolean, private get: (url: string) => Promise<any> = async (u) => { const r = await fetch(u, { priority: 'low' }); if (!r.ok) throw new Error(String(r.status)); return r.json(); }, /** only the one pointed at or picked is drawn, in this colour */ private one: Colour | null = null, private line: Colour = LINE) { this.group.add(this.lines, this.lit); this.group.visible = false; }
   load(): Promise<void> { return (this.wait ??= this.get(this.file).then((d) => { this.list = read(d); }, () => { setTimeout(() => (this.wait = null), 30000); })); }
   find(id: string | null | undefined) { return id ? this.list.find((d) => d.id === id) : undefined; }
   at(x: number, z: number): District | null { return (this.on() && this.list.find((d) => within(d, x, z))) || null; }
@@ -32,8 +32,8 @@ export class Districts {
   update(mpp: number) {
     const on = this.on(); this.group.visible = this.one ? !!(this.selected || (on && this.over)) : on || !!this.selected; if (!this.group.visible && !(this.one && on && !this.list.length)) return; if (!this.list.length) { void this.load(); return; }
     this.lines.material.uniforms.uMpp.value = this.lit.material.uniforms.uMpp.value = mpp;
-    if (on && !this.drawn && !this.one) { this.drawn = true; this.fill(this.lines, this.list, LINE, [0.16, 0.05, 0.16, 0.55], 3); } const some = on && this.drawn; if (this.lines.visible !== some) this.lines.visible = some;
-    const key = `${this.selected} ${on ? this.over : ''}`; if (key !== this.key) { this.key = key; this.fill(this.lit, this.list.filter((d) => d.id === this.selected || (on && d.id === this.over)), this.one ?? LINE, this.one ? [0.05, 0.14, 0.05, 0.7] : [1, 1, 1, 0.95], this.one ? 4 : 6); }
+    if (on && !this.drawn && !this.one) { this.drawn = true; this.fill(this.lines, this.list, this.line, this.line === LINE ? [0.16, 0.05, 0.16, 0.55] : [0.05, 0.05, 0.08, 0.55], 3); } const some = on && this.drawn; if (this.lines.visible !== some) this.lines.visible = some;
+    const key = `${this.selected} ${on ? this.over : ''}`; if (key !== this.key) { this.key = key; this.fill(this.lit, this.list.filter((d) => d.id === this.selected || (on && d.id === this.over)), this.one ?? this.line, this.one ? [0.05, 0.14, 0.05, 0.7] : [1, 1, 1, 0.95], this.one ? 4 : 6); }
   }
   private fill(mesh: ReturnType<typeof wayMesh>, l: District[], c: Colour, edge: Colour, w: number) {
     // the edges first, then the lines, so that no line is under another's edge

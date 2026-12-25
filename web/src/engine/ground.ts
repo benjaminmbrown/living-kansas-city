@@ -18,7 +18,11 @@ void main(){ vec4 A=floor(attr*255.+.5); vec4 w=modelMatrix*vec4(pos4.xyz,1.); v
 
 const FRAG = COMMON_FRAG + /* glsl */ `
 varying vec3 vW; varying float vAlong; varying float vMat; varying float vW8; varying float vInfo; varying float vAcross; varying vec2 vL;
-uniform vec3 uPal[41]; uniform float uMode; uniform vec2 uFarO; uniform float uMaskLo;
+uniform vec3 uPal[41]; uniform float uArea; uniform sampler2D uAreaMap; uniform vec4 uAreaBox; uniform vec3 uAreaPal[24];
+// the kinds' colours, mixed over a soft edge where four cells meet; rgb is the colour times a, a how much of the spot has a kind
+vec4 areaAt(vec2 xz,float px){ vec2 g=(xz-uAreaBox.xy)/uAreaBox.z-.5, f=fract(g); ivec2 i=ivec2(floor(g)), n=textureSize(uAreaMap,0); f=clamp((f-.5)/clamp(px/uAreaBox.z,.18,1.)+.5,0.,1.); vec4 s=vec4(0.);
+  for(int k=0;k<4;k++){ ivec2 o=ivec2(k&1,k>>1), p=i+o; if(p.x<0||p.y<0||p.x>=n.x||p.y>=n.y) continue; int c=int(texelFetch(uAreaMap,p,0).r*255.+.5); if(c>0&&c<24) s+=vec4(uAreaPal[c],1.)*(o.x==1?f.x:1.-f.x)*(o.y==1?f.y:1.-f.y); }
+  return s; } uniform float uMode; uniform vec2 uFarO; uniform float uMaskLo;
 float band(float x,float c,float w,float aa){return 1.-smoothstep(w,w+aa,abs(x-c));}
 void main(){
   int m=int(vMat+.5);
@@ -81,6 +85,7 @@ void main(){
       }
     }
   }
+  if(uArea>0.&&(m<29||m>35)){ vec4 k=areaAt(vW.xz,px); float l=dot(c,vec3(.3,.59,.11)); c=mix(c,k.rgb/max(k.a,.001)*(l*2.1+.012),k.a*uArea); }
   c+=emit;
   if(uXray>.01){ float g=max(0.,1.-abs(fract(vW.x/200.)-.5)*200./max(px*1.2,.6))*0.; c=mix(c,c*.32+vec3(.012,.018,.026),uXray); }
   gl_FragColor=vec4(fog(c,vW,cameraPosition),1.);
