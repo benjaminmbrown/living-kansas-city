@@ -42,18 +42,10 @@ Clicking a neighborhood, subdivision or complex name opens a card (`bake/NAMES.m
 
 ## Status
 
-The live transit feed (KCATA real-time via Swiftly) waits on an API key. Request one at <https://goswift.ly/api-key>, put it in
-`.env` as `KCATA_SWIFTLY_KEY`, and add this to `city.json`:
-
-```json
-"transit": [
-  { "id": "ridekc", "name": "RideKC",
-    "vehicles": "https://api.goswift.ly/real-time/kcata/gtfs-rt-vehicle-positions",
-    "gtfs": "https://ridekc.org/static-gtfs",
-    "key": { "env": "KCATA_SWIFTLY_KEY" },
-    "history": false }
-]
-```
+Live RideKC buses and the KC Streetcar come from KCATA through Swiftly, set up in `city.json` under `transit`. The feed needs a
+free key (<https://goswift.ly/api-key>) in `.env` as `KCATA_SWIFTLY_KEY` and stays off without one. The key allows 180 requests per
+15 minutes and the server makes 60. Swiftly's licence needs an end-user agreement, which is `static/terms.html`, and bars copying the
+data, so vehicles are never stored (`"history": false`).
 
 ## Porting to upstream
 

@@ -47,8 +47,9 @@ export default (CITY.transit ?? []).map((f) => {
       const out: Entity[] = [];
       for (const v of d.vehicles) {
         if (!v.id || !inBounds(v.lat, v.lon, 0.05)) continue;
+        if (f.inService && !v.route) continue;
         const t = v.t ?? d.t ?? now; if (now - t > 10 * 60e3) continue;
-        const r = v.route ? routes?.r[v.route] : undefined, kind = kindOf(r?.type), rail = kind !== 'bus';
+        const r = v.route ? routes?.r[v.route] ?? f.routes?.[v.route] : undefined, kind = kindOf(r?.type), rail = kind !== 'bus';
         const short = r?.short ?? v.route ?? '', name = r?.name || short;
         out.push({
           id: `${id}:${v.id}`, kind, source: id, basis: 'observed', label: rail ? name || f.name : short ? `${short}` : f.name,

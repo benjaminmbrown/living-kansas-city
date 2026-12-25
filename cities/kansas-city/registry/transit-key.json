@@ -1,24 +1,27 @@
 [
  {
   "id": "transit-ridekc",
-  "name": "RideKC vehicle positions",
+  "name": "RideKC buses and KC Streetcar",
   "provider": "Kansas City Area Transportation Authority, via Swiftly",
   "category": "transit",
   "docs": "https://docs.goswift.ly/docs/swiftly-docs/6zpcgvbu5wbb3-swiftly-api-reference/operations/list-real-time-gtfs-rt-vehicle-positions",
   "endpoint": "https://api.goswift.ly/real-time/kcata/gtfs-rt-vehicle-positions",
   "dataType": "GTFS-realtime VehiclePositions (protobuf); route names from https://ridekc.org/static-gtfs",
-  "coverage": "KCATA / RideKC buses and the KC Streetcar routes it publishes",
+  "coverage": "KCATA / RideKC buses and the KC Streetcar. No vehicle on Johnson County's own routes (401 to 520) was seen when it was tested on 2026-12-24.",
   "auth": "API key in the Authorization header (KCATA_SWIFTLY_KEY)",
-  "pricing": "free key on request",
-  "rateLimit": "documented use is one call every 10 to 30 s; polled every 15 s",
-  "updateFrequency": "not measured",
-  "observedLatency": null,
+  "pricing": "free key issued to this site",
+  "rateLimit": "180 requests per 15 minutes for this key; polled every 15 s (60 per 15 minutes)",
+  "updateFrequency": "a few seconds",
+  "observedLatency": "8 to 13 s on 2026-12-24",
   "license": "Swiftly API License Agreement, https://www.goswift.ly/api-license-agreement",
   "class": "live",
-  "status": "needs-key",
-  "tested": null,
-  "limitations": "Not called yet, so coverage is unconfirmed and the agency key in the address (kcata, from public feed catalogs) is untested. Vehicles are live only and are not kept for playback.",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-24",
+   "result": "HTTP 200; 144 vehicles, 81 of them on a route"
+  },
+  "limitations": "Vehicles that report no route (parked or out of service) are left out. The streetcar is missing from the current schedule file, so its name is set in city.json. Vehicles are live only and are not kept for playback. Predictions (trip updates) are enabled for the key but not used yet.",
   "adapter": "server/src/adapters/transit/gtfs-rt.ts",
-  "activation": "Request a key at https://goswift.ly/api-key, set KCATA_SWIFTLY_KEY, and add the transit entry from cities/kansas-city/README.md to city.json."
+  "activation": "Set KCATA_SWIFTLY_KEY in .env."
  }
 ]
