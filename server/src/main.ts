@@ -150,6 +150,8 @@ async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
   const q = u.searchParams;
   const key = clientKey(req, TRUST), P = u.pathname, cls = P === '/api/stream' ? 'stream' : P.startsWith('/api/history/') || P === '/api/snapshot' ? 'history' : P === '/api/predictions' || P === '/api/img' || P === CARD_PHOTO ? 'lookup' : 'api';
   if (P !== '/api/health' && !allow(key, cls)) return tooMany(res);
+  const drawn = /^\/api\/maps\/([a-z0-9-]{1,60})\.json$/.exec(P);
+  if (drawn) { const m = store.maps.get(drawn[1]); return m ? send(req, res, m, 200, 'public, max-age=600') : send(req, res, { error: 'not ready' }, 503); }
   switch (u.pathname) {
     case '/api/stream': if (streams.open(req, res, key, q.get('after')) === 'full') tooMany(res, 30); return;
     case '/api/snapshot': return body(res, await streams.snapshot((raw) => gz(raw, { level: 4 })), 'no-store');

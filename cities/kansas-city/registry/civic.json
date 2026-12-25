@@ -46,5 +46,29 @@
   },
   "limitations": "Counts only property and theft offences, one weekly total per patrol division at a point rounded to about 1 km. Assault, sex, domestic, drug, weapon and homicide records are never counted. Address, race, sex, age and involvement columns are never requested. One row per person involved, so reports are counted by distinct report number.",
   "adapter": "cities/kansas-city/adapters/civic/kcpd-reports.ts"
+ },
+ {
+  "id": "kcpd-map",
+  "name": "KCPD reported crimes, counted by square over twelve months",
+  "provider": "Kansas City Missouri Police Department, via Open Data KC",
+  "category": "public safety",
+  "docs": "https://data.kcmo.org/d/f7wj-ckmw",
+  "endpoint": "https://data.kcmo.org/resource/f7wj-ckmw.json",
+  "dataType": "JSON (Socrata SODA)",
+  "coverage": "Kansas City, Missouri, inside the city limits",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "Socrata anonymous limits; a few small queries a day, and about six pages of 25,000 rows when the city posts new data",
+  "updateFrequency": "weekly (newest report 6.7 days old on 2026-12-20)",
+  "observedLatency": "about 1 week",
+  "license": "Public Domain (dataset metadata, read 2026-12-20)",
+  "class": "historical",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-25",
+   "result": "HTTP 200; eight requests in 6 s; about 52,000 reports from Dec 22, 2025 to Dec 21, 2026, about 1,200 squares with 5 or more theft and damage reports"
+  },
+  "limitations": "Counts in bands, in squares 250 m wide; a square with fewer than 5 reports says only that. Reports with a domestic violence flag, and sexual, family and kidnapping offences, are left out whole. Warrants, crashes, drug, weapon-possession and trespass records are not counted. The address and the involvement, race, sex and age columns are never requested. Reports the city gives no location for (about 3 in 100) cannot be placed. Never shown on a building's card.",
+  "adapter": "cities/kansas-city/adapters/civic/kcpd-map.ts"
  }
 ]

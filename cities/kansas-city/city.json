@@ -126,7 +126,7 @@
   "waters": "/waters",
   "golf": "/golf",
   "records": "/records",
-  "districts": { "file": "/tax/districts.json", "name": "Tax districts (Platte County)" },
+  "districts": { "file": ["/tax/districts.json", "/tax/kansas.json"], "name": "Tax districts (Kansas side and Platte County)" },
   "outlines": [
     { "id": "school-elementary", "name": "Elementary school areas (Johnson County, KS)", "word": "Elementary school area", "file": "/aims/elementary.json", "color": "#d07cf0", "credit": { "from": "Johnson County AIMS", "url": "https://aims.jocogov.org", "note": "School areas change. Check an address with the school district." } },
     { "id": "school-middle", "name": "Middle school areas (Johnson County, KS)", "word": "Middle school area", "file": "/aims/middle.json", "color": "#5fd46a", "credit": { "from": "Johnson County AIMS", "url": "https://aims.jocogov.org", "note": "School areas change. Check an address with the school district." } },
@@ -135,7 +135,9 @@
   ],
   "areas": [
     { "id": "zoning", "name": "Zoning (Johnson County, KS)", "word": "Zoning", "file": "/aims/zoning", "credit": { "from": "Johnson County AIMS", "url": "https://aims.jocogov.org", "note": "Read from the county's published map, not an official zoning record. The city or county can confirm a lot's zoning." } },
-    { "id": "landuse", "name": "Land use (Johnson County, KS)", "word": "Land use", "file": "/aims/landuse", "credit": { "from": "Johnson County AIMS", "url": "https://aims.jocogov.org", "note": "Read from the county's published map, not an official record." } }
+    { "id": "landuse", "name": "Land use (Johnson County, KS)", "word": "Land use", "file": "/aims/landuse", "credit": { "from": "Johnson County AIMS", "url": "https://aims.jocogov.org", "note": "Read from the county's published map, not an official record." } },
+    {"id": "crime-violent", "name": "Reported assaults and robberies (Kansas City, MO)", "word": "Assaults, robberies and threats in a year", "file": "/api/maps/crime-violent", "ground": true, "credit": {"from": "Kansas City Missouri Police Department, via Open Data KC", "url": "https://data.kcmo.org/d/f7wj-ckmw", "note": "Counts of reports, not of crimes proven. It covers Kansas City, Missouri only: a place with no color is not known to be safe. Reports of domestic violence and of sexual and family offenses are left out to protect the people in them. Stores, hospitals and other busy places have more reports partly because more people are there. The Board of Police Commissioners makes no judgment about how safe any area is, and gives no warranty for the data."}},
+    {"id": "crime-property", "name": "Reported theft and damage (Kansas City, MO)", "word": "Theft and damage in a year", "file": "/api/maps/crime-property", "ground": true, "credit": {"from": "Kansas City Missouri Police Department, via Open Data KC", "url": "https://data.kcmo.org/d/f7wj-ckmw", "note": "Counts of reports, not of crimes proven. It covers Kansas City, Missouri only: a place with no color is not known to be safe. Reports of domestic violence and of sexual and family offenses are left out to protect the people in them. Stores, hospitals and other busy places have more reports partly because more people are there. The Board of Police Commissioners makes no judgment about how safe any area is, and gives no warranty for the data."}}
   ],
   "night": 0.4,
   "towers": [
@@ -149,7 +151,7 @@
   "text": {
     "lightrail": "Streetcar",
     "layers": { "rail": "Streetcar", "bus": "Buses", "buoys": "River gauges", "infra": "Satellites & radio" },
-    "credits": ["Map: © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], " and Overture Maps Foundation. Some subdivision names, and property values and tax districts in Platte County: City of Parkville and Platte County, Missouri. Tax rates: Missouri State Auditor. Zoning, land use, school areas and survey markers in Johnson County, Kansas: ", ["Johnson County AIMS", "https://aims.jocogov.org"], ". School districts: U.S. Census Bureau (Missouri); Kansas Legislative Research Department and ", ["DASC", "https://hub.kansasgis.org"], " (Kansas). Tall towers: Federal Aviation Administration, which does not endorse this map. "],
+    "credits": ["Map: © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], " and Overture Maps Foundation. Some subdivision names, and property values and tax districts in Platte County: City of Parkville and Platte County, Missouri. Tax rates: Missouri State Auditor. Tax districts in Kansas: Kansas Department of Revenue and DASC. Zoning, land use, school areas and survey markers in Johnson County, Kansas: ", ["Johnson County AIMS", "https://aims.jocogov.org"], ". School districts: U.S. Census Bureau (Missouri); Kansas Legislative Research Department and ", ["DASC", "https://hub.kansasgis.org"], " (Kansas). Police reports: Kansas City Missouri Police Department, via Open Data KC. Tall towers: Federal Aviation Administration, which does not endorse this map. "],
     "standing": "An independent experiment. Not affiliated with or endorsed by any data provider. Not for navigation, safety or travel decisions. City of Kansas City data: This site provides applications using data that has been modified for use from its original source, www.data.kcmo.gov, the official open data website of the City of Kansas City. The City of Kansas City makes no claims as to the content, accuracy, timeliness, or completeness of any of the data provided at this site. The data provided at this site is subject to change at any time. It is understood that the data provided at this site is being used at one's own risk.",
     "searchBox": "A place, street, flight or event",
     "moving": "The planes, RideKC buses and the KC Streetcar are real and moving where they were last reported, a few seconds behind. The sun and weather follow the real ones.",
@@ -612,7 +614,7 @@
     "ga4": "G-L4BFQKMNYX"
   },
   "layersOn": "all",
-  "layersOffAtStart": ["clouds", "radar", "districts", "school-elementary", "school-middle", "school-high", "school-districts", "zoning", "landuse", "survey"],
+  "layersOffAtStart": ["clouds", "radar", "districts", "school-elementary", "school-middle", "school-high", "school-districts", "zoning", "landuse", "crime-violent", "crime-property", "survey"],
   "hideEmptyLayers": true,
   "groupNames": { "Play": "Places to play", "Harbor & sky": "Rivers & sky" },
   "streams": true,

@@ -99,12 +99,12 @@ export interface City {
   golf?: string;
   /** a folder among the static files holding building records, when they are not beside the tiles as /city/r; see web/src/live/records.ts */
   records?: string;
-  /** outlines to switch on and click, such as tax districts: a file among the static files (see web/src/live/districts.ts) and the layer's name */
-  districts?: { file: string; name: string };
+  /** outlines to switch on and click, such as tax districts: a file among the static files, or several shown as one layer (see web/src/live/districts.ts), and the layer's name */
+  districts?: { file: string | string[]; name: string };
   /** more outlines of the same form, each a layer of its own, such as school areas. `word` says what one is ("Elementary school area"). Shown together, one card names all that a spot lies in */
   outlines?: { id: string; name: string; word: string; file: string; color: string; credit: MapCredit }[];
-  /** maps of kinds laid over the ground, such as zoning; one shows at a time (see web/src/live/areas.ts, which says what the files hold). `word` goes before the kind on a card */
-  areas?: { id: string; name: string; word: string; file: string; credit: MapCredit }[];
+  /** maps of kinds laid over the ground, such as zoning, from a static file or from a source on the server (`file` "/api/maps/<id>"); one shows at a time (see web/src/live/areas.ts, which says what the files hold). `word` goes before the kind on a card */
+  areas?: { id: string; name: string; word: string; file: string; credit: MapCredit; /** speaks of the ground around, never of one building: left off buildings' cards */ ground?: boolean }[];
   /** Tall lattice towers to draw, such as a broadcast tower, which no footprint gives (see web/src/live/towers.ts). Metres throughout: `height` to
    * the tip with its `antenna`, `base` the width at the foot, `taper` the height at which the straight sides would meet, `top` the least width;
    * `platforms` heights with a deck; `masts` slim ones beside it as [east, north, height]. `paint` is the steel's colour and `flood` that

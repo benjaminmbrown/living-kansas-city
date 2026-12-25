@@ -42,7 +42,7 @@ describe('layersOn', () => {
     expect(on(await layers('all'))).toEqual([true, true]); store.clear();
   });
   it('Kansas City opens with a clear view', async () => {
-    if (CITY.id !== 'kansas-city') return; const { LAYERS } = await layers('all'); expect(CITY.layersOffAtStart).toEqual(['clouds', 'radar', 'districts', 'school-elementary', 'school-middle', 'school-high', 'school-districts', 'zoning', 'landuse', 'survey']); for (const id of CITY.layersOffAtStart!) expect(LAYERS.some((l) => l.id === id), id).toBe(true);
+    if (CITY.id !== 'kansas-city') return; const { LAYERS } = await layers('all'); expect(CITY.layersOffAtStart).toEqual(['clouds', 'radar', 'districts', 'school-elementary', 'school-middle', 'school-high', 'school-districts', 'zoning', 'landuse', 'crime-violent', 'crime-property', 'survey']); for (const id of CITY.layersOffAtStart!) expect(LAYERS.some((l) => l.id === id), id).toBe(true);
   });
   // A misspelled group would silently keep the engine's heading (a river city showing "Harbor"), so it must be refused.
   it('renames only groups that exist', () => {
