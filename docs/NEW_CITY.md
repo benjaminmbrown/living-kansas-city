@@ -100,7 +100,32 @@ Three optional files make the bake better. Add them when you want to, and bake a
 |---|---|
 | `bake.json` → `"gtfs": [addresses]` | Transit lines drawn on the map, from each agency's static GTFS zip. Vehicles then follow them. |
 | `bake.json` → `"landmarks": [[regex, style, tint]]` | Materials for named buildings. Styles: wood, brick, brownstone, stone, concrete, glass, industrial, civic, structure, modern. Tints: 0 none, 1 gilded dome, 2 mirror glass, 3 white steeple, 4 white shells with a glass south front, 5 ballpark green, 6 lit sign, 7 no windows, 8 tall arched windows, 9 white structure. |
+| `bake.json` → `"lamps": {}` | Street lights by kind: see "Street lights" below. Without it every lamp is the same warm one. |
 | `areas.geojson` | Named neighborhoods as polygons with a `name`. They label the map and mark where streets are lit and built up. `bake.json` → `"dense"` can limit that to some of them. Without the file, the 2.5 km about the centre is one area named after the city. |
+
+### Street lights
+
+`shared/lamps.json` lists the kinds of light a city can use: post-top lamps, warm and neutral white LEDs for streets, avenues and highways,
+high masts over freeway junctions, older sodium lamps, parking lots and farmyards. Each has a colour, a height, a reach, a strength and the
+source it was taken from; some are marked as estimates. Add a kind at the end of the list, as tiles keep its number.
+
+Lamps mapped in OpenStreetMap keep their places and take a kind from the road they stand by. `"lamps"` in `bake.json` says which kind,
+and fills in where nobody has mapped any. An empty `{}` takes the usual values. `highway`, `main`, `collector` and `local` can each have:
+
+| Setting | What it does |
+|---|---|
+| `type` | The kind of light, by its `id` |
+| `every` | Metres between lamps that are filled in |
+| `share` | How many of the streets are lit, 0 to 1. Settled for a whole street at once, not lamp by lamp |
+| `pattern` | `"corners"` for a place that lights only its junctions, `"none"` for one that lights nothing |
+| `old`, `oldType` | How much still has an older kind of light, 0 to 1, and which (sodium, unless you say) |
+| `crossings` | On `main`: how many country crossings of larger roads have a light, 0 to 1 |
+| `ramps` | On `highway`: the same for country ramps |
+
+`"yards"` (0 to 1) puts a light at that share of the farmsteads. `"places"` is a list of exceptions, each with `names` (from `areas.geojson`),
+a `state`, or both, and any of the above. Roads with few buildings around stay dark, as does any road tagged `lit=no`. High masts stand
+where two freeways cross. What is filled in is a guess made by rule, and comes out the same at every bake. Compare the result with a night
+picture from space, such as NASA's Black Marble, and check with `python tools/bake/test_lamps.py` after changing the rules.
 
 A place with an official 3D model or LiDAR can have its own recipe instead, as `cities/<id>/bake.sh`; Boston's is the example.
 
