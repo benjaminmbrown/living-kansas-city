@@ -102,9 +102,11 @@ export interface City {
   /** Tall lattice towers to draw, such as a broadcast tower, which no footprint gives (see web/src/live/towers.ts). Metres throughout: `height` to
    * the tip with its `antenna`, `base` the width at the foot, `taper` the height at which the straight sides would meet, `top` the least width;
    * `platforms` heights with a deck; `masts` slim ones beside it as [east, north, height]. `paint` is the steel's colour and `flood` that
-   * of the floodlight after dark; `gear` what is bolted on, as [height, corner 0 to 3, length]; `beacons` the red warning lights, one on the tip and two at each of `levels`; `lamps` heights with
+   * of the floodlight after dark; `gear` what is bolted on, as [height, corner 0 to 3, length]; `beacons` the warning lights, at the tip and at each of `levels`: red
+   * at night `perMinute` times a minute, or with `white` strobes 40 times a minute, by `day` (then red at night) or `always`; `guys` the wires of a slim one, as [bearing, metres
+   * out to the anchor, heights they hold]; `crown` the points of a frame on top, each with an antenna, as [east, north, height of its tip]; `lamps` heights with
    * steady white work lights. `rows` are the card's, `asOf` the day they were checked. */
-  towers?: { name: string; kind: string; lat: number; lon: number; height: number; antenna: number; base: number; taper?: number; top?: number; platforms?: number[]; masts?: [number, number, number][]; paint: string; flood?: string; gear?: [number, number, number][]; beacons?: { levels: number[]; perMinute: number }; lamps?: number[]; rows: [string, string][]; asOf: string; more?: string }[];
+  towers?: { name: string; kind: string; lat: number; lon: number; height: number; antenna: number; base: number; taper?: number; top?: number; platforms?: number[]; masts?: [number, number, number][]; paint: string; flood?: string; gear?: [number, number, number][]; beacons?: { levels: number[]; perMinute: number; white?: 'day' | 'always' }; guys?: [number, number, number[]][]; crown?: [number, number, number][]; lamps?: number[]; rows: [string, string][]; asOf: string; more?: string }[];
   /** how much light there is on a clear night away from the lamps, against the usual 1: less makes darker nights */
   night?: number;
   /** a racetrack to draw, with a made-up race on it (see web/src/live/race.ts), marked as simulated: the middle of the racing surface as
