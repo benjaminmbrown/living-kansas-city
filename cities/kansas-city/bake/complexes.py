@@ -57,7 +57,8 @@ THINGS = {
     'w882542744': (HP, 'Restrooms, marina', REST, 'Restrooms'), 'w150958551': (HP, 'Restrooms, shelters 2 and 3', REST, 'Restrooms'), 'w254559539': (HP, 'Restrooms, shelter 4', REST, 'Restrooms'), 'w254559535': (HP, 'Restrooms, shelters 6 and 7', REST, 'Restrooms'),
     'w882542749': (HP, 'Restrooms, shelters 9 and 10', REST, 'Restrooms'), 'w1319993638': (HP, 'Restrooms, off-leash dog area', REST, 'Restrooms'),
     'w882542747': (HP, 'Playground, shelter 1', PLAY, None), 'w882542742': (HP, 'Playground, shelters 2 and 3', PLAY, None), 'w254356237': (HP, 'Playground, shelters 9 and 10', PLAY, None),
-    **{i: (HP, f'Shelter {n}, Heritage Park', f'S{n}', None) for i, n in {'w882542746': 1, 'w882542743': 2, 'w882542740': 3, 'w254559534': 4, 'w882542750': 6, 'w254356240': 7, 'w254362687': 8, 'w254356249': 9, 'w254356248': 10, 'w882542751': 11}.items()},
+    **{i: (HP, f'Shelter {n}, Heritage Park', f'S{n}', None) for i, n in {'w882542746': 1, 'w882542743': 2, 'w882542740': 3, 'w254559534': 4, 'w254559542': 5, 'w882542750': 6, 'w254356240': 7, 'w254362687': 8, 'w254356249': 9, 'w254356248': 10, 'w882542751': 11}.items()},
+    'w254357417': (HP, 'MACTA Equestrian Area', DOG, None), 'w254357706': (HP, 'White Fox Manor Equestrian Area', DOG, 'For White Fox Manor boarders'),
     'w253124582': (HP, 'Off-leash dog area, Heritage Park', DOG, None), 'w1394544716': (HP, 'Small dog area, Heritage Park', DOG, None),
     'w1319991871': (HP, 'Parking Lots A and B, soccer park', PARK, None), 'w1319991870': (HP, 'Parking Lot C, soccer park', PARK, None), 'w1319991869': (HP, 'Parking Lot D, soccer park', PARK, None), 'w1319991868': (HP, 'Parking Lot E, soccer park', PARK, None),
     'w1319991875': (HP, 'Parking Lot F, soccer park', PARK, None), 'w1319991874': (HP, 'Parking Lot G, soccer park', PARK, None), 'w1319991873': (HP, 'Parking Lot H, soccer park', PARK, None), 'w1319991872': (HP, 'Parking Lot I, soccer park', PARK, None),
@@ -118,7 +119,7 @@ for c, kind, area, colour, some in FIELDS:
         rows.append({'id': i, 'name': f"{kind}, {c['at'].split(',')[0]}" if n is None else card.format(kind.split()[0], n) if c is HP else card.format(n), 'unnumbered': n is None or None, 'mark': mark, 'type': kind, 'area': area, 'color': colour, **c, **pt(*middle(r)), 'halves': f'{n}N and {n}S' if c is OP else None,
                      'surface': {'artificial_turf': 'Artificial turf', 'grass': 'Grass'}.get(t.get('surface')), 'lit': t.get('lit') == 'yes' or None, 'path': [[round(a, 6), round(b, 6)] for a, b in thin(r[:len(r) // 2 + 1], 1)[:-1] + thin(r[len(r) // 2:], 1)]})
 for i, (c, name, mark, has) in THINGS.items():
-    x = got[i]; rows.append({'id': i, 'name': name, 'mark': mark, 'type': TYPE.get(mark, 'Picnic shelter'), **c, **(pt(x['lat'], x['lon']) if i[0] == 'n' else pt(*middle(ring(x)))), 'has': has})
+    x = got[i]; rows.append({'id': i, 'name': name, 'mark': mark, 'type': 'Equestrian area' if 'Equestrian' in name else TYPE.get(mark, 'Picnic shelter'), **c, **(pt(x['lat'], x['lon']) if i[0] == 'n' else pt(*middle(ring(x)))), 'has': has})
 for i, c, name, mark, kind, area, colour, la, lo, has in SPOTS:
     rows.append({'id': i, 'name': name, 'mark': mark, 'type': kind, 'area': area, 'color': colour, **c, **pt(la, lo), 'has': has, 'approximate': True})
 head = json.dumps({'asOf': str(date.today()), 'from': 'OpenStreetMap contributors (https://www.openstreetmap.org/copyright)', 'licence': 'ODbL-1.0'})

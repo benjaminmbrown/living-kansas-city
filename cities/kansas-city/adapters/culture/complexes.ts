@@ -22,7 +22,7 @@ export const load = () => JSON.parse(readFileSync(FILE, 'utf8')) as { asOf: stri
 
 export default defineAdapter({
   id: 'kc-complexes',
-  version: 4,
+  version: 5,
   intervalMs: 86400e3,
   async poll(ctx) {
     const d = load(), out = d.places.map((r) => toEntity(r, d.asOf)).filter(Boolean) as Entity[];

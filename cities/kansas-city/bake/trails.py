@@ -1,4 +1,4 @@
-"""Bake cities/kansas-city/play/trails.json: mountain bike trails as lines, with their ratings and rules.
+"""Bake cities/kansas-city/play/trails.json: mountain bike trails as lines, with their ratings and rules, and the shared and bridle trails of parks we map in detail.
 
     python3 cities/kansas-city/bake/trails.py ways.json 2026-12-20
 
@@ -43,9 +43,15 @@ SYSTEMS = {
     'Mark L. McHenry Park': dict(status=33, box=(39.2450, -94.7400, 39.2750, -94.7030), go='Trailhead lot on the west side of N Childress Avenue at NW Old Tiffany Springs Road.'),
     'Stocksdale Park and Walnut Woods': dict(status=13, box=(39.2290, -94.3900, 39.2390, -94.3790), go='901 S La Frenz Road, Liberty.', rate={'Stocksdale': [C], 'Skills Loop and Pump Track': [E], 'Dangerous': [V]}, rename={'Stocksdale': 'Stocksdale Trail'}),
 }
-# shared trails the park's own map draws but OpenStreetMap leaves unnamed: way ids, joined, and what to call them
+HP = dict(system='Heritage Park', shared=True, url='https://www.jcprd.com/facilities/facility/details/Heritage-Park-22')
+# trails that are not mountain bike trails, joined: by the name OpenStreetMap gives them inside a box, or by way id where it gives none, and what to call them
 SHARED = [dict(id='blue-river-parkway-holmes-to-kenneth', name='Multipurpose trail, Holmes Road to Kenneth Road', system='Blue River Parkway', ways=['323371879', '1442943340'], who=ALL, shared=True,
-    note="The county's map marks this stretch as managed hunt zone 1. Ask Jackson County Parks + Rec about hunt dates.", url='https://www.makeyourdayhere.com/Facilities/Blue-River-Parkway')]
+    note="The county's map marks this stretch as managed hunt zone 1. Ask Jackson County Parks + Rec about hunt dates.", url='https://www.makeyourdayhere.com/Facilities/Blue-River-Parkway'),
+    dict(id='heritage-park-heritage-trail', name='Heritage Trail', named='Heritage Trail', box=(38.8100, -94.7620, 38.8560, -94.7400), who=ALL, surface='Paved', **HP),
+    dict(id='heritage-park-coffee-creek-trail', name='Coffee Creek Trail', named='Coffee Creek Trail', box=(38.8180, -94.7500, 38.8320, -94.7040), who=ALL, surface='Paved', **HP),
+    dict(id='heritage-park-south-path', name='Paved path, shelter 7 to the horse trailer parking', ways=['1047186303', '1323476875'], who=ALL, surface='Paved', **HP),
+    dict(id='heritage-park-bridle-trails', name='Bridle trails, Heritage Park', kind='Bridle trail', who='Horse riders', ways=['595189876', '595189877', '595189878', '604696258', '604696260', '944324515', '944324516', '944324517', '944324518', '944324519', '944324520', '944324521', '944324624'], **HP),
+    dict(id='heritage-park-dog-loop', name='Paved loop, off-leash dog area', named='Heritage Park off leash area', box=(38.8360, -94.7620, 38.8410, -94.7560), surface='Paved', who='Walkers and dogs', **HP)]
 SKIP = re.compile(r'\b(Road|Street|Drive|Avenue|Nature Trail|Greenway Trail)$|^(Indian Creek|Santa Fe Trace Park|Hodge-Smithville|Kill Creek|Cedar Niles Park) [Tt]rail$')
 PARKING = {'id': 'n3301790604', 'name': 'Parking for the Martin City trails', 'parking': True, 'system': 'Brown Athletic Field', 'note': 'No parking on Holmes Road. Park here and ride the River Trail south.', 'url': f'{STATUS}32'}
 
@@ -101,9 +107,10 @@ def main():
         rows.append({'id': re.sub(r'[^a-z0-9]+', '-', system.lower()), 'name': f'{system} trails', 'system': system, 'head': True, 'trails': len([r for r in mine if r['name'] != 'Connecting trails']), 'metres': sum(r['metres'] for r in mine), 'go': s['go'], 'ebike': s.get('ebike'), 'missing': s.get('missing'), 'url': f"{STATUS}{s['status']}", 'lat': lat, 'lon': lon})
         print(f"{system}: {sum(r['metres'] for r in mine) / 1609:.1f} miles"); [print('   ', r['name'], '|', r['grade'] or r['rating'], r['rater'] or '', '|', r['direction'] or '', '|', round(r['metres'] / 1609, 2), 'mi', len(r['paths']), 'lines') for r in mine]
     for s in SHARED:
-        ws = [w for w in ways if str(w['id']).lstrip('w') in s['ways']]
-        if len(ws) != len(s['ways']) or any(w['tags'].get('name') for w in ws): sys.exit(f"{s['id']}: its ways are gone from OpenStreetMap or have a name now")
-        lines = join([w['p'] for w in ws]); rows.append({**{k: v for k, v in s.items() if k != 'ways'}, 'metres': round(sum(map(length, lines))), 'paths': [[[round(a, 5), round(b, 5)] for a, b in thin(p)] for p in sorted(lines, key=length, reverse=True)]}); print(s['name'], round(rows[-1]['metres'] / 1609, 2), 'mi', len(lines), 'lines')
+        S, W, N, Ea = s.get('box', (0, 0, 0, 0)); ids = s.get('ways')
+        ws = [w for w in ways if (str(w['id']).lstrip('w') in ids if ids else w['tags'].get('name') == s['named'] and any(S < a < N and W < b < Ea for a, b in w['p']))]
+        if not ws or ids and (len(ws) != len(ids) or any(w['tags'].get('name') for w in ws)): sys.exit(f"{s['id']}: its ways are gone from OpenStreetMap or have a name now")
+        lines = join([w['p'] for w in ws]); rows.append({**{k: v for k, v in s.items() if k not in ('ways', 'named', 'box')}, 'metres': round(sum(map(length, lines))), 'paths': [[[round(a, 5), round(b, 5)] for a, b in thin(p)] for p in sorted(lines, key=length, reverse=True)]}); print(s['name'], round(rows[-1]['metres'] / 1609, 2), 'mi', len(lines), 'lines')
     rows.append({**PARKING, 'lat': 38.889836, 'lon': -94.583021})
     head = json.dumps({'asOf': day, 'from': 'OpenStreetMap contributors (https://www.openstreetmap.org/copyright)', 'licence': 'ODbL-1.0'})
     OUT.write_text(head[:-1] + ',"trails":[\n' + ',\n'.join(json.dumps({a: b for a, b in r.items() if b is not None}, ensure_ascii=False, separators=(',', ':')) for r in rows) + '\n]}\n', encoding='utf8'); print(len(rows), 'rows', OUT.stat().st_size, 'bytes')

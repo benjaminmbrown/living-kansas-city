@@ -550,7 +550,7 @@
       "size": 10,
       "filled": true
     },
-    { "id": "bike-trails", "name": "Mountain bike trails", "group": "Play", "on": true, "kinds": ["place"], "sources": "^kc-trails$", "icon": "bike", "color": "#8c6b3f", "far": 10, "size": 11, "filled": true },
+    { "id": "bike-trails", "name": "Mountain bike & park trails", "group": "Play", "on": true, "kinds": ["place"], "sources": "^kc-trails$", "icon": "bike", "color": "#8c6b3f", "far": 10, "size": 11, "filled": true },
     { "id": "complexes", "name": "Sports complex maps", "group": "Play", "on": true, "kinds": ["place"], "sources": "^kc-complexes$", "icon": "goal", "color": "#4f6d8a", "far": 4, "size": 12, "filled": true },
     {
       "id": "more-play",

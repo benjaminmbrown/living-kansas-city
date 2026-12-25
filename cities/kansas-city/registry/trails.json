@@ -1,13 +1,13 @@
 [
  {
   "id": "kc-trails",
-  "name": "Mountain bike trails (OpenStreetMap)",
+  "name": "Mountain bike and park trails (OpenStreetMap)",
   "provider": "OpenStreetMap contributors",
   "category": "culture",
   "docs": "https://wiki.openstreetmap.org/wiki/Mountain_biking",
   "endpoint": "https://download.geofabrik.de/north-america/us.html",
   "dataType": "OpenStreetMap ways, baked to a JSON file in the repo",
-  "coverage": "The 15 trail systems on Urban Trail Co's list that fall on this map; Landahl Park, Smithville Lake and Excelsior Springs are outside it",
+  "coverage": "The 15 trail systems on Urban Trail Co's list that fall on this map; Landahl Park, Smithville Lake and Excelsior Springs are outside it. Also the shared and bridle trails of Heritage Park, Olathe, and one shared trail on the Blue River Parkway",
   "auth": "none",
   "pricing": "free",
   "rateLimit": "none while serving",
