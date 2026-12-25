@@ -99,8 +99,8 @@ export interface City {
   golf?: string;
   /** a folder among the static files holding building records, when they are not beside the tiles as /city/r; see web/src/live/records.ts */
   records?: string;
-  /** outlines to switch on and click, such as tax districts: a file among the static files (see web/src/live/districts.ts) and the layer's name */
-  districts?: { file: string; name: string };
+  /** outlines to switch on and click, such as tax districts: a file among the static files, or several shown as one layer (see web/src/live/districts.ts), and the layer's name */
+  districts?: { file: string | string[]; name: string };
   /** more outlines of the same form, each a layer of its own, such as school areas. `word` says what one is ("Elementary school area"). Shown together, one card names all that a spot lies in */
   outlines?: { id: string; name: string; word: string; file: string; color: string; credit: MapCredit }[];
   /** maps of kinds laid over the ground, such as zoning; one shows at a time (see web/src/live/areas.ts, which says what the files hold). `word` goes before the kind on a card */
