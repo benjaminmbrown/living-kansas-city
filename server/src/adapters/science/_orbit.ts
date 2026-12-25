@@ -4,6 +4,8 @@
  * (about 1 to 3 km for LEO within a day of epoch, under 0.1 degree and 1 second as seen from the ground).
  * Orbits with periods of 225 min or more need deep-space terms and are refused.
  */
+import { gmst, jd } from '../../../../shared/astro.ts';
+export { gmst, jd };
 const RE = 6378.135, XKE = 0.0743669161331734132, J2 = 0.001082616, J3 = -0.00000253881, J4 = -0.00000165597, J3J2 = J3 / J2, TAU = 2 * Math.PI, D = Math.PI / 180;
 export interface Elements { id: number; name: string; epoch: number; n: number; e: number; i: number; raan: number; argp: number; m: number; bstar: number }
 export interface Vec { x: number; y: number; z: number }
@@ -59,12 +61,7 @@ export function sgp4(s: Elements): (t: number) => Vec {
   };
 }
 
-export const jd = (ms: number) => ms / 864e5 + 2440587.5;
 /** Greenwich mean sidereal time, radians. */
-export function gmst(ms: number): number {
-  const T = (jd(ms) - 2451545) / 36525, sec = 67310.54841 + (876600 * 3600 + 8640184.812866) * T + 0.093104 * T * T - 6.2e-6 * T ** 3;
-  return ((((sec % 86400) / 240) * D) % TAU + TAU) % TAU;
-}
 const A = 6378.137, F = 1 / 298.257223563, E2 = F * (2 - F);
 /** Azimuth/elevation (degrees) and range (km) of a TEME position from a geodetic observer. */
 export function look(p: Vec, ms: number, lat: number, lon: number, altKm = 0.01) {

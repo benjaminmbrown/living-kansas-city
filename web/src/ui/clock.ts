@@ -4,6 +4,7 @@ import type { Entity, Observation } from '../../../shared/model.ts';
 import type { Live } from '../live/store.ts';
 import type { Fleet } from '../live/fleet.ts';
 import type { World } from '../live/world.ts';
+import { daysToPhase } from '../../../shared/astro.ts';
 import { hourIn } from './dom.ts';
 
 type Frame = { t: number; rows: [string, string, number, number, number, number, number, string, string][] };
@@ -17,6 +18,9 @@ export class Clock {
   weather(): any { return this.env('weather'); }
   lightTime() { const n = this.now(); return this.lightOffset == null ? n : n + (this.lightOffset - hourIn(n)) * 3600e3; }
   lightHour() { return this.lightOffset ?? hourIn(this.now()); }
+  /** the Moon of another night, in whole days from this one, to look at a phase */ moonDays: number | null = null; moonPhase: number | null = null;
+  setMoon(phase: number | null) { this.moonPhase = phase; this.moonDays = phase == null ? null : daysToPhase(this.lightTime(), phase); this.fire(); }
+  moonTime() { return this.lightTime() + (this.moonDays ?? 0) * 864e5; }
   setLight(h: number | null) { this.lightOffset = h; this.fire(); }
   async refreshRange() { try { this.range = await (await fetch('/api/history/range')).json(); } catch { /* keep the last */ } }
   async seek(t: number) { if (this.isLive) { this.isLive = false; this.world.playback = true; await this.refreshRange(); } this.pt = Math.min(Math.max(t, this.range.from), this.range.to - 30e3); this.frames = []; this.idx = 0; this.loadedTo = this.pt - 40e3; this.ctxT = 0; this.fleet.clear(); this.fleet.playback = this.speed; await this.more(); if (this.loadedTo < this.pt + 60e3) await this.more(); this.fire(); }

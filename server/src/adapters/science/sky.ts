@@ -3,7 +3,7 @@ import { CENTER, type CityEvent, type Entity } from '../../../../shared/model.ts
 import { CITY } from '../../../../shared/city.ts';
 import { HM, LOCALE } from '../../../../shared/units.ts';
 import { fromOmm, look, sgp4, subpoint, sunlit, sunVec, type Elements, type Vec } from './_orbit.ts';
-import { altaz, crossing, elongation, moon, moonEcl, planet, PLANETS, separation, sun, sunEcl, topo, T } from './_astro.ts';
+import { altaz, crossing, elongation, moon, MOON_H0, moonEcl, phaseName, planet, PLANETS, riseSet, separation, sun, sunEcl, topo, T } from './_astro.ts';
 
 export const { lat: LAT, lon: LON } = CENTER, SKY = `${CITY.name} sky`;
 const R1 = (v: number) => Math.round(v * 10) / 10;
@@ -89,18 +89,7 @@ function findPasses(now: number): CityEvent[] {
 // IMO working list of annual showers: solar longitude of maximum (J2000), zenithal hourly rate
 const SHOWERS: [string, number, number][] = [['Quadrantids', 283.15, 80], ['Lyrids', 32.32, 18], ['Eta Aquariids', 45.5, 50], ['Southern delta Aquariids', 127.6, 25], ['Perseids', 140.0, 100], ['Orionids', 208, 20], ['Leonids', 235.27, 15], ['Geminids', 262.2, 150], ['Ursids', 270.7, 10]];
 const PHASE = ['New moon', 'First quarter moon', 'Full moon', 'Last quarter moon'];
-const phaseName = (e: number) => (e < 7 || e > 353 ? 'New moon' : e < 83 ? 'Waxing crescent' : e < 97 ? 'First quarter' : e < 173 ? 'Waxing gibbous' : e < 187 ? 'Full moon' : e < 263 ? 'Waning gibbous' : e < 277 ? 'Last quarter' : 'Waning crescent');
 
-/** Next rise and set within 26 h; h0 is the standard altitude. */
-function riseSet(f: (t: number) => number, now: number, h0: number) {
-  let rise: number | undefined, set: number | undefined, prev = f(now) - h0;
-  for (let t = now + 5 * 60e3; t < now + 26 * 3600e3 && !(rise && set); t += 5 * 60e3) {
-    const cur = f(t) - h0;
-    if ((prev < 0) !== (cur < 0)) { const x = Math.round((t - 5 * 60e3 + (5 * 60e3 * prev) / (prev - cur)) / 60e3) * 60e3; if (cur > 0) rise ??= x; else set ??= x; }
-    prev = cur;
-  }
-  return { rise, set };
-}
 let almanac: CityEvent[] = [], almanacAt = 0;
 
 const astronomy = defineAdapter({
@@ -110,7 +99,7 @@ const astronomy = defineAdapter({
     const now = Date.now(), m = moon(now), el = elongation(now), am = altaz(m, now, LAT, LON), as = altaz(sun(now), now, LAT, LON), illum = (1 - Math.cos((separation(sun(now), m) * Math.PI) / 180)) / 2;
     const up = (f: (t: number) => any, t: number) => altaz(f(t), t, LAT, LON).el;
     const planets = PLANETS.map((n) => { const p = planet(n, now), a = altaz(p, now, LAT, LON); return { name: n, az: R1(a.az), el: R1(a.el), mag: R1(p.mag), elongation: Math.round(p.elong), up: a.el > 0, visible: a.el > 8 && as.el < -6 && p.elong > 12, ...riseSet((t) => up((x) => planet(n, x), t), now, -0.57) }; });
-    ctx.env('sky', { moon: { phase: phaseName(el), elongation: R1(el), illumination: Math.round(illum * 100) / 100, az: R1(am.az), el: R1(am.el), distKm: Math.round(m.distKm), ...riseSet((t) => up(moon, t), now, 0.125) }, sun: { az: R1(as.az), el: R1(as.el) }, planets, accuracy: 'Moon 0.02°, planets a few arcminutes' }, now, 'estimated');
+    ctx.env('sky', { moon: { phase: phaseName(el), elongation: R1(el), illumination: Math.round(illum * 100) / 100, az: R1(am.az), el: R1(am.el), distKm: Math.round(m.distKm), ...riseSet((t) => up(moon, t), now, MOON_H0) }, sun: { az: R1(as.az), el: R1(as.el) }, planets, accuracy: 'Moon 0.02°, planets a few arcminutes' }, now, 'estimated');
     if (now - almanacAt > 3600e3) { almanac = build(now); almanacAt = now; }
     ctx.setEvents(almanac);
   },

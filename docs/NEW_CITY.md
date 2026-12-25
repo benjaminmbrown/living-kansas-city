@@ -49,7 +49,8 @@ Then check what it guessed:
   the paint, the floodlight after dark and the warning beacons; `shared/city.ts` says what each number is. Each opens a card with your `rows`.
 - **`moreTowers`.** The same in a file among the static files, `{ "towers": [...] }`, for a city with many: they are fetched after the map and cost no
   more to draw than one. Give each an `id`. `cities/kansas-city/bake/towers.py` makes one from the FAA's Digital Obstacle File, which covers the United States.
-- **`night`.** How much light there is on a clear night away from the lamps, against the usual 1. Less makes darker nights.
+- **`night`.** How much light there is on a clear night away from the lamps, against the usual 1. Less makes darker nights. The Moon needs no setting:
+  its place, phase and light are worked out from the city's `center`, and it casts shadows when it is up.
 - **`records`.** Where building records are, when they are a folder among the city's static files and not beside the tiles as `r/`. Their
   `meta.json` can name the `tiles` version they were matched to; on any other version the map shows none, and not a neighbour's.
 - **`decorations`.** Holiday lights along the roofs of some of the houses after dark, by season: `name` (the layer's), `from` and `to` as `"MM-DD"` or

@@ -146,7 +146,7 @@ void main(){ if(vLeaf.w<0.) return; float seed=vLeaf.w+vR*17., ign=fract(52.9829
 });
 export const treeDepth = new THREE.ShaderMaterial({
   uniforms: { ...U, ...treeUniforms }, vertexShader: '#define CAST\n' + COMMON_VERT + V_BODY,
-  fragmentShader: 'precision highp float; uniform float uLeaf; uniform vec3 uSunDir; varying vec3 vLp; varying float vR; varying float vRad; varying vec4 vMid; varying vec3 vW; void main(){ if(vR<=.86&&vLp.y>.2){ vec3 d=vW-vMid.xyz; d-=uSunDir*dot(d,uSunDir); float rim=length(d/vec3(vRad,vMid.w,vRad)); if(fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))<(1.-uLeaf)*mix(.66,1.,smoothstep(.35,1.,rim))) discard; } }', colorWrite: false,
+  fragmentShader: 'precision highp float; uniform float uLeaf; uniform vec3 uShadowDir; varying vec3 vLp; varying float vR; varying float vRad; varying vec4 vMid; varying vec3 vW; void main(){ if(vR<=.86&&vLp.y>.2){ vec3 d=vW-vMid.xyz; d-=uShadowDir*dot(d,uShadowDir); float rim=length(d/vec3(vRad,vMid.w,vRad)); if(fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))<(1.-uLeaf)*mix(.66,1.,smoothstep(.35,1.,rim))) discard; } }', colorWrite: false,
 });
 /** One tree in full: trunk, limbs, twigs and clumps of leaves, in a crown one unit wide and high. Every tree is this one, turned and
  * stretched, so it is grown with no plane of symmetry. `off` is a corner of a leaf card or a limb's thickness, scaled apart from the crown

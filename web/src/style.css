@@ -108,3 +108,4 @@ body:has(#radiobar:not([hidden])) .feedbox{bottom:150px}body:has(#radiobar:not([
 .akey{list-style:none;margin:2px 0 10px 30px;padding:0;display:grid;gap:3px;font-size:12px;color:var(--faint)}.akey li{display:flex;align-items:center;gap:8px}.akey i{flex:none;width:12px;height:12px;border-radius:3px}
 .tip{position:fixed;left:0;top:0;z-index:30;pointer-events:none;max-width:320px;padding:5px 9px;border-radius:7px;background:rgba(18,22,27,.92);color:#f3efe6;font-size:13px;line-height:1.3}.tip[hidden]{display:none}
 .acts.edges{flex-direction:column;align-items:flex-start}
+.moonrow{display:flex;gap:12px;align-items:center;margin-bottom:8px}.moonrow p{margin:0}.moonpic{flex:none;line-height:0}

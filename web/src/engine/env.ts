@@ -10,13 +10,13 @@ export const U = {
   uShadowMap: { value: null as THREE.Texture | null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: f(1), uShadowTexel: f(1 / 4096), uShadowWorld: f(1),
   uNoise: { value: null as THREE.Texture | null }, uHeight: { value: null as THREE.Texture | null }, uHeightBox: { value: new THREE.Vector4(0, 0, 1, 1) },
   uCloudOff: { value: new THREE.Vector2() }, uSat: f(0), uSatMap: { value: null as THREE.Texture | null }, uSatBox: { value: new THREE.Vector4(0, 0, 1, 1) }, /** the radar drape is showing: storms let it through */ uDrape: f(0), /** a map of kinds over the ground, see live/areas.ts: how strongly it shows, its grid, where it lies and its colours */ uArea: f(0), uAreaMap: { value: null as THREE.Texture | null }, uAreaBox: { value: new THREE.Vector4(0, 0, 1, 0) }, uAreaPal: { value: Array.from({ length: 24 }, () => new THREE.Color()) }, uCloud: f(0.2), uWind: { value: new THREE.Vector2(1, 0) }, uTide: f(0), /** how hard the wind blows just now, 0 still to 1 a gale */ uBlow: f(0.1), uWave: f(0.4),
-  uRefl: f(0), uReflOn: f(0), uReflTex: { value: null as THREE.Texture | null }, uRes: { value: new THREE.Vector2(1, 1) }, uTraffic: f(0.5), uTrafficOn: f(1), uXray: f(0), uPx: f(0.001), uMoonDir: v3(-0.4, 0.5, 0.2), uMoon: f(0), uFlash: f(0), uPlain: f(0),
+  uRefl: f(0), uReflOn: f(0), uReflTex: { value: null as THREE.Texture | null }, uRes: { value: new THREE.Vector2(1, 1) }, uTraffic: f(0.5), uTrafficOn: f(1), uXray: f(0), uPx: f(0.001), uMoonDir: v3(-0.4, 0.5, 0.2), uMoon: f(0), /** the way from the Moon to the Sun, its radius in the sky, how well it shows, and how far its shadows are in */ uMoonSun: v3(0, 1, 0), uMoonRad: f(0.0045), uMoonUp: f(0), uMoonSh: f(0), /** the way to whichever of the two casts the shadows, and 1 if that is the Moon */ uShadowDir: v3(0.4, 0.7, 0.3), uShadowMoon: f(0), uFlash: f(0), uPlain: f(0),
 };
 
 export const COMMON_FRAG = /* glsl */ `
 precision highp float; precision highp sampler2D; precision highp sampler2DShadow;
-uniform vec3 uSunDir,uSunCol,uSkyCol,uGndCol,uHorizon,uZenith,uFogCol,uMoonDir;
-uniform float uFogDen,uHaze,uFocusDist,uNight,uLamps,uTime,uHour,uWet,uSnow,uLeaf,uAutumn,uSpring,uGrass,uShadowOn,uShadowTexel,uShadowWorld,uCloud,uXray,uPx,uMoon,uFlash,uPlain,uTraffic,uTrafficOn,uTide,uWave,uRefl,uReflOn;
+uniform vec3 uSunDir,uSunCol,uSkyCol,uGndCol,uHorizon,uZenith,uFogCol,uMoonDir,uShadowDir;
+uniform float uFogDen,uHaze,uFocusDist,uNight,uLamps,uTime,uHour,uWet,uSnow,uLeaf,uAutumn,uSpring,uGrass,uShadowOn,uShadowTexel,uShadowWorld,uCloud,uXray,uPx,uMoon,uFlash,uPlain,uTraffic,uTrafficOn,uTide,uWave,uRefl,uReflOn,uMoonSh,uShadowMoon;
 uniform float uSat,uDrape; uniform sampler2D uSatMap; uniform vec4 uSatBox; uniform vec2 uCloudOff,uWind; uniform vec4 uHeightBox;
 uniform sampler2DShadow uShadowMap; uniform sampler2D uNoise,uHeight; uniform mat4 uShadowMat;
 // true where a 4 km far tile must give way to a loaded 1 km tile. Integer maths, because floating-point powers of two are not exact on every GPU.
@@ -29,7 +29,7 @@ vec3 h33(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return
 float noise(vec2 p){return texture(uNoise,p).r;}
 float shadowAt(vec3 wp, vec3 N){
   if(uShadowOn<.5) return 1.;
-  float ndl=clamp(dot(N,uSunDir),0.,1.);
+  float ndl=clamp(dot(N,uShadowDir),0.,1.);
   vec3 p=wp+N*uShadowWorld*(1.4-ndl)*1.6;
   vec4 c=uShadowMat*vec4(p,1.); vec3 s=c.xyz/c.w*.5+.5;
   if(s.z>1.||s.x<0.||s.x>1.||s.y<0.||s.y>1.) return 1.;
@@ -49,9 +49,10 @@ vec2 stormAt(vec2 xz){ if(uSat<=0.) return vec2(0.); vec2 uv=(xz-uSatBox.xy)/uSa
 float cloudShadow(vec3 wp){ return 1.-.5*cloudAt(wp.xz-uSunDir.xz/max(uSunDir.y,.25)*1400.)*smoothstep(0.,.15,uCloud)*(1.-smoothstep(.8,1.,uCloud)); }
 vec3 sky(vec3 d){ float h=max(d.y,0.); vec3 c=mix(uHorizon,uZenith,1.-exp(-h*3.6)); float s=max(dot(d,uSunDir),0.); c+=uSunCol*(pow(s,350.)*1.2+pow(s,9.)*.055)*(1.-uCloud*.85); return c; }
 vec3 lit(vec3 alb, vec3 N, vec3 wp, float ao){
-  float ndl=max(dot(N,uSunDir),0.); float sh=ndl>0.?shadowAt(wp,N)*cloudShadow(wp):0.;
+  float ndl=max(dot(N,uSunDir),0.); float sh=ndl>0.&&uShadowMoon<.5?shadowAt(wp,N)*cloudShadow(wp):0.;
   vec3 amb=mix(uGndCol,uSkyCol,N.y*.5+.5);
-  vec3 moon=vec3(.10,.14,.24)*uMoon*max(dot(N,uMoonDir),0.);
+  float ml=uMoon*max(dot(N,uMoonDir),0.); if(ml>.002&&uShadowMoon>.5) ml*=mix(1.,shadowAt(wp,N),uMoonSh);
+  vec3 moon=vec3(.10,.14,.24)*ml;
   return alb*(uSunCol*ndl*sh+(amb+moon)*ao+uFlash*vec3(1.6,1.7,2.1));
 }
 vec3 fog(vec3 c, vec3 wp, vec3 cam){
