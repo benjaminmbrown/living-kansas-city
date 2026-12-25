@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CITY } from '../../../shared/city.ts';
-import { ANTENNA, beacons, flash, half, members } from '../../../web/src/live/towers.ts';
+import { ANTENNA, beacons, flash, half, members, reach } from '../../../web/src/live/towers.ts';
 import { applySky } from '../../../web/src/engine/sky.ts';
 import { U } from '../../../web/src/engine/env.ts';
 
@@ -19,6 +19,11 @@ describe('the KCTV tower', () => {
   });
   it('flashes 30 times a minute, dark between flashes, as the federal rules say', () => {
     let n = 0, dark = 0, was = 0; for (let i = 0; i < 6000; i++) { const v = flash(i / 100, t.beacons!.perMinute); if (v > 0.5 && was <= 0.5) n++; if (v === 0) dark++; was = v; } expect(n).toBe(30); expect(dark / 6000).toBeGreaterThan(0.3);
+  });
+  it('is dull painted steel under plain light, not a colour that shines: only the beacons are bright red', () => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(t.paint.slice(i, i + 2), 16)); expect(r).toBeLessThan(110); expect(r - Math.min(g, b)).toBeLessThan(60);
+    const f = [1, 3, 5].map((i) => parseInt(t.flood!.slice(i, i + 2), 16)); expect(Math.max(...f) - Math.min(...f)).toBeLessThan(50);
+    expect(reach(t, 80)).toBeGreaterThan(reach(t, 140) * 2); // light falls off above each deck's lamps
   });
 });
 describe('the night', () => {

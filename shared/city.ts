@@ -101,10 +101,10 @@ export interface City {
   districts?: { file: string; name: string };
   /** Tall lattice towers to draw, such as a broadcast tower, which no footprint gives (see web/src/live/towers.ts). Metres throughout: `height` to
    * the tip with its `antenna`, `base` the width at the foot, `taper` the height at which the straight sides would meet, `top` the least width;
-   * `platforms` heights with a deck; `masts` slim ones beside it as [east, north, height]. `paint` and `wash` (the floodlight after dark, on the
-   * faces, the legs and the antenna) are colours; `beacons` the red warning lights, one on the tip and two at each of `levels`; `lamps` heights with
+   * `platforms` heights with a deck; `masts` slim ones beside it as [east, north, height]. `paint` is the steel's colour and `flood` that
+   * of the floodlight after dark; `gear` what is bolted on, as [height, corner 0 to 3, length]; `beacons` the red warning lights, one on the tip and two at each of `levels`; `lamps` heights with
    * steady white work lights. `rows` are the card's, `asOf` the day they were checked. */
-  towers?: { name: string; kind: string; lat: number; lon: number; height: number; antenna: number; base: number; taper?: number; top?: number; platforms?: number[]; masts?: [number, number, number][]; paint: string; wash?: { face: string; leg?: string; antenna?: string }; beacons?: { levels: number[]; perMinute: number }; lamps?: number[]; rows: [string, string][]; asOf: string; more?: string }[];
+  towers?: { name: string; kind: string; lat: number; lon: number; height: number; antenna: number; base: number; taper?: number; top?: number; platforms?: number[]; masts?: [number, number, number][]; paint: string; flood?: string; gear?: [number, number, number][]; beacons?: { levels: number[]; perMinute: number }; lamps?: number[]; rows: [string, string][]; asOf: string; more?: string }[];
   /** how much light there is on a clear night away from the lamps, against the usual 1: less makes darker nights */
   night?: number;
   /** a racetrack to draw, with a made-up race on it (see web/src/live/race.ts), marked as simulated: the middle of the racing surface as
