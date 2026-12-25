@@ -109,6 +109,10 @@ Three optional files make the bake better. Add them when you want to, and bake a
 high masts over freeway junctions, older sodium lamps, parking lots and farmyards. Each has a colour, a height, a reach, a strength and the
 source it was taken from; some are marked as estimates. Add a kind at the end of the list, as tiles keep its number.
 
+On fast computers the lamps around the view light the ground, walls and trees in their own colours, trees shade it behind them
+(`web/src/engine/lightmap.ts`), and near lamps stand on posts. Slower ones show plain pools of light. Which houses have a light on outside, and when
+it goes off, is assumed.
+
 Lamps mapped in OpenStreetMap keep their places and take a kind from the road they stand by. `"lamps"` in `bake.json` says which kind,
 and fills in where nobody has mapped any. An empty `{}` takes the usual values. `highway`, `main`, `collector` and `local` can each have:
 

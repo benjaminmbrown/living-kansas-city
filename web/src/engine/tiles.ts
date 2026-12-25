@@ -7,9 +7,13 @@ import { hasSea, waterMaterial, shore } from './water.ts';
 import { decodeHeight, type Sections } from './codec.ts';
 import { boughDepth, boughMaterial, foliageGeometry, foliageMaterial, lampMaterial, treeDepth, treeGeometry, treeMaterial, treeUniforms } from './trees.ts';
 import { lampKind } from './lamps.ts';
+import { lampsOf, shadeMesh, shades } from './lightmap.ts';
+import { poleMesh } from './poles.ts';
 import { buildingGlow, glowMesh, lampGlow } from './glow.ts';
 import { bulbs } from './decor.ts';
 import type { Circle } from './clearing.ts';
+/** How far away lamps still go into the light map (m), and the size of a step in a tree's place. */ const POOLS = 6500, POLES = 1400, TREE_UNIT = 0.0625;
+/** Frames between building one tile's shade and the next, so that none is felt. */ const SHADE_EVERY = 2;
 const glowOn = () => U.uLamps.value > 0.02 && U.uGlow.value > 0;
 
 export interface CityMeta {
@@ -159,9 +163,10 @@ export class City {
         const o = new THREE.Mesh(g, treeMaterial); o.position.set(t.cx, 0, t.cz); o.renderOrder = 8; o.visible = false; o.matrixAutoUpdate = false; o.updateMatrix(); o.userData.cast = true; o.userData.depth = treeDepth; o.userData.n = s.t.length / 4; this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true);
       }
       if (s.l) {
-        const kinds = new Uint8Array(s.l.length / 4).map((_, i) => lampKind(s.l[i * 4 + 3])), g = new THREE.BufferGeometry(); g.setAttribute('position', once(new THREE.BufferAttribute(s.l, 4, true))); g.setAttribute('lamp', new THREE.BufferAttribute(kinds, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 20 / SC, 0), R / SC);
+        const kinds = new Uint8Array(s.l.length / 4).map((_, i) => lampKind(s.l[i * 4 + 3])), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(s.l, 4, true)); /* kept on this side too: the posts are made from it */ g.setAttribute('lamp', new THREE.BufferAttribute(kinds, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 20 / SC, 0), R / SC);
         const o = new THREE.Points(g, lampMaterial); o.position.set(t.cx, 0, t.cz); o.scale.setScalar(SC); o.renderOrder = 30; o.visible = false; o.matrixAutoUpdate = false; o.updateMatrix(); o.userData.lamp = true; this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true);
-        const lg = lampGlow(s.l, SC, 32767, (x, z) => this.height(x + t.cx, z + t.cz)), gm = glowMesh(lg.rows, lg.kinds, new THREE.Vector3(t.cx, 0, t.cz), R); if (gm) { this.group.add(gm); t.objs.push(gm); gm.updateMatrixWorld(true); }
+        const lg = lampGlow(s.l, SC, 32767, (x, z) => this.height(x + t.cx, z + t.cz)), gm = glowMesh(lg.rows, lg.kinds, new THREE.Vector3(t.cx, 0, t.cz), R); if (gm) { this.group.add(gm); t.objs.push(gm); gm.updateMatrixWorld(true); (t as any).lampAt = lampsOf(s.l, SC, 32767); }
+        if (this.meta.lamps) { const po = poleMesh(o); this.group.add(po); t.objs.push(po); }
       }
     }
   }
@@ -202,7 +207,7 @@ export class City {
     const pxScale = Math.tan((cam.fov * Math.PI) / 360) * 2, q = this.quality, far = q * this.reach, sph = new THREE.Sphere();
     const NEAR_G = (3300 * far) / pxScale, FULL = (2100 * far) / pxScale, MID = (6400 * far) / pxScale, TREE = (2700 * far) / pxScale, TREE1 = (1000 * far) / pxScale, more = treeReach(this.reach), MIDT = q >= 0.7 ? MID_TREE * q * more.mid : 0; let water = false;
     for (const t of this.tiles.values()) if (t.state === 2) for (const o of t.objs) o.visible = false;
-    const gmask = new Map<string, number>(), bmask = new Map<string, number>(); this.casters.length = 0; this.lights.length = 0; const wood: THREE.Mesh[] = [];
+    const gmask = new Map<string, number>(), bmask = new Map<string, number>(); this.casters.length = 0; this.lights.length = 0; this.pools.length = 0; const wood: THREE.Mesh[] = [];
     const cp = cam.position; let miss = 0, specks = 0;
     const X0 = this.meta.gx0 / 1000, X1 = X0 + (this.meta.gw - 1) / 32, Y0 = this.meta.gn0 / 1000, Y1 = Y0 + (this.meta.gh - 1) / 32;
     // near tiles in a window around the focus
@@ -217,8 +222,9 @@ export class City {
       const full = d < FULL, b = full ? this.get('b', tx, ty) : null, m = this.get('m', tx, ty); this.want(b, pri + 50); let shown: Tile | null = null;
       if (b && b.state === 2) shown = b; else { this.want(m, pri + 20); if (m && m.state === 2) shown = m; else if (full === false) { const b2 = this.tiles.get(`b${tx}_${ty}`); if (b2?.state === 2) shown = b2; } if (vis && (full ? b : m && !shown)) miss++; }
       if (shown) { shown.used = this.frame; bmask.set(pk, (bmask.get(pk) ?? 0) + bit); for (const o of shown.objs) { if (o.userData.glow) { o.visible = vis && glowOn(); continue; } if (o.userData.upto) { o.visible = vis && this.showDecor && U.uLamps.value > 0.02 && (!o.userData.tree || (this.showTrees && treeUniforms.uKeep.value >= 1)); const s = (d * pxScale) / q; (o as THREE.Points).geometry.setDrawRange(0, o.userData.upto[s < 260 ? 3 : s < 520 ? 2 : s < 1000 ? 1 : 0]); continue; } o.visible = vis; this.casters.push(o); } }
+      if (glowOn() && d < POOLS) for (const kind of ['b', 't']) { const p = this.tiles.get(`${kind}${tx}_${ty}`); if (p?.state !== 2) continue; if (kind === 't') this.shadeOf(p); for (const o of p.objs) if (o.userData.glow || (o.userData.shade && this.showTrees)) this.pools.push(o as THREE.Mesh); }
       const gt = this.tiles.get(`g${tx}_${ty}`); if (gt?.state === 2 && d < NEAR_G) for (const o of gt.objs) if (o.userData.cast) this.casters.push(o);
-      if (d < TREE) { const t = this.get('t', tx, ty); this.want(t, pri + 400); if (t?.state === 2) for (const o of t.objs) { if (o.userData.glow) { o.visible = vis && glowOn(); continue; } if (o.userData.boughs) continue; if (o.userData.lamp) { o.visible = vis && U.uLamps.value > 0.02; if (U.uLamps.value > 0.02) this.lights.push(o); } else if (!this.showTrees) o.visible = false; else { o.visible = vis; const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry, src = this.treeGeo[d < (g.getAttribute('crown') ? TREE1 * 0.32 : TREE1) ? 0 : 1] /* surveyed woods are dense: the plain shape sooner */.getAttribute('position'); if (g.getAttribute('position') !== src) g.setAttribute('position', src); const k = Math.min(1, Math.max(0.22, 1.25 - d / TREE)); g.instanceCount = Math.round(o.userData.n * k * (0.4 + 0.6 * Math.min(1, q))); if (d < (TREE / this.reach) * 0.6) this.casters.push(o); if (vis && d < (q < 0.7 ? SLOW_TREE : NEAR_TREE) * q * more.near) wood.push(o as THREE.Mesh);
+      if (d < TREE) { const t = this.get('t', tx, ty); this.want(t, pri + 400); if (t?.state === 2) for (const o of t.objs) { if (o.userData.glow) { o.visible = vis && glowOn(); continue; } if (o.userData.pole) { o.visible = vis && d < POLES * q; continue; } if (o.userData.boughs || o.userData.shade) continue; if (o.userData.lamp) { o.visible = vis && U.uLamps.value > 0.02; if (U.uLamps.value > 0.02) this.lights.push(o); } else if (!this.showTrees) o.visible = false; else { o.visible = vis; const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry, src = this.treeGeo[d < (g.getAttribute('crown') ? TREE1 * 0.32 : TREE1) ? 0 : 1] /* surveyed woods are dense: the plain shape sooner */.getAttribute('position'); if (g.getAttribute('position') !== src) g.setAttribute('position', src); const k = Math.min(1, Math.max(0.22, 1.25 - d / TREE)); g.instanceCount = Math.round(o.userData.n * k * (0.4 + 0.6 * Math.min(1, q))); if (d < (TREE / this.reach) * 0.6) this.casters.push(o); if (vis && d < (q < 0.7 ? SLOW_TREE : NEAR_TREE) * q * more.near) wood.push(o as THREE.Mesh);
         if (d < MIDT) { const w = this.boughsOf(t, o as THREE.Mesh); (w.geometry as THREE.InstancedBufferGeometry).instanceCount = g.instanceCount; w.visible = vis; if (d < SHADE_TREE * q) this.casters.push(w); if (d + 1420 < MIDT * 0.8) o.visible = false; /* every tree here has its boughs */ } } } }
     }
     for (const kind of ['f', 'l'] as const) for (const k of this.have[kind] ?? []) {
@@ -235,6 +241,15 @@ export class City {
     this.sea?.position.set(0, U.uTide.value, 0); // not there yet when looking ahead
     treeUniforms.uMidR.value = MIDT; treeUniforms.uShadR.value = MIDT ? SHADE_TREE * q : 0; treeUniforms.uKeep.value = 1; if (!this.close.mesh.parent) this.group.add(this.close.mesh); this.close.pick(cam, frustum, wood, this.quality, this.built, this.reach);
   }
+  /** Pools of light and shade around the view, for the light map. */ readonly pools: THREE.Mesh[] = [];
+  /** The shade that lamps make behind a tile's trees. Worked out at night only, once, and one tile at a time. */
+  private shadeOf(t: Tile) {
+    const l = (t as any).lampAt, o = t.objs.find((o) => o.userData.n && !o.userData.boughs) as THREE.Mesh | undefined; if (!l || !o || (t as any).shaded || this.frame % SHADE_EVERY) return; if (this.shadedAt === this.frame) return;
+    this.shadedAt = this.frame; (t as any).shaded = true; const a = o.geometry.getAttribute('inst').array as Int16Array, c = o.geometry.getAttribute('crown')?.array as Uint8Array | undefined, n = a.length / 4, rows = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) { const h = a[i * 4 + 3] * 0.1; rows.set([a[i * 4] * TREE_UNIT, a[i * 4 + 2] * TREE_UNIT, h, c?.[i] ? c[i] * 0.1 : Math.min(h * 0.35, 6)], i * 4); }
+    const m = shadeMesh(shades(l, rows), o.position); if (m) { this.group.add(m); t.objs.push(m); this.built++; }
+  }
+  private shadedAt = -1;
   /** The same trees as a tile's crowns, from the same numbers, with their boughs. Made when the tile first comes near enough. */
   private boughsOf(t: Tile, o: THREE.Mesh): THREE.Mesh {
     if (o.userData.twin) return o.userData.twin; const g = new THREE.InstancedBufferGeometry(), from = o.geometry; for (const k of ['position', 'off', 'leaf']) g.setAttribute(k, this.boughs.getAttribute(k)); for (const k of ['inst', 'crown']) if (from.getAttribute(k)) g.setAttribute(k, from.getAttribute(k)); g.boundingSphere = from.boundingSphere;

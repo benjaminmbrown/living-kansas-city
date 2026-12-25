@@ -6,7 +6,7 @@ const f = (v = 0) => ({ value: v });
 export const U = {
   uSunDir: v3(0.4, 0.7, 0.3), uSunCol: v3(2.6, 2.4, 2.1), uSkyCol: v3(0.5, 0.6, 0.75), uGndCol: v3(0.3, 0.28, 0.25),
   uHorizon: v3(0.8, 0.85, 0.9), uZenith: v3(0.3, 0.5, 0.8), uFogCol: v3(0.8, 0.85, 0.9), uFogDen: f(0.00002), uHaze: f(0), uFocusDist: f(5000),
-  uYear: f(9999), uNight: f(0), uLamps: f(0), /** light on the ground at night, the visitor's setting */ uGlow: f(0), /** 1 where the tiles know each lamp's kind (lamps.ts): the lamps' own pools then light a road seen close, and not a pattern painted along it */ uLampKinds: f(0), uTime: f(0), uHour: f(12), uWet: f(0), uSnow: f(0), uLeaf: f(1), uAutumn: f(0), uSpring: f(0), uGrass: f(1),
+  uYear: f(9999), uNight: f(0), uLamps: f(0), /** light on the ground at night, the visitor's setting */ uGlow: f(0), /** the light of the lamps around the view, from above (lightmap.ts), and where it lies: x, z, size, 1 when it is there */ uLightMap: { value: null as THREE.Texture | null }, uLightBox: { value: new THREE.Vector4(0, 0, 1, 0) }, /** 1 where the tiles know each lamp's kind (lamps.ts): the lamps' own pools then light a road seen close, and not a pattern painted along it */ uLampKinds: f(0), uTime: f(0), uHour: f(12), uWet: f(0), uSnow: f(0), uLeaf: f(1), uAutumn: f(0), uSpring: f(0), uGrass: f(1),
   uShadowMap: { value: null as THREE.Texture | null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: f(1), uShadowTexel: f(1 / 4096), uShadowWorld: f(1),
   uNoise: { value: null as THREE.Texture | null }, uHeight: { value: null as THREE.Texture | null }, uHeightBox: { value: new THREE.Vector4(0, 0, 1, 1) },
   uCloudOff: { value: new THREE.Vector2() }, uSat: f(0), uSatMap: { value: null as THREE.Texture | null }, uSatBox: { value: new THREE.Vector4(0, 0, 1, 1) }, /** the radar drape is showing: storms let it through */ uDrape: f(0), /** a map of kinds over the ground, see live/areas.ts: how strongly it shows, its grid, where it lies and its colours */ uArea: f(0), uAreaMap: { value: null as THREE.Texture | null }, uAreaBox: { value: new THREE.Vector4(0, 0, 1, 0) }, uAreaPal: { value: Array.from({ length: 24 }, () => new THREE.Color()) }, uCloud: f(0.2), uWind: { value: new THREE.Vector2(1, 0) }, uTide: f(0), /** how hard the wind blows just now, 0 still to 1 a gale */ uBlow: f(0.1), uWave: f(0.4),
@@ -48,12 +48,22 @@ float cloudAt(vec2 xz){
 vec2 stormAt(vec2 xz){ if(uSat<=0.) return vec2(0.); vec2 uv=(xz-uSatBox.xy)/uSatBox.zw; float e=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y)); return vec2(textureLod(uSatMap,uv,0.).g,uSat*smoothstep(0.,.12,e)); }
 float cloudShadow(vec3 wp){ return 1.-.5*cloudAt(wp.xz-uSunDir.xz/max(uSunDir.y,.25)*1400.)*smoothstep(0.,.15,uCloud)*(1.-smoothstep(.8,1.,uCloud)); }
 vec3 sky(vec3 d){ float h=max(d.y,0.); vec3 c=mix(uHorizon,uZenith,1.-exp(-h*3.6)); float s=max(dot(d,uSunDir),0.); c+=uSunCol*(pow(s,350.)*1.2+pow(s,9.)*.055)*(1.-uCloud*.85); return c; }
+uniform sampler2D uLightMap; uniform vec4 uLightBox; float gGround=0.; /* 1 while drawing the ground, whose roads may stand on bridges */
+// how far the picture of lamp light counts here: whole inside, none beyond its edge
+float lightIn(vec2 xz){ if(uLightBox.w<.5) return 0.; vec2 uv=(xz-uLightBox.xy)/uLightBox.z; float e=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y)); return smoothstep(0.,.08,e); }
+vec3 lampLight(vec3 wp, vec3 N){
+  float k=lightIn(wp.xz)*uLamps; if(k<=0.) return vec3(0.); float up=clamp(N.y,0.,1.), h=0.;
+  if(gGround<.5) h=max(0.,wp.y-texture(uHeight,(wp.xz-uHeightBox.xy)/uHeightBox.zw).r);
+  // a wall is lit by what falls in front of it, less the higher it is; a roof stands above the lamps
+  vec3 c=textureLod(uLightMap,(wp.xz+N.xz*3.-uLightBox.xy)/uLightBox.z,0.).rgb;
+  return c*k*mix(1.,mix(.6,.12,smoothstep(.5,.9,up)*smoothstep(2.,4.,h))*(1.-smoothstep(3.,13.,h)),1.-gGround);
+}
 vec3 lit(vec3 alb, vec3 N, vec3 wp, float ao){
   float ndl=max(dot(N,uSunDir),0.); float sh=ndl>0.&&uShadowMoon<.5?shadowAt(wp,N)*cloudShadow(wp):0.;
   vec3 amb=mix(uGndCol,uSkyCol,N.y*.5+.5);
   float ml=uMoon*max(dot(N,uMoonDir),0.); if(ml>.002&&uShadowMoon>.5) ml*=mix(1.,shadowAt(wp,N),uMoonSh);
   vec3 moon=vec3(.10,.14,.24)*ml;
-  return alb*(uSunCol*ndl*sh+(amb+moon)*ao+uFlash*vec3(1.6,1.7,2.1));
+  return alb*(uSunCol*ndl*sh+(amb+moon)*ao+uFlash*vec3(1.6,1.7,2.1))+mix(vec3(dot(alb,vec3(.33))),alb,.55)*lampLight(wp,N)*ao; /* by lamplight the eye sees less colour */
 }
 vec3 fog(vec3 c, vec3 wp, vec3 cam){
   float d=distance(wp,cam), k=1./(1.+uFocusDist/7000.); float x=max(0.,d-uFocusDist*.8);

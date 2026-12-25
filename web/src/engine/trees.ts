@@ -87,7 +87,7 @@ void main(){
   if(!con){ g=mix(g,fall,uAutumn*smoothstep(0.,.35,uAutumn+.35-r2*.5)); g=mix(g,spr,uSpring*.6); g=mix(g,mix(vec3(.20,.17,.15),vec3(.27,.23,.20),r2),bare); }
   float ao=mix(mix(.42,.8,vM.y),1.,smoothstep(.05,.85,vY)); vec3 alb=mix(g,vec3(.86,.89,.93),uSnow*smoothstep(.1,.8,N.y)*(con?.75:.5)); alb*=vRad>0.&&vLp.y>.17?.40+.88*clump:1.;
   vec3 c=lit(alb,N,vW,ao); float back=pow(max(dot(normalize(vW-cameraPosition),uSunDir),0.),3.); c+=g*uSunCol*back*.35*(1.-bare);
-  c+=vec3(1.,.72,.42)*alb*uLamps*.10*(1.-vY)*(1.-vM.y);
+  c+=vec3(1.,.72,.42)*alb*uLamps*.10*(1.-vY)*(1.-vM.y)*(1.-lightIn(vW.xz));
   if(uXray>.01) c=mix(c,c*.25,uXray);
   gl_FragColor=vec4(fog(c,vW,cameraPosition),alpha);
 }`;
