@@ -58,3 +58,17 @@ describe('layersOn', () => {
     expect(() => check({ ...CITY, layersOn: 'all', streams: true }, CITY.id)).not.toThrow();
   });
 });
+
+describe('the order of the panel', () => {
+  it('goes by the alphabet whatever the case, so a layer can be found by its name', async () => {
+    const { byName } = await import('../web/src/live/layers.ts'); expect(['Trees', 'aircraft', 'EV charging', 'Ambient traffic', '311 requests', 'Easements'].sort(byName)).toEqual(['311 requests', 'aircraft', 'Ambient traffic', 'Easements', 'EV charging', 'Trees']);
+  });
+});
+
+describe('boundaries and statistics', () => {
+  it('have a section of their own, apart from what goes on in the city', async () => {
+    if (CITY.id !== 'kansas-city') return; const { LAYERS, LINES } = await layers('all'), of = (id: string) => LAYERS.find((l) => l.id === id)!.group;
+    for (const id of ['districts', 'school-districts', 'school-high', 'zoning', 'landuse', 'crime-violent', 'crime-property']) expect(of(id), id).toBe(LINES);
+    expect(LAYERS.filter((l) => l.group === LINES)).toHaveLength((CITY.outlines ?? []).length + (CITY.areas ?? []).length + 1);
+  });
+});
