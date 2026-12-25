@@ -14,16 +14,20 @@ const count = (c: CloseTrees) => (c.mesh.geometry as THREE.InstancedBufferGeomet
 
 describe('the trees drawn leaf by leaf', () => {
   it('are the ones near by and in view: not those behind the eye, nor far off, where every leaf is wasted work', () => {
-    const c = new CloseTrees(); c.pick(cam, seen, [tile(0, [[0, -100], [0, 100], [0, -480]], [31, 32, 33])], 1, 1);
-    expect(count(c)).toBe(1); expect(c.mesh.geometry.getAttribute('crown').array[0]).toBe(31); expect(treeUniforms.uNearR.value).toBe(420);
+    const c = new CloseTrees(); c.pick(cam, seen, [tile(0, [[0, -100], [0, 100], [0, -680]], [31, 32, 33])], 1, 1);
+    expect(count(c)).toBe(1); expect(c.mesh.geometry.getAttribute('crown').array[0]).toBe(31); expect(treeUniforms.uNearR.value).toBe(600);
   });
   it('are never more than the device is trusted with, nearest first, and the ring closes in to match, so that no tree is drawn twice or left out', () => {
-    const many = Array.from({ length: 1500 }, (_, i): [number, number] => [(i % 30) - 15, -60 - Math.floor(i / 30) * 5]), c = new CloseTrees(); c.pick(cam, seen, [tile(0, many)], 1, 1);
-    expect(count(c)).toBe(1000); const r = treeUniforms.uNearR.value, far = Math.max(...many.slice(0, 1000).map(([e, s]) => Math.hypot(e, 20, s))); expect(r).toBeLessThan(420); expect(Math.abs(r - far)).toBeLessThan(6);
-    c.pick(cam, seen, [tile(0, many)], 0.4, 1); expect(count(c), 'a slower phone').toBe(Math.min(400, many.filter(([e, s]) => Math.hypot(e, 20, s) <= 168).length));
+    const many = Array.from({ length: 2600 }, (_, i): [number, number] => [(i % 30) - 15, -60 - Math.floor(i / 30) * 3]), c = new CloseTrees(); c.pick(cam, seen, [tile(0, many)], 1, 1);
+    const r = treeUniforms.uNearR.value, n = count(c); expect(n).toBeLessThanOrEqual(2000); expect(n).toBeGreaterThan(1850); expect(r).toBeLessThan(600);
+    expect(n, 'as many as stand within the ring, where the tiles leave theirs out').toBe(many.filter(([e, s]) => Math.hypot(e, 20, s) <= r).length);
+    c.pick(cam, seen, [tile(0, many)], 0.4, 1); const slow = count(c); expect(slow, 'a slower phone').toBeLessThanOrEqual(800); expect(slow).toBe(many.filter(([e, s]) => Math.hypot(e, 20, s) <= treeUniforms.uNearR.value).length); expect(treeUniforms.uNearR.value).toBeLessThanOrEqual(240);
   });
   it('keep their own place when they come from different tiles, and go when the trees are switched off', () => {
     const c = new CloseTrees(); c.pick(cam, seen, [tile(0, [[0, -100]]), tile(1000, [[-990, -100]])], 1, 1); const o = c.mesh.geometry.getAttribute('org').array; expect(count(c)).toBe(2); expect([o[0], o[3]].sort((a, b) => a - b)).toEqual([0, 1000]);
     c.pick(cam, seen, [], 1, 1); expect([count(c), c.mesh.visible, treeUniforms.uNearR.value]).toEqual([0, false, 0]);
+  });
+  it('reach further, and more of them, when the visitor asks for detail further out', () => {
+    const c = new CloseTrees(), wood = [tile(0, [[0, -100], [0, -680], [0, -1500]])]; c.pick(cam, seen, wood, 1, 1, 1); expect(count(c)).toBe(1); c.pick(cam, seen, wood, 1, 1, 3); expect(count(c)).toBe(3);
   });
 });

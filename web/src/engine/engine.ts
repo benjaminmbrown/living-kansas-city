@@ -5,7 +5,7 @@ import { CameraRig } from './camera.ts';
 import { Post } from './post.ts';
 import { depthMaterial } from './buildings.ts';
 import { SETTINGS, TIERS, guessTier, type Tier } from './device.ts';
-import { foliageMaterial, lampMaterial, treeDepth, treeMaterial, treeUniforms } from './trees.ts';
+import { boughDepth, boughMaterial, foliageMaterial, lampMaterial, treeDepth, treeMaterial, treeUniforms } from './trees.ts';
 import { MODES, MODE_FADE, type ModeId, type RenderMode } from './modes.ts';
 
 export class SoftwareOnly extends Error {}
@@ -45,7 +45,7 @@ export class Engine {
   private warmCity() {
     // three.js builds a shader again for a shape with other attributes (normals, position), so each stand-in has just what the real shape has
     const s = new THREE.Scene(), one = (name: string) => new THREE.BufferGeometry().setAttribute(name, new THREE.Float32BufferAttribute(new Float32Array(12), 4)), sheet = new THREE.PlaneGeometry(2, 2), tile = one('pos4'), plant = one('position'), city = this.city.materials();
-    for (const [g, mats] of [[sheet, [...this.post.materials(), ...city.sheet]], [tile, [...city.tiles, depthMaterial]], [plant, [treeMaterial, foliageMaterial, treeDepth]]] as const) for (const m of mats) s.add(new THREE.Mesh(g, m));
+    for (const [g, mats] of [[sheet, [...this.post.materials(), ...city.sheet]], [tile, [...city.tiles, depthMaterial]], [plant, [treeMaterial, foliageMaterial, boughMaterial, treeDepth, boughDepth]]] as const) for (const m of mats) s.add(new THREE.Mesh(g, m));
     s.add(new THREE.Points(plant, lampMaterial)); this.warm(s);
   }
   private setShadow(n: number) { this.sRT?.dispose(); this.sRT = new THREE.WebGLRenderTarget(n, n, { depthBuffer: true }); const d = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; this.sRT.depthTexture = d; U.uShadowMap.value = d; U.uShadowTexel.value = 1 / n; /* allocate now: at night the shadow pass may never run, and an unallocated depth texture makes every draw invalid */ this.r.setRenderTarget(this.sRT); this.r.clear(); this.r.setRenderTarget(null); }

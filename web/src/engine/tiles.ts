@@ -5,7 +5,7 @@ import { groundMaterial } from './ground.ts';
 import { buildingMaterial, depthMaterial } from './buildings.ts';
 import { hasSea, waterMaterial, shore } from './water.ts';
 import { decodeHeight, type Sections } from './codec.ts';
-import { foliageGeometry, foliageMaterial, lampMaterial, treeDepth, treeGeometry, treeMaterial, treeUniforms } from './trees.ts';
+import { boughDepth, boughMaterial, foliageGeometry, foliageMaterial, lampMaterial, treeDepth, treeGeometry, treeMaterial, treeUniforms } from './trees.ts';
 import { buildingGlow, glowMesh, lampGlow } from './glow.ts';
 import { bulbs } from './decor.ts';
 import type { Circle } from './clearing.ts';
@@ -36,33 +36,40 @@ export const tooSmall = (dist: number, spread: number, screen: number) => (60 / 
 
 /** Streams and level-of-details the baked city. */
 /** How far trees are drawn leaf by leaf, and how many at most, on the best tier. */
-const NEAR_TREE = 420, NEAR_MOST = 1000;
+const NEAR_TREE = 600, NEAR_MOST = 2000;
+/** How far they still have their boughs and clumps of leaves, and how far those cast the shadow. */
+const MID_TREE = 2200, SHADE_TREE = 800;
+/** The visitor's choice of detail distance (City.reach, 1 to 3) as it works on trees: they grow small on the screen long before they grow few. */
+export const treeReach = (reach: number) => ({ near: 1 + (reach - 1) * 0.9, most: 1 + (reach - 1) * 2.5, mid: 1 + (reach - 1) * 0.4 });
 /** The trees nearest the eye, gathered out of the tiles each time the view changes and drawn in full. The tiles' own copies fade out in the
  * same ring (uNearR). When more stand within reach than the tier allows, the ring closes in. */
+const MOST = treeReach(3).most;
 export class CloseTrees {
-  mesh: THREE.Mesh; private g = new THREE.InstancedBufferGeometry(); private inst = new Int16Array(NEAR_MOST * 4); private crown = new Uint8Array(NEAR_MOST); private org = new Float32Array(NEAR_MOST * 3); private key = '';
+  mesh: THREE.Mesh; private g = new THREE.InstancedBufferGeometry(); private inst = new Int16Array(NEAR_MOST * MOST * 4); private crown = new Uint8Array(NEAR_MOST * MOST); private org = new Float32Array(NEAR_MOST * MOST * 3); private key = '';
   constructor() {
     const f = foliageGeometry(); for (const k of ['position', 'off', 'leaf']) this.g.setAttribute(k, f.getAttribute(k));
     this.g.setAttribute('inst', new THREE.InstancedBufferAttribute(this.inst, 4, true)); this.g.setAttribute('crown', new THREE.InstancedBufferAttribute(this.crown, 1, false)); this.g.setAttribute('org', new THREE.InstancedBufferAttribute(this.org, 3)); this.g.instanceCount = 0;
     this.mesh = new THREE.Mesh(this.g, foliageMaterial); this.mesh.frustumCulled = false; this.mesh.renderOrder = 8; this.mesh.visible = false; this.mesh.userData.n = 1;
   }
-  pick(cam: THREE.PerspectiveCamera, frustum: THREE.Frustum, wood: THREE.Mesh[], quality: number, built: number) {
-    const e = cam.position, m = cam.matrixWorld.elements, key = `${e.x.toFixed(1)},${e.y.toFixed(1)},${e.z.toFixed(1)},${m[8].toFixed(3)},${m[9].toFixed(3)},${m[10].toFixed(3)},${wood.length},${built},${quality}`; if (key === this.key) return; this.key = key;
-    const most = Math.round(NEAR_MOST * Math.min(1, quality)), far = NEAR_TREE * Math.min(1, quality), sph = new THREE.Sphere(new THREE.Vector3(), 14), found: [number, THREE.Mesh, number][] = [];
-    for (const o of wood) {
-      const g = o.geometry as THREE.InstancedBufferGeometry, a = g.getAttribute('inst').array as Int16Array, n = Math.min(g.instanceCount, a.length / 4), px = o.position.x, pz = o.position.z;
+  pick(cam: THREE.PerspectiveCamera, frustum: THREE.Frustum, wood: THREE.Mesh[], quality: number, built: number, reach = 1) {
+    const e = cam.position, m = cam.matrixWorld.elements, key = `${e.x.toFixed(1)},${e.y.toFixed(1)},${e.z.toFixed(1)},${m[8].toFixed(3)},${m[9].toFixed(3)},${m[10].toFixed(3)},${wood.length},${built},${quality},${reach}`; if (key === this.key) return; this.key = key;
+    const more = treeReach(reach), most = Math.round(NEAR_MOST * Math.min(MOST, more.most) * Math.min(1, quality)), far = NEAR_TREE * more.near * Math.min(1, quality), sph = new THREE.Sphere(new THREE.Vector3(), 14), found: number[] = [], where: number[] = [], dist: number[] = [];
+    for (let w = 0; w < wood.length; w++) {
+      const o = wood[w], g = o.geometry as THREE.InstancedBufferGeometry, a = g.getAttribute('inst').array as Int16Array, n = Math.min(g.instanceCount, a.length / 4), px = o.position.x, pz = o.position.z;
       for (let i = 0, k = 0; i < n; i++, k += 4) {
         const x = a[k] / 16 + px, y = a[k + 1] / 16, z = a[k + 2] / 16 + pz, dx = x - e.x, dz = z - e.z, dy = y - e.y, d = dx * dx + dy * dy + dz * dz; if (d > far * far) continue;
-        sph.center.set(x, y + 8, z); if (frustum.intersectsSphere(sph)) found.push([d, o, i]);
+        sph.center.set(x, y + 8, z); if (frustum.intersectsSphere(sph)) { found.push(i); where.push(w); dist.push(d); }
       }
     }
-    let ring = far; if (found.length > most) { found.sort((p, q) => p[0] - q[0]); ring = Math.sqrt(found[most][0]); found.length = most; }
-    for (let j = 0; j < found.length; j++) {
-      const [, o, i] = found[j], g = o.geometry, a = g.getAttribute('inst').array as Int16Array; for (let c = 0; c < 4; c++) this.inst[j * 4 + c] = a[i * 4 + c];
+    // too many: the ring closes in to where the count fits, found by counting them in narrow rings, as sorting thousands at every step of the camera would show
+    let ring = far; if (found.length > most) { const bins = new Uint32Array(1024), k = 1024 / far; for (const d of dist) bins[Math.min(1023, Math.floor(Math.sqrt(d) * k))]++; let n = 0, b = 0; while (b < 1024 && n + bins[b] <= most) n += bins[b++]; ring = b / k; }
+    const r2 = ring * ring; let count = 0;
+    for (let f = 0; f < found.length && count < most; f++) {
+      if (dist[f] > r2) continue; const j = count++, o = wood[where[f]], i = found[f], g = o.geometry, a = g.getAttribute('inst').array as Int16Array; for (let c = 0; c < 4; c++) this.inst[j * 4 + c] = a[i * 4 + c];
       this.crown[j] = (g.getAttribute('crown')?.array as Uint8Array | undefined)?.[i] ?? 0; this.org[j * 3] = o.position.x; this.org[j * 3 + 1] = 0; this.org[j * 3 + 2] = o.position.z;
     }
-    for (const k of ['inst', 'crown', 'org']) this.g.getAttribute(k).needsUpdate = true;
-    this.g.instanceCount = found.length; this.mesh.visible = found.length > 0; treeUniforms.uNearR.value = found.length ? ring : 0; treeUniforms.uEye.value.copy(e);
+    for (const k of ['inst', 'crown', 'org']) { const a = this.g.getAttribute(k) as THREE.InstancedBufferAttribute; a.clearUpdateRanges(); a.addUpdateRange(0, count * a.itemSize); a.needsUpdate = true; }
+    this.g.instanceCount = count; this.mesh.visible = count > 0; treeUniforms.uNearR.value = count ? ring : 0; treeUniforms.uEye.value.copy(e);
   }
 }
 export class City {
@@ -72,7 +79,7 @@ export class City {
   private tiles = new Map<string, Tile>();
   private queue: Tile[] = []; private inflight = 0; private ready: (() => void)[] = [];
   private mats = { base: groundMaterial('base'), overlay: groundMaterial('overlay'), structure: groundMaterial('structure'), far: groundMaterial('far'), farov: groundMaterial('faroverlay'), bld: buildingMaterial(false), bldFar: buildingMaterial(true), water: waterMaterial('inland'), waterFar: waterMaterial('far'), sea: waterMaterial('sea') }; /** for building the shaders early: `tiles` are drawn on shapes with pos4 only, `sheet` on a plain plane */ materials() { const { sea, ...tiles } = this.mats; return { tiles: Object.values(tiles) as THREE.Material[], sheet: [sea] as THREE.Material[] }; }
-  private treeGeo = [treeGeometry(1), treeGeometry(0)]; private close = new CloseTrees();
+  private treeGeo = [treeGeometry(1), treeGeometry(0)]; private close = new CloseTrees(); private boughs = foliageGeometry(true);
   /** holiday lights: what share of the houses have them, and the places (x, z, metres) where every building does; null for none. Set before tiles are built. */ decor: { share: number; all: [number, number, number][] } | null = null; showDecor = true;
   quality = 1; /** off, only the trees go: the street lamps in the same tiles stay lit */ showTrees = true; frame = 0; /** counts tiles built, so dependants know the city changed */ built = 0; sea!: THREE.Mesh; loadedOnce = false; /** the first view has everything big enough to see, though specks on the horizon may still be on their way */ whole = false; pending = 0;
   casters: THREE.Object3D[] = []; /** street lamps, for the water to reflect */ lights: THREE.Object3D[] = [];
@@ -189,7 +196,7 @@ export class City {
     this.frame++;
     const end = performance.now() + budgetMs; while (this.ready.length && performance.now() < end) this.ready.shift()!();
     const pxScale = Math.tan((cam.fov * Math.PI) / 360) * 2, q = this.quality, far = q * this.reach, sph = new THREE.Sphere();
-    const NEAR_G = (3300 * far) / pxScale, FULL = (2100 * far) / pxScale, MID = (6400 * far) / pxScale, TREE = (2700 * far) / pxScale, TREE1 = (1000 * q) / pxScale; let water = false;
+    const NEAR_G = (3300 * far) / pxScale, FULL = (2100 * far) / pxScale, MID = (6400 * far) / pxScale, TREE = (2700 * far) / pxScale, TREE1 = (1000 * far) / pxScale, more = treeReach(this.reach), MIDT = q >= 0.7 ? MID_TREE * q * more.mid : 0; let water = false;
     for (const t of this.tiles.values()) if (t.state === 2) for (const o of t.objs) o.visible = false;
     const gmask = new Map<string, number>(), bmask = new Map<string, number>(); this.casters.length = 0; this.lights.length = 0; const wood: THREE.Mesh[] = [];
     const cp = cam.position; let miss = 0, specks = 0;
@@ -207,7 +214,8 @@ export class City {
       if (b && b.state === 2) shown = b; else { this.want(m, pri + 20); if (m && m.state === 2) shown = m; else if (full === false) { const b2 = this.tiles.get(`b${tx}_${ty}`); if (b2?.state === 2) shown = b2; } if (vis && (full ? b : m && !shown)) miss++; }
       if (shown) { shown.used = this.frame; bmask.set(pk, (bmask.get(pk) ?? 0) + bit); for (const o of shown.objs) { if (o.userData.glow) { o.visible = vis && glowOn(); continue; } if (o.userData.upto) { o.visible = vis && this.showDecor && U.uLamps.value > 0.02; const s = (d * pxScale) / q; (o as THREE.Points).geometry.setDrawRange(0, o.userData.upto[s < 260 ? 3 : s < 520 ? 2 : s < 1000 ? 1 : 0]); continue; } o.visible = vis; this.casters.push(o); } }
       const gt = this.tiles.get(`g${tx}_${ty}`); if (gt?.state === 2 && d < NEAR_G) for (const o of gt.objs) if (o.userData.cast) this.casters.push(o);
-      if (d < TREE) { const t = this.get('t', tx, ty); this.want(t, pri + 400); if (t?.state === 2) for (const o of t.objs) { if (o.userData.glow) { o.visible = vis && glowOn(); continue; } if (o.userData.lamp) { o.visible = vis && U.uLamps.value > 0.02; if (U.uLamps.value > 0.02) this.lights.push(o); } else if (!this.showTrees) o.visible = false; else { o.visible = vis; const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry, src = this.treeGeo[d < (g.getAttribute('crown') ? TREE1 * 0.32 : TREE1) ? 0 : 1] /* surveyed woods are dense: the plain shape sooner */.getAttribute('position'); if (g.getAttribute('position') !== src) g.setAttribute('position', src); const k = Math.min(1, Math.max(0.22, 1.25 - d / TREE)); g.instanceCount = Math.round(o.userData.n * k * (0.4 + 0.6 * Math.min(1, q))); if (d < (TREE / this.reach) * 0.6) this.casters.push(o); if (vis && d < NEAR_TREE * q) wood.push(o as THREE.Mesh); } } }
+      if (d < TREE) { const t = this.get('t', tx, ty); this.want(t, pri + 400); if (t?.state === 2) for (const o of t.objs) { if (o.userData.glow) { o.visible = vis && glowOn(); continue; } if (o.userData.boughs) continue; if (o.userData.lamp) { o.visible = vis && U.uLamps.value > 0.02; if (U.uLamps.value > 0.02) this.lights.push(o); } else if (!this.showTrees) o.visible = false; else { o.visible = vis; const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry, src = this.treeGeo[d < (g.getAttribute('crown') ? TREE1 * 0.32 : TREE1) ? 0 : 1] /* surveyed woods are dense: the plain shape sooner */.getAttribute('position'); if (g.getAttribute('position') !== src) g.setAttribute('position', src); const k = Math.min(1, Math.max(0.22, 1.25 - d / TREE)); g.instanceCount = Math.round(o.userData.n * k * (0.4 + 0.6 * Math.min(1, q))); if (d < (TREE / this.reach) * 0.6) this.casters.push(o); if (vis && d < NEAR_TREE * q * more.near) wood.push(o as THREE.Mesh);
+        if (d < MIDT) { const w = this.boughsOf(t, o as THREE.Mesh); (w.geometry as THREE.InstancedBufferGeometry).instanceCount = g.instanceCount; w.visible = vis; if (d < SHADE_TREE * q) this.casters.push(w); if (d + 1420 < MIDT * 0.8) o.visible = false; /* every tree here has its boughs */ } } } }
     }
     for (const kind of ['f', 'l'] as const) for (const k of this.have[kind] ?? []) {
       const [tx, ty] = k.split('_').map(Number), cx = tx * 4000 + 2000, cz = -(ty * 4000 + 2000); sph.center.set(cx, 60, cz); sph.radius = 3000;
@@ -221,7 +229,12 @@ export class City {
     this.pending = miss + this.ready.length; if (this.frame > 5) { if (miss === specks) this.whole = true; if (miss === 0) this.loadedOnce = true; }
     this.pump(); if (this.frame % 120 === 0) this.evict();
     this.sea?.position.set(0, U.uTide.value, 0); // not there yet when looking ahead
-    treeUniforms.uKeep.value = 1; if (!this.close.mesh.parent) this.group.add(this.close.mesh); this.close.pick(cam, frustum, wood, this.quality, this.built);
+    treeUniforms.uMidR.value = MIDT; treeUniforms.uShadR.value = MIDT ? SHADE_TREE * q : 0; treeUniforms.uKeep.value = 1; if (!this.close.mesh.parent) this.group.add(this.close.mesh); this.close.pick(cam, frustum, wood, this.quality, this.built, this.reach);
+  }
+  /** The same trees as a tile's crowns, from the same numbers, with their boughs. Made when the tile first comes near enough. */
+  private boughsOf(t: Tile, o: THREE.Mesh): THREE.Mesh {
+    if (o.userData.twin) return o.userData.twin; const g = new THREE.InstancedBufferGeometry(), from = o.geometry; for (const k of ['position', 'off', 'leaf']) g.setAttribute(k, this.boughs.getAttribute(k)); for (const k of ['inst', 'crown']) if (from.getAttribute(k)) g.setAttribute(k, from.getAttribute(k)); g.boundingSphere = from.boundingSphere;
+    const w = new THREE.Mesh(g, boughMaterial); w.position.copy(o.position); w.renderOrder = 8; w.visible = false; w.matrixAutoUpdate = false; w.updateMatrix(); w.userData.boughs = true; w.userData.depth = boughDepth; w.userData.n = o.userData.n; this.group.add(w); w.updateMatrixWorld(true); t.objs.push(w); o.userData.twin = w; return w;
   }
   /** How many times further out than usual the ground, buildings and trees are drawn in full: the visitor's choice, for a fast computer. */
   reach = 1;
