@@ -34,6 +34,11 @@ describe('Kansas tax units', () => {
     for (const d of units) { expect(!!rate(d), d.id).toBe(!row(d, 'Tax rate')); expect(row(d, 'Boundary certified')).toMatch(/ 202[56]$/); if (!row(d, 'City') || !row(d, 'Schools')) expect(rate(d), d.id).toBeUndefined(); }
     for (const id of ['KS052TU132', 'KS052TU134']) expect(row(by(id), 'Tax rate')).toMatch(/^Not shown: the county's 2025 list/);
   });
+  it('say what the whole city and school district raise, and never pass that off as the unit\'s own', () => {
+    const [op] = at(38.9822, -94.6708); // 5,608,148,149 at 14.540, by hand from the sheet
+    expect(row(op, 'City raises (2025)')).toBe('About $81.5 million in property tax, citywide within Johnson County'); expect(row(op, 'Schools raise (2025)')).toBe('About $299 million in property tax, districtwide within Johnson County');
+    for (const d of units) if (row(d, 'City raises (2025)') || row(d, 'Schools raise (2025)')) expect(row(d, 'Raised in this unit'), d.id).toMatch(/^Not known/);
+  });
   it('have one rate for a school district, whichever county’s sheet it was read from', () => {
     const R = JSON.parse(readFileSync(new URL('../bake/kansas-rates.json', import.meta.url), 'utf8')), seen = new Map<string, number>(); let shared = 0;
     const note = (u: string, r: number, where: string) => { const had = seen.get(u); if (had !== undefined) { shared++; expect(r, `${u} in ${where}`).toBeCloseTo(had, 3); } else seen.set(u, r); };

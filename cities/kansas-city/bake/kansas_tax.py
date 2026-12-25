@@ -68,6 +68,14 @@ def said(county, r):
     return [[f'Tax rate ({y})', f'{"" if whole else "At least "}${sum(p.values()):.2f} for each $1,000 of assessed value'], ['Made up of', ', '.join(f'{k} ${v:.2f}' for k, v in parts)], ['Left out', (left + '. ' if left else '') + 'Special assessments and credits'],
             ['For a home', f'Assessed at {h["assessed"]:.1%} of its value. Its first ${h["free"]:,} does not pay ${h["of"]} of the school rate']]
 
+def money(v): return f'${v / 1e6:,.1f} million' if v < 1e8 else f'${v / 1e6:,.0f} million'
+def raised(county, town, school):
+    """What the whole city and the whole school district raise in the county: value times rate. The sheets give no value for a tax unit, so its own total cannot be said."""
+    a = RATES['raised'].get(county, {}); y = RATES['year']; s = lambda l: sum(v * m for v, m in l) / 1000; out = []
+    for l, what, over in ((a.get('city', {}).get(town or ''), 'City raises', 'citywide'), (a.get('schools', {}).get(str(USD.get(school))), 'Schools raise', 'districtwide')):
+        if l and s(l) >= 1e5: out.append([f'{what} ({y})', f'About {money(s(l))} in property tax, {over} within {county} County'])
+    return out + ([['Raised in this unit', 'Not known: the county\'s sheet has no value for each unit']] if out else [])
+
 def main():
     towns = [(f['properties']['name'], shapely.make_valid(shape(f['geometry']))) for f in json.loads((CITY / 'areas.geojson').read_text(encoding='utf8'))['features'] if f['geometry']['type'].endswith('Polygon')]
     schools = [(d['name'], rings(d['rings'])) for d in json.loads((CITY / 'static/schools/districts.json').read_text(encoding='utf8'))['districts']]
@@ -85,7 +93,7 @@ def main():
         if town is None or not school: odd.append((k, town, school))
         got = rate(county.removesuffix(' County'), code, town, school); town, school = got[:2]; why[got[5] or ('whole' if got[4] else 'at least')] += 1
         rows = [['County', f'{county}, Kansas'], *([['City', town or OUT]] if town is not None else []), *([['Schools', school]] if school else []), ['Boundary certified', f'{certified:%B} {certified.day}, {certified.year}'],
-                *said(county, got), ['From', f'{BY}, {YEAR} tax units' + (f'; rates from {county.removesuffix(" County")} County\'s {RATES["year"]} levy sheet' if got[2] else '') + '. City and schools worked out from their own boundaries']]
+                *said(county, got), *raised(county.removesuffix(' County'), town, school), ['From', f'{BY}, {YEAR} tax units' + (f'; rates from {county.removesuffix(" County")} County\'s {RATES["year"]} levy sheet' if got[2] else '') + '. City and schools worked out from their own boundaries']]
         out.append({'id': k, 'name': f'Tax unit {code}', 'sub': ', '.join([*([town] if town else []), county]), 'rows': rows, 'rings': [pack([(y, x) for x, y in r.coords], 0) for q in parts for r in (q.exterior, *q.interiors)]})
     out.sort(key=lambda q: q['id']); to = CITY / 'static/tax/kansas.json'
     to.write_text('{"asOf":"%s","districts":[\n' % day + ',\n'.join(json.dumps(r, separators=(',', ':')) for r in out) + '\n]}\n', encoding='utf8')
