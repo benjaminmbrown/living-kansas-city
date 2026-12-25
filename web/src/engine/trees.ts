@@ -27,7 +27,7 @@ void main(){
 #ifndef NEAR
   if(crown>0.&&position.y<.28&&length(position.xz)<.12&&(position.y<0.||position.y>.25)){ p.xz*=min(1.,(H*.012+.06)/(.11*rad)); vM.y=1.; } // a trunk is as thick as its tree is tall, however wide the crown
 #endif
-  float a=r*40.; p.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*p.xz; vec3 q=vec3(p.x*rad,p.y*H,p.z*rad); { float sway=sin(uTime*1.3+I.x*.02+I.z*.013); q.x+=sway*.02*H*p.y*p.y; q.xz+=uWind*(uBlow*uBlow*(.13+.05*sway+.045*sin(uTime*3.7+I.x*.05+r*9.)))*H*p.y*p.y; } // the wind leans a tree and shakes it vLp=position;
+  float a=r*40.; p.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*p.xz; vec3 q=vec3(p.x*rad,p.y*H,p.z*rad); { float sway=sin(uTime*1.3+I.x*.02+I.z*.013); q.x+=sway*.02*H*p.y*p.y; q.xz+=uWind*(uBlow*uBlow*(.13+.05*sway+.045*sin(uTime*3.7+I.x*.05+r*9.)))*H*p.y*p.y; } /* the wind leans a tree and shakes it */ vLp=position;
   if(hh(I.zyx*.017)>uKeep) q*=0.; vRad=rad;
   vec3 foot=I.xyz*.0625;
 #ifdef NEAR
