@@ -45,6 +45,7 @@ export const LAYERS: Layer[] = [
 // a city's own layers (city.json "layers"), ahead of the engine's in matching, placed before the World group in the panel
 for (const c of CITY.layers ?? []) { if (LAYERS.some((l) => l.id === c.id)) continue; const i = LAYERS.findIndex((x) => x.group === 'World'); LAYERS.splice(i < 0 ? LAYERS.length : i, 0, { id: c.id, name: c.name, group: c.group, on: c.on ?? true, kinds: c.kinds as EntityKind[], icon: c.icon, color: c.color, far: c.far ?? 6, sources: new RegExp(c.sources), size: c.size, filled: c.filled, where: c.where ? Object.fromEntries(Object.entries(c.where).map(([k, v]) => [k, new RegExp(v)])) : undefined }); }
 if (CITY.districts) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'venues') + 1, 0, { id: 'districts', name: CITY.districts.name, group: 'City life', on: false, icon: 'flag', color: '#d957a8', far: 99 });
+if (CITY.towers?.length || CITY.moreTowers) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'infra'), 0, { id: 'towers', name: 'Radio towers & masts', group: 'World', on: true, icon: 'sensor', color: '#a5553f', far: 99 });
 if (CITY.raceway) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'traffic') + 1, 0, { id: 'race', name: `Race cars at ${CITY.raceway.name}`, group: 'Moving', on: true, icon: 'car', color: '#c8372d', far: 99, note: 'simulated' });
 // a city may call a layer by its own name: city.json text.layers, by layer id
 for (const l of LAYERS) { const n = CITY.text?.layers?.[l.id]; if (n) l.name = n; }
@@ -79,7 +80,7 @@ try { const s: string[] = JSON.parse(localStorage.getItem(HI) ?? '[]'); for (con
 export const saveHighlights = () => { try { localStorage.setItem(HI, JSON.stringify(LAYERS.filter((l) => l.hi).map((l) => l.id))); } catch { /* ignore */ } };
 export const saveLayers = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(LAYERS.map((l) => [l.id, l.on])))); } catch { /* ignore */ } };
 /** Drawn overlays, the weather and the simulated street cars have nothing to single out. Moving things glow; markers grow. */
-export const canHighlight = (l: Layer) => !l.overlay && !['traffic', 'race', 'districts', 'clouds', 'radar'].includes(l.id);
+export const canHighlight = (l: Layer) => !l.overlay && !['traffic', 'race', 'towers', 'districts', 'clouds', 'radar'].includes(l.id);
 /** What a category's own buttons should say: is everything on, is everything that can be highlighted highlighted and showing? */
 export const groupState = (ls: Layer[]) => { const hi = ls.filter(canHighlight); return { on: ls.filter((l) => l.on).length, all: ls.length > 0 && ls.every((l) => l.on), can: hi.length > 0, hi: hi.length > 0 && hi.every((l) => l.hi && l.on) }; };
 /** Everything in a category on; or, when it all is, everything off. */

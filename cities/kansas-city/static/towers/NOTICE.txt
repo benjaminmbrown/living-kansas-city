@@ -1,0 +1,6 @@
+index.json is made by ../../bake/towers.py.
+Heights, warning lights, markings and record dates: Federal Aviation Administration, Digital Obstacle File, provided for public use. The FAA
+has not endorsed, approved or authorized this map. The file does not claim to list every obstruction. Not for navigation.
+Positions and widths: USGS 3D Elevation Program laser surveys and USDA aerial photos (public domain). Some positions and station names are
+from OpenStreetMap, (c) OpenStreetMap contributors (https://www.openstreetmap.org/copyright); that part is offered under the Open Database
+License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).

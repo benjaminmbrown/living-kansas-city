@@ -90,9 +90,9 @@ export class App {
     const w = this.waters?.find(id); if (!w) return; const [x, z] = at ? [at.x, at.z] : w.spots[w.spots.length >> 1] ?? w.lines[0].q[0], day = new Date(Date.parse(w.asOf)).toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' });
     this.select({ t: 'place', name: w.name, kind: w.kind, x, z, water: id, more: w.url ?? null, rows: [...(w.miles ? [['Length', METRIC ? `${Math.round(w.miles * 1.609344)} km on this map` : `${w.miles < 10 ? w.miles : Math.round(w.miles)} miles on this map`] as [string, string]] : []), ['From', 'OpenStreetMap'], ['Last updated', day]] }, fly);
   }
-  /** The card of a tower, by name; `fly` takes the view to where all of it can be seen. */
+  /** The card of a tower, by its id or, without one, its name; `fly` takes the view to where all of it can be seen. */
   tower(name: string, fly = false) {
-    const o = this.towers?.find(name); if (!o) return; this.select({ t: 'place', name, kind: o.t.kind, x: o.x, z: o.z, tower: name, more: o.t.more ?? null, rows: [...o.t.rows, ['Last updated', this.day(o.t.asOf)]] }, false); if (fly) this.en.rig.flyTo({ x: o.x, z: o.z, dist: o.t.height * 5.5, tilt: 8 });
+    const o = this.towers?.find(name); if (!o) return; this.select({ t: 'place', name: o.t.name, kind: o.t.kind, x: o.x, z: o.z, tower: name, more: o.t.more ?? null, rows: [...o.t.rows, ['Last updated', this.day(o.t.asOf)]] }, false); if (fly) this.en.rig.flyTo({ x: o.x, z: o.z, dist: o.t.height * 5.5, tilt: 8 });
   }
   /** The card of a car or truck in the made-up race, which the view then follows. */
   racing(m: Car | Crew) {

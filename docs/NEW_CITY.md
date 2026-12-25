@@ -43,6 +43,8 @@ Then check what it guessed:
   racing. The layer and every card say it is simulated. Left out, there is none.
 - **`towers`.** Tall lattice towers, such as a broadcast tower. They have no footprint, so without this they are missing. Give the measured shape,
   the paint, the floodlight after dark and the warning beacons; `shared/city.ts` says what each number is. Each opens a card with your `rows`.
+- **`moreTowers`.** The same in a file among the static files, `{ "towers": [...] }`, for a city with many: they are fetched after the map and cost no
+  more to draw than one. Give each an `id`. `cities/kansas-city/bake/towers.py` makes one from the FAA's Digital Obstacle File, which covers the United States.
 - **`night`.** How much light there is on a clear night away from the lamps, against the usual 1. Less makes darker nights.
 - **`records`.** Where building records are, when they are a folder among the city's static files and not beside the tiles as `r/`. Their
   `meta.json` can name the `tiles` version they were matched to; on any other version the map shows none, and not a neighbour's.

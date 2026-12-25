@@ -1,0 +1,25 @@
+[
+ {
+  "id": "kc-towers",
+  "name": "Towers of 300 ft or more (FAA Digital Obstacle File)",
+  "provider": "Federal Aviation Administration",
+  "category": "places",
+  "docs": "https://www.faa.gov/air_traffic/flight_info/aeronav/digital_products/dof/",
+  "endpoint": "https://aeronav.faa.gov/Obst_Data/",
+  "dataType": "Fixed-width text file, baked to one JSON file in the repo with positions and shapes checked by hand",
+  "coverage": "Map bounds",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none while serving",
+  "updateFrequency": "The FAA issues it every 56 days; re-bake by hand with cities/kansas-city/bake/towers.py",
+  "observedLatency": null,
+  "license": "The FAA's own page for the file says: \"The data provided is for public use.\" Credit appreciated; the FAA's seal and initials may not be used to imply endorsement. Notices in cities/kansas-city/static/towers/",
+  "class": "static",
+  "status": "baked",
+  "tested": {
+   "at": "2026-12-24",
+   "result": "82 records on the map: 66 drawn as 74 towers; 4 drawn already from city.json; 2 repeats of another record; 4 at buildings the map already has; 6 not found on the ground. Reasons in bake/towers_checked.json"
+  },
+  "limitations": "The file does not claim to list every obstruction. Some records are old: six towers it lists were not found in laser surveys or aerial photos. Lights are placed by the FAA's rules for a structure's height, not surveyed. Not for navigation"
+ }
+]

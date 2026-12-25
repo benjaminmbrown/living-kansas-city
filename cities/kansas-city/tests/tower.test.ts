@@ -1,10 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CITY } from '../../../shared/city.ts';
-import { ANTENNA, WIRE, beacons, colour, flash, half, members, reach, strobe } from '../../../web/src/live/towers.ts';
+import { ANTENNA, WIRE, beacons, colour, flash, half, key, members, paintAt, reach, strobe, type TowerSet } from '../../../web/src/live/towers.ts';
 import { applySky } from '../../../web/src/engine/sky.ts';
 import { U } from '../../../web/src/engine/env.ts';
 
-const t = CITY.towers![0], M = members(t);
+const t = CITY.towers!.find((x) => x.name === 'KCTV Tower')!, M = members(t);
 describe('the KCTV tower', () => {
   it('has the width the USGS laser survey measured at each height, within a metre', () => {
     for (const [h, w] of [[45, 13.7], [75, 12.2], [105, 10.3], [135, 8.9], [165, 7.2], [195, 5.9], [225, 4.3], [255, 2.5], [285, 1.1]]) expect(Math.abs(half(t, h) - w), `at ${h} m`).toBeLessThan(1);
@@ -31,6 +32,29 @@ describe('the two guyed masts', () => {
   for (const [name, feet] of [['KPXE Tower', 1158], ['KLRX Tower', 1168]] as const) it(`${name}: ${feet} feet, white by day and red at night, wires on three sides down to the ground`, () => {
     const m = CITY.towers!.find((x) => x.name === name)!, all = members(m); expect(m.height / 0.3048).toBeCloseTo(feet, -1); expect(Math.max(...all.map((x) => x.b[1]))).toBeCloseTo(m.height, 0); expect(colour(m, false)).toBe('white'); expect(colour(m, true)).toBe('red');
     const feetOf = all.filter((x) => x.k === WIRE && Math.abs(x.b[1]) < 0.01).map((x) => ((Math.atan2(x.b[0], -x.b[2]) * 180) / Math.PI + 360) % 360), sides = [...new Set(feetOf.map((a) => Math.round(a)))].sort((a, b) => a - b); expect(sides.length).toBe(3); for (let i = 0; i < 3; i++) expect(Math.abs(((sides[(i + 1) % 3] - sides[i] + 360) % 360) - 120)).toBeLessThan(3);
+  });
+});
+describe("the FAA's other towers", () => {
+  const json = (f: string) => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8')), more: TowerSet[] = json('../static/towers/index.json').towers, checked = json('../bake/towers_checked.json'), all = [...CITY.towers!, ...more];
+  const apart = (a: TowerSet, b: TowerSet) => Math.hypot((a.lat - b.lat) * 111000, (a.lon - b.lon) * 86300);
+  it('accounts for every one of the 82 records: drawn, or left out for a stated reason', () => {
+    const drawn = new Set(more.map((x) => x.id!.split('.')[0])), out = Object.keys(checked.skip); expect(drawn.size + out.length).toBe(82); expect(out.filter((id) => drawn.has(id))).toEqual([]); for (const id of out) expect(checked.skip[id].length).toBeGreaterThan(20);
+  });
+  it('draws none twice: each has its own key, and no two stand within 40 metres', () => {
+    expect(new Set(all.map(key)).size).toBe(all.length); for (let i = 0; i < all.length; i++) for (let j = 0; j < i; j++) expect(apart(all[i], all[j]), `${key(all[i])} and ${key(all[j])}`).toBeGreaterThan(40);
+  });
+  it('makes each as tall as its card says, inside the map', () => {
+    for (const x of more) { const feet = Number(x.rows.find((r) => r[0] === 'Height')![1].replace(/ ft.*|,/g, '')); expect(feet).toBeGreaterThanOrEqual(300); expect(x.height / 0.3048).toBeCloseTo(feet, -0.5); expect(Math.max(...members(x).map((m) => Math.max(m.a[1], m.b[1]))) - x.height, key(x)).toBeLessThan(3); expect(x.lat > CITY.bounds.south && x.lat < CITY.bounds.north && x.lon > CITY.bounds.west && x.lon < CITY.bounds.east).toBe(true); }
+  });
+  it('lights each as its card says, and leaves dark those the FAA lists no lights for', () => {
+    for (const x of more) { const said = x.rows.find((r) => r[0] === 'Warning lights')![1], day = colour(x, false), night = colour(x, true); expect([day, night], key(x)).toEqual(/^Red/.test(said) ? [null, 'red'] : /red at night/.test(said) ? ['white', 'red'] : /day and night/.test(said) ? ['white', 'white'] : [null, null]); }
+  });
+  it('draws wires only where their anchors were seen, and says so where they were not', () => {
+    for (const x of more) if (/wires/.test(x.rows.find((r) => r[0] === 'Shape')![1])) expect(/wires are not drawn/.test(x.rows.find((r) => r[0] === 'Drawn')?.[1] ?? ''), key(x)).toBe(!x.guys);
+  });
+  it('credits the FAA and dates every card', () => { for (const x of more) { expect(x.rows.some((r) => r[0] === 'From' && /Federal Aviation Administration/.test(r[1]))).toBe(true); expect(x.asOf).toMatch(/^\d{4}-\d\d-\d\d$/); } });
+  it('paints bands of equal height, the warning colour at the foot and at the top', () => {
+    const x = more.find((y) => y.bands)!, n = x.bands![0]; expect(n % 2).toBe(1); expect(paintAt(x, 0)).toBe(x.paint); expect(paintAt(x, x.height)).toBe(x.paint); expect(paintAt(x, (x.height / n) * 1.5)).toBe(x.bands![1]);
   });
 });
 describe('the night', () => {
