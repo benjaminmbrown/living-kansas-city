@@ -1,6 +1,7 @@
 import { defineAdapter, distM } from '../../../../server/src/core/adapter.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
 import { CITY } from '../../../../shared/city.ts';
+import { updated as day, updatedAt } from '../culture/_updated.ts';
 
 /**
  * The "Rail traffic" layer: how many trains a day the crossing inventory reports, and where the rail yards are.
@@ -68,10 +69,11 @@ export function crossings(rows: Row[], max = MAX_CROSSINGS): { entities: Entity[
       railroad: r.railroadname,
       trainsADay: trains,
       ofWhichPassenger: passenger && n && passenger <= n ? String(passenger) : undefined,
-      countAsOf: counted ?? `Count year not given${Number.isFinite(revised) ? `; record dated ${new Date(revised).getUTCFullYear()}` : ''}`,
+      countAsOf: counted ?? 'Count year not given',
       topSpeed: speed ? `${speed} mph` : undefined,
       note: 'Figures filed in the federal inventory, not a live count',
       from: 'Federal Railroad Administration crossing inventory',
+      lastUpdated: day(r.revisiondate ?? ''),
       url: report(id),
     }).filter(([, v]) => v != null && v !== ''));
     const what = pos === 'At Grade' ? 'Railroad crossing' : pos === 'RR Over' ? 'Rail bridge' : 'Bridge over the tracks';
@@ -120,8 +122,8 @@ export function yards(features: any[], updated: number | undefined, now: number)
     props: Object.fromEntries(Object.entries({
       type: 'Rail yard',
       railroad: y.owner,
-      mapAsOf: updated ? new Date(updated).toISOString().slice(0, 10) : undefined,
       from: 'North American Rail Network (FRA and BTS)',
+      lastUpdated: updatedAt(updated),
       url: YARDS_PAGE,
     }).filter(([, v]) => v != null && v !== '')),
   }));
@@ -129,6 +131,7 @@ export function yards(features: any[], updated: number | undefined, now: number)
 
 export default defineAdapter({
   id: 'kc-rail',
+  version: 2, // 2: last updated
   intervalMs: DAY,
   staleAfterMs: 7 * DAY,
   async poll(ctx) {
