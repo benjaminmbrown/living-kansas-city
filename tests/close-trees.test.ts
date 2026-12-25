@@ -21,7 +21,7 @@ describe('the trees drawn leaf by leaf', () => {
     const many = Array.from({ length: 2600 }, (_, i): [number, number] => [(i % 30) - 15, -60 - Math.floor(i / 30) * 3]), c = new CloseTrees(); c.pick(cam, seen, [tile(0, many)], 1, 1);
     const r = treeUniforms.uNearR.value, n = count(c); expect(n).toBeLessThanOrEqual(2000); expect(n).toBeGreaterThan(1850); expect(r).toBeLessThan(600);
     expect(n, 'as many as stand within the ring, where the tiles leave theirs out').toBe(many.filter(([e, s]) => Math.hypot(e, 20, s) <= r).length);
-    c.pick(cam, seen, [tile(0, many)], 0.4, 1); const slow = count(c); expect(slow, 'a slower phone').toBeLessThanOrEqual(800); expect(slow).toBe(many.filter(([e, s]) => Math.hypot(e, 20, s) <= treeUniforms.uNearR.value).length); expect(treeUniforms.uNearR.value).toBeLessThanOrEqual(240);
+    c.pick(cam, seen, [tile(0, many)], 0.4, 1); const slow = count(c); expect(slow, 'a slower phone').toBeLessThanOrEqual(400); expect(slow).toBe(many.filter(([e, s]) => Math.hypot(e, 20, s) <= treeUniforms.uNearR.value).length); expect(treeUniforms.uNearR.value).toBeLessThanOrEqual(168);
   });
   it('keep their own place when they come from different tiles, and go when the trees are switched off', () => {
     const c = new CloseTrees(); c.pick(cam, seen, [tile(0, [[0, -100]]), tile(1000, [[-990, -100]])], 1, 1); const o = c.mesh.geometry.getAttribute('org').array; expect(count(c)).toBe(2); expect([o[0], o[3]].sort((a, b) => a - b)).toEqual([0, 1000]);
