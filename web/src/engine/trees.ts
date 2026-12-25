@@ -1,45 +1,116 @@
 import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 
+/** Trees come at three distances: within uNearR of the eye with limbs and clumps of leaves (foliageGeometry), then as crowns (treeGeometry).
+ * The two cross over by a dither pattern in which each pixel belongs to exactly one of them. `crown` is a measured crown radius in
+ * decimetres; a city whose tiles have none gets one guessed from the height. */
 const V_BODY = /* glsl */ `
-attribute vec4 inst; varying vec3 vW; varying vec3 vN; varying float vR; varying float vY; varying vec3 vLp; uniform float uKeep,uLeaf;
+attribute vec4 inst; attribute float crown; uniform float uNearR; uniform vec3 uEye; varying float vNear; varying float vRad;
+#ifdef NEAR
+attribute vec3 org; attribute vec3 off; attribute vec4 leaf; varying vec4 vLeaf; varying vec3 vC;
+#endif
+varying vec3 vW; varying vec3 vN; varying float vR; varying float vY; varying vec3 vLp; uniform float uKeep,uLeaf;
 float hh(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
 void main(){
-  vec4 I=inst*32767.; float r=hh(I.xyz*.01); float H=I.w*.1; vec3 p=position; float rad=min(H*(.30+.14*r),6.4); bool con=r>.86; if(!con) rad*=mix(.84,1.,uLeaf); vR=r; vY=position.y;
+  vec4 I=inst*32767.; float r=hh(I.xyz*.01); float H=I.w*.1; vec3 p=position; float rad=min(H*(.30+.14*r),6.4); bool con=r>.86;
+  if(crown>0.){ rad=crown*.1; con=r>.93&&rad<H*.3; if(!con&&r>.86) r-=.5; }
+  else if(!con) rad*=mix(.84,1.,uLeaf); vR=r; vY=position.y;
   if(con){ float t=clamp((p.y-.12)/.88,0.,1.); p.xz*=mix(1.25,.18,t)*.62; rad*=.85; H*=1.08; }
   else { float w=.82+.36*hh(position*3.1+I.xyz*.01); p.xz*=w; p.y*=.92+.16*hh(position+I.zxy*.013); }
   float a=r*40.; p.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*p.xz; vec3 q=vec3(p.x*rad,p.y*H,p.z*rad); q.x+=sin(uTime*1.3+I.x*.02+I.z*.013)*.02*H*p.y*p.y; vLp=position;
-  if(hh(I.zyx*.017)>uKeep) q*=0.;
-  vec4 w=modelMatrix*vec4(I.xyz*.0625+q,1.); vW=w.xyz; vN=normalize(vec3(p.x/max(rad*.4,.1),(position.y-.55)*1.6,p.z/max(rad*.4,.1)));
+  if(hh(I.zyx*.017)>uKeep) q*=0.; vRad=rad;
+  vec3 foot=I.xyz*.0625;
+#ifdef NEAR
+  foot+=org; float cs=(.42+.105*min(rad,7.))*(con?.8:1.); vec3 o2=off; o2.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*o2.xz; q+=o2*(leaf.w<0.?H*.2+.4:cs); vLeaf=leaf; vC=foot+vec3(0.,H*.58,0.);
+#endif
+  vec4 w=modelMatrix*vec4(foot+q,1.); vW=w.xyz; vNear=uNearR>0.?1.-smoothstep(uNearR*.82,uNearR,distance(uEye,(modelMatrix*vec4(foot,1.)).xyz)):0.; vN=normalize(vec3(p.x/max(rad*.4,.1),(position.y-.55)*1.6,p.z/max(rad*.4,.1)));
   gl_Position=projectionMatrix*viewMatrix*w; }`;
 const FRAG = COMMON_FRAG + /* glsl */ `
-uniform float uA2C; varying vec3 vW; varying vec3 vN; varying float vR; varying float vY; varying vec3 vLp;
+uniform float uA2C; varying float vNear; varying float vRad; varying vec3 vW; varying vec3 vN; varying float vR; varying float vY; varying vec3 vLp;
 void main(){
   bool con=vR>.86; float r2=fract(vR*13.7), r3=fract(vR*31.3); vec3 N=normalize(vN); float bare=con?0.:1.-uLeaf;
-  float alpha=1.;
+  float alpha=1.; if(vNear>0.&&fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=1.-vNear) discard;
   if(bare>.02){
     ${'' /* winter: limbs and twigs up close, a faint haze of branches from afar */}
     float px=length(dFdx(vW)), ang=atan(vLp.x,vLp.z), crown=smoothstep(.14,.36,vLp.y);
     float l1=abs(fract(ang*3.5+vR*9.)-.5), reach=.62+.6*h11(floor(ang*3.5+vR*9.)+vR*31.);
     float limb=smoothstep(.17,.06,l1)*step(vLp.y,reach), l2=abs(fract(ang*9.3+vR*3.+vLp.y*1.7)-.5), twig=smoothstep(.22,.08,l2)*.55*smoothstep(.3,.62,vLp.y);
-    float a=mix(max(limb,twig)*.9+.05,.2,smoothstep(.05,.28,px)); alpha=mix(1.,a,bare*crown);
+    float a=mix(max(limb,twig)*.9+.05,.36,smoothstep(.05,.28,px)); alpha=mix(1.,a,bare*crown);
     if(alpha<.1||(uA2C<.5&&alpha<fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))) discard;
   }
+  float clump=0.;
+  if(vRad>0.&&vLp.y>.17){ vec2 u=vLp.xz*.115+vec2(vLp.y*.09,-vLp.y*.07)+vR*7.; clump=noise(u)*.55+noise(u*2.6+.37)*.45; clump=smoothstep(.2,.8,clump); // where the leaves bunch
+    float soft=1.-smoothstep(.25,.9,length(dFdx(vW))/max(vRad*.35,.1)); N=normalize(N+(vec3(noise(u*1.7+.1),noise(u*1.7+.5),noise(u*1.7+.8))-.5)*1.1*soft);
+    if(!con||bare<.02){ float edge=abs(dot(normalize(cameraPosition-vW),normalize(vN))); alpha*=mix(1.,smoothstep(.0,.42,edge+(clump-.5)*.9),soft); if(alpha<.1||(uA2C<.5&&alpha<.5)) discard; } }
   vec3 g=mix(vec3(.115,.170,.070),vec3(.185,.225,.095),r2); if(con) g=mix(vec3(.060,.112,.072),vec3(.092,.140,.084),r2);
   vec3 fall=r3<.28?vec3(.62,.20,.07):r3<.55?vec3(.70,.40,.08):r3<.78?vec3(.66,.52,.12):vec3(.42,.30,.12); vec3 spr=mix(vec3(.42,.50,.20),vec3(.82,.55,.60),step(.9,r3));
   if(!con){ g=mix(g,fall,uAutumn*smoothstep(0.,.35,uAutumn+.35-r2*.5)); g=mix(g,spr,uSpring*.6); g=mix(g,mix(vec3(.20,.17,.15),vec3(.27,.23,.20),r2),bare); }
-  float ao=mix(.42,1.,smoothstep(.05,.85,vY)); vec3 alb=mix(g,vec3(.86,.89,.93),uSnow*smoothstep(.1,.8,N.y)*(con?.75:.5)); alb*=.9+.2*h21(floor(vLp.xy*9.)+vR*77.);
+  float ao=mix(.42,1.,smoothstep(.05,.85,vY)); vec3 alb=mix(g,vec3(.86,.89,.93),uSnow*smoothstep(.1,.8,N.y)*(con?.75:.5)); alb*=vRad>0.&&vLp.y>.17?.70+.55*clump:1.;
   vec3 c=lit(alb,N,vW,ao); float back=pow(max(dot(normalize(vW-cameraPosition),uSunDir),0.),3.); c+=g*uSunCol*back*.35*(1.-bare);
   c+=vec3(1.,.72,.42)*alb*uLamps*.10*(1.-vY);
   if(uXray>.01) c=mix(c,c*.25,uXray);
   gl_FragColor=vec4(fog(c,vW,cameraPosition),alpha);
 }`;
-export const treeUniforms = { uKeep: { value: 1 }, uA2C: { value: 1 } };
+const NEAR_FRAG = COMMON_FRAG + /* glsl */ `
+uniform float uA2C; varying float vNear; varying float vRad; varying vec3 vW; varying vec3 vN; varying float vR; varying float vY; varying vec3 vLp; varying vec4 vLeaf; varying vec3 vC;
+void main(){
+  float ign=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); if(ign<1.-vNear) discard;
+  bool con=vR>.86; float r2=fract(vR*13.7), r3=fract(vR*31.3); vec3 N=normalize(vW-vC+vec3(0.,vRad*.25,0.)); float alpha=1.; vec3 alb; float back=0.;
+  if(vLeaf.w<0.){ // wood
+    alb=mix(vec3(.17,.135,.105),vec3(.25,.215,.18),r2)*(.75+.5*noise(vec2(vW.x+vW.z,vW.y*.25)*.35)); N=normalize(vN);
+  } else {
+    float seed=vLeaf.w+vR*17.; if(!con&&fract(seed*7.13)>uLeaf) discard; // a clump lets go of its leaves at its own time
+    vec2 uv=vLeaf.xy; float px=length(fwidth(uv)), k=con?6.:5.2, w=max(px*k,.04), d=9.; float tone=0.;
+    for(int j=0;j<2;j++){ float jf=float(j), t=seed*6.283+jf*1.1; vec2 g=mat2(cos(t),-sin(t),sin(t),cos(t))*uv*k*(1.+.27*jf)+seed*3.+jf*7.3; vec2 id=floor(g); float h=h21(id+seed+jf*31.), a=h*6.283; vec2 c=fract(g)-.5-(vec2(h21(id+3.7),h21(id+9.1))-.5)*.34; c=mat2(cos(a),-sin(a),sin(a),cos(a))*c; float e=length(c*(con?vec2(.62,2.4):vec2(1.,1.5)))-.46-.1*h; if(e<d){ d=e; tone=h; } }
+    float ang=atan(uv.y,uv.x), rim=length(uv)+.13*sin(ang*3.+seed*40.)+.09*sin(ang*7.+seed*90.);
+    alpha=clamp(.5-d/w,0.,1.)*step(rim,.94); alpha=mix(alpha,smoothstep(1.,.7,rim)*.92,smoothstep(.12,.4,px));
+    if(alpha<.12||(uA2C<.5&&alpha<.5)) discard;
+    alb=mix(vec3(.115,.170,.070),vec3(.185,.225,.095),r2); if(con) alb=mix(vec3(.060,.112,.072),vec3(.092,.140,.084),r2);
+    vec3 fall=r3<.28?vec3(.62,.20,.07):r3<.55?vec3(.70,.40,.08):r3<.78?vec3(.66,.52,.12):vec3(.42,.30,.12), spr=mix(vec3(.42,.50,.20),vec3(.82,.55,.60),step(.9,r3));
+    if(!con){ alb=mix(alb,fall,uAutumn*smoothstep(0.,.35,uAutumn+.35-r2*.5)); alb=mix(alb,spr,uSpring*.6); }
+    alb*=.72+.5*mix(tone,.55,smoothstep(.12,.4,px)); back=1.;
+  }
+  float in_=clamp(length((vW-vC)/vec3(vRad,vRad*1.15,vRad)),0.,1.); float ao=mix(.38,1.,smoothstep(.35,1.,in_))*mix(.6,1.,smoothstep(.1,.8,vY));
+  alb=mix(alb,vec3(.86,.89,.93),uSnow*smoothstep(.1,.8,N.y)*(con?.75:.45));
+  vec3 c=lit(alb,N,vW+uSunDir*vRad*.8,ao); float b=pow(max(dot(normalize(vW-cameraPosition),uSunDir),0.),3.); c+=alb*uSunCol*back*(b*.5+.10*max(dot(-N,uSunDir),0.))*ao;
+  c+=vec3(1.,.72,.42)*alb*uLamps*.10*(1.-vY);
+  if(uXray>.01) c=mix(c,c*.25,uXray);
+  gl_FragColor=vec4(fog(c,vW,cameraPosition),alpha);
+}`;
+export const treeUniforms = { uKeep: { value: 1 }, uA2C: { value: 1 }, /** metres from the eye within which trees are drawn leaf by leaf; 0 for none */ uNearR: { value: 0 }, uEye: { value: new THREE.Vector3() } };
+export const foliageMaterial = new THREE.ShaderMaterial({ uniforms: { ...U, ...treeUniforms }, vertexShader: '#define NEAR\n' + COMMON_VERT + V_BODY, fragmentShader: NEAR_FRAG, alphaToCoverage: true, side: THREE.DoubleSide });
 export const treeMaterial = new THREE.ShaderMaterial({ uniforms: { ...U, ...treeUniforms }, vertexShader: COMMON_VERT + V_BODY, fragmentShader: FRAG, alphaToCoverage: true });
 export const treeDepth = new THREE.ShaderMaterial({
   uniforms: { ...U, ...treeUniforms }, vertexShader: COMMON_VERT + V_BODY,
   fragmentShader: 'precision highp float; uniform float uLeaf; varying vec3 vLp; varying float vR; void main(){ if(vR<=.86&&vLp.y>.2&&fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))<(1.-uLeaf)*.72) discard; }', colorWrite: false,
 });
+/** One tree in full: trunk, limbs, twigs and clumps of leaves, in a crown one unit wide and high. Every tree is this one, turned and
+ * stretched, so it is grown with no plane of symmetry. `off` is a corner of a leaf card or a limb's thickness, scaled apart from the crown
+ * so that wide trees get neither giant leaves nor fat twigs. */
+export function foliageGeometry(lobes = 12, each = 20): THREE.BufferGeometry {
+  let seed = 20261225; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const pos: number[] = [], off: number[] = [], leaf: number[] = []; const put = (p: THREE.Vector3, o: THREE.Vector3, u: number, v: number, w: number) => { pos.push(p.x, p.y, p.z); off.push(o.x, o.y, o.z); leaf.push(u, v, 0, w); };
+  const limb = (a: THREE.Vector3, b: THREE.Vector3, ra: number, rb: number, n: number) => {
+    const d = b.clone().sub(a).normalize(), s = Math.abs(d.y) > 0.95 ? V(1, 0, 0) : V(0, 1, 0), u = s.cross(d).normalize(), w = d.clone().cross(u);
+    const at = (r: number, k: number) => { const t = (k / n) * Math.PI * 2; return V(0, 0, 0).addScaledVector(u, Math.cos(t) * r).addScaledVector(w, Math.sin(t) * r); };
+    for (let k = 0; k < (n === 2 ? 1 : n); k++) for (const [c, r, j] of [[a, ra, k], [b, rb, k], [b, rb, k + 1], [a, ra, k], [b, rb, k + 1], [a, ra, k + 1]] as [THREE.Vector3, number, number][]) put(c, at(r, j), 0, 0, -1);
+  };
+  const fork = V(0.03, 0.3, -0.02); limb(V(0, -0.03, 0), fork, 0.085, 0.055, 6); limb(fork, V(-0.05, 0.72, 0.06), 0.055, 0.016, 5);
+  for (let i = 0; i < lobes; i++) {
+    const t = (i + 0.5) / lobes, y = 0.36 + 0.5 * t, a = i * 2.39996 + rnd() * 0.7, ring = 0.62 * Math.sqrt(Math.max(0.04, 1 - ((y - 0.56) / 0.4) ** 2)) * (0.8 + 0.35 * rnd()), c = V(Math.cos(a) * ring, y, Math.sin(a) * ring);
+    const from = V(0.01, 0.27 + 0.32 * t, 0.01), mid = from.clone().lerp(c, 0.55).add(V(0, 0.03, 0)); limb(from, mid, 0.028, 0.016, 4); limb(mid, c, 0.016, 0.007, 3);
+    for (let k = 0; k < 7; k++) {
+      const e = V(rnd() - 0.5, rnd() * 0.6 - 0.05, rnd() - 0.5).normalize().multiplyScalar(0.26 + 0.14 * rnd()); e.y *= 0.5; const m = mid.clone().lerp(c, 0.1 + 0.15 * k), tip = m.clone().add(e); limb(m, tip, 0.011, 0.004, 2);
+      for (let j = 0; j < 2; j++) { const s = m.clone().lerp(tip, 0.45 + 0.4 * j), z = V(rnd() - 0.5, rnd() * 0.5, rnd() - 0.5).normalize().multiplyScalar(0.15); z.y *= 0.5; limb(s, s.clone().add(z), 0.005, 0.002, 2); }
+    }
+    for (let k = 0; k < each; k++) {
+      const q = 1 - (2 * (k + 0.5)) / each, h = k * 2.39996 + rnd(), m = Math.sqrt(1 - q * q), dir = V(Math.cos(h) * m, q, Math.sin(h) * m), p = c.clone().add(V(dir.x * 0.4, dir.y * 0.17, dir.z * 0.4).multiplyScalar(0.72 + 0.34 * rnd()));
+      const face = dir.clone().multiplyScalar(0.6).add(V(rnd() - 0.5, rnd() - 0.2, rnd() - 0.5)).normalize(), u = face.clone().cross(V(rnd(), rnd() + 0.2, rnd())).normalize(), v = face.clone().cross(u), id = Math.floor(rnd() * 997) / 997;
+      const at = (x: number, z: number) => u.clone().multiplyScalar(x).addScaledVector(v, z); for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) put(p, at(x, z), x, z, id);
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('off', new THREE.BufferAttribute(new Float32Array(off), 3)); g.setAttribute('leaf', new THREE.BufferAttribute(new Float32Array(leaf), 4)); return g;
+}
 export function treeGeometry(detail: number): THREE.BufferGeometry {
   const g = new THREE.IcosahedronGeometry(detail ? 0.62 : 0.68, detail), p = g.getAttribute('position') as THREE.BufferAttribute;
   for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setXYZ(i, p.getX(i) * 1.55, 0.58 + y * 0.68, p.getZ(i) * 1.55); }
