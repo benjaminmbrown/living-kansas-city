@@ -11,6 +11,10 @@ describe('kc-complexes', () => {
     expect(of(/Blue Valley/, /^Baseball/).map(n).sort((a, b) => a - b)).toEqual(Array.from({ length: 28 }, (_, i) => i + 2));
     expect(of(/Scheels/, /^Soccer/).map(n).sort((a, b) => a - b)).toEqual(Array.from({ length: 12 }, (_, i) => i + 1));
   });
+  it('has the 18 disc golf holes of Heritage Park as lines ending at the basket, with the two lines of holes 2 and 7', () => {
+    const h = of(/^Heritage Park/, /^Disc golf hole$/); expect(h.map((x) => +x.mark).sort((a, b) => a - b)).toEqual(Array.from({ length: 18 }, (_, i) => i + 1));
+    for (const x of h) { expect(x.paths!.length, x.name).toBe(['2', '7'].includes(x.mark) ? 2 : 1); const [la, lo] = x.paths![0].at(-1)!; expect(Math.abs(la - x.lat) + Math.abs(lo - x.lon), x.name).toBeLessThan(0.00001); for (const f of x.feet!) { expect(f, x.name).toBeGreaterThan(150); expect(f, x.name).toBeLessThan(700); } expect((toEntity(x, d.asOf)!.props as any).length).toMatch(/^About .* feet, measured along the map$/); }
+  });
   it('has every numbered field of Heritage Park, as its own maps do', () => {
     const marks = (type: RegExp) => of(/^Heritage Park/, type).map((x) => x.mark).sort();
     expect(marks(/^Soccer/)).toEqual(Array.from({ length: 18 }, (_, i) => String(i + 1)).sort()); expect(marks(/^Football/)).toEqual(['1', '10', '2', '2A', '3', '4', '5', '6', '7', '8', '9']); expect(marks(/^Softball/)).toEqual(['A', 'B', 'C', 'D']);

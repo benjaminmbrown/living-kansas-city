@@ -65,6 +65,8 @@ THINGS = {
     'w254365774': (HP, 'Parking, football complex', PARK, None), 'w254356251': (HP, 'Parking, softball complex', PARK, None), 'w254559538': (HP, 'Horse trailer parking, Heritage Park', PARK, None),
     'w555523189': (KR, 'Parking, north side of Kenneth Road complex', PARK, None), 'w555523190': (KR, 'Parking, Kenneth Road complex', PARK, None),
 }
+# disc golf holes: number -> its throwing lines, tee to basket (holes 2 and 7 have two; the marker stands at the first one's basket)
+HOLES = [(HP, 'Disc golf course', '#b0568f', {1: ['w954332540'], 2: ['w954332543', 'w954335488'], 3: ['w954332545'], 4: ['w954332547'], 5: ['w954332549'], 6: ['w954332551'], 7: ['w954332553', 'w954335487'], 8: ['w954332555'], 9: ['w954332557'], 10: ['w954332559'], 11: ['w954332561'], 12: ['w954332563'], 13: ['w954332565'], 14: ['w954332567'], 15: ['w954332569'], 16: ['w954332570'], 17: ['w954332572'], 18: ['w954332574']})]
 # not in OpenStreetMap on 2026-12-24: id, complex, name, marker, type, area, colour, lat, lon, what is there
 SPOTS = [
     *[(f'bv-f{n}', BV, f'Field {n}, Blue Valley', f'F{n}', BALL, a, c, la, lo, None) for n, a, c, la, lo in [
@@ -104,7 +106,7 @@ def ask(q):
         except Exception as e: print('retry:', e, file=sys.stderr); time.sleep(8)
     sys.exit('OpenStreetMap did not answer')
 
-ids = [i for f in FIELDS for i in f[4]] + list(THINGS)
+ids = [i for f in FIELDS for i in f[4]] + list(THINGS) + [i for h in HOLES for w in h[3].values() for i in w]
 kinds = {'w': 'way', 'r': 'rel', 'n': 'node'}
 d = ask('[out:json][timeout:50];(' + ''.join(f"{v}(id:{','.join(i[1:] for i in ids if i[0] == k)});" for k, v in kinds.items()) + ');out geom;')
 got = {x['type'][0] + str(x['id']): x for x in d['elements']}; missing = [i for i in ids if i not in got]
@@ -118,6 +120,11 @@ for c, kind, area, colour, some in FIELDS:
         if t.get('name') != want: sys.exit(f"{i} is {t.get('name')!r} in OpenStreetMap, not {want!r}")
         rows.append({'id': i, 'name': f"{kind}, {c['at'].split(',')[0]}" if n is None else card.format(kind.split()[0], n) if c is HP else card.format(n), 'unnumbered': n is None or None, 'mark': mark, 'type': kind, 'area': area, 'color': colour, **c, **pt(*middle(r)), 'halves': f'{n}N and {n}S' if c is OP else None,
                      'surface': {'artificial_turf': 'Artificial turf', 'grass': 'Grass'}.get(t.get('surface')), 'lit': t.get('lit') == 'yes' or None, 'path': [[round(a, 6), round(b, 6)] for a, b in thin(r[:len(r) // 2 + 1], 1)[:-1] + thin(r[len(r) // 2:], 1)]})
+for c, area, colour, holes in HOLES:
+    for n, ways in holes.items():
+        if any(got[i]['tags'].get('name') != str(n) for i in ways): sys.exit(f'disc golf hole {n} has another name in OpenStreetMap')
+        lines = [[(g['lat'], g['lon']) for g in got[i]['geometry']] for i in ways]; feet = [round(sum(math.hypot((b[0] - a[0]) * M, (b[1] - a[1]) * K) for a, b in zip(q, q[1:])) * 3.2808 / 10) * 10 for q in lines]
+        rows.append({'id': ways[0], 'name': f"Disc golf hole {n}, {c['at']}", 'mark': str(n), 'type': 'Disc golf hole', 'area': area, 'color': colour, **c, **pt(*lines[0][-1]), 'feet': sorted(feet), 'paths': [[[round(a, 6), round(b, 6)] for a, b in thin(q, 1)] for q in lines]})
 for i, (c, name, mark, has) in THINGS.items():
     x = got[i]; rows.append({'id': i, 'name': name, 'mark': mark, 'type': 'Equestrian area' if 'Equestrian' in name else TYPE.get(mark, 'Picnic shelter'), **c, **(pt(x['lat'], x['lon']) if i[0] == 'n' else pt(*middle(ring(x)))), 'has': has})
 for i, c, name, mark, kind, area, colour, la, lo, has in SPOTS:
