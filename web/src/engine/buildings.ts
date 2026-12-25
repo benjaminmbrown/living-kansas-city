@@ -47,6 +47,8 @@ void main(){
       if(tint==8){ float ar=wf*ww*.5; wx=smoothstep(ar+px*.5,ar-px*.5,length(vec2(fr.x*ww,max(0.,(fr.y-.04-wfh*.5)*fh+ar)))); }
       ${'' /* too far to resolve windows, a facade still shows its floors as bands of glazing */}
       win=mix(mix(wf*wfh*.92,wy*wf*.96,lodF),wx*wy,lod)*top; id=h21(ce+vec2(r*311.,floor(th*20.)));
+      ${'' /* people come and go: every few minutes, each window in its own time, whoever is behind it decides anew. The hour still says how many are lit. uTime starts over after 3600 s, so every rhythm fits into that a whole number of times */}
+      if(uLamps>.01){ float beat=floor(12.+18.*fract(id*57.3)), turn=mod(floor(uTime*beat/3600.+id*91.7),beat); id=h21(vec2(id*719.3+turn*3.7,turn*1.31+id*83.)); }
       vec3 gl=mix(vec3(.13,.15,.17),vec3(.26,.31,.35),r3); alb=mix(alb,mix(gl,wall*.55,glass*.35),win*(.86));
       if(st!=5&&px<.45&&lod>.5) alb*=1.-.18*smoothstep(wf*.5+.06,wf*.5,abs(fr.x))*smoothstep(wfh*.5+.02,wfh*.5+.10,-(fr.y-.04)+.02)*(1.-win);
       ${'' /* who is awake: homes peak in the evening, offices in the day with a sparse late floor */}
