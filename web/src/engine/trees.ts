@@ -189,6 +189,6 @@ export function treeGeometry(detail: number): THREE.BufferGeometry {
 
 export const lampMaterial = new THREE.ShaderMaterial({
   uniforms: { ...U }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  vertexShader: COMMON_VERT + LAMP_GLSL + `attribute float lamp; uniform float uPx; varying float vA; varying vec3 vC; void main(){ int k=int(lamp+.5); vec4 L=LAMP[k]; vec4 w=modelMatrix*vec4(position.xyz,1.); w.y+=LAMP_H[k].x; vec4 mv=viewMatrix*w; gl_Position=projectionMatrix*mv; float s=2.4*sqrt(L.w)/(uPx*-mv.z); gl_PointSize=clamp(s,1.6,22.); vA=min(1.,s/1.6)*min(1.4,L.w); vC=L.rgb; }`,
+  vertexShader: COMMON_VERT + LAMP_GLSL + `attribute float lamp; uniform float uPx; uniform vec4 uLightBox; varying float vA; varying vec3 vC; void main(){ int k=int(lamp+.5); vec4 L=LAMP[k]; vec4 w=modelMatrix*vec4(position.xyz,1.); w.y+=LAMP_H[k].x; vec4 mv=viewMatrix*w; gl_Position=projectionMatrix*mv; float s=2.4*sqrt(L.w)/(uPx*-mv.z); gl_PointSize=clamp(s,1.6,22.); vA=min(1.,s/1.6)*min(1.4,L.w); vC=L.rgb; /* a cap hides the bulb from above; from far off a lamp and its lit ground are one speck, so there it stays */ if(LAMP_OPEN[k]<.5&&uLightBox.w>.5){ float d=length(mv.xyz), up=(cameraPosition.y-w.y)/d; vA*=mix(1.,.04,smoothstep(.04,.3,up)*(1.-smoothstep(1500.,4500.,d))); } }`,
   fragmentShader: `precision highp float; uniform float uLamps; varying float vA; varying vec3 vC; void main(){ vec2 p=gl_PointCoord*2.-1.; float d=dot(p,p); if(d>1.) discard; gl_FragColor=vec4(vC*(exp(-d*5.)*1.2+exp(-d*28.)*3.2)*uLamps*vA,1.); }`,
 });

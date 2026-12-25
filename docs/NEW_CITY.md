@@ -106,7 +106,7 @@ Three optional files make the bake better. Add them when you want to, and bake a
 ### Street lights
 
 `shared/lamps.json` lists the kinds of light a city can use: post-top lamps, warm and neutral white LEDs for streets, avenues and highways,
-high masts over freeway junctions, older sodium lamps, parking lots and farmyards. Each has a colour, a height, a reach, a strength and the
+high masts over freeway junctions, older sodium lamps, parking lots and farmyards. Each has a colour, a height, a reach, a strength, `open` if its bulb shows from above, and the
 source it was taken from; some are marked as estimates. Add a kind at the end of the list, as tiles keep its number.
 
 On fast computers the lamps around the view light the ground, walls and trees in their own colours, trees shade it behind them

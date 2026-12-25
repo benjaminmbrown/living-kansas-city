@@ -4,7 +4,7 @@ import { LAMP_GLSL } from './lamps.ts';
 
 /**
  * What the street lamps stand on, seen from near: a plain tapering post as tall as its kind of lamp, with a flat head. The tiles do not say which way
- * an arm points, so none is drawn. Painted metal, dull by day; at night only the head shines.
+ * an arm points, so none is drawn. Painted metal, dull by day; at night only the head shines: a globe all round, a capped one underneath.
  */
 const SHAPE = (() => {
   const shaft = new THREE.CylinderGeometry(0.6, 1, 1, 6, 1, true).toNonIndexed(), head = new THREE.CylinderGeometry(1, 1, 1, 6, 1, false).toNonIndexed(); shaft.translate(0, 0.5, 0);
@@ -14,8 +14,8 @@ const SHAPE = (() => {
 export const poleMaterial = new THREE.ShaderMaterial({
   uniforms: { ...U },
   vertexShader: COMMON_VERT + LAMP_GLSL + `attribute float part,lamp; attribute vec3 at; varying vec3 vW; varying vec4 vL;
-    void main(){ vL=vec4(LAMP[int(lamp+.5)].rgb,part); float H=LAMP_H[int(lamp+.5)].x, w=.06+H*.011; vec3 p=part<.5?vec3(position.x*w,position.y*H,position.z*w):vec3(position.x*(.22+H*.012),H+position.y*.14,position.z*(.22+H*.012)); vec4 o=modelMatrix*vec4(at,1.); o.xyz+=p; vW=o.xyz; gl_Position=projectionMatrix*viewMatrix*o; }`,
-  fragmentShader: COMMON_FRAG + `varying vec3 vW; varying vec4 vL; void main(){ REFLCLIP vec3 N=normalize(cross(dFdx(vW),dFdy(vW))); gl_FragColor=vec4(fog(lit(vec3(.30,.31,.31),N,vW,1.)+vL.rgb*vL.a*uLamps*1.2,vW,cameraPosition),1.); }`,
+    void main(){ vL=vec4(LAMP[int(lamp+.5)].rgb,part*(LAMP_OPEN[int(lamp+.5)]>.5?1.:-1.)); float H=LAMP_H[int(lamp+.5)].x, w=.06+H*.011; vec3 p=part<.5?vec3(position.x*w,position.y*H,position.z*w):vec3(position.x*(.22+H*.012),H+position.y*.14,position.z*(.22+H*.012)); vec4 o=modelMatrix*vec4(at,1.); o.xyz+=p; vW=o.xyz; gl_Position=projectionMatrix*viewMatrix*o; }`,
+  fragmentShader: COMMON_FRAG + `varying vec3 vW; varying vec4 vL; void main(){ REFLCLIP vec3 N=normalize(cross(dFdx(vW),dFdy(vW))); gl_FragColor=vec4(fog(lit(vec3(.30,.31,.31),N,vW,1.)+vL.rgb*(vL.a>0.?vL.a:-vL.a*smoothstep(-.3,-.8,N.y))*uLamps*1.2,vW,cameraPosition),1.); }`,
 });
 /** The posts of a tile's lamps, from the same numbers as their lights. */
 export function poleMesh(lights: THREE.Points): THREE.Mesh {

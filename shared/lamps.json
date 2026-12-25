@@ -1,8 +1,8 @@
 {
   "about": "Kinds of street light that any city's map can use. `height` is the lamp above the ground and `reach` the radius of its pool, in metres; `strength` is against an ordinary street light; `kelvin` is the colour the maker states and `color` how it is drawn (red, green, blue, 0 to 1), closer to white than a photograph shows it, as eyes adjust. The order is the number kept in the tiles: add new kinds at the end. Reach and strength are estimates; heights and colours are from the source named.",
   "types": [
-    { "id": "plain", "name": "Street light", "kelvin": 2700, "color": [1, 0.7, 0.4], "height": 7.5, "reach": 9, "strength": 1, "source": "The one kind every city had before" },
-    { "id": "post-top", "name": "Post-top light", "kelvin": 3000, "color": [1, 0.76, 0.48], "height": 4.6, "reach": 8, "strength": 0.7, "source": "15 ft poles and 3000K lamps: Overland Park, Kansas, Design Criteria 2023 and Section 1000" },
+    { "id": "plain", "open": true, "name": "Street light", "kelvin": 2700, "color": [1, 0.7, 0.4], "height": 7.5, "reach": 9, "strength": 1, "source": "The one kind every city had before" },
+    { "id": "post-top", "open": true, "name": "Post-top light", "kelvin": 3000, "color": [1, 0.76, 0.48], "height": 4.6, "reach": 8, "strength": 0.7, "source": "15 ft poles and 3000K lamps: Overland Park, Kansas, Design Criteria 2023 and Section 1000" },
     { "id": "street-3000", "name": "Warm white LED street light", "kelvin": 3000, "color": [1, 0.76, 0.48], "height": 9.1, "reach": 12, "strength": 1, "source": "3000K: Kansas City, Missouri, LED conversion 2022 to 2024. 30 ft: MoDOT Engineering Policy Guide 901.7" },
     { "id": "street-4000", "name": "Neutral white LED street light", "kelvin": 4000, "color": [1, 0.9, 0.74], "height": 9.1, "reach": 12, "strength": 1.05, "source": "4000K, 30 ft on collector streets: Overland Park, Kansas, Section 1000 and Design Criteria 2023" },
     { "id": "avenue-3000", "name": "Warm white LED avenue light", "kelvin": 3000, "color": [1, 0.76, 0.48], "height": 12.2, "reach": 16, "strength": 1.35, "source": "As street-3000, on the 40 ft poles usual for main roads" },
@@ -13,6 +13,6 @@
     { "id": "sodium", "name": "Sodium street light", "kelvin": 2100, "color": [1, 0.56, 0.2], "height": 9.1, "reach": 12, "strength": 0.9, "source": "High-pressure sodium, the orange light most streets had before LEDs" },
     { "id": "sodium-highway", "name": "Sodium highway light", "kelvin": 2100, "color": [1, 0.58, 0.22], "height": 13.7, "reach": 21, "strength": 1.6, "source": "As sodium, on highway poles" },
     { "id": "area", "name": "Parking lot light", "kelvin": 4000, "color": [0.98, 0.94, 0.84], "height": 9.1, "reach": 17, "strength": 1.2, "source": "An estimate: LED or metal halide floodlight on a pole" },
-    { "id": "yard", "name": "Farmyard light", "kelvin": 5700, "color": [0.8, 0.94, 0.92], "height": 7.6, "reach": 11, "strength": 0.7, "source": "An estimate: the bluish mercury vapour or LED light on a pole beside a barn, lit from dusk to dawn" }
+    { "id": "yard", "open": true, "name": "Farmyard light", "kelvin": 5700, "color": [0.8, 0.94, 0.92], "height": 7.6, "reach": 11, "strength": 0.7, "source": "An estimate: the bluish mercury vapour or LED light on a pole beside a barn, lit from dusk to dawn" }
   ]
 }

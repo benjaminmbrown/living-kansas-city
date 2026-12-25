@@ -1,7 +1,7 @@
 import lamps from '../../../shared/lamps.json';
 
 /** One kind of street light; see shared/lamps.json, whose order is the number kept in the tiles. */
-export interface LampKind { id: string; name: string; kelvin: number; color: number[]; height: number; reach: number; strength: number; source: string }
+export interface LampKind { id: string; name: string; kelvin: number; color: number[]; height: number; reach: number; strength: number; /** its bulb or globe shows from above; the others have a cap over it */ open?: boolean; source: string }
 export const LAMPS: readonly LampKind[] = lamps.types;
 /** The kind of a tile's lamp: tiles from before there were kinds have 0, the plain one. */
 export const lampKind = (n: number) => (LAMPS[n] ? n : 0);
@@ -11,4 +11,4 @@ export const HOME_GLSL = `float homeLight(float house,float hour){ float n=hour<
   float up=1.-smoothstep(bed-.1,bed+.1,n), porch=own<.1?1.:own<.4?up:0.; return porch+.08*up; }`;
 const f = (n: number) => n.toFixed(3);
 /** The kinds as shader constants: colour and strength, then height and reach. */
-export const LAMP_GLSL = `const vec4 LAMP[${LAMPS.length}]=vec4[](${LAMPS.map((l) => `vec4(${l.color.map(f).join()},${f(l.strength)})`).join()}); const vec2 LAMP_H[${LAMPS.length}]=vec2[](${LAMPS.map((l) => `vec2(${f(l.height)},${f(l.reach)})`).join()});`;
+export const LAMP_GLSL = `const vec4 LAMP[${LAMPS.length}]=vec4[](${LAMPS.map((l) => `vec4(${l.color.map(f).join()},${f(l.strength)})`).join()}); const vec2 LAMP_H[${LAMPS.length}]=vec2[](${LAMPS.map((l) => `vec2(${f(l.height)},${f(l.reach)})`).join()}); const float LAMP_OPEN[${LAMPS.length}]=float[](${LAMPS.map((l) => (l.open ? '1.' : '0.')).join()});`;
