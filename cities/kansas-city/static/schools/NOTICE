@@ -1,0 +1,6 @@
+grounds.json is a database made from OpenStreetMap, (c) OpenStreetMap contributors (https://www.openstreetmap.org/copyright), by
+../../bake/school_grounds.py. It is available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).
+Changed from the original: only the grounds of schools, with their size and a count of the fields on them, outlines simplified to 1 m, and
+the ids of the areas each school serves, which are in other files (../aims, from Johnson County AIMS, and districts.json).
+
+districts.json is not from OpenStreetMap: its source is named on its cards.

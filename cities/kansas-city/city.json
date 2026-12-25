@@ -134,6 +134,7 @@
   ],
   "districts": { "file": ["/tax/districts.json", "/tax/kansas.json"], "name": "Tax districts (Kansas side and Platte County)" },
   "outlines": [
+    { "id": "school-grounds", "name": "School grounds", "word": "School grounds", "file": "/schools/grounds.json", "color": "#4fc3d9", "quiet": true, "credit": { "from": "OpenStreetMap contributors", "url": "https://www.openstreetmap.org/copyright" } },
     { "id": "school-elementary", "name": "Elementary school areas (Johnson County, KS)", "word": "Elementary school area", "file": "/aims/elementary.json", "color": "#d07cf0", "credit": { "from": "Johnson County AIMS", "url": "https://aims.jocogov.org", "note": "School areas change. Check an address with the school district." } },
     { "id": "school-middle", "name": "Middle school areas (Johnson County, KS)", "word": "Middle school area", "file": "/aims/middle.json", "color": "#5fd46a", "credit": { "from": "Johnson County AIMS", "url": "https://aims.jocogov.org", "note": "School areas change. Check an address with the school district." } },
     { "id": "school-high", "name": "High school areas (Johnson County, KS)", "word": "High school area", "file": "/aims/high.json", "color": "#ffb347", "credit": { "from": "Johnson County AIMS", "url": "https://aims.jocogov.org", "note": "School areas change. Check an address with the school district." } },

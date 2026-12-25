@@ -98,15 +98,21 @@ def read(path, b):
     return grounds, fields, named, newest
 
 
-def main():
-    import shapely
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument('--osm', required=True); a = ap.parse_args()
-    grounds, fields, named, newest = read(a.osm, json.loads((CITY / 'city.json').read_text(encoding='utf-8'))['bounds'])
+def schools_of(grounds, named):
+    """School grounds that have a name, with the school's name, its level and the outline."""
     schools = []
     for i, t, g in grounds:
         hand = GROUNDS.get(i, {}); inside = [n for n, p in named if g.contains(p)]
         name = hand.get('school') or t.get('name') or next(iter(sorted(inside, key=lambda n: level(n) == 'other')), None)
         if name and not SKIP.search(name): schools.append({'id': i, 'school': name, 'level': hand.get('level') or level(name), 'box': g.bounds, 'hand': hand, 'geom': g})
+    return schools
+
+
+def main():
+    import shapely
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument('--osm', required=True); a = ap.parse_args()
+    grounds, fields, named, newest = read(a.osm, json.loads((CITY / 'city.json').read_text(encoding='utf-8'))['bounds'])
+    schools = schools_of(grounds, named)
     tree, mine, loose = shapely.STRtree([s['geom'] for s in schools]), defaultdict(list), 0
     for i, t, g in fields:
         c = g.centroid; c = c if g.contains(c) else g.representative_point(); hit = sorted(tree.query(g.centroid, predicate='within'), key=lambda n: schools[n]['geom'].area)

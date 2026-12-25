@@ -48,7 +48,7 @@ for (const c of CITY.layers ?? []) { if (LAYERS.some((l) => l.id === c.id)) cont
 /** What is drawn over the ground to read rather than to see: whose district, what zone, how much of something. */
 export const LINES = 'Boundaries & stats';
 if (CITY.districts) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'venues') + 1, 0, { id: 'districts', name: CITY.districts.name, group: LINES, on: false, icon: 'flag', color: '#d957a8', far: 99 });
-{ const own: Layer[] = [...(CITY.outlines ?? []).map((o): Layer => ({ id: o.id, name: o.name, group: LINES, on: false, icon: 'flag', color: o.color, far: 99 })), ...(CITY.areas ?? []).map((a): Layer => ({ id: a.id, name: a.name, group: LINES, on: false, icon: 'flag', color: '#8a8f7a', far: 99 }))]; LAYERS.splice(LAYERS.findIndex((l) => l.id === (CITY.districts ? 'districts' : 'venues')) + 1, 0, ...own); }
+{ const own: Layer[] = [...(CITY.outlines ?? []).map((o): Layer => ({ id: o.id, name: o.name, group: LINES, on: !!o.quiet, icon: 'flag', color: o.color, far: 99 })), ...(CITY.areas ?? []).map((a): Layer => ({ id: a.id, name: a.name, group: LINES, on: false, icon: 'flag', color: '#8a8f7a', far: 99 }))]; LAYERS.splice(LAYERS.findIndex((l) => l.id === (CITY.districts ? 'districts' : 'venues')) + 1, 0, ...own); }
 /** Layers drawn from a file and not from a list of things: nothing to count, list or highlight. */
 export const DRAWN = new Set(['trees', 'decor', 'traffic', 'trains', 'race', 'towers', 'tanks', 'districts', 'clouds', 'radar', ...(CITY.outlines ?? []).map((o) => o.id), ...(CITY.areas ?? []).map((a) => a.id)]);
 if (CITY.towers?.length || CITY.moreTowers) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'infra'), 0, { id: 'towers', name: 'Radio towers & masts', group: 'World', on: true, icon: 'sensor', color: '#a5553f', far: 99 });
@@ -94,7 +94,8 @@ try { const s: string[] = JSON.parse(localStorage.getItem(HI) ?? '[]'); for (con
 export const saveHighlights = () => { try { localStorage.setItem(HI, JSON.stringify(LAYERS.filter((l) => l.hi).map((l) => l.id))); } catch { /* ignore */ } };
 export const saveLayers = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(LAYERS.map((l) => [l.id, l.on])))); } catch { /* ignore */ } };
 /** Drawn overlays, the weather and the simulated street cars have nothing to single out. Moving things glow; markers grow. */
-export const canHighlight = (l: Layer) => !l.overlay && !DRAWN.has(l.id);
+const QUIET = new Set((CITY.outlines ?? []).filter((o) => o.quiet).map((o) => o.id));
+export const canHighlight = (l: Layer) => !l.overlay && (!DRAWN.has(l.id) || QUIET.has(l.id));
 /** What a category's own buttons should say: is everything on, is everything that can be highlighted highlighted and showing? */
 export const groupState = (ls: Layer[]) => { const hi = ls.filter(canHighlight); return { on: ls.filter((l) => l.on).length, all: ls.length > 0 && ls.every((l) => l.on), can: hi.length > 0, hi: hi.length > 0 && hi.every((l) => l.hi && l.on) }; };
 /** Everything in a category on; or, when it all is, everything off. */

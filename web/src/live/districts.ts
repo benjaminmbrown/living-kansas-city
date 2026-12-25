@@ -9,7 +9,7 @@ import type { MapCredit } from '../../../shared/city.ts';
  * layer's name), and golf courses (golf/edges.json), which show only the one pointed at or on the card. Clicking the ground inside one opens its card. The file is fetched the first time it is needed:
  * { asOf, districts: [{ id, name, sub, rows: [label, value][], rings: packed lines, holes among them }] }; one may have an asOf and a credit of its own
  */
-export interface District { id: string; name: string; /** a word more, said when pointed at */ sub: string; rows: [string, string][]; rings: [number, number][][]; box: [number, number, number, number]; /** its own, or the file's */ asOf: string; /** who drew this one, when a file has several sources */ credit?: MapCredit }
+export interface District { id: string; name: string; /** a word more, said when pointed at */ sub: string; rows: [string, string][]; rings: [number, number][][]; box: [number, number, number, number]; /** its own, or the file's */ asOf: string; /** buttons on its card that show an outline of another layer: the words, the layer, the outline's id */ areas?: [string, string, string][]; /** who drew this one, when a file has several sources */ credit?: MapCredit }
 interface Ground { height(x: number, z: number): number }
 type Colour = [number, number, number, number];
 const STEP = 90, SAG = 1.5, /** told apart from roads, trails and water by day and by night */ LINE: Colour = [0.93, 0.36, 0.72, 1];
@@ -54,17 +54,19 @@ export function cover(rings: [number, number, number][][]): [number, number, num
 export class Districts {
   group = new THREE.Group(); list: District[] = []; selected: string | null = null; over: string | null = null;
   private lines = wayMesh(3, false, 36); private lit = wayMesh(5, false, 37); private tint = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, toneMapped: false })); private wait: Promise<void> | null = null; private drawn = false; private key = '';
-  constructor(private file: string | string[], private ground: Ground, private on: () => boolean, private get: (url: string) => Promise<any> = async (u) => { const r = await fetch(u, { priority: 'low' }); if (!r.ok) throw new Error(String(r.status)); return r.json(); }, /** only the one pointed at or picked is drawn, in this colour */ private one: Colour | null = null, private line: Colour = LINE) { this.tint.renderOrder = 35; this.tint.frustumCulled = false; this.tint.visible = false; this.group.add(this.tint, this.lines, this.lit); this.group.visible = false; }
+  constructor(private file: string | string[], private ground: Ground, private on: () => boolean, private get: (url: string) => Promise<any> = async (u) => { const r = await fetch(u, { priority: 'low' }); if (!r.ok) throw new Error(String(r.status)); return r.json(); }, /** only the one pointed at or picked is drawn, in this colour */ private one: Colour | null = null, private line: Colour = LINE, /** with `one`: the moments when all are drawn after all, and the one pointed at is tinted */ private all: (() => boolean) | null = null) { this.tint.renderOrder = 35; this.tint.frustumCulled = false; this.tint.visible = false; this.group.add(this.tint, this.lines, this.lit); this.group.visible = false; }
   load(): Promise<void> { return (this.wait ??= Promise.all([this.file].flat().map((f) => this.get(f))).then((l) => { this.list = l.flatMap(read); }, () => { setTimeout(() => (this.wait = null), 30000); })); }
   find(id: string | null | undefined) { return id ? this.list.find((d) => d.id === id) : undefined; }
-  at(x: number, z: number): District | null { return (this.on() && this.list.find((d) => within(d, x, z))) || null; }
+  at(x: number, z: number): District | null { return (this.on() && this.hit(x, z)) || null; }
+  /** The same, whether they are shown or not. */
+  hit(x: number, z: number): District | null { return this.list.find((d) => within(d, x, z)) ?? null; }
   /** Call each frame. The layer shows them all; a card opened from a building shows its own with the layer off. */
   update(mpp: number) {
-    const on = this.on(); this.group.visible = this.one ? !!(this.selected || (on && this.over)) : on || !!this.selected; if (!this.group.visible && !(this.one && on && !this.list.length)) return; if (!this.list.length) { void this.load(); return; }
+    const on = this.on(), every = on && (!this.one || !!this.all?.()); this.group.visible = this.one ? !!(this.selected || every || (on && this.over)) : on || !!this.selected; if (!this.group.visible && !(this.one && on && !this.list.length)) return; if (!this.list.length) { void this.load(); return; }
     this.lines.material.uniforms.uMpp.value = this.lit.material.uniforms.uMpp.value = mpp;
-    if (on && !this.drawn && !this.one) { this.drawn = true; this.fill(this.lines, this.list, this.line, this.line === LINE ? [0.16, 0.05, 0.16, 0.55] : [0.05, 0.05, 0.08, 0.55], 3); } const some = on && this.drawn; if (this.lines.visible !== some) this.lines.visible = some;
+    if (every && !this.drawn) { this.drawn = true; this.fill(this.lines, this.list, this.line, this.line === LINE ? [0.16, 0.05, 0.16, 0.55] : [0.05, 0.05, 0.08, 0.55], 3); } const some = every && this.drawn; if (this.lines.visible !== some) this.lines.visible = some;
     const day = 1 - U.uLamps.value; this.lines.material.uniforms.uDay.value = this.lit.material.uniforms.uDay.value = day; this.tint.material.opacity = 0.1 + 0.16 * day; /* the picture is brightened at night, so a little goes far */ const k = 0.12 + 0.88 * day; this.tint.material.color.setRGB(this.line[0] ** 1.6 * k, this.line[1] ** 1.6 * k, this.line[2] ** 1.6 * k);
-    const key = `${this.selected} ${on ? this.over : ''}`; if (key !== this.key) { this.key = key; const l = this.list.filter((d) => d.id === this.selected || (on && d.id === this.over)); if (!this.one) this.shade(l); this.fill(this.lit, l, this.one ?? this.line, this.one ? [0.05, 0.14, 0.05, 0.7] : [1, 1, 1, 0.95], this.one ? 4 : 6); }
+    const key = `${this.selected} ${on ? this.over : ''}`; if (key !== this.key) { this.key = key; const l = this.list.filter((d) => d.id === this.selected || (on && d.id === this.over)); if (!this.one || this.all) this.shade(l); this.fill(this.lit, l, this.one ?? this.line, this.one ? [0.05, 0.14, 0.05, 0.7] : [1, 1, 1, 0.95], this.one ? 4 : 6); }
   }
   /** A line laid on the ground. */
   private lay(r: [number, number][]): [number, number, number][] {

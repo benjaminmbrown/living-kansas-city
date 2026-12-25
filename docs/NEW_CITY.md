@@ -61,6 +61,8 @@ Then check what it guessed:
   `web/src/live/districts.ts`, and the layer's `name`. Several files (a list) show as one layer; no two districts may share an id. Off until the visitor switches it on. Left out, there is none.
 - **`outlines`.** More outlines of the same form, each a layer of its own, such as school areas: an `id`, the layer's `name`, the `word` for one of
   them, its `file` and `color`, and a `credit` for the card. When several are on, one card names every area a spot lies in.
+  With `"quiet": true` it is on from the start and shows only the place pointed at, such as school grounds; `areas` in its file gives a place's
+  card buttons that show an outline of another layer, such as the area a school serves (`cities/kansas-city/bake/school_grounds.py`).
 - **`areas`.** Maps of kinds laid over the ground, such as zoning, one at a time, with a color key in the layer list. `web/src/live/areas.ts` says what
   the files hold, and `cities/kansas-city/bake/aims.py` makes them, and `outlines`, from a county's PDF maps.
   A source on the server can make one too, and keep it current: it calls `ctx.setMap(id, map)`, and the `file` is `/api/maps/<id>`

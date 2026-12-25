@@ -106,8 +106,8 @@ export interface City {
   decorations?: { name: string; from: string; to: string; share: number; sets: string[][]; all?: { lat: number; lon: number; r: number; from?: string; to?: string; colors: string[] }[] }[];
   /** outlines to switch on and click, such as tax districts: a file among the static files, or several shown as one layer (see web/src/live/districts.ts), and the layer's name */
   districts?: { file: string | string[]; name: string };
-  /** more outlines of the same form, each a layer of its own, such as school areas. `word` says what one is ("Elementary school area"). Shown together, one card names all that a spot lies in */
-  outlines?: { id: string; name: string; word: string; file: string; color: string; credit: MapCredit }[];
+  /** more outlines of the same form, each a layer of its own, such as school areas. `word` says what one is ("Elementary school area"). Shown together, one card names all that a spot lies in. A `quiet` one is on from the start but draws only the place pointed at, with its name by the pointer, or all of them once highlighted; its file may give a place `areas`, [button, outline layer, id][], which its card offers to show */
+  outlines?: { id: string; name: string; word: string; file: string; color: string; quiet?: boolean; credit: MapCredit }[];
   /** maps of kinds laid over the ground, such as zoning, from a static file or from a source on the server (`file` "/api/maps/<id>"); one shows at a time (see web/src/live/areas.ts, which says what the files hold). `word` goes before the kind on a card */
   areas?: { id: string; name: string; word: string; file: string; credit: MapCredit; /** speaks of the ground around, never of one building: left off buildings' cards */ ground?: boolean }[];
   /** Tall lattice towers to draw, such as a broadcast tower, which no footprint gives (see web/src/live/towers.ts). Metres throughout: `height` to
@@ -251,7 +251,7 @@ export function check(c: any, id: string): City {
     bad('"groupNames" maps a layer group (' + GROUPS.join(', ') + ') to the heading to show');
   for (const k of ['outlines', 'areas'] as const) if (c[k] !== undefined) {
     if (!Array.isArray(c[k])) bad(`"${k}" is a list`);
-    for (const o of c[k]) { for (const f of ['id', 'name', 'word', 'file']) if (typeof o?.[f] !== 'string' || !o[f]) bad(`each of "${k}" needs a "${f}"`); if (k === 'outlines' && !/^#[0-9a-f]{6}$/i.test(o.color)) bad('each of "outlines" needs a "color" like "#d07cf0"'); if (!o.credit?.from || !/^https:/.test(o.credit.url ?? '')) bad(`each of "${k}" needs a "credit" with "from" and an https "url"`); }
+    for (const o of c[k]) { for (const f of ['id', 'name', 'word', 'file']) if (typeof o?.[f] !== 'string' || !o[f]) bad(`each of "${k}" needs a "${f}"`); if (k === 'outlines' && !/^#[0-9a-f]{6}$/i.test(o.color)) bad('each of "outlines" needs a "color" like "#d07cf0"'); if (o.quiet !== undefined && typeof o.quiet !== 'boolean') bad('"quiet" is true or false'); if (!o.credit?.from || !/^https:/.test(o.credit.url ?? '')) bad(`each of "${k}" needs a "credit" with "from" and an https "url"`); }
   }
   if (c.layersOffAtStart !== undefined && (!Array.isArray(c.layersOffAtStart) || c.layersOffAtStart.some((v: unknown) => typeof v !== 'string' || !v))) bad('"layersOffAtStart" is a list of layer ids');
   if (c.layersOn !== undefined && c.layersOn !== 'all' && (typeof c.layersOn !== 'object' || c.layersOn === null || Array.isArray(c.layersOn) || Object.values(c.layersOn).some((v) => typeof v !== 'boolean')))

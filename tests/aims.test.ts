@@ -25,9 +25,9 @@ describe.runIf(process.env.CITY === 'kansas-city')('the Johnson County maps', as
   const dir = new URL('../cities/kansas-city/static/aims/', import.meta.url), read = (f: string) => JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
   const { entities, KINDS } = await import('../cities/kansas-city/adapters/culture/survey.ts'), { CITY } = await import('../shared/city.ts');
   it('have files for every layer the city names, each crediting the county', () => {
-    expect(CITY.outlines).toHaveLength(4); expect(CITY.areas!.filter((a) => a.file.startsWith('/aims/'))).toHaveLength(2);
+    expect(CITY.outlines!.filter((o) => !o.quiet)).toHaveLength(4); expect(CITY.areas!.filter((a) => a.file.startsWith('/aims/'))).toHaveLength(2);
     for (const o of CITY.outlines!) { const d = read(`..${o.file}`); expect(d.districts.length).toBeGreaterThan(7); for (const q of d.districts) expect(q.name, o.id).not.toMatch(/not named/); }
-    for (const l of [...CITY.outlines!.filter((o) => o.id !== 'school-districts'), ...CITY.areas!.filter((a) => a.file.startsWith('/aims/'))]) expect(l.credit.from).toBe('Johnson County AIMS');
+    for (const l of [...CITY.outlines!.filter((o) => !o.quiet && o.id !== 'school-districts'), ...CITY.areas!.filter((a) => a.file.startsWith('/aims/'))]) expect(l.credit.from).toBe('Johnson County AIMS');
   });
   it('are refused when a layer lacks its credit or its color', async () => {
     const { check } = await import('../shared/city.ts'), o = CITY.outlines![0], a = CITY.areas![0]; expect(() => check({ ...CITY }, CITY.id)).not.toThrow();
