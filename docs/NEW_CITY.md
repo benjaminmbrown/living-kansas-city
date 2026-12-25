@@ -126,6 +126,7 @@ and fills in where nobody has mapped any. An empty `{}` takes the usual values. 
 a `state`, or both, and any of the above. Roads with few buildings around stay dark, as does any road tagged `lit=no`. High masts stand
 where two freeways cross. What is filled in is a guess made by rule, and comes out the same at every bake. Compare the result with a night
 picture from space, such as NASA's Black Marble, and check with `python tools/bake/test_lamps.py` after changing the rules.
+If your tiles have had more done to them since the bake, such as surveyed trees, `tools/bake/relight.py` puts only the new lights into them.
 
 A place with an official 3D model or LiDAR can have its own recipe instead, as `cities/<id>/bake.sh`; Boston's is the example.
 
