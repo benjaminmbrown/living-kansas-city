@@ -44,5 +44,51 @@
    "result": "2,868 plats, 1,937 in bounds, 1,370 of them with lots on record"
   },
   "limitations": "Only plats with 8 or more lots on record are used. Phases of one subdivision become one name; business, retail and church plats are left out."
- }
+ },
+  {
+    "id": "kc-platte-values",
+    "name": "Property values (Platte County)",
+    "provider": "City of Parkville and Platte County, Missouri",
+    "category": "places",
+    "docs": "https://www.arcgis.com/home/item.html?id=0ef0d612f9a14424ab63f91f91615ea6",
+    "endpoint": "https://services.arcgis.com/KP64F8Xif9MkUwD4/arcgis/rest/services/Parkville_Parcels_2024/FeatureServer",
+    "dataType": "ArcGIS REST (JSON)",
+    "coverage": "Platte County, Missouri, inside the map bounds",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "about 25 queries per bake",
+    "updateFrequency": "tax year 2024, the newest published; last edited 28 August 2025",
+    "observedLatency": null,
+    "license": "Use, copying and distribution permitted, including commercial, with attribution to the City of Parkville and Platte County",
+    "class": "static",
+    "status": "baked",
+    "tested": {
+      "at": "2026-12-21",
+      "result": "2,868 plats, 1,937 in bounds, 1,370 of them with lots on record"
+    },
+    "limitations": "Values for tax year 2024, before the 2025 reassessment. No tax bills, year built or floor area. Owner names, mailing addresses and legal descriptions are never requested. Matched to buildings by lot. Baked by cities/kansas-city/bake/platte.py."
+  },
+  {
+    "id": "kc-platte-districts",
+    "name": "Tax districts (Platte County)",
+    "provider": "City of Parkville and Platte County, Missouri",
+    "category": "places",
+    "docs": "https://www.arcgis.com/home/item.html?id=2f22d6141eba4041a7911fdb6ecaa690",
+    "endpoint": "https://services.arcgis.com/KP64F8Xif9MkUwD4/arcgis/rest/services/Tax_Districts/FeatureServer",
+    "dataType": "ArcGIS REST (JSON)",
+    "coverage": "Platte County, Missouri, inside the map bounds",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "one query per bake",
+    "updateFrequency": "last edited 2 September 2025",
+    "observedLatency": null,
+    "license": "Use, copying and distribution permitted, including commercial, with attribution to the City of Parkville and Platte County",
+    "class": "static",
+    "status": "baked",
+    "tested": {
+      "at": "2026-12-21",
+      "result": "2,868 plats, 1,937 in bounds, 1,370 of them with lots on record"
+    },
+    "limitations": "City, school, road, fire and ambulance districts. Taxes charged across the whole county, and the rates, are not in it. Baked by cities/kansas-city/bake/platte.py."
+  }
 ]

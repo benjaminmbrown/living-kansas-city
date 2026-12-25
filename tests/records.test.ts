@@ -1,8 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // A building's record is found by its place in its tile: "<tile key>:<index>" picks row <index> of the tile's "b" list.
 describe('building records', () => {
   afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
+  // beside the tiles, whichever city the tests run for
+  beforeEach(() => { vi.doMock('../shared/city.ts', async (orig) => { const m = await orig<typeof import('../shared/city.ts')>(); return { ...m, CITY: { ...m.CITY, records: undefined } }; }); });
   const serve = (files: Record<string, unknown>) => { const seen: string[] = []; vi.stubGlobal('fetch', async (u: string) => { seen.push(u); const k = u.split('?')[0]; return k in files ? { ok: true, json: async () => files[k] } : { ok: false, json: async () => null }; }); return seen; };
 
   it('finds the record of a picked building, and shares one fetch per tile', async () => {

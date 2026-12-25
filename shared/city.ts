@@ -95,6 +95,13 @@ export interface City {
   waters?: string;
   /** a folder among the static files holding golf courses hole by hole, see web/src/live/golf.ts; shown with the layer named "golf" */
   golf?: string;
+  /** a folder among the static files holding building records, when they are not beside the tiles as /city/r; see web/src/live/records.ts */
+  records?: string;
+  /** outlines to switch on and click, such as tax districts: a file among the static files (see web/src/live/districts.ts) and the layer's name */
+  districts?: { file: string; name: string };
+  /** a racetrack to draw, with a made-up race on it (see web/src/live/race.ts), marked as simulated: the middle of the racing surface as
+   * [latitude, longitude] in the direction of racing, first point again at the end; its width in metres (18) and how many cars (26) */
+  raceway?: { name: string; track: [number, number][]; width?: number; cars?: number };
   labels?: {
     /** what a card calls a named area (meta.hoods) that OpenStreetMap has no settlement for; without it the areas are neighborhoods */
     area?: string;

@@ -1,4 +1,4 @@
-"""Pull the ways other bakes need out of OpenStreetMap extracts, into one JSON file: golf courses with everything on them, and unpaved paths.
+"""Pull the ways other bakes need out of OpenStreetMap extracts, into one JSON file: golf courses with everything on them, named paths and bridle trails.
 
     python cities/kansas-city/bake/ways.py out.json kansas.osm.pbf missouri.osm.pbf
 
@@ -22,7 +22,7 @@ class Ways(osmium.SimpleHandler):
     def way(self, w):
         t = w.tags
         if w.id in self.edges: self.lines[w.id] = [[round(n.lat, 6), round(n.lon, 6)] for n in w.nodes if n.location.valid()]
-        if not ('golf' in t or t.get('leisure') == 'golf_course' or any(k.startswith('mtb:') for k in (x.k for x in t)) or (t.get('highway') in PATHS and ('name' in t or 'golf_cart' in t or t.get('bicycle') in ('yes', 'designated', 'permissive')))): return
+        if not ('golf' in t or t.get('highway') == 'bridleway' or t.get('leisure') == 'golf_course' or any(k.startswith('mtb:') for k in (x.k for x in t)) or (t.get('highway') in PATHS and ('name' in t or 'golf_cart' in t or t.get('bicycle') in ('yes', 'designated', 'permissive')))): return
         p = [[round(n.lat, 6), round(n.lon, 6)] for n in w.nodes if n.location.valid()]
         if any(S < a < N and W < b < E for a, b in p): self.out[w.id] = {'id': w.id, 'tags': dict(t), 'p': p}
 
