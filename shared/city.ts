@@ -101,6 +101,9 @@ export interface City {
   records?: string;
   /** lists the trees as a layer, so that a visitor can switch them off */
   treeLayer?: boolean;
+  /** holiday lights on some of the houses after dark, by season (see web/src/engine/decor.ts): the layer's `name`; `from` and `to`, both included, as "MM-DD" or "thanksgiving"; the `share` of the houses with lights;
+   * `sets` of up to four colours, of which a house keeps to one; and `all`, places `r` metres around where every building is lit until 3 in the morning, in the first place's `colors`, mixed on the low ones and one to a tower, and which may have their own `from` and `to`. The first season that fits the day counts. */
+  decorations?: { name: string; from: string; to: string; share: number; sets: string[][]; all?: { lat: number; lon: number; r: number; from?: string; to?: string; colors: string[] }[] }[];
   /** outlines to switch on and click, such as tax districts: a file among the static files, or several shown as one layer (see web/src/live/districts.ts), and the layer's name */
   districts?: { file: string | string[]; name: string };
   /** more outlines of the same form, each a layer of its own, such as school areas. `word` says what one is ("Elementary school area"). Shown together, one card names all that a spot lies in */
@@ -249,6 +252,7 @@ export function check(c: any, id: string): City {
   if (c.layersOffAtStart !== undefined && (!Array.isArray(c.layersOffAtStart) || c.layersOffAtStart.some((v: unknown) => typeof v !== 'string' || !v))) bad('"layersOffAtStart" is a list of layer ids');
   if (c.layersOn !== undefined && c.layersOn !== 'all' && (typeof c.layersOn !== 'object' || c.layersOn === null || Array.isArray(c.layersOn) || Object.values(c.layersOn).some((v) => typeof v !== 'boolean')))
     bad('"layersOn" is "all" or an object of layer id to true or false');
+  if (c.decorations !== undefined && (!Array.isArray(c.decorations) || c.decorations.some((d: any) => !d?.name || ![d.from, d.to].every((w) => w === 'thanksgiving' || /^\d\d-\d\d$/.test(w)) || !(d.share >= 0 && d.share <= 1) || !d.sets?.length || !d.sets.every((s: any) => Array.isArray(s) && s.length)))) bad('"decorations" is a list of seasons with "name", "from", "to", "share" (0 to 1) and "sets" of colours');
   if (c.treeLayer !== undefined && typeof c.treeLayer !== 'boolean') bad('"treeLayer" is true or false');
   if (c.streams !== undefined && typeof c.streams !== 'boolean') bad('"streams" is true or false');
   if (c.featured !== undefined && [c.featured].flat().some((f: any) => typeof f?.name !== 'string' || !f.name || !web(f.url) || (f.logo !== undefined && !/^\/[\w\/.-]+\.(svg|png)$/.test(f.logo)) || (f.cta !== undefined && (typeof f.cta?.label !== 'string' || !web(f.cta.url))) || (f.at !== undefined && f.at !== 'top' && f.at !== 'bottom') || (f.sponsored !== undefined && typeof f.sponsored !== 'boolean')))

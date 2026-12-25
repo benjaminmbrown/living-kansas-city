@@ -127,6 +127,11 @@
   "golf": "/golf",
   "records": "/records",
   "treeLayer": true,
+  "decorations": [
+    {"name": "Christmas lights", "from": "thanksgiving", "to": "01-31", "share": 0.4, "sets": [["#ffc67a"], ["#ff2a18", "#23d13c", "#2f6bff", "#ffb020"], ["#ffd9a0"], ["#ff2a18", "#23d13c"], ["#cfe2ff", "#5b8cff"]], "all": [{"lat": 39.0417, "lon": -94.5917, "r": 330, "to": "01-10", "colors": ["#ff2418", "#1fc93a", "#2a5cff", "#ffb21e", "#a13cff", "#ff7a14"]}]},
+    {"name": "Halloween lights", "from": "09-01", "to": "10-31", "share": 0.22, "sets": [["#ff7a12"], ["#ff7a12", "#8a3cff"], ["#8a3cff"], ["#ff7a12", "#49d62f"], ["#ff5a08"]]},
+    {"name": "4th of July lights", "from": "05-01", "to": "08-31", "share": 0.15, "sets": [["#ff2a22", "#f4f1ea", "#2f62ff"], ["#f4f1ea", "#2f62ff"], ["#ff2a22", "#f4f1ea"], ["#2f62ff", "#ff2a22"], ["#ff2a22", "#f4f1ea", "#2f62ff"]]}
+  ],
   "districts": { "file": ["/tax/districts.json", "/tax/kansas.json"], "name": "Tax districts (Kansas side and Platte County)" },
   "outlines": [
     { "id": "school-elementary", "name": "Elementary school areas (Johnson County, KS)", "word": "Elementary school area", "file": "/aims/elementary.json", "color": "#d07cf0", "credit": { "from": "Johnson County AIMS", "url": "https://aims.jocogov.org", "note": "School areas change. Check an address with the school district." } },

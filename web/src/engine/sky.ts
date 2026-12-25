@@ -56,3 +56,8 @@ export function phenology(ms: number, seasons: City['seasons'] = CITY.seasons ??
   const out = S(108, 140, doy), fall = 1 - S(298, 332, doy);
   return { leaf: Math.max(0.0, Math.min(out, fall)), autumn: S(262, 292, doy), spring: S(104, 118, doy) * (1 - S(125, 148, doy)), grass: Math.min(S(88, 122, doy), 1 - S(305, 345, doy) * 0.85) };
 }
+
+export type SeasonName = 'spring' | 'summer' | 'autumn' | 'winter';
+const LOOK = { spring: { leaf: 0.7, autumn: 0, spring: 1, grass: 0.9 }, summer: { leaf: 1, autumn: 0, spring: 0, grass: 1 }, autumn: { leaf: 0.95, autumn: 1, spring: 0, grass: 0.8 }, winter: { leaf: 0, autumn: 0, spring: 0, grass: 0.35 } };
+/** The leaves and grass to show: of the season a visitor chose, whatever the weather chosen with it; or bare for a preview of snow alone; or of today. */
+export const leaves = (season: SeasonName | null, weather: string | null, today: ReturnType<typeof phenology>) => (season ? LOOK[season] : weather === 'snow' ? { leaf: 0, autumn: 1, spring: 0, grass: 0.2 } : today);
