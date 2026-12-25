@@ -135,7 +135,7 @@ export class App {
     if (late.length) void Promise.all(late.map(({ d }) => d.load())).then(() => { if (this.sel === s && late.some(({ d }) => d.list.length)) this.refreshPanel(false); });
     const list = this.outlines.filter(({ o }) => o.quiet).flatMap(({ d }) => d.hit(x, z)?.areas ?? []); if (!list.length) return [];
     const now = this.edge, m = now && this.outlines.find(({ o }) => o.id === now.l), q = now && m?.d.find(now.id), c = q && { ...m!.o.credit, ...q.credit };
-    return [h('div', { class: 'acts edges' }, ...list.map(([word, l, id]) => { const on = now?.id === id && !now.none; return h('button', { class: on ? 'pri' : '', 'aria-pressed': String(on), onclick: () => void this.showArea(l, id) }, l === 'school-districts' || list.length === 1 ? (/district/i.test(word) ? `Boundaries (${word.toLowerCase()})` : 'Boundaries') : `${word} boundaries`); })),
+    return [h('div', { class: 'acts edges' }, ...list.map(([word, l, id]) => { const on = now?.id === id && !now.none; return h('button', { class: on ? 'pri' : '', 'aria-pressed': String(on), onclick: () => void this.showArea(l, id) }, list.length === 1 ? (/district/i.test(word) ? `Boundaries (${word.toLowerCase()})` : 'Boundaries') : `${word} boundaries`); })),
       now?.none ? h('p', { class: 'note' }, 'The boundary map did not load. Try again in a moment.') : q && c ? h('p', { class: 'note' }, `Shown: ${q.name}, ${m!.o.word.toLowerCase()}. ${c.from}, ${this.day(q.asOf)}.${c.note ? ' ' + c.note : ''}`) : null];
   }
   private async showArea(l: string, id: string) {

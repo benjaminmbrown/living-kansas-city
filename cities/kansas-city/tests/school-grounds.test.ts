@@ -19,6 +19,10 @@ describe('school grounds', () => {
   });
   it('the three schools on the shared site each show their own area', () => expect(of(/^Blue Valley West/).map((x) => x.areas.map((a) => a[0]))).toEqual([['Blue Valley West High', 'Pleasant Ridge Middle', 'Cedar Hills Elementary']]));
   it('two schools of one name do not share an area', () => { const s = of(/^Sunflower Elementary/); expect(s).toHaveLength(2); expect(new Set(s.map((x) => x.areas[0][2])).size).toBe(2); });
+  it('a school whose name the county spells its own way still gets its area', () => expect(of(/^Aubrey Bend/)[0].areas.map((a) => a[1])).toEqual(['school-middle', 'school-high']));
+  it('a small school inside the grounds of a large one can be reached: the first outline under the pointer wins, so the small one comes first', () => {
+    const at = (re: RegExp) => d.districts.findIndex((x) => re.test(x.name)); expect(at(/^Prairie Learning Center/)).toBeGreaterThan(-1); expect(at(/^Prairie Learning Center/)).toBeLessThan(at(/^Olathe Northwest High/)); expect(at(/^Robert E Clark Middle/)).toBeLessThan(at(/^Bonner Springs High/));
+  });
   it('a private school is given the public district by that name, never an attendance area', () => { for (const x of of(/^(Rockhurst|Bishop Miege|Saint Thomas Aquinas) High/)) expect(x.areas.map((a) => a[0])).toEqual(['School district']); });
   it('leaves out homes for young people, and has no place twice', () => { expect(of(/Residential Center|Detention|Juvenile/)).toEqual([]); expect(new Set(d.districts.map((x) => x.id)).size).toBe(d.districts.length); expect(d.districts.length).toBeGreaterThan(550); });
 });

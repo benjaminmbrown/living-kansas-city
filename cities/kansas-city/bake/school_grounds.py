@@ -11,7 +11,7 @@ attendance area with the school's own name (static/aims, Johnson County only), o
 grounds lie in, which is said on the button. A school is matched to an area by level and name, and must lie in it or within 3 km. Prints the
 schools of Johnson County districts that no area matched.
 """
-import argparse, difflib, json, re
+import argparse, difflib, functools, json, re
 from collections import Counter
 from school_fields import CITY, GROUNDS, level, read, schools_of
 from golf import pack
@@ -21,6 +21,7 @@ SAME = {'diemer': 'john diemer', 'ray marsh': 'raymond marsh'}  # the county map
 WHOLE = 'Blue Valley West High, Pleasant Ridge Middle and Cedar Hills Elementary'
 
 
+@functools.lru_cache(None)
 def plain(name):
     """A school's name without the words that say what it is."""
     n = re.sub(r'\([^)]*\)|\bSchool\b|\b(Senior|Junior) High\b|\b(High|Middle|Elementary|Primary|Senior|IS)\b', ' ', name)
@@ -65,7 +66,11 @@ def main():
     fields = json.loads((CITY / 'play' / 'schools.json').read_text(encoding='utf-8'))['places']
     areas, dists = {lv: shapes(f'aims/{lv}.json') for lv in AREA}, shapes('schools/districts.json'); johnson = shapely.union_all([g for l in areas.values() for _, _, g in l])
     rows, none, got = [], [], Counter()
-    for s in sorted(schools_of(grounds, named), key=lambda s: s['school']):
+    # smallest first, since the map takes the first outline under the pointer; the same school drawn twice, one outline in the other, is kept once
+    every, kept = sorted(schools_of(grounds, named), key=lambda s: -s['geom'].area), []
+    for s in every:
+        if not any(plain(s['school']) == plain(o['school']) and level(s['school']) == level(o['school']) and s['geom'].intersection(o['geom']).area > 0.9 * s['geom'].area for o in kept): kept.append(s)
+    for s in reversed(kept):
         g, hand = s['geom'], s['hand']; mid = g.representative_point(); here = [s['school'], *hand['others']] if hand.get('others') else [s['school']]
         also = sorted({n for n, p in named if g.contains(p)} - set(here)) if not hand else []
         also = [n for i, n in enumerate(also) if not any(same(n, m) for m in here + also[:i])]
