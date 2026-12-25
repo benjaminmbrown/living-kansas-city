@@ -1,0 +1,26 @@
+[
+ {
+  "id": "kc-survey",
+  "name": "Survey markers (Johnson County AIMS)",
+  "provider": "Johnson County, Kansas, Automated Information Mapping System (AIMS)",
+  "category": "culture",
+  "docs": "https://aims.jocogov.org",
+  "endpoint": "https://aims.jocogov.org",
+  "dataType": "Points read from the county's published PDF map, baked to a JSON file in the repo",
+  "coverage": "Johnson County, Kansas",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none while serving",
+  "updateFrequency": "re-bake by hand with cities/kansas-city/bake/aims.py from a newer map",
+  "observedLatency": null,
+  "license": "Maps published by Johnson County AIMS; shown with credit",
+  "class": "static",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-25",
+   "result": "2,606 markers"
+  },
+  "limitations": "Positions are read from a printed map and are not for surveying. The bake also makes the zoning, land use and school area layers, which the map loads as files.",
+  "adapter": "cities/kansas-city/adapters/culture/survey.ts"
+ }
+]

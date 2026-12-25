@@ -127,6 +127,16 @@
   "golf": "/golf",
   "records": "/records",
   "districts": { "file": "/tax/districts.json", "name": "Tax districts (Platte County)" },
+  "outlines": [
+    { "id": "school-elementary", "name": "Elementary school areas (Johnson County, KS)", "word": "Elementary school area", "file": "/aims/elementary.json", "color": "#d07cf0", "credit": { "from": "Johnson County AIMS", "url": "https://aims.jocogov.org", "note": "School areas change. Check an address with the school district." } },
+    { "id": "school-middle", "name": "Middle school areas (Johnson County, KS)", "word": "Middle school area", "file": "/aims/middle.json", "color": "#5fd46a", "credit": { "from": "Johnson County AIMS", "url": "https://aims.jocogov.org", "note": "School areas change. Check an address with the school district." } },
+    { "id": "school-high", "name": "High school areas (Johnson County, KS)", "word": "High school area", "file": "/aims/high.json", "color": "#ffb347", "credit": { "from": "Johnson County AIMS", "url": "https://aims.jocogov.org", "note": "School areas change. Check an address with the school district." } },
+    { "id": "school-districts", "name": "School districts", "word": "School district", "file": "/schools/districts.json", "color": "#ff5c4d", "credit": { "from": "U.S. Census Bureau; Kansas Legislative Research Department and DASC", "url": "https://www.census.gov/programs-surveys/geography.html", "note": "Boundaries change. Check an address with the school district." } }
+  ],
+  "areas": [
+    { "id": "zoning", "name": "Zoning (Johnson County, KS)", "word": "Zoning", "file": "/aims/zoning", "credit": { "from": "Johnson County AIMS", "url": "https://aims.jocogov.org", "note": "Read from the county's published map, not an official zoning record. The city or county can confirm a lot's zoning." } },
+    { "id": "landuse", "name": "Land use (Johnson County, KS)", "word": "Land use", "file": "/aims/landuse", "credit": { "from": "Johnson County AIMS", "url": "https://aims.jocogov.org", "note": "Read from the county's published map, not an official record." } }
+  ],
   "night": 0.4,
   "towers": [
     {"name": "KCTV Tower", "kind": "Broadcast tower", "lat": 39.07067, "lon": -94.58264, "height": 317.6, "antenna": 30.2, "base": 32.4, "taper": 297, "top": 2.2, "platforms": [24, 78, 145, 209, 258], "masts": [[-25.1, -10.5, 115]], "paint": "#4b2622", "flood": "#fff1df", "gear": [[209, 0, 2.6], [209, 2, 2.6], [258, 1, 2.2], [145, 1, 2.6], [145, 3, 2.6], [78, 2, 2.6], [78, 0, 2.2], [165, 1, 9], [118, 2, 8], [40, 1, 3]], "beacons": {"levels": [96, 192, 286], "perMinute": 30, "white": "always"}, "lamps": [14, 24], "rows": [["Height", "1,042 ft to the tip of its antenna"], ["Built", "1955 to 1956, standing without guy wires"], ["Lights", "96 color-changing LED floodlights since September 18, 2025. The design is different every night, so it is shown here in plain light"], ["Warning lights", "White strobes at three levels and near the tip, flashing together 40 times a minute, day and night, dimmer after dark"], ["From", "Shape from the USGS laser survey. Warning lights from the FAA's record of this tower and its lighting rules"]], "asOf": "2026-12-24", "more": "https://en.wikipedia.org/wiki/KCTV_Broadcast_Tower"},
@@ -139,7 +149,7 @@
   "text": {
     "lightrail": "Streetcar",
     "layers": { "rail": "Streetcar", "bus": "Buses", "buoys": "River gauges", "infra": "Satellites & radio" },
-    "credits": ["Map: © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], " and Overture Maps Foundation. Some subdivision names, and property values and tax districts in Platte County: City of Parkville and Platte County, Missouri. Tax rates: Missouri State Auditor. Tall towers: Federal Aviation Administration, which does not endorse this map. "],
+    "credits": ["Map: © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], " and Overture Maps Foundation. Some subdivision names, and property values and tax districts in Platte County: City of Parkville and Platte County, Missouri. Tax rates: Missouri State Auditor. Zoning, land use, school areas and survey markers in Johnson County, Kansas: ", ["Johnson County AIMS", "https://aims.jocogov.org"], ". School districts: U.S. Census Bureau (Missouri); Kansas Legislative Research Department and ", ["DASC", "https://hub.kansasgis.org"], " (Kansas). Tall towers: Federal Aviation Administration, which does not endorse this map. "],
     "standing": "An independent experiment. Not affiliated with or endorsed by any data provider. Not for navigation, safety or travel decisions. City of Kansas City data: This site provides applications using data that has been modified for use from its original source, www.data.kcmo.gov, the official open data website of the City of Kansas City. The City of Kansas City makes no claims as to the content, accuracy, timeliness, or completeness of any of the data provided at this site. The data provided at this site is subject to change at any time. It is understood that the data provided at this site is being used at one's own risk.",
     "searchBox": "A place, street, flight or event",
     "moving": "The planes, RideKC buses and the KC Streetcar are real and moving where they were last reported, a few seconds behind. The sun and weather follow the real ones.",
@@ -197,6 +207,7 @@
       "history": false }
   ],
   "layers": [
+    { "id": "survey", "name": "Survey markers (Johnson County, KS)", "group": "World", "on": false, "kinds": ["place"], "sources": "^kc-survey$", "icon": "dot", "color": "#c2452d", "far": 3, "size": 9 },
     { "id": "railtraffic", "name": "Rail crossings and yards", "group": "Streets", "on": true, "kinds": ["place"], "sources": "^kc-rail$", "icon": "rail", "color": "#8a6d5a", "far": 5, "size": 11 },
     {
       "id": "featured",
@@ -601,7 +612,7 @@
     "ga4": "G-L4BFQKMNYX"
   },
   "layersOn": "all",
-  "layersOffAtStart": ["clouds", "radar", "districts"],
+  "layersOffAtStart": ["clouds", "radar", "districts", "school-elementary", "school-middle", "school-high", "school-districts", "zoning", "landuse", "survey"],
   "hideEmptyLayers": true,
   "groupNames": { "Play": "Places to play", "Harbor & sky": "Rivers & sky" },
   "streams": true,
