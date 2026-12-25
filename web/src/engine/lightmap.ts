@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { U } from './env.ts';
+import { BULB_GLSL, bulbUniforms, plays } from './decor.ts';
 import { HOME_GLSL, LAMP_GLSL, lampKind, LAMPS } from './lamps.ts';
 
 /**
@@ -24,6 +25,15 @@ const shade = new THREE.ShaderMaterial({
     void main(){ float s=position.x, t=position.z*.5+.5; vP=vec2(s,t); vK=mix(.3,.8,uLeaf); vec2 a=iFrom.zw, n=normalize(vec2(-a.y,a.x)); vec4 w=modelMatrix*vec4(iFrom.x,0.,iFrom.y,1.); gl_Position=above(w.xz+a*t+n*s*iWide.x*(1.+iWide.y*t)); }`,
   fragmentShader: `precision highp float; varying vec2 vP; varying float vK; void main(){ float s=1.-vP.x*vP.x, k=vK*s*smoothstep(0.,.12,vP.y)*(1.-vP.y*vP.y); gl_FragColor=vec4(vec3(k),0.); }`,
 });
+/** Holiday lights: every fourth bulb of a string stands for its neighbours and throws its colour on what is near. Not from a tower, whose strings hang too high. */
+export const SPILL = { /** metres */ reach: 7, power: 0.085, /** times a second that strings which play are drawn again, seen from nearer than `near` metres */ rate: 12, near: 1400 };
+const spill = new THREE.ShaderMaterial({
+  uniforms: { uBox, uTexel: { value: 1 }, ...bulbUniforms }, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+  vertexShader: BULB_GLSL + BOX + `attribute vec4 bulb; uniform float uTexel; varying vec3 vC;
+    void main(){ vec4 w=modelMatrix*vec4(bulb.xyz/16.,1.), b=bulbLight(bulb.w,4.); gl_Position=b.a>.5&&b.a<1.5?above(w.xz):vec4(2.,2.,2.,1.); gl_PointSize=max(1.,${(SPILL.reach * 2).toFixed(1)}/uTexel); vec3 c=b.rgb*b.rgb/max(max(b.r,max(b.g,b.b)),.01); vC=c*1.6/(.6+c.r+c.g+c.b)* /* a white string outshines a red one less than its numbers say */ ${SPILL.power.toFixed(3)}*(bulb.w<0.?.6:1.); /* the fully lit places are streets of taller buildings */ }`,
+  fragmentShader: `precision highp float; varying vec3 vC; void main(){ vec2 p=gl_PointCoord*2.-1.; float d=dot(p,p); if(d>1.) discard; gl_FragColor=vec4(vC*(1.-d)*(1.-d),0.); }`,
+});
+const copy = new THREE.ShaderMaterial({ uniforms: { uFrom: { value: null as THREE.Texture | null } }, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vU; void main(){ vU=position.xz*.5+.5; gl_Position=vec4(position.xz,0.,1.); }', fragmentShader: 'precision highp float; uniform sampler2D uFrom; varying vec2 vU; void main(){ gl_FragColor=texture2D(uFrom,vU); }', side: THREE.DoubleSide });
 const QUAD = (() => { const g = new THREE.PlaneGeometry(2, 2); g.rotateX(-Math.PI / 2); return g; })();
 
 /** The shade each tree throws from the lamps near it: at most the two nearest lamps, which are the ones that matter. Lamps and trees in metres in
@@ -51,16 +61,27 @@ export function shadeMesh(s: ReturnType<typeof shades>, at: THREE.Vector3): THRE
 export const lampsOf = (l: ArrayLike<number>, scale: number, norm: number) => Array.from({ length: l.length / 4 }, (_, i) => ({ x: (l[i * 4] / norm) * scale, z: (l[i * 4 + 2] / norm) * scale, kind: lampKind(l[i * 4 + 3]) }));
 
 export class LightMap {
-  private rt: THREE.WebGLRenderTarget | null = null; private key = ''; private scene = new THREE.Scene(); private cam = new THREE.Camera(); private clear = new THREE.Color();
+  private rt: THREE.WebGLRenderTarget | null = null; /** the same with the holiday lights on top, which change while the lamps do not */ private both: THREE.WebGLRenderTarget | null = null; private strung = ''; private sheet: THREE.Mesh | null = null; private key = ''; private scene = new THREE.Scene(); private cam = new THREE.Camera(); private clear = new THREE.Color();
   constructor(private r: THREE.WebGLRenderer, private size = 2048) { this.scene.matrixWorldAutoUpdate = false; }
   /** Draw it again if anything changed. `list` holds the loaded pools and shades around the view. */
-  update(on: boolean, list: THREE.Mesh[], f: { x: number; z: number }, pose: { dist: number; az: number; tilt: number }, built: number) {
-    const B = U.uLightBox.value; if (!on || !list.length || pose.dist > 5200) { B.w = 0; this.key = ''; return; }
+  update(on: boolean, list: THREE.Mesh[], f: { x: number; z: number }, pose: { dist: number; az: number; tilt: number }, built: number, strings: THREE.Points[] = []) {
+    const B = U.uLightBox.value; if (!on || !(list.length + strings.length) || pose.dist > 5200) { B.w = 0; this.key = this.strung = ''; return; }
     const w = Math.min(5600, 2 ** (Math.ceil(Math.log2(Math.max(700, pose.dist * 1.9)) * 2) / 2)), step = w / 32;
     const a = (pose.az * Math.PI) / 180, k = Math.cos((pose.tilt * Math.PI) / 180) * w * 0.22, x = Math.round((f.x + Math.sin(a) * k) / step) * step - w / 2, z = Math.round((f.z - Math.cos(a) * k) / step) * step - w / 2;
-    const key = `${x},${z},${w},${list.reduce((s, o) => (s * 31 + o.id) % 1e9, 7)},${built},${U.uLeaf.value.toFixed(1)},${U.uHour.value.toFixed(1)}`; if (key === this.key) return; this.key = key;
-    this.rt ??= new THREE.WebGLRenderTarget(this.size, this.size, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); U.uLightMap.value = this.rt.texture;
-    B.set(x, z, w, 1); uBox.value.copy(B); const r = this.r, col = r.getClearColor(this.clear), al = r.getClearAlpha(), was = list.map((o) => [o.material, o.visible, o.renderOrder, o.frustumCulled] as const);
+    const key = `${x},${z},${w},${list.reduce((s, o) => (s * 31 + o.id) % 1e9, 7)},${built},${U.uLeaf.value.toFixed(1)},${U.uHour.value.toFixed(1)}`, target = () => new THREE.WebGLRenderTarget(this.size, this.size, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    const near = strings.filter((o) => o.position.x > x - 520 && o.position.x < x + w + 520 && o.position.z > z - 520 && o.position.z < z + w + 520), beat = plays() && pose.dist < SPILL.near ? Math.floor(U.uTime.value * SPILL.rate) : 0, strung = near.length ? `${near.reduce((s, o) => (s * 31 + o.id) % 1e9, 7)},${beat}` : '';
+    if (key === this.key && strung === this.strung) return; const fresh = key !== this.key; this.key = key; this.strung = strung; this.rt ??= target();
+    B.set(x, z, w, 1); uBox.value.copy(B); if (fresh) this.lamps(list); U.uLightMap.value = this.rt.texture;
+    if (near.length) { this.both ??= target(); this.strings(near, w); U.uLightMap.value = this.both.texture; }
+  }
+  private strings(l: THREE.Points[], w: number) {
+    const r = this.r, auto = r.autoClear, was = l.map((o) => [o.material, o.visible, o.frustumCulled, o.geometry.drawRange.count] as const); this.sheet ??= Object.assign(new THREE.Mesh(QUAD, copy), { frustumCulled: false }); copy.uniforms.uFrom.value = this.rt!.texture; spill.uniforms.uTexel.value = w / this.size;
+    for (const o of l) { o.material = spill; o.visible = true; o.frustumCulled = false; o.geometry.setDrawRange(0, o.userData.upto[1]); }
+    r.autoClear = false; r.setRenderTarget(this.both); this.scene.children = [this.sheet]; r.render(this.scene, this.cam); this.scene.children = l as any; r.render(this.scene, this.cam); r.setRenderTarget(null); r.autoClear = auto; this.scene.children = [];
+    l.forEach((o, i) => { const [m, v, f, n] = was[i]; o.material = m; o.visible = v; o.frustumCulled = f; o.geometry.setDrawRange(0, n); });
+  }
+  private lamps(list: THREE.Mesh[]) {
+    const r = this.r, col = r.getClearColor(this.clear), al = r.getClearAlpha(), was = list.map((o) => [o.material, o.visible, o.renderOrder, o.frustumCulled] as const);
     for (const o of list) { o.renderOrder = o.userData.shade ? 1 : 0; o.material = o.userData.shade ? shade : pool; o.visible = true; o.frustumCulled = false; }
     this.scene.children = list as any; r.setClearColor(0x000000, 0); r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, this.cam); r.setRenderTarget(null); r.setClearColor(col, al); this.scene.children = [];
     list.forEach((o, i) => { [o.material, o.visible, o.renderOrder, o.frustumCulled] = was[i] as any; });

@@ -43,14 +43,20 @@ export const PLAY_GLSL = `float play(float house,float k,float slot,float t){ co
   return mix(.1,1.1,smoothstep(-.2,.2,sin(a*2.))); }`; // all on, all off
 /** 1 for a visitor whose computer asks for less motion */
 const still = { value: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0 };
+export const bulbUniforms = { uHour: U.uHour, uTime: U.uTime, uStill: still, ...decorUniforms };
+/** The light of a bulb at this moment from the number it carries (strings.ts), and in `a` 0 when it is off, 1 when on, 2 when on a tower. With only each `every`th bulb drawn, those still take all the colours in turn. Most go off toward midnight. */
+export const BULB_GLSL = PLAY_GLSL + `uniform float uStill,uHour,uTime; uniform vec3 uBulb[${SETS * 4}], uAlone[${ALONE}];
+  vec4 bulbLight(float n,float every){ bool one=n<0.; float w=one?n+32768.:n, h=floor(w/128.), k=w-h*128., lot=fract(h*.618034), turn=every>1.?floor(k/every):k+floor(k/8.), slot=mod(turn,4.), late=smoothstep(22.5,25.,uHour<12.?uHour+24.:uHour)*(1.-smoothstep(5.,6.,uHour<12.?uHour:0.)); bool tower=one&&mod(h,2.)>.5;
+    int c=int(floor(lot*${SETS}.))*4+int(slot); vec3 col=vec3(0.); for(int j=0;j<${SETS * 4};j++) if(j==c) col=uBulb[j]; if(one) for(int j=0;j<${ALONE};j++) if(j==(tower?int(floor(lot*${ALONE}.)):int(mod(turn,${ALONE}.)))) col=uAlone[j]*1.25;
+    return vec4(col*(uStill>.5?1.:play(one?0.:fract(h*.7548777),k,slot,uTime)),(one?uHour>3.&&uHour<12.:fract(h*.37)<late*.7)?0.:tower?2.:1.); }`;
+/** whether strings that play are to be seen playing */
+export const plays = () => still.value < 0.5;
 export const bulbMaterial = new THREE.ShaderMaterial({
-  uniforms: { uLamps: U.uLamps, uPx: U.uPx, uHour: U.uHour, uTime: U.uTime, uStill: still, ...decorUniforms }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  vertexShader: PLAY_GLSL + `attribute vec4 bulb; uniform float uStill,uPx,uHour,uTime,uLamps; uniform vec3 uBulb[${SETS * 4}], uAlone[${ALONE}]; varying vec3 vC;
-    void main(){ bool one=bulb.w<0.; float w=one?bulb.w+32768.:bulb.w, h=floor(w/128.), k=w-h*128., lot=fract(h*.618034), late=smoothstep(22.5,25.,uHour<12.?uHour+24.:uHour)*(1.-smoothstep(5.,6.,uHour<12.?uHour:0.));
-      vec4 mv=viewMatrix*modelMatrix*vec4(bulb.xyz/16.,1.); mv.xyz*=1.-.6/max(1.,-mv.z); // a hand's breadth clear of the wall
+  uniforms: { uLamps: U.uLamps, uPx: U.uPx, ...bulbUniforms }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: BULB_GLSL + `attribute vec4 bulb; uniform float uPx,uLamps; varying vec3 vC;
+    void main(){ vec4 mv=viewMatrix*modelMatrix*vec4(bulb.xyz/16.,1.); mv.xyz*=1.-.6/max(1.,-mv.z); // a hand's breadth clear of the wall
       gl_Position=projectionMatrix*mv; float s=.75/(uPx*-mv.z); gl_PointSize=clamp(s,2.2,20.);
-      int c=int(floor(lot*${SETS}.))*4+int(mod(k+floor(k/8.),4.)); vec3 col=vec3(0.); for(int j=0;j<${SETS * 4};j++) if(j==c) col=uBulb[j]; if(one) for(int j=0;j<${ALONE};j++) if(j==(mod(h,2.)>.5?int(floor(lot*${ALONE}.)):int(mod(k+floor(k/8.),${ALONE}.)))) col=uAlone[j]*1.25;
-      vC=col*uLamps*mix(1.1,1.5,clamp(s/2.2,0.,1.))*(uStill>.5?1.:play(one?0.:fract(h*.7548777),k,mod(k+floor(k/8.),4.),uTime)); if(one?uHour>3.&&uHour<12.:fract(h*.37)<late*.7) gl_Position=vec4(2.,2.,2.,1.); }`, // most go off toward midnight
+      vec4 b=bulbLight(bulb.w,1.); vC=b.rgb*uLamps*mix(1.1,1.5,clamp(s/2.2,0.,1.)); if(b.a<.5) gl_Position=vec4(2.,2.,2.,1.); }`,
   fragmentShader: 'precision highp float; varying vec3 vC; void main(){ vec2 p=gl_PointCoord*2.-1.; float d=dot(p,p); if(d>1.) discard; float g=max(vC.r,max(vC.g,vC.b)); vec3 deep=vC*vC/max(g,.01); gl_FragColor=vec4(deep*exp(-d*2.6)*1.25+vC*exp(-d*14.)*.35,1.); }',
 });
 /** The strings of a tile as one draw, or null when it has none. */

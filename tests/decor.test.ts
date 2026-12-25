@@ -27,6 +27,9 @@ describe('strings of lights', () => {
     for (let k = 0; k < n; k++) { const [x, y, z] = [s.at[k * 4] / 16, s.at[k * 4 + 1] / 16, s.at[k * 4 + 2] / 16]; expect(y).toBeCloseTo(5.125, 1); expect(Math.max(Math.abs(x), Math.abs(z))).toBeCloseTo(5, 0); }
     expect(s.upto[0]).toBeLessThan(s.upto[1]); expect(s.upto[0]).toBeGreaterThan(3);
   });
+  it('throw every colour of a set on the ground, though only each fourth bulb does (SPILL in lightmap.ts)', () => {
+    const h = house(0, 0, 100), few = strings(h.p, h.a, h.i, 1, () => false), k = Array.from({ length: few.upto[1] }, (_, n) => few.at[n * 4 + 3] % 128); expect(k.every((n) => n % 4 === 0)).toBe(true); expect(new Set(k.map((n) => (n / 4) % 4)).size).toBe(4);
+  });
   it('hang on the share of the houses asked for, never on works and bridges, and on every building of a fully lit place', () => {
     const h = house(0, 0, 100), none = strings(h.p, h.a, h.i, 0, () => false), all = strings(h.p, h.a, h.i, 0, () => true); expect(none.upto[3]).toBe(0); expect(all.upto[3]).toBeGreaterThan(50); expect(Math.max(...[...all.at].filter((_, k) => k % 4 === 3))).toBeLessThan(0);
     const w = house(0, 8); expect(strings(w.p, w.a, w.i, 1, () => true).upto[3]).toBe(0);
