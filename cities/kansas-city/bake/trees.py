@@ -104,7 +104,41 @@ def square(tx, ty, out):
     r = np.round(np.column_stack([e, n, p[:, 2], p[:, 3]])[ok] * 10).astype('u2'); r = r[np.argsort(-r[:, 2].astype(int), kind='stable')]
     tmp = Path(str(out) + '.part'); np.save(open(tmp, 'wb'), r); tmp.replace(out); return tx, ty, len(r), m[3] / 1e6, time.time() - t
 
-def plant(src, old, new):
+# half the paved width in metres, by kind of road, when no width or lane count is given; a lane is 3.4 m
+ROADS = {'motorway': 7.5, 'trunk': 7, 'primary': 6.5, 'secondary': 6, 'tertiary': 5, 'unclassified': 3.8, 'residential': 3.8, 'living_street': 3.2, 'motorway_link': 3.2, 'trunk_link': 3.2, 'primary_link': 3.2, 'secondary_link': 3.2, 'tertiary_link': 3.2, 'service': 2}
+def roads(osm, out):
+    """Saves the paved ground of every road above ground, as shapes in local metres, for clear()."""
+    import geo, osmium, pickle, shapely
+    L, W = [], []
+    for o in osmium.FileProcessor(osm, osmium.osm.NODE | osmium.osm.WAY).with_locations().with_filter(osmium.filter.EntityFilter(osmium.osm.WAY)).with_filter(osmium.filter.KeyFilter('highway')):
+        t = o.tags; k = ROADS.get(t.get('highway'))
+        if not k or t.get('tunnel') in ('yes', 'covered') or t.get('covered') == 'yes': continue
+        ends = [o.nodes[i].location for i in (0, len(o.nodes) // 2, -1)] if len(o.nodes) else []
+        if not any(q.valid() and geo.W - .02 < q.lon < geo.E + .02 and geo.S - .02 < q.lat < geo.N + .02 for q in ends): continue  # the extract reaches far past the map
+        p = [(n.location.lon, n.location.lat) for n in o.nodes if n.location.valid()]
+        if len(p) < 2 or not any(geo.W < x < geo.E and geo.S < y < geo.N for x, y in p): continue
+        n = t.get('lanes', ''); w = int(n) * 1.7 if n.isdigit() and 0 < int(n) < 9 else k; L.append(p); W.append(w)
+    at = np.cumsum([0] + [len(p) for p in L]); xy = np.array([q for p in L for q in p]); e, n = geo.fwd(xy[:, 0], xy[:, 1]); xy = np.column_stack([e, n])
+    G = shapely.buffer([shapely.LineString(xy[a:b]) for a, b in zip(at, at[1:])], np.array(W), quad_segs=2); pickle.dump(G, open(out, 'wb')); print(len(G), 'roads')
+REACH = 5  # a crown this far over a road belongs to a trunk beside it; one further out is dropped
+def clear(r, tx, ty, near):
+    """A laser survey sees crowns, and a crown can hang over the street its trunk stands beside: moves each such tree to the nearest ground that is not road."""
+    from rasterio.features import rasterize
+    from rasterio.transform import Affine
+    from scipy import ndimage as ndi
+    if not len(r) or not len(near): return r, 0, 0
+    P = 20; N = (1000 + 2 * P) * 2; road = rasterize([(g, 1) for g in near], out_shape=(N, N), transform=Affine(.5, 0, tx * 1000 - P, 0, -.5, ty * 1000 + 1000 + P), dtype='u1').astype(bool)
+    far, idx = ndi.distance_transform_edt(road, return_indices=True); c, w = ((r[:, 0] + P) * 2).astype(int), ((1000 + P - r[:, 1]) * 2).astype(int); d = far[w, c] / 2; on = d > 0; keep = d <= REACH; r = r.copy()
+    r[on, 0] = np.clip((idx[1][w[on], c[on]] + .5) / 2 - P, 0, 999.9); r[on, 1] = np.clip(1000 + P - (idx[0][w[on], c[on]] + .5) / 2, 0, 999.9); return r[keep], int((on & keep).sum()), int((~keep).sum())
+
+def _paved(path):
+    import pickle, shapely
+    global R, T; R = pickle.load(open(path, 'rb')); T = shapely.STRtree(R)
+def _cleared(f):
+    import shapely
+    tx, ty = map(int, f.stem.split('_')); r = np.load(f).astype('f8') / 10; return f, clear(r, tx, ty, R[T.query(shapely.box(tx * 1000 - 20, ty * 1000 - 20, tx * 1000 + 1020, ty * 1000 + 1020))])
+
+def plant(src, old, new, paved=None):
     """Copy the tiles OLD to NEW with the surveyed trees in place of the scattered ones. Squares not surveyed keep theirs."""
     import codec, gzip, json, shutil, struct, hashlib
     src, old, new = Path(src), Path(old), Path(new); shutil.copytree(old, new, copy_function=os.link); meta = json.load(open(old / 'meta.json')); raw = gzip.open(old / 'height.bin.gz').read(); gw, gh = meta['gw'], meta['gh']; n = gw * gh
@@ -112,9 +146,11 @@ def plant(src, old, new):
     def ground(x, y):
         fx, fy = np.clip((x - meta['gx0']) / meta['cell'], 0, gw - 1.001), np.clip((y - meta['gn0']) / meta['cell'], 0, gh - 1.001); i, j = fx.astype(int), fy.astype(int); u, v = fx - i, fy - j
         return (G[j, i] * (1 - u) + G[j, i + 1] * u) * (1 - v) + (G[j + 1, i] * (1 - u) + G[j + 1, i + 1] * u) * v
-    have = {tuple(t) for t in meta['tiles']['t']}; count = squares = 0
-    for f in sorted(src.glob('*.npy')):
-        tx, ty = map(int, f.stem.split('_')); r = np.load(f).astype('f8') / 10; to = new / 't' / f'{tx}_{ty}.bin'; keep = None; gz = Path(str(to) + '.gz')
+    have = {tuple(t) for t in meta['tiles']['t']}; count = squares = moved = gone = 0
+    files = sorted(src.glob('*.npy')); pool = ProcessPoolExecutor(10, initializer=_paved, initargs=(paved,)) if paved else None
+    for f, (r, a, z0) in pool.map(_cleared, files, chunksize=4) if pool else ((f, (np.load(f).astype('f8') / 10, 0, 0)) for f in files):
+        moved += a; gone += z0; tx, ty = map(int, f.stem.split('_'))
+        to = new / 't' / f'{tx}_{ty}.bin'; keep = None; gz = Path(str(to) + '.gz')
         if gz.exists():
             b = gzip.open(gz).read(); h = json.loads(b[8:8 + struct.unpack_from('<I', b, 4)[0]]); at = 8 + struct.unpack_from('<I', b, 4)[0]
             if 'l' in h['s']:
@@ -129,11 +165,12 @@ def plant(src, old, new):
     for f in sorted((new / 't').glob('*.gz')): H.update(f.name.encode()); H.update(f.read_bytes())
     meta['v'] = H.hexdigest()[:10]
     for f, d in (('meta.json', json.dumps(meta, separators=(',', ':')).encode()),): (new / f).unlink(); (new / (f + '.gz')).unlink(); (new / f).write_bytes(d); (new / (f + '.gz')).write_bytes(gzip.compress(d, 9, mtime=0))
-    print('planted', count, 'trees in', squares, 'squares; tiles version', meta['v'])
+    print('planted', count, 'trees in', squares, 'squares;', moved, 'moved off a road,', gone, 'dropped; tiles version', meta['v'])
 
 def main():
     a = sys.argv[1:]
-    if a[0] == 'plant': return plant(*a[1:4])
+    if a[0] == 'roads': return roads(*a[1:3])
+    if a[0] == 'plant': return plant(*a[1:5])
     jobs = 6
     if '--jobs' in a: i = a.index('--jobs'); jobs = int(a[i + 1]); del a[i:i + 2]
     import geo
