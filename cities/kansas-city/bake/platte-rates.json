@@ -1,0 +1,21 @@
+{
+ "year": 2024,
+ "source": "Missouri State Auditor, 2024 Property Tax Rates, Report No. 2024-107 (December 2024): the levied rates, in dollars per $100 of assessed value, one number for each purpose. The state pension rate is not in it: Missouri Constitution, article III, section 38(b), and Senate fiscal note 1373S.02C (2025). Riverside lists no levy. The extra tax on business property is not in it either, so no tax is estimated for businesses.",
+ "url": "https://auditor.mo.gov/AuditReport/ViewReport?report=2024107",
+ "everywhere": {
+  "Platte County": [0.01, 0.1175, 0.0902, 0.0452],
+  "Platte County Health Department": [0.0722],
+  "Mid-Continent Public Library": [0.3152],
+  "State blind pension": [0.03]
+ },
+ "college": { "name": "Metropolitan Community College", "rates": [0.1806], "schools": ["Park Hill", "North Kansas City"] },
+ "CITYNAME": {
+  "Farley": [0.3492], "Ferrelview": [0.4388], "Houston Lake": [0.5257, 0.4794], "Kansas City": [0.5469, 0.3799, 0.1672, 0.0151, 0.42],
+  "Lake Waukomis": [0.4359, 0.6603], "Northmoor": [0.4895], "Parkville": [0.4403, 0.1665], "Platte City": [0.4572, 0.5545], "Platte Woods": [0.7596],
+  "Riverside": [0], "Smithville": [0.388], "Weatherby Lake": [0.6817, 0.1455]
+ },
+ "SCHLDISTNA": { "Park Hill": [4.8354, 0.5601], "Platte County R-III": [3.4624, 0.378, 1.1789], "West Platte R-II": [4.025], "North Kansas City": [4.3072, 1.3085], "Smithville R-II": [2.8796, 0.6545, 1.2163] },
+ "ROADDISTNA": { "County Road District 1": [0.331], "County Road District": [0.331], "Parkville Special Road District": [0.2324], "Platte City Special Road District": [0.2712], "Farley Special Road District": [0.2926, 0.35] },
+ "FIREDISTNA": { "Southern Platte FPD": [0.8084, 0.0381], "Central Platte FPD": [0.2757], "Weatherby Lake FPD": [0.8459], "Smithville FPD": [0.5964, 0.0756] },
+ "AMBDISTNAM": { "South Platte Regional Ambulance District": [0.104], "Northland Regional Ambulance District": [0.6792] }
+}

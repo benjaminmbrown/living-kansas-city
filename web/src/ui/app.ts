@@ -202,7 +202,8 @@ export class App {
         this.row('Owner', r.o),
         r.mv ? this.row(`Appraised${yr}`, `$${n(r.mv)}${r.lots ? `, ${n(r.lots)} lots together` : ''}`) : null,
         r.v ? this.row(`Assessed${yr}`, `$${n(r.v[0])}${r.v[1] && r.v[2] ? ` · land $${n(r.v[1])}, building $${n(r.v[2])}` : ''}`) : null,
-        r.x ? this.row(`Tax${yr}`, `$${n(r.x)}`) : bill ? this.row('Tax', link(bill[0], bill[1])) : null,
+        r.x ? this.row(`Tax${yr}`, `$${n(r.x)}`) : r.est ? this.row(`Estimated tax${yr}`, `About $${n(r.est)}`) : null,
+        bill ? this.row(r.est ? 'Actual bill' : 'Tax', link(bill[0], bill[1])) : null,
         td && this.districts ? this.row('Tax district', h('button', { class: 'lk', onclick: () => void this.district(td, { x: s.x, z: s.z }) }, `See district ${td}`)) : null,
         s.recMeta?.updated ? this.row('Last updated', this.day(s.recMeta.updated)) : null]]);
       parts.push(['History', [
@@ -214,7 +215,7 @@ export class App {
         e && (e[3] != null || e[2] != null) ? this.row('Energy', [e[3] != null ? `${n(e[3])} t CO₂e${e[0] ? ` in ${e[0]}` : ''}` : null, e[2] != null ? `${e[2]} kBtu per sq ft` : null, e[4] ? `Energy Star ${e[4]}` : null].filter(Boolean).join(' · ')) : null,
         d ? this.row(/complete/i.test(d[1]) ? 'Project' : 'Planned', h('span', {}, link(d[0], d[2]), [d[1] ? `, ${d[1].toLowerCase()}` : '', d[3] ? `, ${n(d[3])} homes` : '', d[4] ? `, ${areaSqFt(d[4])}` : ''].join(''))) : null]]);
     }
-    const src = r && s.recMeta?.sources ? [...new Set((['y', 'e', 'l', 'd', 'h'] as const).filter((k) => (k === 'y' ? true : r[k])).map((k) => s.recMeta!.sources![k]).filter(Boolean))] : [];
+    const src = r && s.recMeta?.sources ? [...new Set((['y', 'est', 'e', 'l', 'd', 'h'] as const).filter((k) => (k === 'y' ? true : r[k])).map((k) => s.recMeta!.sources![k]).filter(Boolean))] : [];
     return [h('p', { class: 'kick' }, s.kick ?? hood ?? 'Building'), h('h2', {}, title), h('dl', {}, ...(rows.filter(Boolean) as Node[])),
       ...parts.filter(([, l]) => l.some(Boolean)).flatMap(([name, l]) => [h('h3', { class: 'part' }, name), h('dl', {}, ...(l.filter(Boolean) as Node[]))]),
       src.length ? h('p', { class: 'prov soft' }, `Record: ${src.join('; ')}.${s.recMeta?.by === 'parcel' ? ' Kept by lot, so every building on the lot shows the same record.' : ''}`) : null,

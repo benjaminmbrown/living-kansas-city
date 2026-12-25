@@ -63,10 +63,10 @@
     "class": "static",
     "status": "baked",
     "tested": {
-      "at": "2026-12-21",
-      "result": "2,868 plats, 1,937 in bounds, 1,370 of them with lots on record"
+      "at": "2026-12-24",
+      "result": "45,056 parcels, every one inside a tax district; values on 33,791 buildings"
     },
-    "limitations": "Values for tax year 2024, before the 2025 reassessment. No tax bills, year built or floor area. Owner names, mailing addresses and legal descriptions are never requested. Matched to buildings by lot. Baked by cities/kansas-city/bake/platte.py."
+    "limitations": "Values for tax year 2024, before the 2025 reassessment. No tax bills, year built or floor area; the tax shown on homes and farms is an estimate (kc-tax-rates). Owner names, mailing addresses and legal descriptions are never requested. Matched to buildings by lot. Baked by cities/kansas-city/bake/platte.py."
   },
   {
     "id": "kc-platte-districts",
@@ -86,9 +86,32 @@
     "class": "static",
     "status": "baked",
     "tested": {
-      "at": "2026-12-21",
-      "result": "2,868 plats, 1,937 in bounds, 1,370 of them with lots on record"
+      "at": "2026-12-24",
+      "result": "80 districts, 39 of them on the map"
     },
-    "limitations": "City, school, road, fire and ambulance districts. Taxes charged across the whole county, and the rates, are not in it. Baked by cities/kansas-city/bake/platte.py."
-  }
+    "limitations": "City, school, road, fire and ambulance districts. Rates are not in it: they come from the Missouri State Auditor (kc-tax-rates). Baked by cities/kansas-city/bake/platte.py."
+  },
+ {
+  "id": "kc-tax-rates",
+  "name": "Property tax rates, 2024 (Platte County)",
+  "provider": "Missouri State Auditor",
+  "category": "places",
+  "docs": "https://auditor.mo.gov/AuditReport/ViewReport?report=2024107",
+  "endpoint": "https://auditor.mo.gov/AuditReport/ViewReport?report=2024107",
+  "dataType": "PDF, copied by hand into cities/kansas-city/bake/platte-rates.json",
+  "coverage": "Platte County, Missouri, inside the map bounds",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "one file a year",
+  "updateFrequency": "yearly, in December",
+  "observedLatency": null,
+  "license": "Published report of a state office; credited on each card",
+  "class": "static",
+  "status": "baked",
+  "tested": {
+   "at": "2026-12-24",
+   "result": "every body in the 39 districts has a rate; the sums equal the certified levies the county development council lists for 2024"
+  },
+  "limitations": "Rates must be of the same year as the values. The extra tax on business property, special assessments and credits are not included, so no tax is estimated for businesses. The state pension rate comes from the constitution, not this report."
+ }
 ]

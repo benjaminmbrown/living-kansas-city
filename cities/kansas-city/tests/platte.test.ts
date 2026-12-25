@@ -9,12 +9,19 @@ const districts = read(JSON.parse(readFileSync(new URL('../static/tax/districts.
 
 describe('Platte County property records', () => {
   it('hold only what we said we would show: never an owner, a mailing address or a legal description', () => {
-    expect([...new Set(recs.flatMap((r) => Object.keys(r)))].sort()).toEqual(['a', 'lots', 'mv', 'td', 'u', 'v']);
+    expect([...new Set(recs.flatMap((r) => Object.keys(r)))].sort()).toEqual(['a', 'est', 'lots', 'mv', 'td', 'u', 'v']);
     expect([...new Set(recs.map((r) => r.u).filter(Boolean))].sort()).toEqual(['Commercial', 'Exempt', 'Farm home', 'Farmland', 'Industrial', 'Multi-family residential', 'Residential']);
   });
   it('call the right number assessed: 19% of the appraised value for homes in Missouri, 32% for businesses', () => {
     for (const [use, share, most] of [['Residential', 0.19, 0.95], ['Commercial', 0.32, 0.9]] as const) { const l = recs.filter((r) => r.u === use && r.v && !r.lots), ok = l.filter((r) => Math.abs(r.v[0] / r.mv - share) < 0.006); expect(ok.length / l.length, use).toBeGreaterThan(most); }
     expect(recs.some((r) => r.v && r.v[0] === 0)).toBe(false);
+  });
+  it('estimate the tax of homes and farms only, from the rates of the district they are in: a business pays a further tax we have no rate for', () => {
+    // Kansas City with Park Hill schools and county roads (district 9), added up by hand from the State Auditor's 2024 report:
+    // schools 4.8354 + 0.5601, city 0.5469 + 0.3799 + 0.1672 + 0.0151 + 0.42, roads 0.331, county 0.01 + 0.1175 + 0.0902 + 0.0452, health 0.0722, library 0.3152, college 0.1806, state 0.03
+    const nine = recs.filter((r) => r.td === '9' && r.est); expect(nine.length).toBeGreaterThan(1000); for (const r of nine) expect(Math.abs(r.est - r.v[0] * 0.081165)).toBeLessThanOrEqual(5.01);
+    for (const r of recs) { if (r.est) expect(r.v && r.td).toBeTruthy(); if (['Commercial', 'Industrial', 'Exempt'].includes(r.u)) expect(r.est).toBeUndefined(); }
+    expect(districts.find((d) => d.id === '9')!.rows.find((r) => r[0] === 'Tax rate (2024)')![1]).toBe('$8.12 for each $100 of assessed value'); expect(districts.every((d) => d.rows.some((r) => r[0] === 'Tax rate (2024)'))).toBe(true);
   });
   it('were matched to the tiles this city is pinned to; other tiles number their buildings differently', () => {
     expect(readFileSync(new URL('../tiles.env', import.meta.url), 'utf8')).toContain(`-${meta.tiles}.tar`);

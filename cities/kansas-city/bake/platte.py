@@ -11,6 +11,8 @@ API = 'https://services.arcgis.com/KP64F8Xif9MkUwD4/arcgis/rest/services/'
 PARCELS, DISTRICTS, YEAR = 'Parkville_Parcels_2024', 'Tax_Districts', 2024
 FIELDS = 'FID,PARCELNUM,HOUSENUM,ADDRESS,Parcel_Cla,Curr_Total,Curr_Tot_1'      # Curr_Total is appraised, Curr_Tot_1 assessed: 19% of it for homes, 32% commercial, 12% farmland
 BY = 'City of Parkville and Platte County, Missouri'
+RATES = json.load(open(f'{HERE}/platte-rates.json', encoding='utf8')); assert RATES['year'] == YEAR, 'rates and values must be of the same year'
+HOMES = {'Residential', 'MULTI-RES', 'Ag Dwelling', 'Ag Land'}                      # the rates are all these pay; a business pays a further tax that is not among them
 KIND = {'Residential': 'Residential', 'MULTI-RES': 'Multi-family residential', 'Commercial': 'Commercial', 'Industrial': 'Industrial', 'Ag Land': 'Farmland', 'Ag Dwelling': 'Farm home', 'Exempt': 'Exempt'}
 
 def get(url, **q):
@@ -32,6 +34,14 @@ def fetch(out):
 
 SMALL = {'Nw': 'NW', 'Ne': 'NE', 'Sw': 'SW', 'Se': 'SE'}
 def street(s): return ' '.join(w if re.fullmatch(r'\d+(ST|ND|RD|TH)', w) is None else w.lower() for w in (SMALL.get(x.title(), x if re.match(r'\d', x) else x.title()) for x in re.sub(r'\s+', ' ', s or '').strip().split(' ')))
+def rate(a):
+    """What a district's bodies charge between them, per $100 of assessed value: [(what for, rate)]. Stops at a body with no known rate, so that no total is ever short."""
+    out = []
+    for k, what in (('SCHLDISTNA', 'schools'), ('CITYNAME', 'city'), ('FIREDISTNA', 'fire'), ('ROADDISTNA', 'roads'), ('AMBDISTNAM', 'ambulance')):
+        n = (a[k] or '').strip()
+        if n: out.append((what, sum(RATES[k][n])))
+    if (a['SCHLDISTNA'] or '').strip() in RATES['college']['schools']: out.append(('community college', sum(RATES['college']['rates'])))
+    return out + [('countywide', sum(map(sum, RATES['everywhere'].values())))]
 def pack(q):
     out, a, b = [], 0, 0
     for lon, lat in q: y, x = round(lat * 1e5), round(lon * 1e5); out += [y - a, x - b]; a, b = y, x
@@ -52,14 +62,16 @@ def bake(src, tiles):
     P = [f for f in d['parcels'] if f.get('geometry') and f['geometry'].get('rings')]; lots = np.array([shape(f) for f in P], dtype=object); mid = shapely.point_on_surface(lots)
     zone = np.full(len(P), -1); pi, zi = ztree.query(mid, predicate='within'); zone[pi] = zi; log('lots in no district', int((zone < 0).sum()), 'of', len(P))
     val = lambda f: round(f['attributes']['Curr_Total'] or 0); tax = lambda f: round(f['attributes']['Curr_Tot_1'] or 0); money = lambda v: f'${v / 1e9:.1f} billion' if v >= 1e9 else f'${v / 1e6:.0f} million' if v >= 1e7 else f'${v:,.0f}'
-    box = shapely.box(W, S, E, N); out = []
+    box = shapely.box(W, S, E, N); out, total = [], {}
     for z, a in enumerate(A):
         g = shapely.intersection(shapely.simplify(shape(d['districts'][z], False), 0.00004), box); polys = [p for p in shapely.get_parts(g) if p.geom_type == 'Polygon' and p.area > 1e-8]
         if not polys: continue
         t = {k: (a[k] or '').strip() for k in ('CITYNAME', 'SCHLDISTNA', 'ROADDISTNA', 'FIREDISTNA', 'AMBDISTNAM')}; own = [P[i] for i in np.flatnonzero(zone == z)]; homes = [val(f) for f in own if f['attributes']['Parcel_Cla'] == 'Residential' and val(f) >= 1000]
+        parts = rate(a); total[z] = round(sum(r for _, r in parts), 4)
         full = lambda s: re.sub(r'\bFPD\b', 'Fire Protection District', s)
         rows = [['City', t['CITYNAME'] or 'Outside city limits'], ['Schools', t['SCHLDISTNA']], ['Roads', t['ROADDISTNA']], ['Fire', full(t['FIREDISTNA'])], ['Ambulance', t['AMBDISTNAM']], ['Properties', f'{len(own):,}'],
-                [f'Appraised ({YEAR})', f'{money(sum(map(val, own)))} in all'], [f'Typical home ({YEAR})', f'${statistics.median(homes):,.0f} appraised' if len(homes) >= 20 else ''], ['Not listed', 'Taxes charged across the whole county'], ['From', BY]]
+                [f'Appraised ({YEAR})', f'{money(sum(map(val, own)))} in all'], [f'Typical home ({YEAR})', f'${statistics.median(homes):,.0f} appraised' if len(homes) >= 20 else ''], [f'Tax rate ({YEAR})', f'${total[z]:.2f} for each $100 of assessed value'], ['Made up of', ', '.join(f'{w} ${r:.2f}' for w, r in parts if r)],
+                ['Left out', 'Special assessments, credits, and the extra tax on business property'], ['From', f'{BY}; rates from the Missouri State Auditor']]
         out.append({'id': str(a['TAXDISTID']), 'name': f"Tax district {a['TAXDISTID']}", 'sub': t['CITYNAME'] or 'outside city limits', 'rows': [r for r in rows if r[1]], 'rings': [pack(r.coords) for p in polys for r in (p.exterior, *p.interiors)]})
     os.makedirs(f'{HERE}/../static/tax', exist_ok=True); out.sort(key=lambda r: int(r['id']))
     with open(f'{HERE}/../static/tax/districts.json', 'w', encoding='utf8') as f: f.write('{"asOf":"%s","districts":[\n' % d['edited']['districts'] + ',\n'.join(json.dumps(r, separators=(',', ':')) for r in out) + '\n]}\n')
@@ -78,6 +90,8 @@ def bake(src, tiles):
         if v < 1000: return None                                           # a placeholder, not a value
         r['mv'] = v
         if t: r['v'] = [t, 0, 0]
+        z = {int(zone[i]) for i in ix}; zt = total.get(next(iter(z))) if len(z) == 1 else None
+        if zt and all(tax(f) and f['attributes']['Parcel_Cla'] in HOMES for f in fs): r['est'] = round(t * zt / 1000) * 10
         if len(fs) > 1: r['lots'] = len(fs)
         if zone[ix[0]] >= 0: r['td'] = str(A[zone[ix[0]]]['TAXDISTID'])
         return r
@@ -94,6 +108,6 @@ def bake(src, tiles):
             if k and k not in idx: idx[k] = len(recs) if r else -1; recs += [r] if r else []
             b.append(idx[k] if k else -1); many += len(k) > 1
         if recs: got += sum(i >= 0 for i in b); body = json.dumps({'p': recs, 'b': b}, separators=(',', ':')).encode(); H.update(body); open(f'{dest}/{tx}_{ty}.json', 'wb').write(body)
-    meta = {'v': H.hexdigest()[:10], 'tiles': version, 'by': 'parcel', 'year': YEAR, 'updated': d['edited']['parcels'], 'sources': {'y': f'{BY}, values for tax year {YEAR}'}, 'links': {'tax': ['Look up the bill at the county collector', 'https://plattecountycollector.com/realsearch2.php']}}
+    meta = {'v': H.hexdigest()[:10], 'tiles': version, 'by': 'parcel', 'year': YEAR, 'updated': d['edited']['parcels'], 'sources': {'y': f'{BY}, values for tax year {YEAR}', 'est': f'estimated tax is the assessed value times the {YEAR} rates in the Missouri State Auditor\'s report, without special assessments or credits, and is not a bill'}, 'links': {'tax': ['Look up the bill at the county collector', 'https://plattecountycollector.com/realsearch2.php']}}
     json.dump(meta, open(f'{dest}/meta.json', 'w')); log('records on', got, 'of', tot, 'buildings;', many, 'on stacked lots;', len(os.listdir(dest)) - 1, 'tiles', sum(os.path.getsize(f) for f in glob.glob(f'{dest}/*')) >> 10, 'kB')
 if __name__ == '__main__': fetch(sys.argv[2]) if sys.argv[1] == 'fetch' else bake(sys.argv[2], sys.argv[3])

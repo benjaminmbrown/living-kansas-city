@@ -11,7 +11,7 @@ export interface BuildingRecord {
   /** use */ u?: string; /** building type */ t?: string; /** floors */ f?: number; /** homes */ n?: number; /** gross floor area, sq ft */ s?: number;
   /** bedrooms, bathrooms, half bathrooms */ r?: [number, number, number]; /** outside walls */ w?: string; /** heating */ q?: string;
   /** owner of record */ o?: string; /** assessed value, land, building, in dollars */ v?: [number, number, number]; /** tax for the year */ x?: number;
-  /** appraised (market) value in dollars, where the assessed value is a share of it */ mv?: number; /** how many lots stacked on one another the values add up */ lots?: number; /** the tax district it is in, one of the city's districts.ts */ td?: string;
+  /** appraised (market) value in dollars, where the assessed value is a share of it */ mv?: number; /** the tax for the year as worked out where the records were baked, when the source has no bill: shown as an estimate */ est?: number; /** how many lots stacked on one another the values add up */ lots?: number; /** the tax district it is in, one of the city's districts.ts */ td?: string;
   /** energy: year, kind, site kBtu/sq ft, tonnes CO2e, Energy Star score */ e?: [number | null, string | null, number | null, number | null, number | null];
   /** landmark: name, status, year designated, report */ l?: [string, string, number | null, string | null];
   /** historic inventory: name, year, style, architect or builder, inventory id, designation */ h?: [string | null, number | null, string | null, string | null, string, string | null];
