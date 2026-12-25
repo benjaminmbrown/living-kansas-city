@@ -54,8 +54,9 @@ Then check what it guessed:
 - **`records`.** Where building records are, when they are a folder among the city's static files and not beside the tiles as `r/`. Their
   `meta.json` can name the `tiles` version they were matched to; on any other version the map shows none, and not a neighbour's.
 - **`decorations`.** Holiday lights along the roofs of some of the houses after dark, by season: `name` (the layer's), `from` and `to` as `"MM-DD"` or
-  `"thanksgiving"`, both included, the `share` of the houses that have them, and `sets` of up to four colours. Which houses is drawn by lot and the layer
-  says it is simulated. `all` lists places where every building is lit, such as a shopping district known for it, with `lat`, `lon`, `r` in metres,
+  `"thanksgiving"`, both included, the `share` of the houses that have them, and `sets` of up to four colours. `trees`, if given, is the share
+  of the trees beside those houses that have lights too: round the crown of a small one, up the trunk of a tall one. Which houses and trees is
+  drawn by lot and the layer says it is simulated. `all` lists places where every building is lit, such as a shopping district known for it, with `lat`, `lon`, `r` in metres,
   `colors` and, if they differ, its own `from` and `to`. Left out, there are none.
 - **`treeLayer`.** `true` lists the trees as a layer, so that a visitor can switch them off. The street lamps stay.
 - **`districts`.** Outlines to switch on and click, such as tax districts: a `file` among the static files, in the form at the top of

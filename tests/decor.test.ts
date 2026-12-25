@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dayIn, decorOn, seasonOn, type Season } from '../web/src/engine/decor.ts';
-import { strings } from '../web/src/engine/strings.ts';
+import { strings, wound } from '../web/src/engine/strings.ts';
 import { leaves, phenology } from '../web/src/engine/sky.ts';
 
 const lights: Season[] = [
@@ -43,4 +43,17 @@ describe('a fully lit place', () => {
     const odd = (tall: number) => { const h = house(0, 1, 100); for (let k = 2; k < h.a.length; k += 4) h.a[k] = tall; const s = strings(h.p, h.a, h.i, 0, () => true); return new Set([...s.at].filter((_, k) => k % 4 === 3).map((w) => Math.floor((w + 32768) / 128) % 2)); };
     expect([...odd(8)]).toEqual([0]); expect([...odd(30)]).toEqual([1]);
   });
+});
+describe('lights on trees', () => {
+  const lit = { at: new Int16Array([0, 80, 0, 5 * 128, 160, 80, 0, 5 * 128 + 1]), upto: [2, 2, 2, 2] as [number, number, number, number] }, tree = (x: number, h: number) => [x * 16, 0, 0, h * 10];
+  it('go on trees beside a lit house, in its colours, and on no others', () => {
+    const s = wound(new Int16Array([...tree(14, 5), ...tree(40, 5)]), undefined, lit, 1); expect(s.upto[3]).toBeGreaterThan(20);
+    for (let k = 0; k < s.upto[3]; k++) { expect(Math.abs(s.at[k * 4] / 16 - 14)).toBeLessThan(2.5); expect(s.at[k * 4 + 3] >> 7).toBe(5); }
+    expect(wound(new Int16Array(tree(14, 5)), undefined, lit, 0).upto[3]).toBe(0);
+  });
+  it('wrap the crown of a small tree and only the trunk of a tall one, which nobody climbs', () => {
+    const top = (h: number) => { const s = wound(new Int16Array(tree(14, h)), undefined, lit, 1); return Math.max(...[...s.at].filter((_, k) => k % 4 === 1)) / 16; }; expect(top(5)).toBeGreaterThan(4); expect(top(16)).toBeLessThan(8);
+  });
+  it('reach the top of a wide tree without running out of bulbs', () => { const s = wound(new Int16Array(tree(14, 7)), new Uint8Array([60]), lit, 1); expect(s.upto[3]).toBeLessThan(200); expect(Math.max(...[...s.at].filter((_, k) => k % 4 === 1)) / 16).toBeGreaterThan(6.4); });
+  it('leave a place alone where every building is lit, as its trees are not known to be', () => { const all = { at: new Int16Array([0, 80, 0, 5 * 128 - 32768]), upto: [1, 1, 1, 1] as [number, number, number, number] }; expect(wound(new Int16Array(tree(3, 5)), undefined, all, 1).upto[3]).toBe(0); });
 });

@@ -22,3 +22,26 @@ export function strings(p: Int16Array, a: Uint8Array, i: ArrayLike<number>, shar
   }
   let sum = 0; const upto = by.map((b) => (sum += b.length / 4)) as Strings['upto']; return { at: new Int16Array(by.flat()), upto };
 }
+
+/** Metres from a lit eave within which a tree counts as standing in that yard; up to this height, in metres, a tree has its crown wrapped, a taller one its trunk and first limbs. */
+const YARD = 9, SMALL = 7, /** bulbs to a tree at most */ MOST = 150;
+/** Lights wound round some of the trees beside houses that have them, in the house's own colours. `t` rows of 4 (foot in 1/16 m, height in 1/10 m),
+ * `crown` a radius per tree in 1/10 m if known, `houses` the strings already hung. Which trees is drawn by lot: `share` of those near enough. */
+export function wound(t: Int16Array, crown: Uint8Array | undefined, houses: Strings, share: number): Strings {
+  const near = new Map<number, number[]>(), cell = (x: number, z: number) => Math.floor(x / YARD) * 4096 + Math.floor(z / YARD), H = houses.at, by: number[][] = [[], [], [], []];
+  for (let k = 0; k < houses.upto[1]; k++) { if (H[k * 4 + 3] < 0) continue; /* not where every building is lit */ const c = cell(H[k * 4] / 16, H[k * 4 + 2] / 16), l = near.get(c); if (l) l.push(k); else near.set(c, [k]); }
+  for (let i = 0; i < t.length; i += 4) {
+    const x = t[i] / 16, y = t[i + 1] / 16, z = t[i + 2] / 16, h = t[i + 3] / 10; if (h < 2 || h > 18) continue;
+    const u = Math.sin(t[i] * 12.9898 + t[i + 2] * 78.233) * 43758.5453; if (u - Math.floor(u) >= share) continue;
+    let best = YARD * YARD, house = -1; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const k of near.get(cell(x + a * YARD, z + b * YARD)) ?? []) { const d = (H[k * 4] / 16 - x) ** 2 + (H[k * 4 + 2] / 16 - z) ** 2; if (d < best) { best = d; house = H[k * 4 + 3] >> 7; } }
+    if (house < 0) continue;
+    const small = h <= SMALL, wide = Math.min(h * 0.36, crown?.[i / 4] ? crown[i / 4] / 10 : h * 0.35), low = small ? h * 0.16 : 0.5, high = small ? h * 0.98 : Math.min(7, h * 0.45);
+    // the turns lie as far apart as the bulbs along them, or farther where a tree would take too many
+    const gap = small ? Math.max(0.75, Math.sqrt((Math.PI * wide * (high - low)) / MOST)) : 0.75;
+    let g = 0, k = 0; for (let at = low; at < high; k++) {
+      const r = small ? 0.1 + wide * 0.9 * (1 - (at - low) / (high - low)) : 0.14 + h * 0.012;
+      by[k % 8 === 0 ? 0 : k % 4 === 0 ? 1 : k % 2 === 0 ? 2 : 3].push((x + Math.cos(g) * r) * 16, (y + at) * 16, (z + Math.sin(g) * r) * 16, house * 128 + (k % 128)); const turn = Math.min(2.1, gap / r); g += turn; at += small ? (gap * turn) / (2 * Math.PI) : 0.34;
+    }
+  }
+  let sum = 0; const upto = by.map((b) => (sum += b.length / 4)) as Strings['upto']; return { at: new Int16Array(by.flat()), upto };
+}
