@@ -134,7 +134,8 @@
     "searchBox": "A place, street, flight or event",
     "moving": "The planes around MCI are real and moving where they were last reported, a few seconds behind. The sun and weather follow the real ones.",
     "welcome": "Every plane here is real and moving now.",
-    "privacy": "https://livingkc.org/privacy.html"
+    "privacy": "https://livingkc.org/privacy.html",
+    "terms": "https://livingkc.org/terms.html"
   },
   "by": {
     "name": "Benjamin M. Brown",
