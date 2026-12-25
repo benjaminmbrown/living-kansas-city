@@ -9,7 +9,7 @@ import type { MapCredit } from '../../../shared/city.ts';
  * layer's name), and golf courses (golf/edges.json), which show only the one pointed at or on the card. Clicking the ground inside one opens its card. The file is fetched the first time it is needed:
  * { asOf, districts: [{ id, name, sub, rows: [label, value][], rings: packed lines, holes among them }] }; one may have an asOf and a credit of its own
  */
-export interface District { id: string; name: string; /** a word more, said when pointed at */ sub: string; rows: [string, string][]; rings: [number, number][][]; box: [number, number, number, number]; /** its own, or the file's */ asOf: string; /** buttons on its card that show an outline of another layer: the words, the layer, the outline's id */ areas?: [string, string, string][]; /** who drew this one, when a file has several sources */ credit?: MapCredit }
+export interface District { id: string; name: string; /** a word more, said when pointed at */ sub: string; rows: [string, string][]; rings: [number, number][][]; box: [number, number, number, number]; /** its own, or the file's */ asOf: string; /** buttons on its card that show an outline of another layer: the words, the layer, the outline's id */ areas?: [string, string, string][]; /** who drew this one, when a file has several sources */ credit?: MapCredit; /** the website of what it outlines, for its card */ web?: string }
 interface Ground { height(x: number, z: number): number }
 type Colour = [number, number, number, number];
 const STEP = 90, SAG = 1.5, /** told apart from roads, trails and water by day and by night */ LINE: Colour = [0.93, 0.36, 0.72, 1];

@@ -4,7 +4,10 @@
  * name and ground) and index.json (every name, for search). Nothing here is fetched until a name is clicked or search opened.
  */
 export interface Picture { /** the picture, its page, its author, its licence and where that is set out */ u: string; f: string; a: string; c: string; cu?: string; d?: string }
-export interface Detail { k?: string; t?: string; /** outer rings, [x, north] metres */ r?: [number, number][][]; /** houses counted, lots on record, buildings counted */ h?: number; l?: number; b?: number; u?: string; p?: Picture[] }
+/** A page found by looking a place up by name: whose, where, who manages the place, the day it was read, and pages of the same site worth a link of their own. */
+export interface Association { name: string; url: string; rental?: boolean; by?: string; checked: string; pages?: Record<string, string> }
+export const PAGES: Record<string, string> = { dues: 'Dues', rules: 'Rules', bylaws: 'Bylaws', meetings_news: 'Meetings and news', amenities: 'Amenities' };
+export interface Detail { k?: string; t?: string; /** outer rings, [x, north] metres */ r?: [number, number][][]; /** houses counted, lots on record, buildings counted */ h?: number; l?: number; b?: number; u?: string; p?: Picture[]; /** its association's page, or its own when it is rented out */ a?: Association }
 /** What a lettered name opens: what to call it, and where its details are kept. */
 export interface Opens { kind: string; ref?: [cell: string, id: string]; /** one of the city's own areas (meta.hoods), which has its outline already and can be explored */ area?: boolean; /** a river or creek, by its id in live/waters.ts */ water?: string; /** a tower, by its name in live/towers.ts */ tank?: string; tower?: string; /** a golf hole, by its id in live/golf.ts */ golf?: string }
 export type Entry = [name: string, x: number, z: number, kind: 0 | 1 | 2, id: string, town: string, cell: string];

@@ -13,12 +13,68 @@
   "final": "https://woodbridgekc.com/",
   "title": "Woodbridge Association Website"
  },
+ "http://fairlanehomesassn.homestead.com/": {
+  "checked": "2026-12-25",
+  "ok": true,
+  "status": 200,
+  "final": "http://fairlanehomesassn.homestead.com/",
+  "title": "Website Disabled",
+  "drop": "the site is disabled"
+ },
+ "http://haccd.org/moassoc/home.asp?assoc=Country%20Club%20Homes": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
+ "http://haccd.org/moassoc/home.asp?assoc=Country%20Side": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
+ "http://haccd.org/moassoc/home.asp?assoc=Greenway%20Fields": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
+ "http://haccd.org/moassoc/home.asp?assoc=North%20Lakes": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
+ "http://haccd.org/moassoc/home.asp?assoc=Stratford%20Gardens": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
+ "http://haccd.org/moassoc/home.asp?assoc=Terrace%20Lake%20Gardens": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
+ "http://haccd.org/moassoc/home.asp?assoc=Westwood%20Park": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
  "http://livelongfellow.org/": {
   "checked": "2026-12-22",
   "ok": true,
   "status": 200,
   "final": "https://www.livelongfellow.org/",
   "title": "Longfellow Community Association"
+ },
+ "http://meadowshoa.webs.com": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
  },
  "http://minorridge.com": {
   "checked": "2026-12-22",
@@ -33,6 +89,21 @@
   "final": "https://mnakc.org/",
   "title": "MNAKC | Morningside Neighborhood Association"
  },
+ "http://parkwayvillagekc.com": {
+  "checked": "2026-12-25",
+  "ok": true,
+  "status": 200,
+  "final": "https://brookwater.cincconnect.com/",
+  "title": "CINC Connect",
+  "drop": "a manager's sign-in page that names no association"
+ },
+ "http://rockhillkc.org/": {
+  "checked": "2026-12-25",
+  "ok": true,
+  "status": 200,
+  "final": "https://rockhillkc.org/",
+  "title": "Rockhill Neighborhood Association"
+ },
  "http://thecoves.org/": {
   "checked": "2026-12-22",
   "ok": true,
@@ -40,12 +111,51 @@
   "final": "https://eneighbors.com/neighborhood/!h_121661155",
   "title": "eNeighbors - Coves - Kansas City, MO, 64151"
  },
+ "http://wardparkwayestates.com/": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
  "http://westplaza.org": {
   "checked": "2026-12-22",
   "ok": true,
   "status": 200,
   "final": "https://www.westplaza.org/",
   "title": "West Plaza Neighborhood Association - Kansas City - Welcome"
+ },
+ "http://woodbridgekc.com/": {
+  "checked": "2026-12-25",
+  "ok": true,
+  "status": 200,
+  "final": "https://woodbridgekc.com/",
+  "title": "Woodbridge Association Website"
+ },
+ "http://wornallhomestead.org": {
+  "checked": "2026-12-25",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.wornallhomestead.org/",
+  "title": "Wornall Homestead Assoc (WHHA)"
+ },
+ "http://www.Crestwoodkc.org": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
+ "http://www.WaldoHomes.org/": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
+ "http://www.amberlakesandmeadows.com/": {
+  "checked": "2026-12-25",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.eneighbors.com/p/amberlakesmeadows",
+  "title": "eNeighbors - Amber Lakes & Meadows - Kansas City, MO, 64157"
  },
  "http://www.brightonwoodsnorth.com": {
   "checked": "2026-12-22",
@@ -55,6 +165,52 @@
   "title": "Kansas City Homes for Sale - Homes for Sale in Kansas City",
   "drop": "a real estate search page, not the neighborhood's own"
  },
+ "http://www.brightonwoodsnorth.com/": {
+  "checked": "2026-12-25",
+  "ok": true,
+  "status": 200,
+  "final": "http://www.brightonwoodsnorth.com/",
+  "title": "Kansas City Homes for Sale - Homes for Sale in Kansas City",
+  "drop": "now a real estate page"
+ },
+ "http://www.brittanyoaks.org/": {
+  "checked": "2026-12-25",
+  "ok": true,
+  "status": 200,
+  "final": "https://brittanyoaks.org/",
+  "title": "Brittany Oaks Homeowners Kansas City, MO"
+ },
+ "http://www.brookeridgehoa.net": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
+ "http://www.brookhillhomes.com": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "robots.txt"
+ },
+ "http://www.citadelcenter.org": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
+ "http://www.claybrookkc.com/": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
+ "http://www.claymontnorth.org": {
+  "checked": "2026-12-25",
+  "ok": true,
+  "status": 200,
+  "final": "https://claymontnorth.org/",
+  "title": "Claymont North Homes Association -"
+ },
  "http://www.fairfieldhoa.org/": {
   "checked": "2026-12-22",
   "ok": true,
@@ -62,11 +218,119 @@
   "final": "https://www.fairfieldhoa.org/default.php",
   "title": "Fairfield. A residential community in Kansas City, Missouri"
  },
+ "http://www.haccd.org/moassoc/armour_hills/armour_hills.htm": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
+ "http://www.kcbridgepointe.com/hoa/": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 404
+ },
+ "http://www.leamanor.neighbortree.com": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
+ "http://www.lindenhillhomes.org/": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
+ "http://www.montclairkc.com": {
+  "checked": "2026-12-25",
+  "ok": true,
+  "status": 200,
+  "final": "https://brookwater.cincconnect.com/",
+  "title": "CINC Connect",
+  "drop": "a manager's sign-in page that names no association"
+ },
+ "http://www.neighborhoodlink.com/Crestview_Homes": {
+  "checked": "2026-12-25",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.neighborhoodlink.com/Crestview_Homes",
+  "title": "Crestview Homes Association - Kansas City, MO 64116"
+ },
+ "http://www.neighborhoodlink.com/Highland_Acres-Lakeside_Heights": {
+  "checked": "2026-12-25",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.neighborhoodlink.com/Highland_Acres-Lakeside_Heights",
+  "title": "Highland Acres/Lakeside Heights - Kansas City, MO 64155"
+ },
+ "http://www.neighborhoodlink.com/kc/barryharbor": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 503
+ },
+ "http://www.neighborlink.com/Little_Village_Homes/home": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
+ "http://www.newcastlehoa.com": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
+ "http://www.newmark-brooking.org/": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
+ "http://www.oakmeyergardens.org": {
+  "checked": "2026-12-25",
+  "ok": true,
+  "status": 200,
+  "final": "https://oakmeyergardens.org/",
+  "title": "Oak Meyer Gardens &#8211; Website for Neighbors of the Oak Meyer Gardens Neighborhood in Kansas City, MO"
+ },
+ "http://www.pbrookeneighbors.com": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
  "http://www.pinelakehomesassociation.com": {
   "checked": "2026-12-22",
   "ok": false,
   "status": 0,
   "error": "URLError"
+ },
+ "http://www.romwest.org": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
+ "http://www.ruskinheightskc.com": {
+  "checked": "2026-12-25",
+  "ok": true,
+  "status": 200,
+  "final": "https://ruskinheightskc.com/",
+  "title": "Family-Friendly Kansas City Neighborhood – Ruskin Heights HOA"
+ },
+ "http://www.santafehills.org": {
+  "checked": "2026-12-25",
+  "ok": true,
+  "status": 200,
+  "final": "http://www.santafehills.org",
+  "title": "Santa Fe Hills Homes Association - Kansas City, MO 64114"
+ },
+ "http://www.sherwoodestates.org": {
+  "checked": "2026-12-25",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.sherwoodestates.org/",
+  "title": "Sherwood Estates Homes Association"
  },
  "http://www.southplazakc.org": {
   "checked": "2026-12-22",
@@ -74,6 +338,55 @@
   "status": 200,
   "final": "https://www.southplazakc.org/",
   "title": "SPNA - South Plaza Neighborhood Association"
+ },
+ "http://www.swpoa.com": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 404
+ },
+ "http://www.thecoves.org": {
+  "checked": "2026-12-25",
+  "ok": true,
+  "status": 200,
+  "final": "https://eneighbors.com/neighborhood/!h_121661155",
+  "title": "eNeighbors - Coves - Kansas City, MO, 64151"
+ },
+ "http://www.thefairways.ws/": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "RemoteDisconnected"
+ },
+ "http://www.towerhomesassociation.org": {
+  "checked": "2026-12-25",
+  "ok": true,
+  "status": 200,
+  "final": "https://www.waldotowerneighborhood.org/",
+  "title": ""
+ },
+ "http://www.veronahills.org": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "robots.txt"
+ },
+ "http://www.westernhillshomesassn.com": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
+ },
+ "http://www.willowfarm.org/index.htm": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "robots.txt"
+ },
+ "http://www.wphakc.org": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
  },
  "https://Bluehillskc.org": {
   "checked": "2026-12-22",
@@ -608,6 +921,12 @@
   "status": 200,
   "final": "https://www.westsideloftskc.com/",
   "title": "West Side Lofts | Apartment Rentals in Crossroads, Kansas"
+ },
+ "https://www.wiilowbrookekc.org": {
+  "checked": "2026-12-25",
+  "ok": false,
+  "status": 0,
+  "error": "URLError"
  },
  "https://yloftskck.com/": {
   "checked": "2026-12-22",

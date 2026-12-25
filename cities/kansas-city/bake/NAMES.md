@@ -36,6 +36,9 @@ uv run cities/kansas-city/bake/pictures.py osm.json    # only to look for new pi
 - **Websites** are the community's own `website` tag in OpenStreetMap, or its neighborhood association's in the city's list. Only the scheme
   is ever added. Each address is asked for once and the answer kept in `websites.json`; one that does not answer, or answers 401 or 403, is
   left out. `"drop": "why"` there takes a wrong one out.
+- **Homes associations** (`hoas.py cards`, after every run of `details.py`) come from `hoa_sites.json`: pages found by looking for a place by
+  name, kept only when the page itself was read and says it is about that place. No board members, phones or addresses. A card without one does
+  not mean there is no association. `hoas.py` alone writes the layer of associations registered with Kansas City, Missouri.
 - **Pictures** are listed by hand in `pictures.json`, keyed `"Name|Town"`. See below.
 - Nothing about residents, owners or value is read or written.
 

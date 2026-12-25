@@ -1,0 +1,97 @@
+{
+ "about": "Associations found by searching for each place by name. No page found does not mean there is no association.",
+ "places": {
+  "r19983443": {
+   "name": "Tremont Manor",
+   "url": "https://www.eneighbors.com/neighborhood/!h_1483722018",
+   "by": "FirstService Residential",
+   "checked": "2026-12-25"
+  },
+  "r21995675": {
+   "name": "Stewart Heights East HOA",
+   "url": "https://www.stewartheightseast.com/",
+   "pages": {
+    "amenities": "https://www.stewartheightseast.com/park-information"
+   },
+   "checked": "2026-12-25"
+  },
+  "w1063424884": {
+   "name": "Brookridge Estates",
+   "url": "https://brookridgeestates.com/wp/",
+   "pages": {
+    "rules": "https://brookridgeestates.com/wp/covenants/",
+    "bylaws": "https://brookridgeestates.com/wp/covenants/",
+    "amenities": "https://brookridgeestates.com/wp/common-areas/"
+   },
+   "checked": "2026-12-25"
+  },
+  "w1068298123": {
+   "name": "Brooke Meadows",
+   "url": "https://www.ha-kc.org/index.php/brookemeadows-home",
+   "by": "HA-KC",
+   "pages": {
+    "rules": "https://www.ha-kc.org/index.php/75-restrictions",
+    "bylaws": "https://www.ha-kc.org/index.php/75-bylaws",
+    "meetings_news": "https://www.ha-kc.org/index.php/75-minutes"
+   },
+   "checked": "2026-12-25"
+  },
+  "w1436263302": {
+   "name": "Creekside Woods",
+   "url": "https://creeksidewoods.camkc.com/",
+   "by": "Community Association Management",
+   "checked": "2026-12-25"
+  },
+  "w544054260": {
+   "name": "Ward Parkway Estates",
+   "url": "https://www.ha-kc.org/index.php/ward-parkway-estates-home",
+   "by": "HA-KC",
+   "pages": {
+    "rules": "https://www.ha-kc.org/index.php/33e-restrictions",
+    "bylaws": "https://www.ha-kc.org/index.php/335-bylaws",
+    "meetings_news": "https://www.ha-kc.org/index.php/335-minutes"
+   },
+   "checked": "2026-12-25"
+  },
+  "w553801408": {
+   "name": "Canyon Creek Apartments",
+   "url": "https://www.canyoncreekapartmentsllc.com/",
+   "rental": true,
+   "by": "Landmark",
+   "pages": {
+    "amenities": "https://www.canyoncreekapartmentsllc.com/amenities"
+   },
+   "checked": "2026-12-25"
+  },
+  "w620479993": {
+   "name": "The Oaks at Prairie View",
+   "url": "https://www.theoaksatprairieview.com/",
+   "rental": true,
+   "by": "Monarch Investment and Management Group",
+   "pages": {
+    "amenities": "https://www.theoaksatprairieview.com/amenities"
+   },
+   "checked": "2026-12-25"
+  },
+  "w702965686": {
+   "name": "Scholars Row",
+   "url": "https://scholarsrow.com/",
+   "rental": true,
+   "pages": {
+    "rules": "https://scholarsrow.com/term-and-conditions/",
+    "amenities": "https://scholarsrow.com/amenities/"
+   },
+   "checked": "2026-12-25"
+  },
+  "w990850926": {
+   "name": "Windemere Homes Association",
+   "url": "https://www.liveinwindemere.com/",
+   "pages": {
+    "dues": "https://www.liveinwindemere.com/information-for-current-residents/homes-association-membership-dues/",
+    "rules": "https://www.liveinwindemere.com/information-for-current-residents/windemere-homeowners-association-rules/",
+    "meetings_news": "https://www.liveinwindemere.com/news/"
+   },
+   "checked": "2026-12-25"
+  }
+ }
+}

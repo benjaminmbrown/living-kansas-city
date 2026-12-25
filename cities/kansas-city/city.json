@@ -138,7 +138,8 @@
     { "id": "school-elementary", "name": "Elementary school areas (Johnson County, KS)", "word": "Elementary school area", "file": "/aims/elementary.json", "color": "#d07cf0", "credit": { "from": "Johnson County AIMS", "url": "https://aims.jocogov.org", "note": "School areas change. Check an address with the school district." } },
     { "id": "school-middle", "name": "Middle school areas (Johnson County, KS)", "word": "Middle school area", "file": "/aims/middle.json", "color": "#5fd46a", "credit": { "from": "Johnson County AIMS", "url": "https://aims.jocogov.org", "note": "School areas change. Check an address with the school district." } },
     { "id": "school-high", "name": "High school areas (Johnson County, KS)", "word": "High school area", "file": "/aims/high.json", "color": "#ffb347", "credit": { "from": "Johnson County AIMS", "url": "https://aims.jocogov.org", "note": "School areas change. Check an address with the school district." } },
-    { "id": "school-districts", "name": "School districts", "word": "School district", "file": "/schools/districts.json", "color": "#ff5c4d", "credit": { "from": "U.S. Census Bureau; Kansas Legislative Research Department and DASC", "url": "https://www.census.gov/programs-surveys/geography.html", "note": "Boundaries change. Check an address with the school district." } }
+    { "id": "school-districts", "name": "School districts", "word": "School district", "file": "/schools/districts.json", "color": "#ff5c4d", "credit": { "from": "U.S. Census Bureau; Kansas Legislative Research Department and DASC", "url": "https://www.census.gov/programs-surveys/geography.html", "note": "Boundaries change. Check an address with the school district." } },
+    { "id": "hoas", "name": "Homes associations (Kansas City, MO)", "word": "Homes association", "file": "/hoas/kcmo.json", "color": "#e9dc4a", "credit": { "from": "City of Kansas City, Missouri, open data", "url": "https://data.kcmo.org/d/pvda-3rmd", "note": "Only associations that registered with the city, as listed in 2021. Names, ground and websites may have changed since." } }
   ],
   "areas": [
     { "id": "zoning", "name": "Zoning (Johnson County, KS)", "word": "Zoning", "file": "/aims/zoning", "credit": { "from": "Johnson County AIMS", "url": "https://aims.jocogov.org", "note": "Read from the county's published map, not an official zoning record. The city or county can confirm a lot's zoning." } },
@@ -625,7 +626,7 @@
     "ga4": "G-L4BFQKMNYX"
   },
   "layersOn": "all",
-  "layersOffAtStart": ["clouds", "radar", "districts", "school-elementary", "school-middle", "school-high", "school-districts", "zoning", "landuse", "crime-violent", "crime-property", "survey"],
+  "layersOffAtStart": ["clouds", "radar", "districts", "school-elementary", "school-middle", "school-high", "school-districts", "hoas", "zoning", "landuse", "crime-violent", "crime-property", "survey"],
   "hideEmptyLayers": true,
   "groupNames": { "Play": "Places to play", "Harbor & sky": "Rivers & sky" },
   "streams": true,
