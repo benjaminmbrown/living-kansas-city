@@ -123,6 +123,8 @@ export interface City {
   moreTowers?: string;
   /** how much light there is on a clear night away from the lamps, against the usual 1: less makes darker nights */
   night?: number;
+  /** A file among the static files with made-up freight trains on the city's real track (see web/src/live/trains.ts and cities/kansas-city/bake/trains.py). */
+  trains?: string;
   /** a racetrack to draw, with a made-up race on it (see web/src/live/race.ts), marked as simulated: the middle of the racing surface as
    * [latitude, longitude] in the direction of racing, first point again at the end; its width in metres (18) and how many cars (26) */
   raceway?: { name: string; track: [number, number][]; width?: number; cars?: number };
