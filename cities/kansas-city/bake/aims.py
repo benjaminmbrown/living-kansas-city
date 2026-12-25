@@ -67,8 +67,8 @@ def polys(g): return [p for p in shapely.get_parts(shapely.get_parts(g)) if p.ge
 
 def schools(folder):
     m = Map(folder / 'schooldistricts.pdf'); S = m.spans(); from golf import pack as packed
-    for layer, colour, size, file, word in (('Elementary Attendence', 0xa900e6, (4, 9), 'elementary', 'Elementary school area'), ('Middle Attendence', 0x38a800, (6, 12), 'middle', 'Middle school area'), ('High Attendence', 0x7a8ef5, (16, 16), 'high', 'High school area'), ('School Districts', 0x7a8ef5, (15, 60), 'districts', 'School district')):
-        A = shapes(m, m.drawings(layer)); L = [s for s in S if s['color'] == colour and size[0] <= round(s['size']) <= size[1] and (file != 'districts' or round(s['size']) != 16) and s['bbox'][1] > 150]
+    for layer, colour, size, file, word in (('Elementary Attendence', 0xa900e6, (4, 9), 'elementary', 'Elementary school area'), ('Middle Attendence', 0x38a800, (6, 12), 'middle', 'Middle school area'), ('High Attendence', 0x7a8ef5, (16, 16), 'high', 'High school area')):
+        A = shapes(m, m.drawings(layer)); L = [s for s in S if s['color'] == colour and size[0] <= round(s['size']) <= size[1] and s['bbox'][1] > 150]
         at = m.local(np.array([((s['bbox'][0] + s['bbox'][2]) / 2, (s['bbox'][1] + s['bbox'][3]) / 2) for s in L])) if L else np.zeros((0, 2)); names = collections.defaultdict(list); lost = []
         for s, q in zip(L, at):
             hit = [i for i, g in enumerate(A) if g.contains(shapely.Point(q))]

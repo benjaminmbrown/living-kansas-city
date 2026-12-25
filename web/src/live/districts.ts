@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { fillWay, strip, wayMesh } from './ways.ts';
 import { unpack } from './golf.ts';
+import type { MapCredit } from '../../../shared/city.ts';
 
 /**
  * Districts drawn as outlines, for a city that ships them (city.json "districts": a file among its static files and the
  * layer's name), and golf courses (golf/edges.json), which show only the one pointed at or on the card. Clicking the ground inside one opens its card. The file is fetched the first time it is needed:
- * { asOf, districts: [{ id, name, sub, rows: [label, value][], rings: packed lines, holes among them }] }
+ * { asOf, districts: [{ id, name, sub, rows: [label, value][], rings: packed lines, holes among them }] }; one may have an asOf and a credit of its own
  */
-export interface District { id: string; name: string; /** a word more, said when pointed at */ sub: string; rows: [string, string][]; rings: [number, number][][]; box: [number, number, number, number]; asOf: string }
+export interface District { id: string; name: string; /** a word more, said when pointed at */ sub: string; rows: [string, string][]; rings: [number, number][][]; box: [number, number, number, number]; /** its own, or the file's */ asOf: string; /** who drew this one, when a file has several sources */ credit?: MapCredit }
 interface Ground { height(x: number, z: number): number }
 type Colour = [number, number, number, number];
 const STEP = 90, /** told apart from roads, trails and water by day and by night */ LINE: Colour = [0.93, 0.36, 0.72, 1];
@@ -19,7 +20,7 @@ export function within(d: Pick<District, 'rings' | 'box'>, x: number, z: number)
   return odd;
 }
 export function read(d: any): District[] {
-  return d.districts.map((r: any) => { const rings = r.rings.map(unpack), p = rings.flat() as [number, number][], b: District['box'] = [Infinity, Infinity, -Infinity, -Infinity]; for (const [x, z] of p) { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], z); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], z); } return { ...r, rings, box: b, asOf: d.asOf }; });
+  return d.districts.map((r: any) => { const rings = r.rings.map(unpack), p = rings.flat() as [number, number][], b: District['box'] = [Infinity, Infinity, -Infinity, -Infinity]; for (const [x, z] of p) { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], z); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], z); } return { ...r, rings, box: b, asOf: r.asOf ?? d.asOf }; });
 }
 export class Districts {
   group = new THREE.Group(); list: District[] = []; selected: string | null = null; over: string | null = null;

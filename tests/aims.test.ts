@@ -26,12 +26,19 @@ describe.runIf(process.env.CITY === 'kansas-city')('the Johnson County maps', as
   const { entities, KINDS } = await import('../cities/kansas-city/adapters/culture/survey.ts'), { CITY } = await import('../shared/city.ts');
   it('have files for every layer the city names, each crediting the county', () => {
     expect(CITY.outlines).toHaveLength(4); expect(CITY.areas).toHaveLength(2);
-    for (const o of CITY.outlines!) { const d = read(o.file.split('/').pop()!); expect(d.districts.length).toBeGreaterThan(7); for (const q of d.districts) expect(q.name, o.id).not.toMatch(/not named/); }
-    for (const l of [...CITY.outlines!, ...CITY.areas!]) expect(l.credit.from).toBe('Johnson County AIMS');
+    for (const o of CITY.outlines!) { const d = read(`..${o.file}`); expect(d.districts.length).toBeGreaterThan(7); for (const q of d.districts) expect(q.name, o.id).not.toMatch(/not named/); }
+    for (const l of [...CITY.outlines!.filter((o) => o.id !== 'school-districts'), ...CITY.areas!]) expect(l.credit.from).toBe('Johnson County AIMS');
   });
   it('are refused when a layer lacks its credit or its color', async () => {
     const { check } = await import('../shared/city.ts'), o = CITY.outlines![0], a = CITY.areas![0]; expect(() => check({ ...CITY }, CITY.id)).not.toThrow();
     expect(() => check({ ...CITY, outlines: [{ ...o, color: 'red' }] }, CITY.id)).toThrow(/color/); expect(() => check({ ...CITY, areas: [{ ...a, credit: undefined }] }, CITY.id)).toThrow(/credit/);
+  });
+  it('put each side of the state line in its own school district, crediting its own source', async () => {
+    const { read: open, within } = await import('../web/src/live/districts.ts'), { toX, toZ } = await import('../shared/geo.ts'), l = open(read('../schools/districts.json'));
+    const at = (lat: number, lon: number) => l.filter((d) => within(d, toX(lon), toZ(lat)));
+    // Union Station; Kansas City, Kansas city hall; Lee's Summit city hall; Overland Park's 95th and Nall
+    for (const [lat, lon, name, from] of [[39.0846, -94.5853, 'Kansas City, MO', /Census/], [39.1147, -94.6262, 'Kansas City, KS', /Kansas Legislative/], [38.9143, -94.3783, "Lee's Summit", /Census/], [38.957, -94.65, 'Shawnee Mission', /Kansas Legislative/]] as const) { const h = at(lat, lon); expect(h.map((d) => d.name)).toEqual([name]); expect(h[0].credit?.from).toMatch(from); }
+    expect(new Set(l.map((d) => d.name)).size).toBe(l.length); expect(new Set(l.map((d) => d.asOf)).size).toBe(2);
   });
   it('fill their grids exactly, with colors for every kind in them', () => {
     for (const k of ['zoning', 'landuse']) {

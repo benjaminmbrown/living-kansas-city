@@ -114,7 +114,7 @@ export class App {
   mapsOver: (p: { x: number; z: number }) => MapHit | null = () => null;
   /** What the maps now showing say about a spot: the areas it lies in and its kind, on one card. */
   maps(m: MapHit) {
-    const top = m.ls[0], from = [...m.ls.map((l) => l.o.credit), ...(m.kind ? [m.kind.a.credit] : [])], days = [...new Set([...m.ls.map((l) => l.q.asOf), ...(m.kind ? [m.kind.asOf] : [])])].sort(), rows: [string, string][] = m.ls.slice(1).map((l) => [l.o.word, l.q.name]);
+    const top = m.ls[0], from = [...m.ls.map((l) => ({ ...l.o.credit, ...l.q.credit })), ...(m.kind ? [m.kind.a.credit] : [])], days = [...new Set([...m.ls.map((l) => l.q.asOf), ...(m.kind ? [m.kind.asOf] : [])])].sort(), rows: [string, string][] = m.ls.slice(1).map((l) => [l.o.word, l.q.name]);
     if (top && m.kind) rows.push([m.kind.a.word, m.kind.name]); if (top) rows.push(...top.q.rows);
     rows.push(['From', [...new Set(from.map((c) => c.from))].join(', ')], ['Last updated', days.map((d) => this.day(d)).join(' and ')]); for (const n of new Set(from.map((c) => c.note))) if (n) rows.push(['Note', n]);
     this.select({ t: 'place', name: top ? top.q.name : m.kind!.name, kind: top ? top.o.word : m.kind!.a.word, x: m.x, z: m.z, outs: m.ls.map((l) => l.q.id), rows, web: [from[0].from, from[0].url] });
@@ -208,7 +208,7 @@ export class App {
     const r = s.rec, hood = this.hoodAt(s.x, s.z), plain = /^\d/.test(s.name) && s.name === s.name.toUpperCase() ? '' : s.name, title = plain || r?.l?.[0] || r?.h?.[0] || r?.a || s.name || 'Building', n = (v: number) => Math.round(v).toLocaleString(LOCALE);
     const link = (text: string, url?: string | null) => (url && safeUrl(url) ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, text) : text);
     const rows: (Node | null)[] = [this.row('Height', height(s.top - s.base)), s.base > -2 ? this.row('Ground', `${height(s.base)} above sea level`) : null];
-    const on = this.mapsOver(s); if (on) { rows.push(...on.ls.map((l) => this.row(l.o.word, l.q.name)), on.kind ? this.row(on.kind.a.word, on.kind.name) : null); const by = on.kind?.a.credit ?? on.ls[0].o.credit, day = on.kind?.asOf ?? on.ls[0].q.asOf; rows.push(this.row('Map from', `${by.from}, ${this.day(day)}`)); }
+    const on = this.mapsOver(s); if (on) { rows.push(...on.ls.map((l) => this.row(l.o.word, l.q.name)), on.kind ? this.row(on.kind.a.word, on.kind.name) : null); for (const by of new Set([...on.ls.map((l) => `${(l.q.credit ?? l.o.credit).from}, ${this.day(l.q.asOf)}`), ...(on.kind ? [`${on.kind.a.credit.from}, ${this.day(on.kind.asOf)}`] : [])])) rows.push(this.row('Map from', by)); }
     // a full record is long, so it is told in parts: the building, who holds it, its past, its energy and what is planned
     const parts: [string, (Node | null)[]][] = [];
     if (r) {
