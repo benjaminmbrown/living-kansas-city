@@ -50,15 +50,18 @@ def main(path):
         loose = []                                                                         # what the drawing leaves open
         if shape == 'guyed' and 'guys' not in c: loose.append('its wires are not drawn, as where they are anchored is not known')
         if 'guys' in c: loose.append('the heights at which its wires join it are approximate')
+        if c.get('rough'): loose.append('how far out its wires are anchored is approximate')
+        if shape == 'plant': loose.append('a plain frame stands in for the plant around it')
         if c.get('guess'): loose.append('its width is a guess')
         if shape == 'power line': loose.append('its arms are approximate')
         if len(at) > 1: loose.append(f'the FAA gives one height for all {len(at)}')
         rows = [['Height', f"{r['ft']:,} ft ({round(h)} m)"], ['Shape', SHAPE[shape]], ['Warning lights', LIGHTS[r['light']]], ['Near', near]]
         if len(at) > 1: rows.append(['Masts', f'{len(at)} in a row'])
         if loose: rows.append(['Drawn', (lambda s: s[0].upper() + s[1:])('; '.join(loose))])
-        rows += [['Position', 'USGS laser survey' if c['at'] == 'laser' else 'OpenStreetMap'], ['FAA record', f"{r['id']}, last changed {r['year']}"], ['From', f"Federal Aviation Administration, Digital Obstacle File of {day:%B} {day.day}, {day.year}"]]
+        if 'osm' in c: rows.append(['Stations', f"{c['osm']}, as named in OpenStreetMap"])
+        rows += [['Position', {'laser': 'USGS laser survey', 'photo': 'USDA aerial photo of 2024'}.get(c['at'], 'OpenStreetMap')], ['FAA record', f"{r['id']}, last changed {r['year']}"], ['From', f"Federal Aviation Administration, Digital Obstacle File of {day:%B} {day.day}, {day.year}"]]
         for i, (lat, lon) in enumerate(at):
-            t = {'id': r['id'] + (f'.{i + 1}' if len(at) > 1 else ''), 'name': c.get('name') or f"{r['ft']:,} ft {'mast' if shape == 'guyed' else 'tower'}, {near}", 'kind': KIND[shape], 'lat': lat, 'lon': lon, 'height': h,
+            t = {'id': r['id'] + (f'.{i + 1}' if len(at) > 1 else ''), 'name': f"{r['ft']:,} ft {'mast' if shape == 'guyed' else 'tower'}, {near}", 'kind': KIND[shape], 'lat': lat, 'lon': lon, 'height': h,
                  'antenna': 0.5 if shape in ('power line', 'plant') else round(min(12, h * 0.035), 1), 'base': c['base'], 'taper': c.get('taper', 1000000), 'top': c.get('top', c['base']), 'paint': '#6b6f72'}
             if bands: t |= {'paint': '#8a4230', 'bands': [7 if r['ft'] <= 700 else 9 if r['ft'] <= 900 else 11 if r['ft'] <= 1100 else 13, '#a5a29b']}
             for k in ('guys', 'turn', 'arms'):

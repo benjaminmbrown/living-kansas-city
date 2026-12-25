@@ -149,7 +149,7 @@ if (districts) { en.scene.add(districts.group); en.onFrame.push(() => districts.
 const districtAt = (e: MouseEvent) => { if (!districts || !layer('districts')?.on) return null; const p = en.city.ground(en.rig.ray(e.clientX, e.clientY)), d = p && districts.at(p.x, p.z); return d ? { d, x: p.x, z: p.z } : null; };
 const towers = CITY.towers?.length || CITY.moreTowers ? new Towers(en, CITY.towers ?? [], () => layer('towers')?.on !== false) : null; app.towers = towers;
 if (towers) {
-  const name = (ts: TowerSet[]) => labels.add(ts.map((t) => ({ n: t.name, x: toX(t.lon), z: toZ(t.lat), rank: t.height >= 304 ? 14 : 4, cls: 'mark', lo: 0, hi: t.height >= 304 ? 9 : 2.2, pad: 14, open: { kind: t.kind, tower: key(t) }, off: () => layer('towers')?.on === false })));
+  const name = (ts: TowerSet[]) => labels.add(ts.map((t) => ({ n: t.name, x: toX(t.lon), z: toZ(t.lat), rank: t.height >= 304 ? 14 : 40, cls: 'mark', lo: 0, hi: t.height >= 304 ? 9 : 2.2, pad: 14, open: { kind: t.kind, tower: key(t) }, off: () => layer('towers')?.on === false })));
   en.onFrame.push(() => towers.update()); name(CITY.towers ?? []);
   if (CITY.moreTowers) void fetch(CITY.moreTowers, { priority: 'low' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((d: { towers: TowerSet[] }) => { towers.add(d.towers); name(d.towers); }).catch(() => {});
 }

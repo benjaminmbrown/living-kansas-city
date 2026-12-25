@@ -18,8 +18,8 @@
   "status": "baked",
   "tested": {
    "at": "2026-12-24",
-   "result": "82 records on the map: 66 drawn as 74 towers; 4 drawn already from city.json; 2 repeats of another record; 4 at buildings the map already has; 6 not found on the ground. Reasons in bake/towers_checked.json"
+   "result": "82 records on the map: 67 drawn as 75 towers; 4 drawn already from city.json; 2 repeats of another record; 4 at buildings the map already has; 5 not found on the ground. Reasons in bake/towers_checked.json"
   },
-  "limitations": "The file does not claim to list every obstruction. Some records are old: six towers it lists were not found in laser surveys or aerial photos. Lights are placed by the FAA's rules for a structure's height, not surveyed. Not for navigation"
+  "limitations": "The file does not claim to list every obstruction. Some records are old: five towers it lists were not found in laser surveys or aerial photos. Lights are placed by the FAA's rules for a structure's height, not surveyed. Not for navigation"
  }
 ]
