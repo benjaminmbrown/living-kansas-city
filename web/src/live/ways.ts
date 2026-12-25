@@ -24,9 +24,9 @@ export function strip(q: [number, number, number][], c: [number, number, number,
   for (let i = 0; i + 1 < q.length; i++) for (const [k, s] of [[i, 1], [i, -1], [i + 1, 1], [i, -1], [i + 1, -1], [i + 1, 1]]) { P.push(...q[k]); O.push(n[k][0] * s, n[k][1] * s, w); C.push(...c); }
 }
 
-/** A mesh for ribbons: `min` is the least width in pixels, kept by setting uMpp, metres per pixel, each frame. */
+/** A mesh for ribbons: `min` is the least width in pixels, kept by setting uMpp, metres per pixel, each frame. With uDay above 0 its colours go deeper and its casings (uCase) stronger, as pale ones are lost on sunlit ground. */
 export function wayMesh(min: number, depthTest: boolean, order: number): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
-  const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest, side: THREE.DoubleSide, uniforms: { uMpp: { value: 1 }, uMin: { value: min } }, vertexShader: 'attribute vec4 col; attribute vec3 off; uniform float uMpp,uMin; varying vec4 vC; void main(){ vC=col; vec3 p=position; p.xz+=off.xy*max(abs(off.z),(uMin+(off.z<0.?3.5:0.))*uMpp)*.5; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); gl_Position.z-=.0008*gl_Position.w; }', fragmentShader: 'precision highp float; varying vec4 vC; void main(){ gl_FragColor=vC; }' }));
+  const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest, side: THREE.DoubleSide, uniforms: { uMpp: { value: 1 }, uMin: { value: min }, uDay: { value: 0 }, uCase: { value: new THREE.Vector4(0.1, 0.02, 0.1, 0.85) } }, vertexShader: 'attribute vec4 col; attribute vec3 off; uniform float uMpp,uMin,uDay; uniform vec4 uCase; varying vec4 vC; void main(){ vC=off.z<0.?mix(col,uCase,uDay):vec4(mix(col.rgb,pow(col.rgb,vec3(2.4)),uDay),col.a); vec3 p=position; p.xz+=off.xy*max(abs(off.z),(uMin+(off.z<0.?3.5:0.))*uMpp)*.5; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); gl_Position.z-=.0008*gl_Position.w; }', fragmentShader: 'precision highp float; varying vec4 vC; void main(){ gl_FragColor=vC; }' }));
   m.frustumCulled = false; m.renderOrder = order; m.visible = false; return m;
 }
 export function fillWay(m: THREE.Mesh, P: number[], C: number[], O: number[]) {

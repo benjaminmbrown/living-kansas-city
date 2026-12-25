@@ -38,4 +38,9 @@ describe('recordOf', () => {
     const f = files.find((x) => get(x).b[0] >= 0)!, id = `${f.slice(0, -5)}:0`; vi.stubGlobal('fetch', async (u: string) => ({ ok: true, json: async () => get(u.split('/').pop()!.split('?')[0]) }));
     const { recordOf } = await import('../../../web/src/live/records.ts'); expect((await recordOf(id, meta.tiles))!.rec.mv).toBe(get(f).p[get(f).b[0]].mv); expect(await recordOf(id, 'other')).toBeNull();
   });
+  it('estimate what a district raises, never more than if all of it were assessed as business', () => {
+    const of = (d: { rows: string[][] }, k: string) => d.rows.find((r) => r[0] === k)?.[1] ?? '', num = (s: string) => { const m = /\$([\d.,]+)( million| billion)?/.exec(s); return m ? Number(m[1].replaceAll(',', '')) * (m[2] === ' billion' ? 1e9 : m[2] ? 1e6 : 1) : 0; };
+    const with_ = districts.filter((d) => of(d, 'Raised here (2024)')); expect(with_.length).toBeGreaterThan(25);
+    for (const d of with_) { const most = num(of(d, 'Appraised (2024)')) * 0.32 * num(of(d, 'Tax rate (2024)')) / 100, got = num(of(d, 'Raised here (2024)')); expect(got, d.id).toBeGreaterThan(0); expect(got, `${d.id}: all of it assessed as business, at 32%`).toBeLessThan(most * 1.05); expect(of(d, 'Raised here (2024)')).toMatch(/estimated/); }
+  });
 });

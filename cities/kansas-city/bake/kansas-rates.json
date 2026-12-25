@@ -1,0 +1,228 @@
+{
+ "year": 2025,
+ "per": 1000,
+ "note": "What each public body charges for each $1,000 of assessed value, typed in from the counties' certified 2025 levy sheets, as filed with the Kansas Department of Administration. \"listed\" counties print a total for every tax unit, and the bake checks that the parts add up to it. \"added\" counties print only what each body charges, so only bodies sure to charge a unit are added, and the rest is named in \"left_out\". Olathe is entered at its rate without the city fire levy, which a few units do not pay.",
+ "home": {
+  "assessed": 0.115,
+  "free": 75000,
+  "of": 20
+ },
+ "sources": {
+  "Douglas": "https://admin.ks.gov/media/cms/Douglas_County_2025_Levy_Sheet_9afdfcda99e62.pdf",
+  "Franklin": "https://admin.ks.gov/media/cms/Franklin_County_2025_Levy_Sheet_3dc551502c05e.pdf",
+  "Johnson": "https://admin.ks.gov/media/cms/Johnson_County_9ef5b944b2a24.pdf",
+  "Leavenworth": "https://admin.ks.gov/media/cms/Leavenworth_County_26ab537c75629.pdf",
+  "Miami": "https://admin.ks.gov/media/cms/Miami_County_402b97bad3493.pdf",
+  "Wyandotte": "https://admin.ks.gov/media/cms/Wyandotte_County_05cf2e6b526fa.pdf"
+ },
+ "usd": {
+  "Leavenworth": 453,
+  "Lansing": 469,
+  "Fort Leavenworth": 207,
+  "Basehor-Linwood": 458,
+  "Tonganoxie": 464,
+  "Easton": 449,
+  "Bonner Springs": 204,
+  "Kansas City, KS": 500,
+  "Turner": 202,
+  "Piper-Kansas City": 203,
+  "Blue Valley": 229,
+  "Spring Hill": 230,
+  "Gardner Edgerton": 231,
+  "De Soto": 232,
+  "Olathe": 233,
+  "Wellsville": 289,
+  "Baldwin City": 348,
+  "Louisburg": 416,
+  "Eudora": 491,
+  "Shawnee Mission": 512
+ },
+ "listed": {
+  "Douglas": {
+   "066": { "usd": 348, "parts": { "state": 1.5, "county": 40.669, "schools": 52.737, "township": 14.596, "recreation": 4.991, "fire": 6.0, "watershed": 1.299, "library": 3.72 }, "total": 125.512 },
+   "067": { "usd": 348, "parts": { "state": 1.5, "county": 40.669, "schools": 52.737, "township": 14.596, "recreation": 4.991, "fire": 6.0, "library": 3.72 }, "total": 124.213 },
+   "068": { "usd": 491, "parts": { "state": 1.5, "county": 40.669, "schools": 69.984, "township": 14.596, "fire": 6.0, "watershed": 1.299, "library": 3.72 }, "total": 137.768 },
+   "070": { "usd": 491, "parts": { "state": 1.5, "county": 40.669, "schools": 69.984, "township": 14.596, "fire": 6.0, "library": 3.72 }, "total": 136.469 },
+   "074": { "usd": 491, "parts": { "state": 1.5, "county": 40.669, "schools": 69.984, "township": 14.596, "fire": 6.0, "drainage": 4.312, "library": 3.72 }, "total": 140.781 },
+   "084": { "usd": 289, "parts": { "state": 1.5, "county": 40.669, "schools": 54.6, "township": 11.086, "recreation": 5.2, "fire": 4.04, "library": 1.21 }, "total": 118.305 },
+   "086": { "usd": 348, "parts": { "state": 1.5, "county": 40.669, "schools": 52.737, "township": 11.086, "recreation": 4.991, "fire": 4.04, "library": 1.21 }, "total": 116.233 }
+  },
+  "Franklin": {
+   "020": { "usd": 289, "parts": { "state": 1.5, "county": 45.164, "extension": 1.217, "schools": 54.6, "recreation": 5.2, "fire": 6.988, "library": 1.21 }, "total": 115.879 }
+  },
+  "Leavenworth": {
+   "001": { "usd": 453, "city": "Leavenworth", "parts": { "state": 1.5, "county": 37.324, "schools": 54.912, "city": 28.581 }, "total": 122.317 },
+   "120": { "usd": 453, "city": "Leavenworth", "parts": { "state": 1.5, "county": 37.324, "schools": 54.912, "city": 28.581 }, "total": 122.317 },
+   "121": { "usd": 453, "city": "Leavenworth", "parts": { "state": 1.5, "county": 37.324, "schools": 54.912, "city": 28.581 }, "total": 122.317 },
+   "122": { "usd": 453, "city": "Leavenworth", "parts": { "state": 1.5, "county": 37.324, "schools": 54.912, "city": 28.581 }, "total": 122.317 },
+   "123": { "usd": 453, "city": "Leavenworth", "parts": { "state": 1.5, "county": 37.324, "schools": 54.912, "city": 28.581 }, "total": 122.317 },
+   "002": { "usd": 469, "city": "Leavenworth", "parts": { "state": 1.5, "county": 37.324, "schools": 58.183, "city": 28.581 }, "total": 125.588 },
+   "003": { "usd": 207, "city": "Leavenworth", "parts": { "state": 1.5, "county": 37.324, "schools": 23.212, "city": 28.581 }, "total": 90.617 },
+   "004": { "usd": 458, "city": "Basehor", "parts": { "state": 1.5, "county": 37.324, "schools": 59.592, "city": 33.938, "township and roads": 9.502, "library": 5.468 }, "total": 147.324 },
+   "007": { "usd": 469, "city": "Lansing", "parts": { "state": 1.5, "county": 37.324, "schools": 58.183, "city": 41.917 }, "total": 138.924 },
+   "008": { "usd": 458, "city": "Linwood", "parts": { "state": 1.5, "county": 37.324, "schools": 59.592, "city": 39.504, "township and roads": 0.695, "fire": 7.694, "library": 2.595 }, "total": 148.904 },
+   "009": { "usd": 458, "city": "Linwood", "parts": { "state": 1.5, "county": 37.324, "schools": 59.592, "city": 39.504, "township and roads": 0.695, "fire": 7.694, "library": 2.595, "drainage": 1.646 }, "total": 150.55 },
+   "010": { "usd": 464, "city": "Tonganoxie", "parts": { "state": 1.5, "county": 37.324, "schools": 65.955, "city": 39.496 }, "total": 144.275 },
+   "011": { "usd": 458, "city": "De Soto", "parts": { "state": 1.5, "county": 37.324, "schools": 59.592, "city": 12.943, "fire": 20.964, "library": 2.595, "drainage": 2.312 }, "total": 137.23 },
+   "012": { "usd": 458, "city": "Bonner Springs", "parts": { "state": 1.5, "county": 37.324, "schools": 59.592, "city": 38.718 }, "total": 137.134 },
+   "020": { "usd": 449, "parts": { "state": 1.5, "county": 37.324, "schools": 47.521, "township and roads": 12.184, "library": 1.21 }, "total": 99.739 },
+   "021": { "usd": 453, "parts": { "state": 1.5, "county": 37.324, "schools": 54.912, "township and roads": 12.184, "library": 1.21 }, "total": 107.13 },
+   "030": { "usd": 449, "parts": { "state": 1.5, "county": 37.324, "schools": 47.521, "township and roads": 16.17, "library": 1.21 }, "total": 103.725 },
+   "043": { "usd": 449, "parts": { "state": 1.5, "county": 37.324, "schools": 47.521, "township and roads": 14.215, "library": 1.21 }, "total": 101.77 },
+   "045": { "usd": 464, "parts": { "state": 1.5, "county": 37.324, "schools": 65.955, "township and roads": 14.215, "library": 1.21 }, "total": 120.204 },
+   "046": { "usd": 464, "parts": { "state": 1.5, "county": 37.324, "schools": 65.955, "township and roads": 14.215, "library": 1.21, "drainage": 1.646 }, "total": 121.85 },
+   "050": { "usd": 449, "parts": { "state": 1.5, "county": 37.324, "schools": 47.521, "township and roads": 18.498, "library": 1.21 }, "total": 106.053 },
+   "051": { "usd": 453, "parts": { "state": 1.5, "county": 37.324, "schools": 54.912, "township and roads": 18.498, "library": 1.21 }, "total": 113.444 },
+   "052": { "usd": 464, "parts": { "state": 1.5, "county": 37.324, "schools": 65.955, "township and roads": 18.498, "library": 1.21 }, "total": 124.487 },
+   "053": { "usd": 464, "parts": { "state": 1.5, "county": 37.324, "schools": 65.955, "township and roads": 18.498, "library": 1.21, "drainage": 1.646 }, "total": 126.133 },
+   "054": { "usd": 469, "parts": { "state": 1.5, "county": 37.324, "schools": 58.183, "township and roads": 18.498, "library": 1.21 }, "total": 116.715 },
+   "060": { "usd": 453, "parts": { "state": 1.5, "county": 37.324, "schools": 54.912, "township and roads": 18.321, "library": 1.21 }, "total": 113.267 },
+   "061": { "usd": 469, "parts": { "state": 1.5, "county": 37.324, "schools": 58.183, "township and roads": 18.321, "library": 1.21 }, "total": 116.538 },
+   "070": { "usd": 458, "parts": { "state": 1.5, "county": 37.324, "schools": 59.592, "township and roads": 18.503, "library": 5.468 }, "total": 122.387 },
+   "071": { "usd": 469, "parts": { "state": 1.5, "county": 37.324, "schools": 58.183, "township and roads": 18.503, "library": 1.21 }, "total": 116.72 },
+   "080": { "usd": 458, "parts": { "state": 1.5, "county": 37.324, "schools": 59.592, "township and roads": 11.735, "library": 5.468 }, "total": 115.619 },
+   "081": { "usd": 464, "parts": { "state": 1.5, "county": 37.324, "schools": 65.955, "township and roads": 11.735, "library": 1.21 }, "total": 117.724 },
+   "082": { "usd": 464, "parts": { "state": 1.5, "county": 37.324, "schools": 65.955, "township and roads": 11.735, "library": 1.21, "drainage": 1.646 }, "total": 119.37 },
+   "092": { "usd": 464, "parts": { "state": 1.5, "county": 37.324, "schools": 65.955, "township and roads": 17.477, "library": 1.21 }, "total": 123.466 },
+   "110": { "usd": 204, "parts": { "state": 1.5, "county": 37.324, "schools": 52.458, "township and roads": 9.696, "fire": 7.694, "library": 2.595 }, "total": 111.267 },
+   "111": { "usd": 204, "parts": { "state": 1.5, "county": 37.324, "schools": 52.458, "township and roads": 9.696, "fire": 7.694, "library": 2.595 }, "total": 111.267 },
+   "112": { "usd": 458, "parts": { "state": 1.5, "county": 37.324, "schools": 59.592, "township and roads": 9.696, "fire": 7.694, "library": 2.595 }, "total": 118.401 },
+   "117": { "usd": 458, "parts": { "state": 1.5, "county": 37.324, "schools": 59.592, "township and roads": 9.696, "fire": 7.694, "library": 2.595 }, "total": 118.401 },
+   "113": { "usd": 458, "parts": { "state": 1.5, "county": 37.324, "schools": 59.592, "township and roads": 9.696, "fire": 7.694, "library": 2.595, "drainage": 1.646 }, "total": 120.047 },
+   "114": { "usd": 458, "parts": { "state": 1.5, "county": 37.324, "schools": 59.592, "township and roads": 9.696, "fire": 7.694, "library": 2.595, "drainage": 2.312 }, "total": 120.713 },
+   "118": { "usd": 458, "parts": { "state": 1.5, "county": 37.324, "schools": 59.592, "township and roads": 9.696, "fire": 7.694, "library": 2.595, "drainage": 2.312 }, "total": 120.713 },
+   "115": { "usd": 464, "parts": { "state": 1.5, "county": 37.324, "schools": 65.955, "township and roads": 9.696, "fire": 7.694, "library": 2.595 }, "total": 124.764 },
+   "116": { "usd": 464, "parts": { "state": 1.5, "county": 37.324, "schools": 65.955, "township and roads": 9.696, "fire": 7.694, "library": 2.595, "drainage": 1.646 }, "total": 126.41 }
+  },
+  "Miami": {
+   "005": { "usd": 230, "city": "Spring Hill", "parts": { "state": 1.5, "county": 36.18, "extension": 0.786, "schools": 66.803, "city": 21.861, "library": 1.21, "fire": 13.728, "recreation": 3.85 }, "total": 145.918 },
+   "081": { "usd": 229, "parts": { "state": 1.5, "county": 36.18, "extension": 0.786, "schools": 53.618, "township": 0.005, "library": 4.49, "fire": 3.338, "recreation": 2.802 }, "total": 102.719 },
+   "082": { "usd": 416, "parts": { "state": 1.5, "county": 36.18, "extension": 0.786, "schools": 50.168, "township": 0.005, "library": 4.49, "fire": 3.338, "recreation": 0.783 }, "total": 97.25 },
+   "092": { "usd": 416, "parts": { "state": 1.5, "county": 36.18, "extension": 0.786, "schools": 50.168, "township": 0.455, "library": 4.49, "fire": 4.763, "street lights": 2.26, "recreation": 0.783 }, "total": 101.385 },
+   "093": { "usd": 230, "parts": { "state": 1.5, "county": 36.18, "extension": 0.786, "schools": 66.803, "township": 0.455, "library": 1.21, "fire": 4.763, "recreation": 3.85 }, "total": 115.547 },
+   "095": { "usd": 416, "parts": { "state": 1.5, "county": 36.18, "extension": 0.786, "schools": 50.168, "township": 0.455, "library": 4.49, "fire": 4.763, "recreation": 0.783 }, "total": 99.125 },
+   "101": { "usd": 230, "parts": { "state": 1.5, "county": 36.18, "extension": 0.786, "schools": 66.803, "township": 0.43, "library": 1.21, "fire": 4.763, "recreation": 3.85 }, "total": 115.522 },
+   "110": { "usd": 231, "parts": { "state": 1.5, "county": 36.18, "extension": 0.786, "schools": 59.759, "township": 0.161, "cemetery": 0.272, "library": 1.21, "fire": 3.338 }, "total": 103.206 },
+   "111": { "usd": 231, "parts": { "state": 1.5, "county": 36.18, "extension": 0.786, "schools": 59.759, "township": 0.161, "cemetery": 0.293, "library": 1.21, "fire": 3.338 }, "total": 103.227 },
+   "112": { "usd": 289, "parts": { "state": 1.5, "county": 36.18, "extension": 0.786, "schools": 54.6, "township": 0.161, "cemetery": 0.293, "library": 1.21, "fire": 3.338, "recreation": 5.2 }, "total": 103.268 },
+   "113": { "usd": 289, "parts": { "state": 1.5, "county": 36.18, "extension": 0.786, "schools": 54.6, "township": 0.161, "cemetery": 0.272, "library": 1.21, "fire": 3.338, "recreation": 5.2 }, "total": 103.247 },
+   "114": { "usd": 231, "parts": { "state": 1.5, "county": 36.18, "extension": 0.786, "schools": 59.759, "township": 0.161, "cemetery": 0.272, "library": 1.21, "fire": 4.763 }, "total": 104.631 }
+  }
+ },
+ "added": {
+  "Johnson": {
+   "everywhere": {
+    "state": 1.5,
+    "county": 17.29,
+    "county parks": 3.023,
+    "community college": 7.873
+   },
+   "schools": {
+    "229": [ 16.594, 20, 9.024, 8 ],
+    "230": [ 18.327, 20, 20.477, 7.999 ],
+    "231": [ 15.351, 20, 16.408, 8 ],
+    "232": [ 18.953, 20, 15.382, 7.707 ],
+    "233": [ 19.56, 20, 14.388, 8 ],
+    "289": [ 17.902, 20, 8.698, 8 ],
+    "491": [ 14.417, 20, 27.567, 8 ],
+    "512": [ 15.435, 20, 7.451, 8 ]
+   },
+   "recreation": {
+    "229": 2.802,
+    "230": 3.85,
+    "289": 5.2
+   },
+   "cities": {
+    "Bonner Springs": 38.718,
+    "De Soto": 12.943,
+    "Edgerton": 29.592,
+    "Fairway": 19.931,
+    "Gardner": 17.814,
+    "Lake Quivira": 26.185,
+    "Leawood": 23.501,
+    "Lenexa": 26.234,
+    "Merriam": 26.406,
+    "Mission": 22.025,
+    "Mission Hills": 22.746,
+    "Mission Woods": 13.651,
+    "Olathe": 21.589,
+    "Overland Park": 14.54,
+    "Prairie Village": 18.057,
+    "Roeland Park": 25.201,
+    "Shawnee": 23.267,
+    "Spring Hill": 21.861,
+    "Westwood": 25.201,
+    "Westwood Hills": 19.843
+   },
+   "library": {
+    "rate": 3.817,
+    "not_in": [ "Olathe", "Bonner Springs" ]
+   },
+   "fire": {
+    "rate": 10.007,
+    "in": [ "Fairway", "Mission", "Mission Hills", "Mission Woods", "Prairie Village", "Roeland Park", "Westwood", "Westwood Hills" ]
+   },
+   "left_out": {
+    "": "Any drainage or cemetery district",
+    "Olathe": "The city's own fire levy (1.745 more in nearly all of Olathe), and any drainage or cemetery district",
+    "Lake Quivira": "Any fire, drainage or cemetery district",
+    "De Soto": "The fire district (13.728 or 20.964 more in most places like this), and any township, drainage or cemetery district",
+    "Edgerton": "The fire district (13.728 or 20.964 more in most places like this), and any township, drainage or cemetery district",
+    "Gardner": "The fire district (13.728 or 20.964 more in most places like this), and any township, drainage or cemetery district",
+    "Spring Hill": "The fire district (13.728 or 20.964 more in most places like this), and any township, drainage or cemetery district",
+    "Outside city limits": "The fire district (13.728 or 20.964 more in most places like this), and any township, drainage or cemetery district"
+   }
+  },
+  "Wyandotte": {
+   "everywhere": {
+    "state": 1.5,
+    "county": 35.704,
+    "community college": 24.167
+   },
+   "schools": {
+    "500": [ 20, 14.32, 12.079, 7.129 ],
+    "202": [ 20, 15.841, 8, 12.422 ],
+    "203": [ 20, 14.418, 8, 2.578, 21.528 ],
+    "204": [ 20, 15.933, 7.933, 8.592 ]
+   },
+   "recreation": {
+    "202": 5.065
+   },
+   "cities": {
+    "Kansas City, KS": 36.219,
+    "Bonner Springs": 37.993,
+    "Edwardsville": 36.425,
+    "Lake Quivira": 26.185
+   },
+   "library": {
+    "rate": 4.959,
+    "not_in": [ "Bonner Springs" ],
+    "schools": {
+     "500": 9.263
+    }
+   },
+   "left_out": {
+    "": "Any drainage or business improvement district"
+   }
+  }
+ },
+ "raised": {
+  "note": "[assessed value, rate] as printed for a whole city or school district, within the one county. No sheet gives a value for each tax unit.",
+  "Johnson": {
+   "city": {"Bonner Springs": [[6701173, 38.718]], "De Soto": [[358999913, 12.943]], "Edgerton": [[94194186, 29.592]], "Fairway": [[156590823, 19.931]], "Gardner": [[369229856, 17.814]], "Lake Quivira": [[46401157, 26.185]], "Leawood": [[1456299986, 23.501]], "Lenexa": [[1946184903, 26.234]], "Merriam": [[299670175, 26.406]], "Mission": [[231557787, 22.025]], "Mission Hills": [[257075078, 22.746]], "Mission Woods": [[12040233, 13.651]], "Overland Park": [[5608148149, 14.54]], "Prairie Village": [[719182054, 18.057]], "Roeland Park": [[141718042, 25.201]], "Shawnee": [[1468087508, 23.267]], "Spring Hill": [[150512444, 21.861]], "Westwood": [[52507973, 25.201]], "Westwood Hills": [[12652737, 19.843]], "Olathe": [[3150238052, 23.334], [1867238, 21.589]]},
+   "schools": {"229": [[4743356180, 16.594], [4395191409, 20], [4743356180, 9.024], [4771717180, 8]], "230": [[514401617, 18.327], [453039210, 20], [514401617, 20.477], [524643248, 7.999]], "231": [[601524259, 15.351], [526213502, 20], [601524259, 16.408], [793403702, 8]], "232": [[1166995579, 18.953], [1054779051, 20], [1166995579, 15.382], [1213309799, 7.707]], "233": [[3883960559, 19.56], [3458118000, 20], [3883960559, 14.388], [4007370234, 8]], "512": [[6116668164, 15.435], [5471185189, 20], [6116668164, 7.451], [6142885129, 8]]}
+  },
+  "Wyandotte": {
+   "city": {"Kansas City, KS": [[2071102464, 36.219]], "Bonner Springs": [[139960167, 37.993]], "Edwardsville": [[124484196, 36.425]]},
+   "schools": {"500": [[1074449057, 20], [1358211990, 33.528]], "202": [[213964331, 20], [266481646, 36.263]], "203": [[327038858, 20], [368961779, 46.524]], "204": [[306404898, 20], [344431353, 32.458]]}
+  },
+  "Leavenworth": {
+   "city": {"Leavenworth": [[334111401, 28.581]], "Basehor": [[149394274, 33.938]], "Lansing": [[133220036, 41.917]], "Linwood": [[4684243, 39.504]], "Tonganoxie": [[80760411, 39.496]]},
+   "schools": {"204": [[5851658, 20], [6569786, 32.458]], "449": [[54321090, 20], [66310427, 27.521]], "453": [[234239000, 20], [305051400, 34.912]], "458": [[275803049, 20], [326536858, 39.592]], "464": [[179704557, 20], [214111793, 45.955]], "469": [[180650610, 20], [219178346, 38.183]]}
+  },
+  "Miami": {
+   "city": {"Spring Hill": [[57304372, 21.861]]},
+   "schools": {}
+  }
+ }
+}

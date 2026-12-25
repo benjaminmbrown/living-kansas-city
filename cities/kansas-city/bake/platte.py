@@ -62,6 +62,7 @@ def bake(src, tiles):
     P = [f for f in d['parcels'] if f.get('geometry') and f['geometry'].get('rings')]; lots = np.array([shape(f) for f in P], dtype=object); mid = shapely.point_on_surface(lots)
     zone = np.full(len(P), -1); pi, zi = ztree.query(mid, predicate='within'); zone[pi] = zi; log('lots in no district', int((zone < 0).sum()), 'of', len(P))
     val = lambda f: round(f['attributes']['Curr_Total'] or 0); tax = lambda f: round(f['attributes']['Curr_Tot_1'] or 0); money = lambda v: f'${v / 1e9:.1f} billion' if v >= 1e9 else f'${v / 1e6:.0f} million' if v >= 1e7 else f'${v:,.0f}'
+    about = lambda v: f'${v / 1e6:.1f} million' if v >= 1e6 else f'${round(v, -3):,.0f}'
     box = shapely.box(W, S, E, N); out, total = [], {}
     for z, a in enumerate(A):
         g = shapely.intersection(shapely.simplify(shape(d['districts'][z], False), 0.00004), box); polys = [p for p in shapely.get_parts(g) if p.geom_type == 'Polygon' and p.area > 1e-8]
@@ -71,7 +72,8 @@ def bake(src, tiles):
         full = lambda s: re.sub(r'\bFPD\b', 'Fire Protection District', s)
         rows = [['City', t['CITYNAME'] or 'Outside city limits'], ['Schools', t['SCHLDISTNA']], ['Roads', t['ROADDISTNA']], ['Fire', full(t['FIREDISTNA'])], ['Ambulance', t['AMBDISTNAM']], ['Properties', f'{len(own):,}'],
                 [f'Appraised ({YEAR})', f'{money(sum(map(val, own)))} in all'], [f'Typical home ({YEAR})', f'${statistics.median(homes):,.0f} appraised' if len(homes) >= 20 else ''], [f'Tax rate ({YEAR})', f'${total[z]:.2f} for each $100 of assessed value'], ['Made up of', ', '.join(f'{w} ${r:.2f}' for w, r in parts if r)],
-                ['Left out', 'Special assessments, credits, and the extra tax on business property'], ['From', f'{BY}; rates from the Missouri State Auditor']]
+                [f'Raised here ({YEAR})', f'About {about(sum(map(tax, own)) * total[z] / 100)} a year in tax on land and buildings, estimated from their assessed value' if sum(map(tax, own)) * total[z] >= 1e6 else ''],
+                ['Left out', 'Special assessments, credits, tax on vehicles, and the extra tax on business property'], ['From', f'{BY}; rates from the Missouri State Auditor']]
         out.append({'id': str(a['TAXDISTID']), 'name': f"Tax district {a['TAXDISTID']}", 'sub': t['CITYNAME'] or 'outside city limits', 'rows': [r for r in rows if r[1]], 'rings': [pack(r.coords) for p in polys for r in (p.exterior, *p.interiors)]})
     os.makedirs(f'{HERE}/../static/tax', exist_ok=True); out.sort(key=lambda r: int(r['id']))
     with open(f'{HERE}/../static/tax/districts.json', 'w', encoding='utf8') as f: f.write('{"asOf":"%s","districts":[\n' % d['edited']['districts'] + ',\n'.join(json.dumps(r, separators=(',', ':')) for r in out) + '\n]}\n')
