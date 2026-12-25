@@ -7,7 +7,7 @@
   "docs": "https://wiki.openstreetmap.org/wiki/Tag:leisure%3Dpitch",
   "endpoint": "https://download.geofabrik.de/north-america/us.html",
   "dataType": "OpenStreetMap ways, baked to a JSON file in the repo",
-  "coverage": "High schools in the map area, and the two schools that share grounds with Blue Valley West",
+  "coverage": "Schools of every level in the map area whose grounds are in OpenStreetMap",
   "auth": "none",
   "pricing": "free",
   "rateLimit": "none while serving",

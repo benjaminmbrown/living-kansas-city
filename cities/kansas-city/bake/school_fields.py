@@ -17,7 +17,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 CITY = Path(__file__).resolve().parent.parent
-LEVELS = ('high',)  # next: 'middle', then 'elementary'
+LEVELS = ('high', 'middle', 'elementary', 'other')  # other: an academy, a charter or a private school whose name gives no level
+SKIP = re.compile(r'Residential Center|Detention|Juvenile')  # not places to point visitors to
 WEST, RIDGE, HILLS = 'Blue Valley West High School', 'Pleasant Ridge Middle School', 'Cedar Hills Elementary School'
 PEN = 'Bullpen or batting cage'
 # grounds -> the school most of it belongs to, the fields of its neighbors, and what the photo shows where the map gives no sport or a vague one
@@ -35,17 +36,18 @@ OWN = {PEN: BALL, 'Practice field': SOC, 'Grass field': SOC, 'Paved play area': 
 
 
 def level(name):
-    """'high', 'middle', 'elementary' or None, from a school's name."""
+    """'high', 'middle', 'elementary' or 'other', from a school's name."""
     if re.search(r'\b(Middle|Junior High|Jr\.? High)\b', name): return 'middle'
     if re.search(r'\b(Elementary|Primary|Grade School)\b', name): return 'elementary'
-    return 'high' if re.search(r'\bHigh School\b', name) else None
+    return 'high' if re.search(r'\bHigh School\b', name) else 'other'
 
 
 def kind(tags):
     """(type, (marker, color)) of a shape, or None when its sport is unknown."""
     if tags.get('leisure') == 'track' and tags.get('sport') in (None, 'running', 'athletics', 'running;athletics', 'athletics;running'): return 'Running track', RUN
     s = [x.strip() for x in (tags.get('sport') or '').split(';')]; s = [x for x in dict.fromkeys(s) if x in KINDS]
-    if len(s) > 1: s = [x for x in s if x != 'multi']
+    if len(s) > 1: s = [x for x in s if x not in ('multi', 'running', 'athletics')] or s[:1]
+    if s == ['multi'] and tags.get('surface') in ('asphalt', 'concrete', 'paved', 'acrylic'): return 'Multi-use court', HARD
     if not s: return None
     if len(s) == 1: return KINDS[s[0]]
     names = [KINDS[x][0].rsplit(' ', 1)[0].lower() for x in s]; w = f"{', '.join(names[:-1])} and {names[-1]} field"
@@ -66,7 +68,7 @@ def rows_of(ground, fields):
     for f in fields:
         t = f['tags']; what = hand.get('types', {}).get(f['id']); k = (what, OWN[what]) if what else kind(t)
         if not k: left['no sport given'] += 1; continue
-        if t.get('access') in ('private', 'no') and level(ground['school']) is None: left['private'] += 1; continue
+        if t.get('access') in ('private', 'no') and level(ground['school']) == 'other': left['private'] += 1; continue
         name, (mark, color) = k; at = whose.get(f['id'], ground['school'])
         out.append({'id': f['id'], 'type': name, 'at': at, 'level': level(at) or ground['level'], 'mark': mark, 'color': color, 'area': side(f['lon'], f['lat'], ground['box']), 'surface': {'artificial_turf': 'Artificial turf', 'grass': 'Grass'}.get(t.get('surface')),
                     'lit': True if t.get('lit') == 'yes' else None, 'shared': sorted({ground['school'], *hand['others']}) if hand.get('others') else None, 'lat': round(f['lat'], 6), 'lon': round(f['lon'], 6), 'path': f['path']})
@@ -103,8 +105,8 @@ def main():
     schools = []
     for i, t, g in grounds:
         hand = GROUNDS.get(i, {}); inside = [n for n, p in named if g.contains(p)]
-        name = hand.get('school') or t.get('name') or next((n for n in inside if level(n)), None)
-        if name: schools.append({'id': i, 'school': name, 'level': hand.get('level') or level(name), 'box': g.bounds, 'hand': hand, 'geom': g})
+        name = hand.get('school') or t.get('name') or next(iter(sorted(inside, key=lambda n: level(n) == 'other')), None)
+        if name and not SKIP.search(name): schools.append({'id': i, 'school': name, 'level': hand.get('level') or level(name), 'box': g.bounds, 'hand': hand, 'geom': g})
     tree, mine, loose = shapely.STRtree([s['geom'] for s in schools]), defaultdict(list), 0
     for i, t, g in fields:
         c = g.centroid; c = c if g.contains(c) else g.representative_point(); hit = sorted(tree.query(g.centroid, predicate='within'), key=lambda n: schools[n]['geom'].area)
@@ -118,8 +120,9 @@ def main():
         r, l = rows_of(s, mine[n]); rows += r; left += l
         if not r: bare.append(s['school'])
     want = [s for s in schools if s['level'] in LEVELS]; have = {s['school'] for s in schools}
-    print(len(want), 'school grounds of level', LEVELS, '; no fields on:', bare)
-    print('named but without grounds:', sorted({n for n, p in named if level(n) in LEVELS and not any(s['geom'].contains(p) for s in schools)} - have))
+    print('school grounds by level:', dict(Counter(s['level'] for s in want)), ';', len(bare), 'have no fields mapped')
+    print('grounds without any name:', sum(1 for i, t, g in grounds) - len(schools))
+    print('named but without grounds:', sorted({n for n, p in named if level(n) != 'other' and not any(s['geom'].contains(p) for s in schools)} - have))
     print(len(rows), 'fields;', dict(Counter(r['type'] for r in rows))); print('left out:', dict(left), ';', loose, 'fields are on no school grounds')
     head = json.dumps({'asOf': newest, 'from': 'OpenStreetMap contributors (https://www.openstreetmap.org/copyright)', 'licence': 'ODbL-1.0'})
     out = CITY / 'play' / 'schools.json'; out.write_text(head[:-1] + ',"places":[\n' + ',\n'.join(json.dumps({k: v for k, v in r.items() if v is not None}, ensure_ascii=False, separators=(',', ':')) for r in rows) + '\n]}\n', encoding='utf-8', newline='\n')

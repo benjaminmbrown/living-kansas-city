@@ -28,7 +28,7 @@ export const entities = (files = load()) => files.flatMap((d) => d.places.map((s
 
 export default defineAdapter({
   id: 'kc-play',
-  version: 2,
+  version: 3,
   intervalMs: 86400e3,
   async poll(ctx) {
     const files = load(), out = entities(files);

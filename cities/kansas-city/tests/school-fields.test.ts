@@ -19,6 +19,10 @@ describe('kc-schoolfields', () => {
     for (const r of d.places) expect(toEntity(r, d.asOf)!.props.access).toBe('At a school: may be closed to the public');
     for (const e of entities()) if (/school/i.test(e.label)) expect(e.props.access, e.label).not.toBe('For customers');
   });
+  it('covers every level of school, and leaves out homes for young people', () => {
+    const n = (l: string) => new Set(d.places.filter((r) => r.level === l).map((r) => r.at)).size; expect(n('high')).toBeGreaterThan(50); expect(n('middle')).toBeGreaterThan(40); expect(n('elementary')).toBeGreaterThan(100); expect(n('other')).toBeGreaterThan(20);
+    expect(d.places.filter((r) => /Residential Center|Detention|Juvenile/.test(r.at))).toEqual([]);
+  });
   it('makes up no field numbers', () => { for (const r of d.places) expect(r.name.split(',')[0], r.name).not.toMatch(/\d/); });
   it('stands each marker inside its own outline, on the map', () => { for (const r of d.places) { expect(toEntity(r, d.asOf), r.id).not.toBeNull(); expect(insideWay(r.path.map(px), ...px([r.lat, r.lon])), `${r.id} ${r.name}`).toBeGreaterThan(0); } });
   it('has each field once, and agrees with the counts per school of the sport layers', () => {
