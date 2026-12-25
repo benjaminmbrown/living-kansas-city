@@ -3,5 +3,17 @@
   "landmarks": [["Kauffman Center", "structure", 4], ["(Arrowhead|Kauffman) Stadium", "concrete", 7], ["^(Kansas City )?Union Station$", "stone", 8]],
   "gtfs": [
     "https://ridekc.org/static-gtfs"
-  ]
+  ],
+  "lamps": {
+    "highway": {"type": "highway-3000", "every": 60, "old": 0.3},
+    "main": {"type": "avenue-3000", "every": 45, "old": 0.2},
+    "collector": {"type": "street-3000", "every": 55, "old": 0.2, "share": 0.9},
+    "local": {"type": "street-3000", "every": 62, "old": 0.2, "share": 0.85},
+    "yards": 0.4,
+    "places": [
+      {"state": "KS", "highway": {"type": "highway-4000", "old": 0.25}, "main": {"type": "avenue-4000", "old": 0.05}, "collector": {"type": "street-4000", "old": 0.05}, "local": {"old": 0.05}},
+      {"names": ["Kansas City, MO"], "main": {"old": 0}, "collector": {"old": 0}, "local": {"old": 0}},
+      {"names": ["Overland Park"], "main": {"old": 0}, "collector": {"old": 0}, "local": {"type": "post-top", "pattern": "corners", "old": 0}}
+    ]
+  }
 }

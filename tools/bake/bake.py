@@ -296,7 +296,7 @@ def ground_tile(tx, ty):
         if cl in (2, 3, 4, 5) and not link:
             for c, s0 in P[k]: ribbon(ov_, c, w + (3.6 if cl < 5 else 2.6), MAT['sidewalk'], height(c[:, 0], c[:, 1]))
     for k in surf:
-        _, cl, mat, w, _, _, one, nl, _, link, _ = ROADS[k]; info = min(nl, 15) | (16 if one else 0) | (32 if link else 0)
+        _, cl, mat, w, _, _, one, nl, _, link, _ = ROADS[k]; info = min(nl, 15) | (16 if one else 0) | (32 if link else 0) | int(GLOW[k]) << 6
         for c, s0 in P[k]: ribbon(ov_, c, w, mat, height(c[:, 0], c[:, 1]), info, along0=s0)
     for k in rn_tree.query(bx.buffer(40), predicate='intersects'):
         g, kd, w = RUN[k]
@@ -315,7 +315,7 @@ def ground_tile(tx, ty):
             if (tag, k) not in PROF: continue
             s, p, z = PROF[(tag, k)]; m = p[len(p) // 2]
             if not (x0 <= m[0] < x0 + TILE and n0 <= m[1] < n0 + TILE): continue
-            if tag == 'r': w, mat, info = ROADS[k][3], ROADS[k][2], min(ROADS[k][7], 15) | (16 if ROADS[k][6] else 0); cl = ROADS[k][1]
+            if tag == 'r': w, mat, info = ROADS[k][3], ROADS[k][2], min(ROADS[k][7], 15) | (16 if ROADS[k][6] else 0) | int(GLOW[k]) << 6; cl = ROADS[k][1]
             else: w, mat, info, cl = 3.6, MAT['rail'], 0, 2
             sw_ = cl in (2, 3, 4, 5) and tag == 'r'
             ribbon(st, p, w + (2.4 if sw_ else 0.8), MAT['sidewalk'] if sw_ else MAT['deckside'], z - 0.06, cap=False, skirt=1.2 if cl < 6 else 0.5, skmat=MAT['deckside'] if cl < 6 else None)
@@ -349,7 +349,7 @@ def far_tile(tx, ty):
         for p in clip_lines(g.simplify(4), bx):
             c = densify(shapely.get_coordinates(p)[:, :2], 125); z = height(c[:, 0], c[:, 1])
             if ('r', k) in PROF: s, pp, zz = PROF[('r', k)]; z = np.maximum(z, np.interp([shapely.line_locate_point(g, shapely.points(q)) for q in c], s, zz))
-            ribbon(ov_, c, w + (2.5 if cl < 4 else 1.0), mat, z, min(nl, 15) | (16 if one else 0), cap=False)
+            ribbon(ov_, c, w + (2.5 if cl < 4 else 1.0), mat, z, min(nl, 15) | (16 if one else 0) | int(GLOW[k]) << 6, cap=False)
     for k in rl_tree.query(bx, predicate='intersects'):
         if RAILS[k][0].length < 40 or RAILS[k][5]: continue
         for p in clip_lines(RAILS[k][0].simplify(4), bx): c = densify(shapely.get_coordinates(p)[:, :2], 125); ribbon(ov_, c, 4, MAT['rail'], height(c[:, 0], c[:, 1]), 0, cap=False)
@@ -516,6 +516,18 @@ for g, cl, mat, w, br, lyr, one, nl, name, link, lit in ROADS:
     for s in np.arange(step * 0.5, g.length, step):
         pt = g.interpolate(float(s))
         LIGHTS[(int(pt.x // TILE), int(pt.y // TILE))].append((float(pt.x), float(pt.y)))
+GLOW = np.zeros(len(ROADS), int) # how each road's surface is lit, see lamps.py
+if BAKE.get('lamps') is not None:
+    # by kind, and by each place's own practice: takes the place of both of the above
+    import lamps
+    _pf = [(to_local(shapely.geometry.shape(f['geometry'])), f['properties']) for f in json.load(open(areas_path, encoding='utf8'))['features']] if os.path.exists(areas_path) else []
+    _built = lamps.Built(cent); _all, GLOW = lamps.place([(r[0], r[1], r[3], r[4], r[9], r[8], r[10]) for r in ROADS], L.get('lamp', []), _built, AREAS, BAKE['lamps'], (STRtree([g if g.is_valid else g.buffer(0) for g, _ in _pf]), [p for _, p in _pf]) if _pf else None)
+    if BAKE['lamps'].get('yards'):
+        _mt = STRtree(shapely.points(_all[:, :2]))
+        _all = np.vstack([_all, np.array(lamps.yards(cent[BAREA > 30].tolist(), _built, lambda x, y: len(_mt.query(shapely.points(x, y), predicate='dwithin', distance=80)) > 0, BAKE['lamps']['yards']), float).reshape(-1, 3)])
+    LIGHTS = collections.defaultdict(list)
+    for x, y, k in _all: LIGHTS[(int(x // TILE), int(y // TILE))].append((x, y, k))
+    log('lamps by kind', {lamps.TYPES[int(k)]['id']: int(n) for k, n in zip(*np.unique(_all[:, 2], return_counts=True))}, 'mapped', len(L.get('lamp', [])), 'roads lit', int((GLOW[[r[1] <= 5 for r in ROADS]] != 1).sum()))
 LIGHTS = {k: np.array(v[:1200]) for k, v in LIGHTS.items()}
 
 # Canopy areas for organic tree synthesis in woods, parks & nature reserves 
@@ -692,6 +704,7 @@ def building_tile(tx, ty):
         la[:, 0] = np.clip(np.round((li[:, 0] - ox) * Q), -32767, 32767)
         la[:, 1] = np.clip(np.round(z * Q), -32767, 32767)
         la[:, 2] = np.clip(np.round(-(li[:, 1] - on) * Q), -32767, 32767)
+        if li.shape[1] > 2: la[:, 3] = li[:, 2] # the kind of light, by its place in shared/lamps.json
     if len(tr) or len(la): write(f'{OUT}/t/{tx}_{ty}.bin', {}, {'t': tr if len(tr) else None, 'l': la if len(la) else None})
     keep = [t for t in tall if t[5] - t[1] > 10 or t[6] > 320]
     return (tx, ty, B.n, M.n, len(tr), len(la), keep)
