@@ -86,3 +86,8 @@ export const groupState = (ls: Layer[]) => { const hi = ls.filter(canHighlight);
 export const switchGroup = (ls: Layer[]) => { const to = !groupState(ls).all; for (const l of ls) l.on = to; };
 /** Everything in a category highlighted, which also shows it; or, when it all is, none of it (the layers stay on). */
 export const highlightGroup = (ls: Layer[]) => { const to = !groupState(ls).hi; for (const l of ls) if (canHighlight(l)) { l.hi = to; if (to) l.on = true; } };
+/** The layers a filter finds: every word typed must start a word of the layer's name, its note or its group's name. */
+export function findLayers(ls: Layer[], q: string, groupName: (g: string) => string = (g) => g): Layer[] {
+  const plain = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'\u2019]/g, ''), want = plain(q).split(/[^\p{L}\p{N}]+/u).filter(Boolean); if (!want.length) return ls;
+  return ls.filter((l) => { const have = plain(`${l.name} ${l.note ?? ''} ${groupName(l.group)}`).split(/[^\p{L}\p{N}]+/u); return want.every((w) => have.some((x) => x.startsWith(w))); });
+}

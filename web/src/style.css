@@ -104,3 +104,4 @@ body:has(#radiobar:not([hidden])) .feedbox{bottom:150px}body:has(#radiobar:not([
 @media(max-width:760px){body:has(.panel:not([hidden])) .status,body:has(.panel:not([hidden])) .feedbox,body:has(.panel:not([hidden])) .card{visibility:hidden}}
 .gw{display:grid;place-items:center;align-self:center;min-width:30px;min-height:24px;cursor:pointer}.gw input:indeterminate{background:#b5945a80}.gw input:indeterminate:after{transform:translateX(5px);background:#f2eee5}details.lg>summary .hl{align-self:center;min-width:20px}
 @media(pointer:coarse){details.lg>summary{align-items:center}details.lg>summary .gw,details.lg>summary button.hl{min-width:40px;min-height:36px}}
+.lf{display:flex;align-items:center;gap:8px;margin-bottom:8px;border-bottom:1px solid var(--line)}.lf:focus-within{border-color:var(--acc)}.lf input[type=search]{flex:1;min-width:0;border:0}.lf button{color:var(--acc);font-size:12px;padding:6px 0}
