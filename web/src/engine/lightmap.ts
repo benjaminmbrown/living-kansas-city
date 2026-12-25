@@ -12,8 +12,8 @@ const BOX = `uniform vec4 uBox; vec4 above(vec2 xz){ return vec4((xz-uBox.xy)/uB
 const pool = new THREE.ShaderMaterial({
   uniforms: { uBox, uHour: U.uHour }, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
   vertexShader: LAMP_GLSL + HOME_GLSL + BOX + `uniform float uHour; attribute vec4 iGlow; attribute float iKind; varying vec2 vP; varying vec3 vC;
-    void main(){ vP=position.xz; int k=int(iKind-.5); float reach=iKind<.5?1.:LAMP_H[k].y; vC=iKind<.5?vec3(1.,.74,.46)*.5*homeLight(fract(sin(dot(iGlow.xz,vec2(12.9898,78.233)))*43758.5453),uHour):LAMP[k].rgb*LAMP[k].a*min(1.,14./reach)*1.7;
-      vec4 w=modelMatrix*vec4(vec3(iGlow.x,iGlow.y,iGlow.z)+vec3(position.x,0.,position.z)*(iKind>.5?reach:iGlow.w),1.); gl_Position=fract(iKind)>.2?vec4(2.,2.,2.,1.):above(w.xz); }`,
+    void main(){ vP=position.xz; int k=int(iKind-.5); float reach=iKind<.5?1.:LAMP_H[k].y; vC=iKind<.5?vec3(1.,.74,.46)*.9*homeLight(-iKind,uHour):LAMP[k].rgb*LAMP[k].a*min(1.,14./reach)*1.7;
+      vec4 w=modelMatrix*vec4(vec3(iGlow.x,iGlow.y,iGlow.z)+vec3(position.x,0.,position.z)*(iKind>.5?reach:iGlow.w),1.); gl_Position=iKind>.5&&fract(iKind)>.2?vec4(2.,2.,2.,1.):above(w.xz); }`,
   // light on flat ground from a lamp at height h falls as (1+d²/h²)^-3/2; reach is about three heights, and it ends softly there
   fragmentShader: `precision highp float; varying vec2 vP; varying vec3 vC; void main(){ float d=dot(vP,vP); if(d>1.) discard; gl_FragColor=vec4(vC*pow(1.+d*5.,-1.5)*(1.-d)*(1.-d),0.); }`,
 });
