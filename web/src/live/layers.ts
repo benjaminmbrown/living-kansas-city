@@ -1,3 +1,4 @@
+import { setFrom } from './sets.ts';
 import { CITY } from '../../../shared/city.ts';
 import { decorOn } from '../engine/decor.ts';
 import type { CityEvent, Entity, EntityKind, EventKind } from '../../../shared/model.ts';
@@ -88,9 +89,13 @@ for (const l of LAYERS) if (CITY.layersOffAtStart?.includes(l.id)) l.on = false;
 export const byName = (a: string, b: string) => a.localeCompare(b, 'en', { sensitivity: 'base', numeric: true });
 export const layer = (id: string) => LAYERS.find((l) => l.id === id)!;
 /** A layer that arrives after start (a baked overlay): placed before the last group, with the choice the visitor saved for it. */
-export function addLayer(l: Layer) { if (LAYERS.some((x) => x.id === l.id)) return; cityOn(l); try { const s = JSON.parse(localStorage.getItem(KEY) ?? '{}'); if (l.id in s) l.on = !!s[l.id]; } catch { /* private mode */ } const i = LAYERS.findIndex((x) => x.group === 'World'); LAYERS.splice(i < 0 ? LAYERS.length : i, 0, l); }
+/** A link with a set of layers in it says what is on for this visit, over what this browser remembers. */
+const LINK = typeof location === 'undefined' ? null : setFrom(location.search);
+function fromLink(l: Layer) { if (LINK) { l.on = LINK.on.includes(l.id); l.hi = LINK.hi.includes(l.id); } }
+export function addLayer(l: Layer) { if (LAYERS.some((x) => x.id === l.id)) return; cityOn(l); try { const s = JSON.parse(localStorage.getItem(KEY) ?? '{}'); if (l.id in s) l.on = !!s[l.id]; } catch { /* private mode */ } fromLink(l); const i = LAYERS.findIndex((x) => x.group === 'World'); LAYERS.splice(i < 0 ? LAYERS.length : i, 0, l); }
 const HI = 'lb.highlight';
 try { const s: string[] = JSON.parse(localStorage.getItem(HI) ?? '[]'); for (const l of LAYERS) if (s.includes(l.id)) l.hi = true; } catch { /* private mode */ }
+for (const l of LAYERS) fromLink(l);
 export const saveHighlights = () => { try { localStorage.setItem(HI, JSON.stringify(LAYERS.filter((l) => l.hi).map((l) => l.id))); } catch { /* ignore */ } };
 export const saveLayers = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(LAYERS.map((l) => [l.id, l.on])))); } catch { /* ignore */ } };
 /** Drawn overlays, the weather and the simulated street cars have nothing to single out. Moving things glow; markers grow. */
