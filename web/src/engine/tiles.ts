@@ -37,7 +37,7 @@ export const tooSmall = (dist: number, spread: number, screen: number) => (60 / 
 const NEAR_TREE = 420, NEAR_MOST = 1000;
 /** The trees nearest the eye, gathered out of the tiles each time the view changes and drawn in full. The tiles' own copies fade out in the
  * same ring (uNearR). When more stand within reach than the tier allows, the ring closes in. */
-class CloseTrees {
+export class CloseTrees {
   mesh: THREE.Mesh; private g = new THREE.InstancedBufferGeometry(); private inst = new Int16Array(NEAR_MOST * 4); private crown = new Uint8Array(NEAR_MOST); private org = new Float32Array(NEAR_MOST * 3); private key = '';
   constructor() {
     const f = foliageGeometry(); for (const k of ['position', 'off', 'leaf']) this.g.setAttribute(k, f.getAttribute(k));
