@@ -25,7 +25,7 @@ export class Runner {
   health: SourceHealth;
   ctx: AdapterContext;
   /** last good output of slow sources, so a restart neither blanks the city nor re-polls everyone */
-  private keep: { at: number; newest?: number; v?: number; ent: Record<string, any[]>; ev: Record<string, any[]>; env: Record<string, any> } = { at: 0, ent: {}, ev: {}, env: {} };
+  private keep: { at: number; newest?: number; v?: number; ent: Record<string, any[]>; ev: Record<string, any[]>; env: Record<string, any>; maps?: Record<string, any> } = { at: 0, ent: {}, ev: {}, env: {} };
   private get slow() { return !!this.adapter.poll && this.adapter.intervalMs >= 5 * 60e3; }
   private get stored() { return this.adapter.history === false ? null : this.db; }
   /** An error message with the values of this adapter's secrets taken out: it is logged and sent to every visitor. */
@@ -51,6 +51,7 @@ export class Runner {
       upsertEvents: (l) => { for (const e of l) { note(e.t); store.putEvent(e); } },
       env: (key, value, t = Date.now(), basis = 'observed') => { note(t); let r = { key, value, t, source: id, basis }; if (this.slow) this.keep.env[key] = r = own(r); store.setEnv(r); },
       getEnv: (k) => store.envs.get(k),
+      setMap: (k, m, t) => { note(t); if (this.slow) (this.keep.maps ??= {})[k] = m = own(m); store.maps.set(k, m); },
       cacheGet: (k) => this.stored?.kvGet(id + ':' + k), cacheSet: (k, v, ttl) => this.stored?.kvSet(id + ':' + k, v, ttl),
       secret: (n) => (allowed.has(n) ? env[n] || undefined : undefined),
       alive: () => this.ok(),
@@ -70,7 +71,7 @@ export class Runner {
     if (!this.slow || !this.stored) return 0;
     try {
       const k = this.stored.kvGet('state:' + this.adapter.id); if (!k?.at) return 0; const now = Date.now(), live = (x: any) => !x.expires || x.expires > now; this.keep = k;
-      for (const [s, l] of Object.entries<any[]>(k.ent)) this.store.setEntities(this.adapter.id, s, l.filter(live)); for (const [s, l] of Object.entries<any[]>(k.ev)) this.store.setEvents(this.adapter.id, s, l.filter(live)); for (const r of Object.values<any>(k.env)) this.store.setEnv(r);
+      for (const [s, l] of Object.entries<any[]>(k.ent)) this.store.setEntities(this.adapter.id, s, l.filter(live)); for (const [s, l] of Object.entries<any[]>(k.ev)) this.store.setEvents(this.adapter.id, s, l.filter(live)); for (const r of Object.values<any>(k.env)) this.store.setEnv(r); for (const [i, m] of Object.entries<any>(k.maps ?? {})) this.store.maps.set(i, m);
       Object.assign(this.health, this.store.countBy(this.adapter.id), { lastSuccess: k.at, newestObservation: k.newest, state: now - k.at < this.staleAfter ? 'ok' : 'stale' }); return (k.v ?? 0) !== (this.adapter.version ?? 0) ? 0 : Math.max(0, k.at + this.adapter.intervalMs - now);
     } catch { return 0; }
   }

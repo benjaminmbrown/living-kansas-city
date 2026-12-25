@@ -164,7 +164,7 @@ if (areas.length) en.onFrame.push((dt) => {
   const to = showing?.meta ? 0.62 : 0; U.uArea.value += (to - U.uArea.value) * Math.min(1, dt * 6); if (Math.abs(to - U.uArea.value) < 0.01) U.uArea.value = to;
 });
 const mapsOver = (p: { x: number; z: number }) => {
-  const ls = outlines.flatMap(({ o, d }) => { const q = d.at(p.x, p.z); return q ? [{ o, q }] : []; }), k = showing?.at(p.x, p.z), a = k && areas.find(({ m }) => m === showing); return ls.length || a ? { x: p.x, z: p.z, ls, kind: a ? { a: a.a, name: k![0], asOf: showing!.meta!.asOf } : null } : null;
+  const ls = outlines.flatMap(({ o, d }) => { const q = d.at(p.x, p.z); return q ? [{ o, q }] : []; }), k = showing?.at(p.x, p.z), a = k && areas.find(({ m }) => m === showing); return ls.length || a ? { x: p.x, z: p.z, ls, kind: a ? { a: a.a, name: k![0], asOf: showing!.meta!.asOf, rows: showing!.meta!.rows } : null } : null;
 };
 const mapsAt = (e: MouseEvent) => { if (!showing && !outlines.some(({ o }) => layer(o.id).on)) return null; const p = en.city.ground(en.rig.ray(e.clientX, e.clientY)); return p && mapsOver(p); };
 export type MapHit = NonNullable<ReturnType<typeof mapsOver>>; app.mapsOver = mapsOver;

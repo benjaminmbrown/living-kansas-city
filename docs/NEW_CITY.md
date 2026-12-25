@@ -54,6 +54,8 @@ Then check what it guessed:
   them, its `file` and `color`, and a `credit` for the card. When several are on, one card names every area a spot lies in.
 - **`areas`.** Maps of kinds laid over the ground, such as zoning, one at a time, with a color key in the layer list. `web/src/live/areas.ts` says what
   the files hold, and `cities/kansas-city/bake/aims.py` makes them, and `outlines`, from a county's PDF maps.
+  A source on the server can make one too, and keep it current: it calls `ctx.setMap(id, map)`, and the `file` is `/api/maps/<id>`
+  (`cities/kansas-city/adapters/civic/kcpd-map.ts`). `"ground": true` keeps a map off buildings' cards, for counts that must not seem to be about one address.
 - **`golf`.** A folder among the static files with golf holes and cart paths, and `edges.json`, the course outlines, in the form `districts` uses.
 - **`seasons`.** How leaves and grass follow the year. Left out, trees leaf in spring, turn in October and stand bare in winter, on
   a calendar tuned on Boston. `"south"` is the same calendar six months on, for a temperate city south of the equator.

@@ -23,4 +23,9 @@ describe('adapter version', () => {
   it('treats no version on either side as the same', () => {
     const { r } = runner(undefined, undefined); expect((r as any).restore()).toBeGreaterThan(20 * 3600e3);
   });
+  it('a map a source made is there again after a restart, before the source is due', async () => {
+    const kv = new Map<string, any>(), db: any = { kvGet: (k: string) => kv.get(k), kvSet: (k: string, v: unknown) => kv.set(k, JSON.parse(JSON.stringify(v))), writeHealth() {} }, map = { asOf: '2026-01-02', x0: 0, z0: 0, cell: 1, w: 1, h: 1, classes: [], runs: 'AQEA' };
+    const make = (store: Store) => new Runner({ id: 'm', intervalMs: 86400e3, poll: async (c: any) => c.setMap('one', map) } as any, store, db), a = make(new Store()); await a.tick(); a.stop();
+    const after = new Store(), b = make(after); expect(after.maps.size).toBe(0); expect((b as any).restore()).toBeGreaterThan(20 * 3600e3); expect(after.maps.get('one')).toEqual(map);
+  });
 });

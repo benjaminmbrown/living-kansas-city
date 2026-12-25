@@ -1,4 +1,4 @@
-import { MOVING, type CityEvent, type Delta, type Entity, type EntityPatch, type EnvReading, type Observation, type SourceHealth } from '../../../shared/model.ts';
+import { MOVING, type AreaMap, type CityEvent, type Delta, type Entity, type EntityPatch, type EnvReading, type Observation, type SourceHealth } from '../../../shared/model.ts';
 import { GridIndex } from './spatial.ts';
 
 const HOT = ['lat', 'lon', 'alt', 'heading', 'speed', 't', 'label', 'basis', 'expires', 'kind'] as const;
@@ -12,6 +12,8 @@ export class Store {
   entities = new Map<string, Entity>();
   events = new Map<string, CityEvent>();
   envs = new Map<string, EnvReading>();
+  /** maps of kinds over the ground, by id: served on their own, never in the stream */
+  maps = new Map<string, AreaMap>();
   observations = new Map<string, Observation>();
   health = new Map<string, SourceHealth>();
   /** sources that opted out of history: the database skips anything whose `source` is one of these */

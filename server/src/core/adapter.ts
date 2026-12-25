@@ -1,4 +1,4 @@
-import type { CityEvent, Entity, EnvReading, Basis } from '../../../shared/model.ts';
+import type { AreaMap, CityEvent, Entity, EnvReading, Basis } from '../../../shared/model.ts';
 import { CITY } from '../../../shared/city.ts';
 
 export interface FetchOpts {
@@ -31,6 +31,8 @@ export interface AdapterContext {
   /** City-wide value that shapes the world, e.g. env('weather', {...}) */
   env(key: string, value: unknown, t?: number, basis?: Basis): void;
   getEnv(key: string): EnvReading | undefined;
+  /** A map of kinds over the ground (city.json "areas" with the file "/api/maps/<id>"). Fetched by a page only when its layer is switched on. */
+  setMap(id: string, map: AreaMap, t?: number): void;
 
   /** Small persistent per-adapter KV (SQLite), e.g. geocode or route caches. */
   cacheGet<T = any>(key: string): T | undefined;

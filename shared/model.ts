@@ -175,3 +175,6 @@ export const BOUNDS: Readonly<City['bounds']> = CITY.bounds;
 export const CENTER: Readonly<City['center']> = CITY.center;
 export const inBounds = (lat: number, lon: number, pad = 0) =>
   lat >= BOUNDS.south - pad && lat <= BOUNDS.north + pad && lon >= BOUNDS.west - pad && lon <= BOUNDS.east + pad;
+
+/** A map of kinds laid over the ground that a source makes (AdapterContext.setMap), served as /api/maps/<id>.json. web/src/live/areas.ts says what each part is; `runs` is its .bin in base64, `rows` go on the card. */
+export interface AreaMap { asOf: string; x0: number; z0: number; cell: number; w: number; h: number; classes: [string, string][]; rows?: [string, string][]; runs: string }

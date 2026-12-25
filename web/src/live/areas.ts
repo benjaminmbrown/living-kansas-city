@@ -6,8 +6,9 @@ import { isPhone } from '../engine/device.ts';
  * A map of kinds laid over the ground, such as zoning: every spot has one class, and each class a colour (city.json "areas"). One is shown
  * at a time. `file`.json says where the grid lies and names the classes; `file`.bin holds the grid from the northwest corner, row by row, as
  * runs of three bytes: the class (0 for none), then how many cells, low byte first. Both are fetched when the layer is first switched on.
+ * A map a source on the server makes (`file` "/api/maps/<id>", see AdapterContext.setMap) comes as the one .json, with the grid in it as `runs`, in base64.
  */
-export interface AreaMeta { asOf: string; x0: number; z0: number; cell: number; w: number; h: number; classes: [string, string][] }
+export interface AreaMeta { asOf: string; x0: number; z0: number; cell: number; w: number; h: number; classes: [string, string][]; /** more for the card */ rows?: [string, string][] }
 /** Unpacks the runs. With `skip` 2 every other cell of every other row is kept, for a phone. */
 export function unrun(src: Uint8Array, w: number, h: number, skip = 1): Uint8Array {
   const W = Math.ceil(w / skip), out = new Uint8Array(W * Math.ceil(h / skip)); let i = 0;
@@ -19,7 +20,7 @@ export function unrun(src: Uint8Array, w: number, h: number, skip = 1): Uint8Arr
   return out;
 }
 type Get = (url: string) => Promise<{ meta: AreaMeta; runs: Uint8Array }>;
-const fetched: Get = async (file) => { const [a, b] = await Promise.all([`${file}.json`, `${file}.bin`].map((u) => fetch(u, { priority: 'low' }))); if (!a.ok || !b.ok) throw new Error(`${a.status} ${b.status}`); return { meta: await a.json(), runs: new Uint8Array(await b.arrayBuffer()) }; };
+const fetched: Get = async (file) => { if (file.startsWith('/api/')) { const r = await fetch(`${file}.json`, { priority: 'low' }); if (!r.ok) throw new Error(String(r.status)); const { runs, ...meta } = await r.json(); return { meta, runs: Uint8Array.from(atob(runs), (c) => c.charCodeAt(0)) }; } const [a, b] = await Promise.all([`${file}.json`, `${file}.bin`].map((u) => fetch(u, { priority: 'low' }))); if (!a.ok || !b.ok) throw new Error(`${a.status} ${b.status}`); return { meta: await a.json(), runs: new Uint8Array(await b.arrayBuffer()) }; };
 export class Areas {
   meta: AreaMeta | null = null; private cells: Uint8Array | null = null; private w = 0; private cell = 1; private tex: THREE.DataTexture | null = null; private wait: Promise<void> | null = null;
   constructor(readonly id: string, private file: string, private get: Get = fetched, private skip = isPhone() ? 2 : 1) {}
