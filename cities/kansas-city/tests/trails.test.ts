@@ -15,7 +15,7 @@ describe('kc-trails', () => {
     const q = rows(at('Big Bull Creek Park', 'Quarry Loop')); expect(q.difficulty).toBe('Easy to very difficult, by section'); expect(q.color).toBe(COLOR['Very difficult']);
   });
   it('says a trail is not rated rather than guessing', () => {
-    for (const t of trails.filter((x) => !x.rating)) { expect(rows(t).difficulty, t.name).toMatch(/^Not rated/); expect(rows(t).color).toBe(UNRATED); }
+    for (const t of trails.filter((x) => !x.rating && !x.shared)) { expect(rows(t).difficulty, t.name).toMatch(/^Not rated/); expect(rows(t).color).toBe(UNRATED); }
     expect(trails.filter((t) => !t.rating).length).toBeGreaterThan(20);
   });
   it('keeps hikers off the downhill trails and says which run one way', () => {
@@ -26,7 +26,7 @@ describe('kc-trails', () => {
   });
   it('covers the fifteen trail systems on the map, each with its own status page and way in', () => {
     const heads = d.trails.filter((t) => t.head); expect(heads).toHaveLength(15); expect(new Set(heads.map((h) => h.url)).size).toBe(15);
-    for (const h of heads) { expect(rows(h).gettingThere, h.name).toBeTruthy(); expect(h.trails, h.name).toBeGreaterThan(2); for (const t of trails.filter((x) => x.system === h.system)) expect(t.url).toBe(h.url); }
+    for (const h of heads) { expect(rows(h).gettingThere, h.name).toBeTruthy(); expect(h.trails, h.name).toBeGreaterThan(2); for (const t of trails.filter((x) => x.system === h.system && !x.shared)) expect(t.url).toBe(h.url); }
   });
   it('keeps the miles near what the club gives for each system', () => {
     // from urbantrailco.com; the lines here leave out trails OpenStreetMap lacks and add newer ones
@@ -40,11 +40,16 @@ describe('kc-trails', () => {
     expect(new Set(d.trails.map((t) => t.id)).size).toBe(d.trails.length);
   });
   it('never claims a trail is open, links the status page, and fits the card', () => {
-    for (const t of d.trails) { const p = rows(t); expect(p.url).toMatch(/^https:\/\/rainoutline\.com\/search\/extension\/9132040204\/\d+$/); expect(JSON.stringify({ ...p, paths: 0, openTo: 0 })).not.toMatch(/\bopen\b(?!StreetMap)/i); expect(Object.keys(p).filter((k) => !['layer', 'url', 'color', 'paths'].includes(k)).length, t.name).toBeLessThanOrEqual(10); }
+    for (const t of d.trails) { const p = rows(t); expect(p.url).toMatch(t.shared ? /^https:\/\/www\.makeyourdayhere\.com\// : /^https:\/\/rainoutline\.com\/search\/extension\/9132040204\/\d+$/); expect(JSON.stringify({ ...p, paths: 0, openTo: 0 })).not.toMatch(/\bopen\b(?!StreetMap)/i); expect(Object.keys(p).filter((k) => !['layer', 'url', 'color', 'paths'].includes(k)).length, t.name).toBeLessThanOrEqual(10); }
     expect(rows(d.trails.find((t) => t.parking)!).beforeYouRide).toMatch(/No parking on Holmes/);
   });
+  it('warns of managed hunts on the shared trail to Kenneth Road, and joins it to the fields at both ends', () => {
+    const t = d.trails.find((x) => x.shared)!, p = rows(t), near = (q: number[]) => Math.min(...t.paths!.flat().map((o) => m(o, q)));
+    expect(p.type).toBe('Shared trail'); expect(p.beforeYouGo).toMatch(/hunt/); expect(p.difficulty).toBeUndefined(); // nobody has rated it, and it is not a mountain bike trail
+    expect(near([38.8724, -94.58925])).toBeLessThan(150); expect(near([38.85987, -94.60435])).toBeLessThan(150); expect(t.metres! / 1609).toBeCloseTo(2.05, 1);
+  });
   it('leaves out golf courses, paved paths and anything off the map', () => {
-    expect(trails.filter((t) => /golf|greenway|road$/i.test(t.name))).toEqual([]);
+    expect(trails.filter((t) => !t.shared && /golf|greenway|road$/i.test(t.name))).toEqual([]);
     expect(toEntity({ id: 'x', name: 'Far', system: '', url: 'https://example.test', paths: [[[45, -93], [45.1, -93]]] }, d.asOf)).toBeNull();
   });
 });
