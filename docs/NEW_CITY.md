@@ -48,6 +48,7 @@ Then check what it guessed:
 - **`night`.** How much light there is on a clear night away from the lamps, against the usual 1. Less makes darker nights.
 - **`records`.** Where building records are, when they are a folder among the city's static files and not beside the tiles as `r/`. Their
   `meta.json` can name the `tiles` version they were matched to; on any other version the map shows none, and not a neighbour's.
+- **`treeLayer`.** `true` lists the trees as a layer, so that a visitor can switch them off. The street lamps stay.
 - **`districts`.** Outlines to switch on and click, such as tax districts: a `file` among the static files, in the form at the top of
   `web/src/live/districts.ts`, and the layer's `name`. Several files (a list) show as one layer; no two districts may share an id. Off until the visitor switches it on. Left out, there is none.
 - **`outlines`.** More outlines of the same form, each a layer of its own, such as school areas: an `id`, the layer's `name`, the `word` for one of

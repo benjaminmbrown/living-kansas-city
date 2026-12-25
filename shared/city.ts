@@ -99,6 +99,8 @@ export interface City {
   golf?: string;
   /** a folder among the static files holding building records, when they are not beside the tiles as /city/r; see web/src/live/records.ts */
   records?: string;
+  /** lists the trees as a layer, so that a visitor can switch them off */
+  treeLayer?: boolean;
   /** outlines to switch on and click, such as tax districts: a file among the static files, or several shown as one layer (see web/src/live/districts.ts), and the layer's name */
   districts?: { file: string | string[]; name: string };
   /** more outlines of the same form, each a layer of its own, such as school areas. `word` says what one is ("Elementary school area"). Shown together, one card names all that a spot lies in */
@@ -247,6 +249,7 @@ export function check(c: any, id: string): City {
   if (c.layersOffAtStart !== undefined && (!Array.isArray(c.layersOffAtStart) || c.layersOffAtStart.some((v: unknown) => typeof v !== 'string' || !v))) bad('"layersOffAtStart" is a list of layer ids');
   if (c.layersOn !== undefined && c.layersOn !== 'all' && (typeof c.layersOn !== 'object' || c.layersOn === null || Array.isArray(c.layersOn) || Object.values(c.layersOn).some((v) => typeof v !== 'boolean')))
     bad('"layersOn" is "all" or an object of layer id to true or false');
+  if (c.treeLayer !== undefined && typeof c.treeLayer !== 'boolean') bad('"treeLayer" is true or false');
   if (c.streams !== undefined && typeof c.streams !== 'boolean') bad('"streams" is true or false');
   if (c.featured !== undefined && [c.featured].flat().some((f: any) => typeof f?.name !== 'string' || !f.name || !web(f.url) || (f.logo !== undefined && !/^\/[\w\/.-]+\.(svg|png)$/.test(f.logo)) || (f.cta !== undefined && (typeof f.cta?.label !== 'string' || !web(f.cta.url))) || (f.at !== undefined && f.at !== 'top' && f.at !== 'bottom') || (f.sponsored !== undefined && typeof f.sponsored !== 'boolean')))
     bad('"featured" needs a name and an https url; its logo is a local .svg or .png path, its cta a label and an https url, "sponsored" true or false');

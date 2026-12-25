@@ -175,6 +175,7 @@ if (towers) {
   if (CITY.moreTowers) void fetch(CITY.moreTowers, { priority: 'low' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((d: { towers: TowerSet[] }) => { towers.add(d.towers); name(d.towers); }).catch(() => {});
 }
 const towerAt = (x: number, y: number) => towers?.pick(x, y, canvas.clientWidth, canvas.clientHeight) ?? null;
+if (CITY.treeLayer) en.onFrame.push(() => { en.city.showTrees = layer('trees').on; });
 const raceway = CITY.raceway ? new Raceway(en, CITY.raceway, () => layer('race')?.on !== false) : null; app.raceway = raceway; if (raceway) en.onFrame.push((dt) => raceway.update(dt));
 const racerAt = (x: number, y: number) => raceway?.pick(x, y, canvas.clientWidth, canvas.clientHeight) ?? null;
 /** The golf hole or cart path under a point on the screen, likewise. */
