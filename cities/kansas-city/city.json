@@ -161,6 +161,7 @@
   "boats": "/boats/index.json",
   "sites": "/sites/index.json",
   "herds": "/herds/index.json",
+  "lakeColor": "#364649",
   "pitches": "/pitches/index.json",
   "lawns": true,
   "farms": { "crops": [

@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import { CITY } from '../../../shared/city.ts';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 
 const FRAG = COMMON_FRAG + /* glsl */ `
 varying vec3 vW; varying vec2 vL;
-uniform float uMode,uMaskLo,uInland; uniform sampler2D uShore,uReflTex; uniform vec4 uShoreBox; uniform vec2 uRes;
+uniform float uMode,uMaskLo,uInland; uniform vec3 uLake; uniform sampler2D uShore,uReflTex; uniform vec4 uShoreBox; uniform vec2 uRes;
 
 // Surface slope from three drifting octaves of the shared noise.
 vec2 slope(vec2 p,float t){
@@ -22,6 +23,7 @@ void main(){
 
   // body: green-grey in the shallows, deepening to a cold Atlantic blue
   vec3 wc=mix(vec3(.100,.200,.205),vec3(.040,.118,.150),smoothstep(0.,.13,sd)); wc=mix(wc,vec3(.020,.066,.104),smoothstep(.2,1.,sd));
+  bool lake=uInland>.5&&uLake.x>=0.; if(lake) wc=uLake*(.86+.28*noise(vW.xz*.004)); // the silt and green of the city's own lakes and rivers
   wc*=.94+.12*noise(vW.xz*.0006+uCloudOff*.3);
   float sh=shadowAt(vW,vec3(0.,1.,0.)); sh=mix(1.,sh,clamp(dot(uSunCol,vec3(.333))*.75-.1,0.,1.))*cloudShadow(vW); /* tower shadows leave the water as the sun does */
   vec3 c=wc*(uSunCol*(.22+.5*max(uSunDir.y,0.))*(.35+.65*sh)+uSkyCol*1.05);
@@ -30,6 +32,7 @@ void main(){
   float fr=.02+.98*pow(1.-max(dot(N,V),0.),5.); vec3 R=reflect(-V,N); R.y=abs(R.y);
   vec3 env=sky(R)*(.8+.2*sh); float k=clamp(fr*1.25+.06,0.,1.);
   float rk=uReflOn*(1.-smoothstep(2.5,5.,abs(vW.y-uTide))); vec3 tail=vec3(0.);
+  if(lake){ k=clamp(fr*.9+.02,0.,1.)*.80; env=mix(env,vec3(dot(env,vec3(.30,.55,.15))),.2); }
   if(rk>.01){
     vec2 q=gl_FragCoord.xy/uRes; q.y=1.-q.y; float amp=(.010+.022*uWave)*calm/(1.+dist*.00022); vec2 d0=sl*amp*7.; vec4 acc=vec4(0.);
     for(int i=0;i<3;i++){ float t=float(i)*.5-.5; acc+=texture(uReflTex,q+d0*(1.+t*.8)+vec2(0.,t*amp*(1.2+abs(sl.y)*14.))); }
@@ -63,8 +66,10 @@ export const shore = { uShore: { value: null as THREE.Texture | null }, uShoreBo
 export function hasSea(raster: Uint8Array | null): boolean {
   if (!raster) return true; for (let i = 0; i < raster.length; i++) if (raster[i] > 0) return true; return false;
 }
+/** What lakes, ponds, creeks and rivers look like from above (city.json "lakeColor"); below 0 where a city does not say. */
+const lake = CITY.lakeColor ? new THREE.Vector3(...new THREE.Color(CITY.lakeColor).toArray()) : new THREE.Vector3(-1, -1, -1);
 export function waterMaterial(kind: 'sea' | 'inland' | 'far') {
-  const m = new THREE.ShaderMaterial({ uniforms: { ...U, ...shore, uInland: { value: kind === 'sea' ? 0 : 1 }, uMode: { value: kind === 'far' ? 2 : 0 }, uMaskLo: { value: 0 } }, vertexShader: VERT, fragmentShader: FRAG });
+  const m = new THREE.ShaderMaterial({ uniforms: { ...U, ...shore, uInland: { value: kind === 'sea' ? 0 : 1 }, uLake: { value: lake }, uMode: { value: kind === 'far' ? 2 : 0 }, uMaskLo: { value: 0 } }, vertexShader: VERT, fragmentShader: FRAG });
   if (kind === 'sea') { m.polygonOffset = true; m.polygonOffsetFactor = 2.5; m.polygonOffsetUnits = 16; } else m.side = THREE.DoubleSide;
   return m;
 }

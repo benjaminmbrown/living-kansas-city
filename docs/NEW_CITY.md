@@ -57,6 +57,7 @@ Then check what it guessed:
   extract. Outlines and sports are the map's; the markings are the usual ones of each sport, fitted to the outline. Left out, fields stay plain.
 - **`text.can`.** What a visitor can do on the map, as `["A few words.", "A sentence."]` pairs. With it, a first visit opens the list until the visitor asks not to see it
   again, and About starts with it. Left out, the short welcome card shows.
+- **`lakeColor`.** The color of lakes, ponds, creeks and rivers seen from above, such as `"#3a4536"` for silty green water. Left out, they are a clear blue-green.
 - **`herds`.** Made-up cattle and horses on the pastures around the city: the path of a file among the static files, made by `tools/bake/herds.py` from
   OpenStreetMap extracts. The layer and each herd's card say that they are simulated, and whether the pasture is mapped or assumed.
 - **`sites`.** Made-up machines and crews on the city's real building sites: the path of a file among the static files, made by `tools/bake/sites.py` from
