@@ -59,6 +59,13 @@ export interface City {
    * grass stays green.
    */
   seasons?: 'north' | 'south' | 'evergreen';
+  /**
+   * What grows in the fields around the city, for tiles that tools/bake/farms.py has been over. Up to eight crops; their order is their number
+   * in the tiles, so add new ones at the end. `plant` and `harvest` are the first and last day (month-day) of the weeks in which most
+   * of it is planted and cut, as the farm service of the region gives them: each field gets days of its own between them. `height` is
+   * metres when grown, `ripe` its colour before harvest.
+   */
+  farms?: { crops: { id: string; name: string; plant: [string, string]; harvest: [string, string]; height: number; ripe: string }[] };
   /** how numbers and times are written: "us" (the default) is °F, mph, feet and a 12-hour clock with the month first;
    * "metric" is °C, km/h, metres and a 24-hour clock with the day first. The words stay English either way. */
   units?: 'us' | 'metric';
@@ -101,6 +108,8 @@ export interface City {
   records?: string;
   /** lists the trees as a layer, so that a visitor can switch them off */
   treeLayer?: boolean;
+  /** `true` starts every section of the layers panel closed. What a visitor opens stays open for them. */
+  layersFolded?: boolean;
   /** holiday lights on some of the houses after dark, by season (see web/src/engine/decor.ts): the layer's `name`; `from` and `to`, both included, as "MM-DD" or "thanksgiving"; the `share` of the houses with lights;
    * `sets` of up to four colours, of which a house keeps to one; and `all`, places `r` metres around where every building is lit until 3 in the morning, in the first place's `colors`, mixed on the low ones and one to a tower, and which may have their own `from` and `to`. The first season that fits the day counts. */
   decorations?: { name: string; from: string; to: string; share: number; /** how many of the trees beside a lit house are lit too, 0 to 1 */ trees?: number; sets: string[][]; all?: { lat: number; lon: number; r: number; from?: string; to?: string; colors: string[] }[] }[];
@@ -267,6 +276,7 @@ export function check(c: any, id: string): City {
   if (c.layersOn !== undefined && c.layersOn !== 'all' && (typeof c.layersOn !== 'object' || c.layersOn === null || Array.isArray(c.layersOn) || Object.values(c.layersOn).some((v) => typeof v !== 'boolean')))
     bad('"layersOn" is "all" or an object of layer id to true or false');
   if (c.decorations !== undefined && (!Array.isArray(c.decorations) || c.decorations.some((d: any) => !d?.name || ![d.from, d.to].every((w) => w === 'thanksgiving' || /^\d\d-\d\d$/.test(w)) || !(d.share >= 0 && d.share <= 1) || (d.trees !== undefined && !(d.trees >= 0 && d.trees <= 1)) || !d.sets?.length || !d.sets.every((s: any) => Array.isArray(s) && s.length)))) bad('"decorations" is a list of seasons with "name", "from", "to", "share" (0 to 1), "sets" of colours and perhaps "trees" (0 to 1)');
+  if (c.layersFolded !== undefined && typeof c.layersFolded !== 'boolean') bad('"layersFolded" is true or false');
   if (c.treeLayer !== undefined && typeof c.treeLayer !== 'boolean') bad('"treeLayer" is true or false');
   if (c.streams !== undefined && typeof c.streams !== 'boolean') bad('"streams" is true or false');
   if (c.featured !== undefined && [c.featured].flat().some((f: any) => typeof f?.name !== 'string' || !f.name || !web(f.url) || (f.logo !== undefined && !/^\/[\w\/.-]+\.(svg|png)$/.test(f.logo)) || (f.cta !== undefined && (typeof f.cta?.label !== 'string' || !web(f.cta.url))) || (f.at !== undefined && f.at !== 'top' && f.at !== 'bottom') || (f.sponsored !== undefined && typeof f.sponsored !== 'boolean')))
@@ -293,6 +303,9 @@ export function check(c: any, id: string): City {
   if (c.transit !== undefined && (!Array.isArray(c.transit) || c.transit.some((f: any) => !f || (f.history !== undefined && typeof f.history !== 'boolean') || (f.inService !== undefined && typeof f.inService !== 'boolean') || (f.routes !== undefined && (typeof f.routes !== 'object' || !f.routes || Object.values(f.routes).some((r: any) => typeof r?.name !== 'string' || !r.name))) || (f.key !== undefined && (typeof f.key?.env !== 'string' || !f.key.env || !web(f.vehicles))))))
     bad('each of "transit" takes history and inService: true or false; each of its "routes" needs a name; one with a "key" needs key.env and an https "vehicles" address');
   if (c.credit !== undefined && typeof c.credit !== 'boolean') bad('"credit" is true or false');
+  const md = (d: unknown) => typeof d === 'string' && /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d), span = (s: any) => Array.isArray(s) && s.length === 2 && s.every(md);
+  if (c.farms !== undefined && !(Array.isArray(c.farms?.crops) && c.farms.crops.length > 0 && c.farms.crops.length <= 8 && c.farms.crops.every((k: any) => /^[a-z][a-z0-9-]*$/.test(k?.id) && typeof k.name === 'string' && k.name && span(k.plant) && span(k.harvest) && k.height > 0 && k.height < 6 && /^#[0-9a-f]{6}$/i.test(k.ripe))))
+    bad('"farms.crops" lists one to eight crops, each with an id, a name, plant and harvest as ["month-day", "month-day"], a height in metres and a #rrggbb "ripe" color');
   if (c.seasons !== undefined && !['north', 'south', 'evergreen'].includes(c.seasons)) bad('"seasons" is "north", "south" or "evergreen"');
   return c as City;
 }

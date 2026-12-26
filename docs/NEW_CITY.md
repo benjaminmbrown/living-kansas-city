@@ -54,6 +54,10 @@ Then check what it guessed:
 - **`sites`.** Made-up machines and crews on the city's real building sites: the path of a file among the static files, made by `tools/bake/sites.py` from
   OpenStreetMap extracts. The same run writes a file for `outlines`, which gives each site a card with what is to be built and when the site was last edited.
   They work by day, on weekdays and some Saturdays. The layer and every card say that they are simulated.
+- **`farms`.** What grows in the fields around the city: up to eight crops, each with the weeks it is planted and cut, its height and its ripe color, from the
+  farm service of your region. Fields then go through the year: tilled, first shoots, full rows, ripe, stubble; each has days of its own in those weeks. It
+  needs tiles that `tools/bake/farms.py TILES OUT region.osm.pbf` has been over, which tells fields, meadows and pastures from plain grass. Run it after the
+  bake and any other steps. Maps rarely say what grows in a field, so most crops are assumed, and the layer says so.
 - **`raceway`.** A racetrack to draw, with a made-up race on it: cars, now and then a crash, and the crews that clear it, with floodlights
   and headlights at night. Give its `name` and `track`, the middle of the racing surface as [latitude, longitude] in the direction of
   racing. The layer and every card say it is simulated. Left out, there is none.
@@ -70,6 +74,7 @@ Then check what it guessed:
   of the trees beside those houses that have lights too: round the crown of a small one, up the trunk of a tall one. Which houses and trees is
   drawn by lot and the layer says it is simulated. `all` lists places where every building is lit, such as a shopping district known for it, with `lat`, `lon`, `r` in metres,
   `colors` and, if they differ, its own `from` and `to`. Left out, there are none.
+- **`layersFolded`.** `true` starts every section of the layers panel closed, which helps when there are many. What a visitor opens stays open for them.
 - **`treeLayer`.** `true` lists the trees as a layer, so that a visitor can switch them off. The street lamps stay.
 - **`districts`.** Outlines to switch on and click, such as tax districts: a `file` among the static files, in the form at the top of
   `web/src/live/districts.ts`, and the layer's `name`. Several files (a list) show as one layer; no two districts may share an id. Off until the visitor switches it on. Left out, there is none.

@@ -52,12 +52,13 @@ export const LINES = 'Boundaries & stats';
 if (CITY.districts) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'venues') + 1, 0, { id: 'districts', name: CITY.districts.name, group: LINES, on: false, icon: 'flag', color: '#d957a8', far: 99 });
 { const own: Layer[] = [...(CITY.outlines ?? []).map((o): Layer => ({ id: o.id, name: o.name, group: LINES, on: !!o.quiet, icon: 'flag', color: o.color, far: 99 })), ...(CITY.areas ?? []).map((a): Layer => ({ id: a.id, name: a.name, group: LINES, on: false, icon: 'flag', color: '#8a8f7a', far: 99, one: true, ...((CITY.areas?.length ?? 0) > 1 ? { note: 'one at a time' } : {}) }))]; LAYERS.splice(LAYERS.findIndex((l) => l.id === (CITY.districts ? 'districts' : 'venues')) + 1, 0, ...own); }
 /** Layers drawn from a file and not from a list of things: nothing to count, list or highlight. */
-export const DRAWN = new Set(['trees', 'decor', 'traffic', 'boats', 'sites', 'trains', 'race', 'towers', 'tanks', 'signs', 'power', 'rails', 'districts', 'clouds', 'radar', ...(CITY.outlines ?? []).map((o) => o.id), ...(CITY.areas ?? []).map((a) => a.id)]);
+export const DRAWN = new Set(['trees', 'decor', 'traffic', 'boats', 'sites', 'farms', 'trains', 'race', 'towers', 'tanks', 'signs', 'power', 'rails', 'districts', 'clouds', 'radar', ...(CITY.outlines ?? []).map((o) => o.id), ...(CITY.areas ?? []).map((a) => a.id)]);
 if (CITY.towers?.length || CITY.moreTowers) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'infra'), 0, { id: 'towers', name: 'Radio towers & masts', group: 'Infrastructure', on: true, icon: 'sensor', color: '#a5553f', far: 99 });
 /** The holiday season it is today by the city's own calendar, for its lights. */
 export const SEASON = (() => { const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: CITY.tz }).format(new Date()).split('-').map(Number); return decorOn(CITY.decorations, y, m, d); })();
 if (SEASON) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'venues') + 1, 0, { id: 'decor', name: SEASON.name, group: 'Fun', on: true, icon: 'star', color: '#d9a03f', far: 99, note: 'simulated' });
 if (CITY.treeLayer) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'wildlife'), 0, { id: 'trees', name: 'Trees', group: 'Nature', on: true, icon: 'leaf', color: '#5f8f4d', far: 99 });
+if (CITY.farms) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'wildlife'), 0, { id: 'farms', name: 'Farm fields by season', group: 'Nature', on: true, icon: 'leaf', color: '#a8924a', far: 99, note: 'crops assumed' });
 if (CITY.tanks) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'infra'), 0, { id: 'tanks', name: 'Water towers', group: 'Infrastructure', on: true, icon: 'drop', color: '#5f93b8', far: 99 });
 if (CITY.power) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'infra'), 0, { id: 'power', name: 'Power lines', group: 'Infrastructure', on: true, icon: 'bolt', color: '#8a7a5c', far: 99, note: 'highlight to follow them at any zoom', key: VOLTS.map(([, c, n]) => [n, c]), keyHi: true });
 if (CITY.rails) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'infra'), 0, { id: 'rails', name: 'Train tracks', group: 'Infrastructure', on: false, icon: 'train', color: RAILS[0][0], far: 99, key: RAILS.map(([c, n]) => [n, c]) });
@@ -99,6 +100,9 @@ export const layer = (id: string) => LAYERS.find((l) => l.id === id)!;
 const LINK = typeof location === 'undefined' ? null : setFrom(location.search);
 function fromLink(l: Layer) { if (LINK) { l.on = LINK.on.includes(l.id); l.hi = LINK.hi.includes(l.id); } }
 export function addLayer(l: Layer) { if (LAYERS.some((x) => x.id === l.id)) return; cityOn(l); try { const s = JSON.parse(localStorage.getItem(KEY) ?? '{}'); if (l.id in s) l.on = !!s[l.id]; } catch { /* private mode */ } fromLink(l); const i = LAYERS.findIndex((x) => x.group === 'World'); LAYERS.splice(i < 0 ? LAYERS.length : i, 0, l); }
+/** Which sections of the panel are open: all but those a visitor closed, or, in a city that starts them closed, only those they opened.
+ * `kept` is what was stored, under a name of its own for each of the two. */
+export const sections = (folded = !!CITY.layersFolded) => ({ name: folded ? 'layersOpen' : 'layersShut', open: (kept: string[], g: string) => kept.includes(g) === folded, keep: (kept: string[], g: string, open: boolean) => (open === folded ? [...new Set([...kept, g])] : kept.filter((x) => x !== g)) });
 const HI = 'lb.highlight';
 try { const s: string[] = JSON.parse(localStorage.getItem(HI) ?? '[]'); for (const l of LAYERS) if (s.includes(l.id)) l.hi = true; } catch { /* private mode */ }
 for (const l of LAYERS) fromLink(l);

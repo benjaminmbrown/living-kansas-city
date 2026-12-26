@@ -127,6 +127,7 @@
   "golf": "/golf",
   "records": "/records",
   "treeLayer": true,
+  "layersFolded": true,
   "decorations": [
     {"name": "Christmas lights", "from": "thanksgiving", "to": "01-31", "share": 0.25, "trees": 0.3, "sets": [["#ffc67a"], ["#ff2a18", "#23d13c", "#2f6bff", "#ffb020"], ["#ffd9a0"], ["#ff2a18", "#23d13c"], ["#cfe2ff", "#5b8cff"]], "all": [{"lat": 39.0417, "lon": -94.5917, "r": 330, "to": "01-10", "colors": ["#ff2418", "#1fc93a", "#2a5cff", "#ffb21e", "#a13cff", "#ff7a14"]}]},
     {"name": "Halloween lights", "from": "09-01", "to": "10-31", "share": 0.22, "sets": [["#ff7a12"], ["#ff7a12", "#8a3cff"], ["#8a3cff"], ["#ff7a12", "#49d62f"], ["#ff5a08"]]},
@@ -159,6 +160,11 @@
   "trains": "/trains/index.json",
   "boats": "/boats/index.json",
   "sites": "/sites/index.json",
+  "farms": { "crops": [
+    { "id": "corn", "name": "Corn", "plant": ["04-15", "05-15"], "harvest": ["09-13", "10-18"], "height": 2.6, "ripe": "#bdae8c" },
+    { "id": "soybeans", "name": "Soybeans", "plant": ["05-15", "06-20"], "harvest": ["10-04", "11-05"], "height": 0.9, "ripe": "#a59778" },
+    { "id": "winter-wheat", "name": "Winter wheat", "plant": ["09-15", "10-20"], "harvest": ["06-15", "07-10"], "height": 0.9, "ripe": "#d6c492" }
+  ] },
   "tanks": "/tanks/index.json",
   "signs": "/signs/kc.bin",
   "power": "/power/index.json",

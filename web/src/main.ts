@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { Engine, SoftwareOnly } from './engine/engine.ts';
 import { isPhone } from './engine/device.ts';
 import { U } from './engine/env.ts';
-import { applySky, leaves, phenology } from './engine/sky.ts';
+import { applySky, leaves, fieldDay, phenology } from './engine/sky.ts';
 import { Weather } from './engine/weather.ts';
 import { blowing, drops, falling, flakes, radarRate, snowTry, TRIES } from './live/falling.ts';
 import { agrees, cover, storm, usable, type CloudFeed, type Radar } from './live/clouds.ts';
@@ -48,18 +48,18 @@ const boot = document.querySelector('.boot') as HTMLElement, ink = boot.querySel
 const prog = (s: string, k: number) => { boot.querySelector('p')!.textContent = s; ink.style.strokeDashoffset = String(1 - Math.min(1, k)); };
 prog('Laying out the streets', 0.06);
 /** Shown when the city cannot run here: the film, and a way to try anyway. */
-function fallback(why: string, retry: boolean): never {
-  const f = h('div', { class: 'fall' }, h('video', { src: '/media/preview.mp4', poster: '/media/poster.jpg', autoplay: true, muted: true, loop: true, playsInline: true }), h('div', {}, h('h1', {}, CITY.title), h('p', {}, why), retry ? h('button', { onclick: () => { try { sessionStorage.setItem('lb.force', '1'); sessionStorage.removeItem('lb.lost'); } catch { /* ignore */ } location.reload(); } }, 'Try it anyway') : null));
+function fallback(why: string, retry: string): never {
+  const f = h('div', { class: 'fall' }, h('video', { src: '/media/preview.mp4', poster: '/media/poster.jpg', autoplay: true, muted: true, loop: true, playsInline: true }), h('div', {}, h('h1', {}, CITY.title), h('p', {}, why), retry ? h('button', { onclick: () => { try { sessionStorage.setItem('lb.force', '1'); sessionStorage.removeItem('lb.lost'); } catch { /* ignore */ } location.reload(); } }, retry) : null));
   // a city without a film shows its still picture and does not mention a film
   f.querySelector('video')!.addEventListener('error', (e) => { const still = h('img', { src: '/media/poster.jpg', alt: CITY.title }); still.addEventListener('error', () => still.remove()); (e.currentTarget as HTMLElement).replaceWith(still); const p = f.querySelector('p'); if (p) p.textContent = why.replace(/ Here is a short film of .*$/, ''); });
   f.querySelector('video')!.muted = true; document.body.append(f); boot.remove(); (window as any).lb = { fallback: why }; throw new Error(why);
 }
 const sess = (k: string) => { try { return sessionStorage.getItem('lb.' + k); } catch { return null; } };
-if (+(sess('lost') ?? 0) >= 2 && !sess('force')) fallback('This device ran out of graphics memory. Here is a short film of the city instead.', true);
+if (+(sess('lost') ?? 0) >= 2 && !sess('force')) fallback('This device ran out of graphics memory. Here is a short film of the city instead.', 'Try it anyway');
 const pref = (k: string, d: any) => { try { return JSON.parse(localStorage.getItem('lb.' + k) ?? 'null') ?? d; } catch { return d; } };
 const canvas = document.getElementById('city') as HTMLCanvasElement;
 let en!: Engine;
-try { en = new Engine(canvas, !!sess('force')); } catch (e) { fallback(e instanceof SoftwareOnly ? 'This browser is drawing without a graphics card, so the live city would crawl. Here is a short film of it.' : 'The live city needs WebGL 2, which this browser does not offer. Here is a short film of it.', e instanceof SoftwareOnly); }
+try { en = new Engine(canvas, !!sess('force')); } catch (e) { fallback(e instanceof SoftwareOnly ? 'This browser is drawing without a graphics card, so the live city would crawl. Here is a short film of it.' : /* also what a browser says for a while after the graphics driver was reset, by a game for one */ 'The live city needs WebGL 2 and could not get it from this browser. If the city has worked here before, restart the browser and try again. Here is a short film of it.', e instanceof SoftwareOnly ? 'Try it anyway' : 'Try again'); }
 if (sess('lost') && pref('quality', 'auto') === 'ultra') try { localStorage.setItem('lb.quality', JSON.stringify('high')); } catch { /* ignore */ }
 en.setQuality(sess('lost') ? 'mini' : pref('quality', 'auto')); en.city.reach = sess('lost') ? 1 : Math.min(3, Math.max(1, Number(pref('reach', 1)) || 1)); U.uGlow.value = pref('glow', en.tier === 'high' || en.tier === 'ultra') ? 1 : 0; en.post.dof = pref('dof', true) ? 1 : 0; U.uPlain.value = pref('plain', false) ? 1 : 0;
 // first view: the city's own choice, with a wider one for a phone if it gives one
@@ -136,7 +136,7 @@ let typical = 0.5, day = 0, dayFor = NaN; const dayOf = new Intl.DateTimeFormat(
 let skyT = 0; function sky(dt: number) {
   const shown = clock.preview ?? (clock.season ? 'clear' : null); // another season than today's comes with fair weather until some is chosen
   const w: any = { ...(shown ? {} : clock.weather() ?? {}), ...(shown ? PREV[shown] : {}) }, f: any = clock.env('forecast'), t = clock.lightTime(), k = 1 - Math.exp(-dt * 1.2); const ph = phenology(t), recent = (f?.historyDays ?? []).slice(-5).reduce((s: number, d: any) => s + (d.snowMm ?? d.snow ?? 0), 0); const depth = w.snowDepthM ?? 0, eye = en.rig.pose, fall = falling(w, shown || !clock.isLive ? null : radarRate(rain(), toLat(eye.z), toLon(eye.x))), snowing = fall.snow > 0; let snow = shown && !snowTry(shown) ? 0 : Math.max(S(0.0, 0.07, depth), snowing && (w.tempC ?? 5) < 1 ? 0.35 : 0, depth > 0 ? Math.min(0.5, recent / 80) : 0); const wet = snowing ? 0.25 : fall.rain > 0 ? Math.min(1, 0.5 + fall.rain * 0.12) : 0;
-  cur.snow += (snow - cur.snow) * k; cur.wet += (wet - cur.wet) * (wet > cur.wet ? k : k * 0.15); cur.cloud += ((w.cloud ?? 0.3) - cur.cloud) * k; cur.vis += (Math.min(w.visibilityM ?? 16000, fall.sight) - cur.vis) * k; const season = leaves(clock.season, clock.preview, ph);
+  cur.snow += (snow - cur.snow) * k; cur.wet += (wet - cur.wet) * (wet > cur.wet ? k : k * 0.15); cur.cloud += ((w.cloud ?? 0.3) - cur.cloud) * k; cur.vis += (Math.min(w.visibilityM ?? 16000, fall.sight) - cur.vis) * k; const season = leaves(clock.season, clock.preview, ph); U.uFarmDay.value = layer('farms')?.on ? fieldDay(t, clock.season) : 0;
   const s = applySky(t, { ...w, cloud: cur.cloud, visibilityM: cur.vis }, { ...season, snow: cur.snow, wet: cur.wet }, clock.moonTime()); en.night = s.night; en.soft = 1 - S(-1, 9, s.alt); en.exposure = 1.16 + 0.55 * (1 - S(2, 30, s.alt)) + 0.2 * S(0, -10, s.alt) + 0.3 * S(-6, 1, s.alt) * (1 - S(6, 18, s.alt)); U.uHour.value = hourIn(t); weather.rain = drops(fall.rain) * (fall.hail ? 0.55 : 1); weather.snow = flakes(fall.snow); weather.hail = fall.hail * 0.3; weather.wind = blowing(fall.wind, fall.gust, en.time); U.uBlow.value = Math.min(1, weather.wind / 24); en.exposure *= 1 - 0.16 * S(10, 45, fall.rain) * (1 - s.night); const lt: any = clock.env('lightning'); weather.lightning = w.wx === 'thunder' || (!shown && lt?.active) ? 1 : 0; const tide: any = clock.env('tide'); U.uTide.value += ((tide?.levelMsl ?? 0) - U.uTide.value) * k; const sea: any = clock.env('sea'); if (sea?.waveM != null && !shown) U.uWave.value = Math.min(1, U.uWave.value * 0.5 + sea.waveM * 0.2);
   // simulated traffic by the hour and day shown (live/traffic.ts), pulled toward observed road speeds when a feed provides them
   const slot = Math.floor(t / 6e5); if (slot !== dayFor) { dayFor = slot; day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(dayOf.format(t)); } const busy = busyAt(hourIn(t), day); typical += (busy.fill - typical) * k; U.uLean.value += (busy.lean - U.uLean.value) * k;

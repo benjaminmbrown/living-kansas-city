@@ -66,6 +66,13 @@ export function phenology(ms: number, seasons: City['seasons'] = CITY.seasons ??
 }
 
 export type SeasonName = 'spring' | 'summer' | 'autumn' | 'winter';
+/** The day of the year the fields are at: of the season a visitor chose, or today. Not of the weather chosen, as snow does not cut the corn. The
+ * days are picked to show the most: shoots in spring beside ground still bare, everything tall in summer, half of it cut in autumn. */
+const FIELD_DAY = { spring: 138, summer: 208, autumn: 283, winter: 15 };
+export function fieldDay(ms: number, season: SeasonName | null, seasons: City['seasons'] = CITY.seasons ?? 'north') {
+  if (season) return (FIELD_DAY[season] + (seasons === 'south' ? 182 : 0)) % 365; // dates in city.json are the calendar's, so a southern summer is in January
+  const d = new Date(ms); return Math.min(365, (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5 + 1);
+}
 const LOOK = { spring: { leaf: 0.7, autumn: 0, spring: 1, grass: 0.9 }, summer: { leaf: 1, autumn: 0, spring: 0, grass: 1 }, autumn: { leaf: 0.95, autumn: 1, spring: 0, grass: 0.8 }, winter: { leaf: 0, autumn: 0, spring: 0, grass: 0.35 } };
 /** The leaves and grass to show: of the season a visitor chose, whatever the weather chosen with it; or bare for a preview of snow alone; or of today. */
 export const leaves = (season: SeasonName | null, weather: string | null, today: ReturnType<typeof phenology>) => (season ? LOOK[season] : weather === 'flurries' || weather === 'snow' || weather === 'blizzard' ? { leaf: 0, autumn: 1, spring: 0, grass: 0.2 } : today);

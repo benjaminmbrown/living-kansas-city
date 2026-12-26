@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
+import { CITY } from '../../../shared/city.ts';
 
 // index order must match MAT in tools/bake/bake.py  [day colour]
 const PAL: [string, string][] = [
@@ -9,6 +10,12 @@ const PAL: [string, string][] = [
   ['street', '#86837f'], ['avenue', '#7a7774'], ['highway', '#6f6d6b'], ['runway', '#6e6f72'], ['taxiway', '#8a8987'], ['rail', '#8d8274'], ['breakwater', '#9c948a'], ['water', '#4f7f8e'], ['deckside', '#b2aca2'], ['busway', '#a0685a'], ['concourse', '#c8c0b0'],
 ];
 const col = PAL.map(([, c]) => { const k = new THREE.Color(c); return new THREE.Vector3(k.r, k.g, k.b); });
+/** The day of the year of a "month-day". */
+export const dayOf = (d: string) => { const [m, k] = d.split('-').map(Number); return (Date.UTC(2001, m - 1, k) - Date.UTC(2001, 0, 1)) / 864e5 + 1; };
+/** The city's crops for the shader, by their number in the tiles less one: first and last day of planting and of harvest, and the ripe colour with the height. */
+const crops = CITY.farms?.crops ?? [], eight = <T,>(f: (i: number) => T) => Array.from({ length: 8 }, (_, i) => f(i));
+const cropDays = eight((i) => (crops[i] ? new THREE.Vector4(...crops[i].plant.map(dayOf), ...crops[i].harvest.map(dayOf)) : new THREE.Vector4()));
+const cropLook = eight((i) => { const k = new THREE.Color(crops[i]?.ripe ?? '#000000'); return new THREE.Vector4(k.r, k.g, k.b, crops[i]?.height ?? 1); });
 export const MATS = Object.fromEntries(PAL.map(([n], i) => [n, i]));
 
 const VERT = COMMON_VERT + /* glsl */ `
@@ -23,6 +30,23 @@ uniform float uGlow,uLampKinds; uniform vec3 uPal[41]; uniform float uArea; unif
 vec4 areaAt(vec2 xz,float px){ vec2 g=(xz-uAreaBox.xy)/uAreaBox.z-.5, f=fract(g); ivec2 i=ivec2(floor(g)), n=textureSize(uAreaMap,0); f=clamp((f-.5)/clamp(px/uAreaBox.z,.18,1.)+.5,0.,1.); vec4 s=vec4(0.);
   for(int k=0;k<4;k++){ ivec2 o=ivec2(k&1,k>>1), p=i+o; if(p.x<0||p.y<0||p.x>=n.x||p.y>=n.y) continue; int c=int(texelFetch(uAreaMap,p,0).r*255.+.5); if(c>0&&c<24) s+=vec4(uAreaPal[c],1.)*(o.x==1?f.x:1.-f.x)*(o.y==1?f.y:1.-f.y); }
   return s; } uniform float uMode; uniform vec2 uFarO; uniform float uMaskLo;
+uniform float uFarmDay; uniform vec4 uCropDays[8], uCropLook[8];
+// A field, meadow or pasture (tools/bake/farms.py): what grows there, which way its rows run and a number of its own. Each has its own days in the weeks its crop is planted and cut.
+// Rows are drawn only as large as they can be seen; what replaces them has the same colour on the whole, so a field keeps its shade as you come closer.
+vec3 fieldAt(vec2 xz,int kind,float turn,float num,float rough,float px){
+  float s=noise(xz*.0031)*.6+noise(xz*.0137)*.4, a=turn*3.14159265/256., u=dot(xz,vec2(-sin(a),cos(a))), r=h11(num*1.37+float(kind)*3.1), q=h11(num*2.71+7.);
+  if(kind>=200){ // grass left to grow, or grazed short
+    vec3 green=kind==200?mix(vec3(.35,.41,.19),vec3(.42,.42,.24),s):mix(vec3(.31,.42,.16),vec3(.38,.44,.20),s), dry=kind==200?mix(vec3(.49,.41,.27),vec3(.43,.37,.25),s):mix(vec3(.47,.42,.26),vec3(.41,.38,.23),s);
+    vec3 c=mix(dry,green,uGrass)*(.94+.12*r); float tuft=noise(xz*.31)-.5; return c*(1.+tuft*(kind==200?.34:.16)*smoothstep(3.,.5,px)); }
+  vec4 D=uCropDays[kind-1], K=uCropLook[kind-1]; float sown=mix(D.x,D.y,r), life=mod(mix(D.z,D.w,q)-sown+365.,365.), age=mod(uFarmDay-sown+365.,365.), left=365.-age;
+  // what is sown in autumn stands low all winter and shoots up in spring
+  float cover=life>200.?max(.38*smoothstep(8.,45.,age),smoothstep(life-105.,life-62.,age)):smoothstep(7.,58.,age), ripe=smoothstep(life-34.,life-9.,age), cut=step(life,age), after=age-life;
+  float tilled=max(1.-cut,max(smoothstep(26.+20.*r,20.+20.*r,left),step(.72,q)*smoothstep(18.,26.,after))); // most stubble lies until spring, some is turned under in autumn
+  vec3 soil=mix(vec3(.225,.185,.14),vec3(.30,.25,.19),s)*(.92+.16*r), leaf=K.w>1.6?mix(vec3(.175,.235,.115),vec3(.215,.27,.13),s):mix(vec3(.22,.285,.135),vec3(.265,.32,.155),s), stub=mix(soil,K.rgb*1.05,.6);
+  leaf=mix(leaf,K.rgb,ripe); float v=smoothstep(.34,.12,px), pass=smoothstep(2.6,.9,px), row=abs(fract(u/.76)-.5)*2., on=cover*(1.-cut);
+  vec3 bare=mix(stub,soil,tilled); bare*=1.+(row-.5)*.26*v+(step(.5,fract(u/12.2))-.5)*.07*pass; // furrows, and the passes of the machine
+  float plant=mix(on,1.-smoothstep(on*1.15-.12,on*1.15+.02,row),v*(1.-smoothstep(.86,1.,on))*step(.02,on)); vec3 c=mix(bare,leaf*(1.-.2*v*row*on),plant);
+  c*=1.-.09*on*pass*smoothstep(.9,1.,abs(fract(u/24.4)-.5)*2.); return c*(.93+.14*rough); }
 float band(float x,float c,float w,float aa){return 1.-smoothstep(w,w+aa,abs(x-c));}
 void main(){
   int m=int(vMat+.5);
@@ -38,6 +62,7 @@ void main(){
     vec3 dorm=mix(vec3(.47,.45,.29),vec3(.40,.41,.27),s); alb=mix(alb,dorm,(1.-uGrass)*.5*g);
     if(m==2||m==24||m==25) alb=mix(alb,mix(vec3(.44,.25,.09),vec3(.50,.36,.12),s),uAutumn*uLeaf*.4);
     alb*=.86+.26*rough; if(m==4&&px<2.) alb*=.97+.06*step(.5,fract(dot(vW.xz,vec2(.7,.7))*.1));
+    if(m==3&&vW8>.1&&uFarmDay>.5) alb=fieldAt(vW.xz,int(vW8*4.+.5),(vAcross+1.)*127.5,vInfo,rough,px);
   } else if(m==0||m==11||m==12||m==15||m==16) alb*=.93+.13*rough;
   if(m==20){ alb*=.9+.14*step(.5,fract(vW.x*.35+vW.z*.2))*smoothstep(1.5,.2,px); }
   if(m==7) alb*=.95+.1*rough;
@@ -102,7 +127,7 @@ void main(){
 export function groundMaterial(mode: 'base' | 'overlay' | 'structure' | 'far' | 'faroverlay') {
   const far = mode.startsWith('far'), ov = mode === 'overlay' || mode === 'faroverlay';
   const m = new THREE.ShaderMaterial({
-    uniforms: { ...U, uLampKinds: mode === 'overlay' ? U.uLampKinds : { value: 0 } /* the pools lie on the ground, so a bridge keeps its pattern, but for the light map, which falls on it too */, uPal: { value: col }, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 }, uFarO: { value: new THREE.Vector2() } },
+    uniforms: { ...U, uLampKinds: mode === 'overlay' ? U.uLampKinds : { value: 0 } /* the pools lie on the ground, so a bridge keeps its pattern, but for the light map, which falls on it too */, uPal: { value: col }, uCropDays: { value: cropDays }, uCropLook: { value: cropLook }, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 }, uFarO: { value: new THREE.Vector2() } },
     vertexShader: VERT, fragmentShader: FRAG, side: mode === 'structure' || mode === 'base' || mode === 'far' ? THREE.DoubleSide : THREE.FrontSide,
   });
   if (ov) { m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -1.5; m.polygonOffsetUnits = -6; }
