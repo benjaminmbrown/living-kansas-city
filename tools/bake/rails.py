@@ -1,9 +1,9 @@
 """Train tracks as lines to show, highlight and click, from OpenStreetMap.
 
-    CITY=<id> PYTHONPATH=tools/bake python tools/bake/rails.py OUT.json area.osm.pbf [another.osm.pbf ...]
+    CITY=<id> PYTHONPATH=tools/bake python tools/bake/rails.py OUT.json area.osm.pbf [another.osm.pbf ...] [--same SHORT=Full name ...]
 
 Needs Rust (see osm_cut.py). Data (c) OpenStreetMap contributors, ODbL 1.0. Tracks in use, streetcars included; what is abandoned, disused, planned or a
-ride in a park is left out. Pieces that follow each other and are alike in every way are joined, and lines are simplified to 1.5 m.
+ride in a park is left out. --same gives the full name of a railroad that some tracks have by its short one. Pieces that follow each other and are alike in every way are joined, and lines are simplified to 1.5 m.
 
 OUT: `asOf` the newest edit read; `ops` who runs them; `names`; `lines` [kind, place in `names` or -1, place in `ops` or -1, highest speed in miles an hour
 or 0, line]. Kinds: 0 main line, 1 branch line, 2 siding, spur or yard, 3 streetcar or light rail. A line is [lat, lon, dlat, dlon, ...] in
@@ -12,7 +12,7 @@ import collections, json, math, os, pathlib, re, sys
 from osm_cut import cut, day
 
 MAIN, BRANCH, YARD, STREET = range(4)
-SAME = {'BNSF': 'BNSF Railway', 'Union Pacific': 'Union Pacific Railroad', 'KCT': 'Kansas City Terminal Railway'}
+SAME = {'BNSF': 'BNSF Railway', 'Union Pacific': 'Union Pacific Railroad'}
 
 
 def kind(t):
@@ -59,12 +59,12 @@ def pack(p):
 
 
 def main():
-    out, *files = sys.argv[1:]; b = json.loads(pathlib.Path(f"cities/{os.environ['CITY']}/city.json").read_text(encoding='utf-8'))['bounds']
+    args = sys.argv[1:]; at = args.index('--same') if '--same' in args else len(args); same = SAME | dict(s.split('=', 1) for s in args[at + 1:]); out, *files = args[:at]; b = json.loads(pathlib.Path(f"cities/{os.environ['CITY']}/city.json").read_text(encoding='utf-8'))['bounds']
     keys = ['railway=rail', 'railway=tram', 'railway=light_rail', 'railway=subway', 'railway=narrow_gauge']
     ways = cut(files, tuple(b[k] for k in ('south', 'west', 'north', 'east')), [*keys, '@'])[1]; alike = collections.defaultdict(list); newest = 0
     for ids, line, t in ways.values():
         if t.get('railway') not in {k.split('=')[1] for k in keys} or (t['railway'] == 'narrow_gauge' and t.get('usage') == 'tourism') or len(line) < 2: continue
-        newest = max(newest, int(t.get('@', 0))); op = t.get('operator') or t.get('owner') or ''; alike[kind(t), t.get('name', ''), SAME.get(op, op), mph(t)].append([(n, x, y) for n, (x, y) in zip(ids, line)])
+        newest = max(newest, int(t.get('@', 0))); op = t.get('operator') or t.get('owner') or ''; alike[kind(t), t.get('name', ''), same.get(op, op), mph(t)].append([(n, x, y) for n, (x, y) in zip(ids, line)])
     names, ops, lines, miles = [], [], [], collections.Counter()
     place = lambda l, v: -1 if not v else l.index(v) if v in l else (l.append(v), len(l) - 1)[1]
     for (k, name, op, v), l in sorted(alike.items(), key=lambda x: (-x[0][0], x[0][1:])):  # yards first, main lines over them

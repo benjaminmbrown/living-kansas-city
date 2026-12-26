@@ -24,6 +24,10 @@ describe('infrastructure', () => {
   it('does not call a jail, a laboratory or a chamber of commerce something else', () => {
     expect(all.find((e) => /Jail - Central/.test(e.label))!.props.type).toBe('Jail'); expect(named('Kansas City Police Crime Laboratory')!.props.type).toBe('Police facility'); expect(all.some((e) => /Chamber of Commerce/.test(e.label))).toBe(false);
   });
+  it('keeps a city hall and its annex next door apart, and does not claim to know what a pumping station pumps', () => {
+    expect(named('Belton City Hall')).toBeTruthy(); expect(named('Belton City Hall Annex')).toBeTruthy();
+    for (const e of all.filter((e) => e.props.type === 'Pumping station' && !e.props.runBy && e.props.name)) expect(e.props.whatItPumps, e.id).toBe('Not recorded on the map');
+  });
   it('says when it was last updated, and when a place has no recorded name', () => {
     for (const e of all) expect(e.props.lastUpdated).toMatch(/^December \d+, 2026$/); expect(all.some((e) => e.props.name === 'Not recorded on the map')).toBe(true);
   });

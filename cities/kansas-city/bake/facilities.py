@@ -30,7 +30,11 @@ def what(t):
         return 'power', kind, {'runsOn': ' and '.join(FUEL.get(s, s) for s in src.split(';')) or None, 'output': f'{float(mw[1]):g} megawatts at most' if mw else None}
     if m == 'water_works' or (m == 'wastewater_plant' and re.search(r'\bwater treatment', n, re.I) and not re.search(r'waste', n, re.I)): return 'water', 'Water treatment plant', {}
     if m == 'wastewater_plant': return 'water', 'Wastewater treatment plant', {}
-    if m == 'pumping_station': return None if 'Veolia' in n else ('water', 'Wastewater pumping station' if re.search('sew|waste', ' '.join([t.get('substance', ''), n, t.get('operator', '')]), re.I) or 'Lift' in n else 'Pumping station', {})
+    if m == 'pumping_station':  # the same tag is used for oil and gas pipelines, so one with nothing about water says that it is not known
+        said = ' '.join([t.get('substance', ''), n, t.get('operator', '')])
+        if 'Veolia' in n or re.search(r'\b(oil|gas|petroleum|fuel)\b', said, re.I): return None
+        if re.search('sew|waste|lift', said, re.I): return 'water', 'Wastewater pumping station', {}
+        return 'water', 'Pumping station', {} if re.search(r'water|drainage|levee|creek|city of', said, re.I) else {'pumps': 'Not recorded on the map'}
     if m == 'reservoir_covered': return 'water', 'Covered water reservoir', {}
     if m == 'storage_tank': return ('water', 'Water tank', {}) if t.get('content') == 'water' or 'WaterOne' in n else None
     if t.get('amenity') == 'police': return 'police', 'Jail' if 'Jail' in n else 'Police facility' if re.search('academy|laboratory|operation', n, re.I) else 'Police station', {}
@@ -53,7 +57,7 @@ def main():
         if not w: left['not one of these'] += 1; continue
         layer, kind, rows = w; mid = g if g.geom_type == 'Point' else g.representative_point(); name = t.get('designation') if t.get('name') == 'Park Headquarters' else t.get('name')
         if kind == 'Water tank' and any(p.distance(mid) < 60 * K for p in towers): left['a water tower already'] += 1; continue
-        twin = next((o for o in kept if o[0] == layer and ((o[1] == kind and o[2].distance(g) < (45 if layer in ('police', 'fire', 'cityhall') else 15) * K) or (o[3] and o[3] == name and o[2].distance(g) < 400 * K) or (kind in ('Water tank', 'Pumping station') and o[2].distance(g) < 15 * K))), None)
+        twin = next((o for o in kept if o[0] == layer and ((o[1] == kind and o[2].distance(g) < (2 if layer == 'cityhall' and o[3] and name and o[3] != name else 45 if layer in ('police', 'fire', 'cityhall') else 15) * K) or (o[3] and o[3] == name and o[2].distance(g) < 400 * K) or (kind in ('Water tank', 'Pumping station') and o[2].distance(g) < 15 * K))), None)
         if twin: left['the same place again'] += 1; continue
         kept.append((layer, kind, g, name)); newest = max(newest, int(t.get('@', 0))); town = next((m for m, q in towns if q.contains(mid)), None); street = ' '.join(filter(None, (t.get('addr:housenumber'), t.get('addr:street')))) if t.get('addr:housenumber') else None
         web = t.get('website') or t.get('contact:website') or ''; poly = max(g.geoms, key=lambda q: q.area) if hasattr(g, 'geoms') else g
