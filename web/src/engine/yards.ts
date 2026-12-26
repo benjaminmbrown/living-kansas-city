@@ -77,19 +77,35 @@ export function paving(list: Drive[], high: (x: number, z: number) => number): {
   }
   return { p: Int16Array.from(p), a: Uint8Array.from(a), i: Uint32Array.from(i) };
 }
-/** How far a yard reaches from the middle of its house, and houses in a row of the table. */
-const YARD = 42, ROW = 64;
-/** Whose yard each square of a tile is: the nearest two houses, counted from 1, as two bytes each, so that the line between two yards can be drawn exactly;
+/** How far from a house its yard is looked for, how far the yard goes past the side walls and past the front and back, and houses in a row of the table. */
+const YARD = 60, SIDE = 20, DEEP = 34, ROW = 64, NEAREST = 6;
+/** The line between two yards, as plats draw it: midway between the walls of houses in a row, square to their street; midway between the backs of houses on two
+ * streets; and square to the way from one to the other where the houses stand at an angle, as round a turning circle. Above 0 a place is on b's side, in metres. */
+export function beyond(x: number, z: number, a: Home, b: Home): number {
+  const fx = Math.cos(a.turn), fz = Math.sin(a.turn), gx = Math.cos(b.turn), gz = Math.sin(b.turn), c = fx * gx + fz * gz, dx = b.x - a.x, dz = b.z - a.z;
+  if (Math.abs(c) > 0.9) {
+    let ax = fx + Math.sign(c) * gx, az = fz + Math.sign(c) * gz; const l = Math.hypot(ax, az); ax /= l; az /= l; const v = dx * ax + dz * az, u = -dx * az + dz * ax, side = Math.abs(u) - a.w - b.w, deep = Math.abs(v) - a.d - b.d;
+    if (side > deep) return ((x - a.x) * -az + (z - a.z) * ax) * Math.sign(u) - (a.w + Math.abs(u) - b.w) / 2; return ((x - a.x) * ax + (z - a.z) * az) * Math.sign(v) - (a.d + Math.abs(v) - b.d) / 2;
+  }
+  const l = Math.max(0.01, Math.hypot(dx, dz)); return ((x - a.x) * dx + (z - a.z) * dz) / l - l / 2;
+}
+/** Whose yard each square of a tile is, and whose is over the nearest line, counted from 1, as two bytes each, so that the line can be drawn exactly;
  * and the houses, two entries of four each: place, turn and own number, then half the width and depth. */
 export function lots(homes: Home[]): { map: Uint8Array; table: Float32Array; rows: number } {
-  const map = new Uint8Array(CELLS * CELLS * 4), one = new Float32Array(CELLS * CELLS).fill(YARD * YARD), two = new Float32Array(CELLS * CELLS).fill(YARD * YARD), rows = Math.max(1, Math.ceil(homes.length / ROW)), table = new Float32Array(rows * ROW * 8), n = Math.ceil(YARD / CELL);
+  const map = new Uint8Array(CELLS * CELLS * 4), who = new Uint16Array(CELLS * CELLS * NEAREST), how = new Float32Array(CELLS * CELLS * NEAREST).fill(YARD * YARD), rows = Math.max(1, Math.ceil(homes.length / ROW)), table = new Float32Array(rows * ROW * 8), n = Math.ceil(YARD / CELL);
   homes.forEach((h, k) => {
-    table.set([h.x, h.z, h.turn, lot(h.x, h.z, 7), h.w, h.d, 0, 0], k * 8); const id = k + 1, X = Math.floor(h.x / CELL + CELLS / 2), Z = Math.floor(h.z / CELL + CELLS / 2);
+    table.set([h.x, h.z, h.turn, lot(h.x, h.z, 7), h.w, h.d, 0, 0], k * 8); const X = Math.floor(h.x / CELL + CELLS / 2), Z = Math.floor(h.z / CELL + CELLS / 2);
     for (let z = Math.max(0, Z - n); z <= Math.min(CELLS - 1, Z + n); z++) for (let x = Math.max(0, X - n); x <= Math.min(CELLS - 1, X + n); x++) {
-      const c = z * CELLS + x, d = ((x + 0.5 - CELLS / 2) * CELL - h.x) ** 2 + ((z + 0.5 - CELLS / 2) * CELL - h.z) ** 2, o = c * 4;
-      if (d < one[c]) { two[c] = one[c]; map[o + 2] = map[o]; map[o + 3] = map[o + 1]; one[c] = d; map[o] = id & 255; map[o + 1] = id >> 8; } else if (d < two[c]) { two[c] = d; map[o + 2] = id & 255; map[o + 3] = id >> 8; }
+      const o = (z * CELLS + x) * NEAREST, d = ((x + 0.5 - CELLS / 2) * CELL - h.x) ** 2 + ((z + 0.5 - CELLS / 2) * CELL - h.z) ** 2; let j = NEAREST; while (j > 0 && d < how[o + j - 1]) j--; if (j === NEAREST) continue;
+      for (let m = NEAREST - 1; m > j; m--) { how[o + m] = how[o + m - 1]; who[o + m] = who[o + m - 1]; } how[o + j] = d; who[o + j] = k + 1;
     }
   });
+  for (let c = 0; c < CELLS * CELLS; c++) {
+    const o = c * NEAREST; let a = who[o]; if (!a) continue; const x = ((c % CELLS) + 0.5 - CELLS / 2) * CELL, z = (Math.floor(c / CELLS) + 0.5 - CELLS / 2) * CELL;
+    for (let turn = 0; turn < 2; turn++) for (let m = 0; m < NEAREST; m++) { const b = who[o + m]; if (b && b !== a && beyond(x, z, homes[a - 1], homes[b - 1]) > 0) a = b; }
+    let b = 0, near = -Infinity; for (let m = 0; m < NEAREST; m++) { const q = who[o + m]; if (!q || q === a) continue; const e = beyond(x, z, homes[a - 1], homes[q - 1]); if (e > near) { near = e; b = q; } }
+    map[c * 4] = a & 255; map[c * 4 + 1] = a >> 8; map[c * 4 + 2] = b & 255; map[c * 4 + 3] = b >> 8;
+  }
   return { map, table, rows };
 }
 /** How each yard is kept. Nobody knows that, so it is drawn by lot: a day of the week or fortnight it is mown on, the way the mower goes, and how good the grass is. The stripes are
@@ -97,10 +113,14 @@ export function lots(homes: Home[]): { map: Uint8Array; table: Float32Array; row
 export const YARD_GLSL = /* glsl */ `
 uniform sampler2D uLots, uHomes; uniform float uHasLots;
 float mowed(float x){ return smoothstep(-.3,.3,sin(x*2.856))-.5; } // passes 1.1 m wide, there and back
+float beyond(vec2 p,vec4 A,vec2 a,vec4 B,vec2 b){ // as beyond() above
+  vec2 f=vec2(cos(A.z),sin(A.z)), g=vec2(cos(B.z),sin(B.z)), d=B.xy-A.xy; float c=dot(f,g);
+  if(abs(c)>.9){ vec2 x=normalize(f+(c<0.?-g:g)), n=vec2(-x.y,x.x); float v=dot(d,x), u=dot(d,n); if(abs(u)-a.x-b.x>abs(v)-a.y-b.y) return dot(p-A.xy,n)*(u<0.?-1.:1.)-(a.x+abs(u)-b.x)*.5; return dot(p-A.xy,x)*(v<0.?-1.:1.)-(a.y+abs(v)-b.y)*.5; }
+  float l=max(.01,length(d)); return dot(p-A.xy,d)/l-l*.5; }
 vec3 yard(vec3 g,vec2 p,float px,float day){
   ivec2 c=ivec2(floor(p/4.+125.)); if(c.x<0||c.y<0||c.x>249||c.y>249) return g; vec4 id=floor(texelFetch(uLots,c,0)*255.+.5); int a=int(id.x+id.y*256.+.5), b=int(id.z+id.w*256.+.5); if(a==0) return g;
-  int k=a-1, row=k/64; vec4 A=texelFetch(uHomes,ivec2((k-row*64)*2,row),0); if(b>0){ int j=b-1, r=j/64; vec4 B=texelFetch(uHomes,ivec2((j-r*64)*2,r),0); if(distance(p,B.xy)<distance(p,A.xy)){ A=B; k=j; row=r; } }
-  vec2 d=p-A.xy; float far=length(d); if(far>42.) return g; vec2 size=texelFetch(uHomes,ivec2((k-row*64)*2+1,row),0).xy, f=vec2(cos(A.z),sin(A.z)), q=vec2(dot(d,vec2(-f.y,f.x)),dot(d,f));
+  int k=a-1, row=k/64; vec4 A=texelFetch(uHomes,ivec2((k-row*64)*2,row),0); vec2 size=texelFetch(uHomes,ivec2((k-row*64)*2+1,row),0).xy; float edge=9.; if(b>0){ int j=b-1, r=j/64; vec4 B=texelFetch(uHomes,ivec2((j-r*64)*2,r),0); vec2 sb=texelFetch(uHomes,ivec2((j-r*64)*2+1,r),0).xy; edge=beyond(p,A,size,B,sb); if(edge>0.){ A=B; size=sb; } edge=abs(edge); }
+  vec2 d=p-A.xy, f=vec2(cos(A.z),sin(A.z)), q=vec2(dot(d,vec2(-f.y,f.x)),dot(d,f)); if(abs(q.x)>size.x+20.||abs(q.y)>size.y+34.) return g;
   float r1=own11(A.w*913.7), r2=own11(A.w*517.3+3.), r3=own11(A.w*331.9+9.), r4=own11(A.w*771.1+5.), every=r1<.75?7.:12.+3.*r1, since=mod(day+floor(r2*every),every); bool left=r3>.94, half1=r3<.035;
   if(left) since=30.; if(half1) since=q.x>(r4-.5)*size.x*2.?0.:11.;
   float t=r4<.30?mowed(q.x):r4<.48?mowed(q.y):r4<.68?mowed((q.x+q.y*(r1<.4?1.:-1.))*.7071):r4<.82?.5*(mowed(q.x)+mowed(q.y)):r4<.93?mowed(max(abs(d.x)-size.x,abs(d.y)-size.y)):0.;
@@ -110,4 +130,5 @@ vec3 yard(vec3 g,vec2 p,float px,float day){
   g=mix(g,g*vec3(.80,.86,.70)*(.8+.45*clump),grown*.85); if(left) g=mix(g,vec3(.42,.42,.22),.30*smoothstep(.45,.75,clump)); // seed heads
   if(r2>.86) g=mix(g,vec3(.47,.42,.25),.55*smoothstep(.56,.74,noise(p*.17+r1*90.))); // dry patches
   if((left||r1>.8)&&day>95.&&day<150.) g=mix(g,vec3(.80,.68,.08),smoothstep(.35,.1,px)*step(.965,h21(floor(p*5.)))); // dandelions
+  g*=1.-.16*(1.-smoothstep(.10,.10+max(.22,px),edge))*smoothstep(1.2,.3,px); // two mowers never quite meet
   return g; }`;
