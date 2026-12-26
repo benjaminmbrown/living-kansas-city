@@ -71,6 +71,8 @@ Then check what it guessed:
   them, its `file` and `color`, and a `credit` for the card. When several are on, one card names every area a spot lies in.
   With `"quiet": true` it is on from the start and shows only the place pointed at, such as school grounds; `areas` in its file gives a place's
   card buttons that show an outline of another layer, such as the area a school serves (`cities/kansas-city/bake/school_grounds.py`), and `web` its website.
+  Parks are done the same way (`cities/kansas-city/bake/parks.py`): the card says `word` where the layer's own does not fit, the smallest come first
+  in the file, and one with `unnamed` is kept out of the search. A place picked in the search gets the card and the outline of its ground.
 - **`areas`.** Maps of kinds laid over the ground, such as zoning, one at a time, with a color key in the layer list. `web/src/live/areas.ts` says what
   the files hold, and `cities/kansas-city/bake/aims.py` makes them, and `outlines`, from a county's PDF maps.
   A source on the server can make one too, and keep it current: it calls `ctx.setMap(id, map)`, and the `file` is `/api/maps/<id>`

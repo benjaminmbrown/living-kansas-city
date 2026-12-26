@@ -186,7 +186,7 @@ const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = t
 const say = (text: string, x = 0, y = 0) => { tip.hidden = !text; if (!text) return; if (tip.textContent !== text) tip.textContent = text; const w = tip.offsetWidth; tip.style.transform = `translate(${Math.max(4, Math.min(innerWidth - w - 6, x + 14))}px,${Math.max(4, y - 34)}px)`; };
 for (const k of ['pointerleave', 'pointerdown'] as const) canvas.addEventListener(k, () => { say(''); if (k === 'pointerleave') for (const { d } of quiet) d.over = null; });
 canvas.addEventListener('wheel', () => say(''), { passive: true });
-const mapsAt = (e: MouseEvent) => { if (!showing && !outlines.some(({ o }) => layer(o.id).on)) return null; const p = en.city.ground(en.rig.ray(e.clientX, e.clientY)); return p && mapsOver(p); };
+const mapsAt = (e: MouseEvent) => { if (!showing && !outlines.some(({ o }) => layer(o.id).on)) return null; const p = en.city.ground(en.rig.ray(e.clientX, e.clientY)); const q = p && mapsOver(p); /* a golf course in a park is the course */ return q && !q.kind && q.ls.every(({ o }) => o.quiet) && en.mpp < 40 && links?.at(p.x, p.z) ? null : q; };
 export type MapHit = NonNullable<ReturnType<typeof mapsOver>>; app.mapsOver = mapsOver;
 const towers = CITY.towers?.length || CITY.moreTowers ? new Towers(en, CITY.towers ?? [], () => layer('towers')?.on !== false) : null; app.towers = towers;
 if (towers) {

@@ -1,0 +1,4 @@
+grounds.json is a database made from OpenStreetMap, (c) OpenStreetMap contributors (https://www.openstreetmap.org/copyright), by
+../../bake/parks.py. It is available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).
+Changed from the original: only parks, nature reserves, recreation grounds, dog parks and named gardens, pieces of one park joined, with their
+size, the city and larger park they lie in and a count of what is mapped to play on in them, outlines simplified to 1.5 m.
