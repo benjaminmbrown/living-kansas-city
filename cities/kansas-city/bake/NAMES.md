@@ -2,10 +2,10 @@
 
 `names.ts` writes the small static files the page letters close-up views from, and `details.py` writes what a name's card
 says when it is clicked. They sit beside the site's own files, so no tile release is needed. Run all three together, so
-that the ids in the names and in the details are the same.
+that the ids in the names and in the details are the same. Reading OpenStreetMap needs [Rust](https://rustup.rs), see `tools/bake/osm_cut.py`.
 
 ```sh
-uv run --with osmium python cities/kansas-city/bake/names_osm.py .geo/kansas-city/osm/region.osm.pbf osm.json   # about a minute
+uv run --with shapely python cities/kansas-city/bake/names_osm.py .geo/kansas-city/osm/region.osm.pbf osm.json
 CITY=kansas-city npx tsx cities/kansas-city/bake/names.ts osm.json cities/kansas-city/static/names shapes.json
 uv run cities/kansas-city/bake/details.py shapes.json osm.json .geo/kansas-city/osm/region.osm.pbf .geo/kansas-city/overture/building.parquet
 uv run cities/kansas-city/bake/pictures.py osm.json    # only to look for new pictures

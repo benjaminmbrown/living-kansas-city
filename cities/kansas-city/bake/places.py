@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["duckdb>=1.1", "osmium>=4"]
+# dependencies = ["duckdb>=1.1"]
 # ///
 """Bake cities/kansas-city/places/places.json from one Overture Maps release.
 
@@ -31,10 +31,11 @@ OpenStreetMap only decides what stays; nothing from it is written to the file.
 import argparse, json, math, re, sys, urllib.error, urllib.request
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, datetime, timezone
 from difflib import SequenceMatcher
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'tools' / 'bake'))
 
 CITY = Path(__file__).resolve().parent.parent
 MIN_CONFIDENCE = 0.8
@@ -242,22 +243,16 @@ def alike(a, b):
     return x == y or (min(len(x), len(y)) >= 5 and (x.startswith(y) or y.startswith(x))) or SequenceMatcher(None, x, y).ratio() >= 0.85
 
 
-def read_osm(path):
+def read_osm(path, b):
     """[(name, lat, lon, year of last edit)] for every named shop, restaurant, craft or sight in use."""
-    import osmium
+    from osm_cut import cut
     out = []
-    for o in osmium.FileProcessor(path).with_locations().with_filter(osmium.filter.KeyFilter(*OSM_KEYS)):
-        name = o.tags.get('name') or o.tags.get('brand')
-        if not name:
-            continue
-        if o.is_node():
-            at = [o.location]
-        elif o.is_way():
-            at = [n.location for n in o.nodes if n.location.valid()]
-        else:
-            continue
-        if at:
-            out.append((name, sum(a.lat for a in at) / len(at), sum(a.lon for a in at) / len(at), o.timestamp.year))
+    # a little beyond the map: a place at its edge may be drawn just outside
+    nodes, ways, _ = cut([path], (b['south'] - 0.01, b['west'] - 0.01, b['north'] + 0.01, b['east'] + 0.01), [*OSM_KEYS, '@'])
+    for at, t in [([(x, y)], t) for x, y, t in nodes.values()] + [(p, t) for _, p, t in ways.values()]:
+        name = t.get('name') or t.get('brand')
+        if name:
+            out.append((name, sum(p[1] for p in at) / len(at), sum(p[0] for p in at) / len(at), datetime.fromtimestamp(t['@'], timezone.utc).year))
     return out
 
 
@@ -318,7 +313,7 @@ def main():
     listed = len(places)
     # places/checked.json: found open or not at that address by the business's own site, local news or a dated listing
     checked = json.loads((CITY / 'places' / 'checked.json').read_text(encoding='utf-8'))
-    places = on_osm(places, read_osm(args.osm), int(release[:4]), checked)
+    places = on_osm(places, read_osm(args.osm, bounds), int(release[:4]), checked)
     dropped['not on OpenStreetMap lately'] = listed - len(places)
     count = Counter(p['topic'] for p in places)
     print(f'{len(rows)} rows in the topic categories; dropped {dict(dropped.most_common())}')

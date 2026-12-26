@@ -1,14 +1,15 @@
 """Names of residential areas and apartment complexes from an OpenStreetMap extract, for bake/names.ts.
 
-    python cities/kansas-city/bake/names_osm.py <region.osm.pbf> <out.json>
+    uv run --with shapely python cities/kansas-city/bake/names_osm.py <region.osm.pbf> <out.json>
 
-Reads the extract the map bake already downloaded (needs pyosmium). Writes [{k, r, n, lat, lon, a}]: the tag that matched, its
+Reads the extract the map bake already downloaded (needs Rust, see tools/bake/osm_cut.py). Writes [{k, r, n, lat, lon, a}]: the tag that matched, its
 residential=* value, the name as mapped, the centroid, and the area in square metres (0 for a node). Each also has its OSM id,
 its outer rings as [lon, lat] (none for a node), and its own website, wikidata and wikimedia_commons tags. Nothing is cleaned here.
 """
 import json, math, sys
 from pathlib import Path
-import osmium
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'tools' / 'bake'))
+from osm_cut import areas
 
 B = json.loads((Path(__file__).parent.parent / 'city.json').read_text())['bounds']
 PLACES = {'neighbourhood', 'suburb', 'quarter', 'village', 'hamlet', 'town', 'city'}
@@ -33,21 +34,19 @@ def centroid(ring):
 
 
 out = []
-fp = osmium.FileProcessor(sys.argv[1]).with_areas(osmium.filter.KeyFilter('landuse', 'place', 'building')).with_filter(osmium.filter.KeyFilter('name'))
-for o in fp:
-    if not (o.is_node() or o.is_area()): continue
-    k = kind(o.tags)
-    if not k: continue
-    if o.is_node(): lat, lon, a, g, oid = o.location.lat, o.location.lon, 0.0, [], f'n{o.id}'
+nodes, shapes = areas([sys.argv[1]], (B['south'], B['west'], B['north'], B['east']), ['place', 'landuse=residential', 'building=apartments', 'building=residential'])
+for oid, tags, at in [(f'n{i}', t, (lon, lat)) for i, (lon, lat, t) in nodes.items()] + shapes:
+    k = kind(tags)
+    if not k or 'name' not in tags: continue
+    if oid[0] == 'n': lat, lon, a, g = at[1], at[0], 0.0, []
     else:
-        rings = [[(n.lat, n.lon) for n in r] for r in o.outer_rings()]
-        if not rings: continue
+        rings = [[(y, x) for x, y in q.exterior.coords] for q in getattr(at, 'geoms', [at])]
         lat, lon, a = max((centroid(r) for r in rings), key=lambda c: c[2])
-        g, oid = [[[round(x, 6), round(y, 6)] for y, x in r] for r in rings], ('w' if o.from_way() else 'r') + str(o.orig_id())
+        g = [[[round(x, 6), round(y, 6)] for y, x in r] for r in rings]
     if B['west'] <= lon <= B['east'] and B['south'] <= lat <= B['north']:
-        rec = {'k': k, 'r': o.tags.get('residential'), 'n': o.tags['name'], 'lat': round(lat, 6), 'lon': round(lon, 6), 'a': round(a), 'id': oid, 'g': g}
-        for key, tags in (('web', ('website', 'contact:website')), ('wd', ('wikidata',)), ('wc', ('wikimedia_commons',))):
-            v = next((o.tags[t] for t in tags if t in o.tags), None)
+        rec = {'k': k, 'r': tags.get('residential'), 'n': tags['name'], 'lat': round(lat, 6), 'lon': round(lon, 6), 'a': round(a), 'id': oid, 'g': g}
+        for key, of in (('web', ('website', 'contact:website')), ('wd', ('wikidata',)), ('wc', ('wikimedia_commons',))):
+            v = next((tags[t] for t in of if t in tags), None)
             if v: rec[key] = v
         out.append(rec)
 Path(sys.argv[2]).write_text(json.dumps(out, ensure_ascii=False))

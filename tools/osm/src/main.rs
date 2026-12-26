@@ -6,7 +6,7 @@
 //! box. A way keeps all its points, except those the extract does not have. Something in two extracts is written once.
 //!
 //! A tag is given as a key (highway), the start of one (mtb:*) or with its value (railway=rail). With r/ in front (r/leisure=golf_course) it picks relations:
-//! ["r", id, [["w", id, role], ...], {tags}] when one of its ways has a point in the box, and those ways are written too. See tools/bake/osm_cut.py.
+//! ["r", id, [["w", id, role], ...], {tags}] when one of its ways has a point in the box, and those ways are written too. A plain @ among the tags adds one named @ to each thing: when it was last edited, in seconds since 1970. See tools/bake/osm_cut.py.
 use osmpbf::{BlobDecode, BlobReader, Element, RelMemberType};
 use rayon::prelude::*;
 use serde_json::{json, Map, Value};
@@ -29,9 +29,10 @@ impl Pick {
     fn hit(&self, k: &str, v: &str) -> bool { match self { Pick::Key(q) => q == k, Pick::Start(q) => k.starts_with(q.as_str()), Pick::Is(q, w) => q == k && w == v } }
 }
 /// The tags of something, if one of them is picked or it is `anyway` wanted.
-fn tags<'a>(t: impl Iterator<Item = (&'a str, &'a str)>, picks: &[Pick], anyway: bool) -> Option<Value> {
+fn tags<'a>(t: impl Iterator<Item = (&'a str, &'a str)>, picks: &[Pick], anyway: bool, edited: Option<i64>) -> Option<Value> {
     let (mut m, mut hit) = (Map::new(), anyway);
     for (k, v) in t { hit |= picks.iter().any(|q| q.hit(k, v)); m.insert(k.into(), v.into()); }
+    if let Some(ms) = edited { m.insert("@".into(), (ms / 1000).into()); }
     hit.then_some(Value::Object(m))
 }
 /// OpenStreetMap keeps seven decimals; more is noise from the sums that unpack them.
@@ -46,7 +47,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if a.len() < 4 { eprintln!("osm-cut OUT.jsonl south,west,north,east tag,tag,r/tag area.osm.pbf ..."); std::process::exit(2) }
     let b = a[1].split(',').map(|v| v.parse()).collect::<Result<Vec<f64>, _>>()?;
     if b.len() != 4 { return Err("the box is south,west,north,east".into()) }
-    let (rel, own): (Vec<&str>, Vec<&str>) = a[2].split(',').partition(|s| s.starts_with("r/"));
+    let dated = a[2].split(',').any(|s| s == "@");
+    let (rel, own): (Vec<&str>, Vec<&str>) = a[2].split(',').filter(|s| *s != "@").partition(|s| s.starts_with("r/"));
     let (rel, own): (Vec<Pick>, Vec<Pick>) = (rel.iter().map(|s| Pick::new(&s[2..])).collect(), own.iter().map(|s| Pick::new(s)).collect());
     let inside = |lon: f64, lat: f64| b[0] < lat && lat < b[2] && b[1] < lon && lon < b[3];
     let (mut nodes, mut ways, mut rels) = (BTreeMap::new(), BTreeMap::new(), BTreeMap::new());
@@ -55,7 +57,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let groups: Vec<(i64, Vec<(i64, String)>, Value)> = if rel.is_empty() { vec![] } else {
             blocks(path, |d| d.elements().filter_map(|e| {
                 let Element::Relation(r) = e else { return None };
-                let t = tags(r.tags(), &rel, false)?;
+                let t = tags(r.tags(), &rel, false, r.info().milli_timestamp().filter(|_| dated))?;
                 Some((r.id(), r.members().filter(|m| m.member_type == RelMemberType::Way).map(|m| (m.member_id, m.role().unwrap_or("").to_string())).collect(), t))
             }).collect::<Vec<_>>())?.into_iter().flatten().collect()
         };
@@ -64,9 +66,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mut g = Got::default();
             for e in d.elements() {
                 match e {
-                    Element::DenseNode(n) if inside(n.lon(), n.lat()) => if let Some(t) = tags(n.tags(), &own, false) { g.nodes.push((n.id(), n.lon(), n.lat(), t)) },
-                    Element::Node(n) if inside(n.lon(), n.lat()) => if let Some(t) = tags(n.tags(), &own, false) { g.nodes.push((n.id(), n.lon(), n.lat(), t)) },
-                    Element::Way(w) => if let Some(t) = tags(w.tags(), &own, parts.contains(&w.id())) { g.ways.push(Way { id: w.id(), refs: w.refs().collect(), tags: t }) },
+                    Element::DenseNode(n) if inside(n.lon(), n.lat()) => if let Some(t) = tags(n.tags(), &own, false, n.info().map(|i| i.milli_timestamp()).filter(|_| dated)) { g.nodes.push((n.id(), n.lon(), n.lat(), t)) },
+                    Element::Node(n) if inside(n.lon(), n.lat()) => if let Some(t) = tags(n.tags(), &own, false, n.info().milli_timestamp().filter(|_| dated)) { g.nodes.push((n.id(), n.lon(), n.lat(), t)) },
+                    Element::Way(w) => if let Some(t) = tags(w.tags(), &own, parts.contains(&w.id()), w.info().milli_timestamp().filter(|_| dated)) { g.ways.push(Way { id: w.id(), refs: w.refs().collect(), tags: t }) },
                     _ => {}
                 }
             }

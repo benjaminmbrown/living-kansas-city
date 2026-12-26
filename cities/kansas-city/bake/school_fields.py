@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["osmium>=4", "shapely>=2"]
+# dependencies = ["shapely>=2"]
 # ///
 """Bake cities/kansas-city/play/schools.json: the sports fields of schools, one by one, with their outlines.
 
@@ -12,9 +12,10 @@ by where they lie on the grounds. GROUNDS holds what was read by hand from the U
 schools. A shape with no sport is left out unless that photo shows what it is. play.json keeps the counts per school and sport ("6 tennis
 courts"), for the layers of one sport; this file is the detail. Prints which schools have no fields, and what was left out.
 """
-import argparse, json, math, re
+import argparse, json, math, re, sys
 from collections import Counter, defaultdict
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'tools' / 'bake'))
 
 CITY = Path(__file__).resolve().parent.parent
 LEVELS = ('high', 'middle', 'elementary', 'other')  # other: an academy, a charter or a private school whose name gives no level
@@ -79,19 +80,12 @@ def rows_of(ground, fields):
 
 
 def read(path, b):
-    import osmium, shapely
-    wkb, grounds, fields, named, newest = osmium.geom.WKBFactory(), [], [], [], ''
-    flt = osmium.filter.TagFilter(('leisure', 'pitch'), ('leisure', 'track'), ('amenity', 'school'), ('building', 'school'))
-    near = lambda p: b['south'] <= p.lat <= b['north'] and b['west'] <= p.lon <= b['east']
-    for o in osmium.FileProcessor(path).with_locations().with_areas(flt).with_filter(flt):
-        t = {k.k: k.v for k in o.tags}
-        if o.is_node():
-            if near(o.location) and t.get('amenity') == 'school' and t.get('name'): named.append((t['name'], shapely.Point(o.location.lon, o.location.lat)))
-            continue
-        if not o.is_area() or not any(near(n.location) for r in o.outer_rings() for n in r if n.location.valid()): continue
-        try: g = shapely.from_wkb(bytes.fromhex(wkb.create_multipolygon(o)))
-        except RuntimeError: continue
-        i = f"{'w' if o.from_way() else 'r'}{o.orig_id()}"; stamp = f'{o.timestamp:%Y-%m-%d}'; newest = max(newest, stamp)
+    import shapely
+    from osm_cut import areas, day
+    nodes, shapes = areas([path], tuple(b[k] for k in ('south', 'west', 'north', 'east')), ['leisure=pitch', 'leisure=track', 'amenity=school', 'building=school'], edited=True)
+    grounds, fields, named = [], [], [(t['name'], shapely.Point(x, y)) for x, y, t in nodes.values() if t.get('amenity') == 'school' and t.get('name')]
+    newest = day(max(t.pop('@') for _, t, _ in shapes))
+    for i, t, g in shapes:
         if t.get('leisure') in ('pitch', 'track'): fields.append((i, t, g))
         elif t.get('amenity') == 'school': grounds.append((i, t, g))
         elif t.get('name'): named.append((t['name'], g.centroid))

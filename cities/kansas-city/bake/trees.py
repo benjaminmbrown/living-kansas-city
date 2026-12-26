@@ -108,15 +108,13 @@ def square(tx, ty, out):
 ROADS = {'motorway': 7.5, 'trunk': 7, 'primary': 6.5, 'secondary': 6, 'tertiary': 5, 'unclassified': 3.8, 'residential': 3.8, 'living_street': 3.2, 'motorway_link': 3.2, 'trunk_link': 3.2, 'primary_link': 3.2, 'secondary_link': 3.2, 'tertiary_link': 3.2, 'service': 2}
 def roads(osm, out):
     """Saves the paved ground of every road above ground, as shapes in local metres, for clear()."""
-    import geo, osmium, pickle, shapely
+    import geo, pickle, shapely
+    from osm_cut import cut
     L, W = [], []
-    for o in osmium.FileProcessor(osm, osmium.osm.NODE | osmium.osm.WAY).with_locations().with_filter(osmium.filter.EntityFilter(osmium.osm.WAY)).with_filter(osmium.filter.KeyFilter('highway')):
-        t = o.tags; k = ROADS.get(t.get('highway'))
+    for _, p, t in cut([osm], (geo.S, geo.W, geo.N, geo.E), [f'highway={k}' for k in ROADS])[1].values():
+        k = ROADS.get(t.get('highway'))
         if not k or t.get('tunnel') in ('yes', 'covered') or t.get('covered') == 'yes': continue
-        ends = [o.nodes[i].location for i in (0, len(o.nodes) // 2, -1)] if len(o.nodes) else []
-        if not any(q.valid() and geo.W - .02 < q.lon < geo.E + .02 and geo.S - .02 < q.lat < geo.N + .02 for q in ends): continue  # the extract reaches far past the map
-        p = [(n.location.lon, n.location.lat) for n in o.nodes if n.location.valid()]
-        if len(p) < 2 or not any(geo.W < x < geo.E and geo.S < y < geo.N for x, y in p): continue
+        if len(p) < 2: continue
         n = t.get('lanes', ''); w = int(n) * 1.7 if n.isdigit() and 0 < int(n) < 9 else k; L.append(p); W.append(w)
     at = np.cumsum([0] + [len(p) for p in L]); xy = np.array([q for p in L for q in p]); e, n = geo.fwd(xy[:, 0], xy[:, 1]); xy = np.column_stack([e, n])
     G = shapely.buffer([shapely.LineString(xy[a:b]) for a, b in zip(at, at[1:])], np.array(W), quad_segs=2); pickle.dump(G, open(out, 'wb')); print(len(G), 'roads')

@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["osmium>=4", "shapely>=2"]
+# dependencies = ["shapely>=2"]
 # ///
 """Bake cities/kansas-city/static/schools/grounds.json: the grounds of every school, to point at, and the area each school serves.
 

@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["osmium>=4", "shapely>=2"]
+# dependencies = ["shapely>=2"]
 # ///
 """Bake cities/kansas-city/play/play.json: every place to play a sport that OpenStreetMap shows, one row per site and sport.
 
@@ -14,9 +14,10 @@ One in a housing area or in no known place is "access unknown", unless it is tag
 name of its own. Neither is named after a home or an address. Schools say they may be closed to the public. Left out: places marked closed or
 former, golf courses with no name, and practice baskets. Prints how many shapes each rule dropped.
 """
-import argparse, json, math, re
+import argparse, json, math, re, sys
 from collections import Counter, defaultdict
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'tools' / 'bake'))
 
 CITY = Path(__file__).resolve().parent.parent
 # sport tag -> (layer topic, what one is called, what several are called)
@@ -223,43 +224,25 @@ def group(shapes):
 
 
 def read(path, b):
-    import osmium
     import shapely
+    from osm_cut import areas, day
     from school_fields import GROUNDS as SHARED
-    wkb, sites, shapes, buildings, newest = osmium.geom.WKBFactory(), [], [], [], ''
+    sites, shapes, buildings, newest = [], [], [], 0
     keep = ('name', 'access', 'leisure', 'surface', 'lit', 'holes', 'par', 'website')
     # only the tags site_kind() and sports_of() read: every farm field in two states has a landuse
-    flt = osmium.filter.TagFilter(
-        *(('leisure', v) for v in GROUNDS | {'park', 'recreation_ground', 'nature_reserve', 'dog_park', 'golf_course', 'stadium', 'water_park', 'fitness_centre', 'marina', 'resort', 'summer_camp'}),
-        *(('amenity', v) for v in ('school', 'kindergarten', 'university', 'college', 'place_of_worship', 'community_centre', 'social_centre')),
-        *(('landuse', v) for v in ('education', 'religious', 'recreation_ground', 'residential')), ('golf', 'driving_range'), ('building', 'school'))
-    def near(at):  # the extract can cover whole states: skip what is off the map before any slow work
-        return b['south'] - 0.05 <= at.lat <= b['north'] + 0.05 and b['west'] - 0.05 <= at.lon <= b['east'] + 0.05
-
-    for o in osmium.FileProcessor(path).with_locations().with_areas(flt).with_filter(flt):
-        if o.is_node():
-            if not near(o.location):
-                continue
-        elif not o.is_area() or not any(near(n.location) for ring in o.outer_rings() for n in ring if n.location.valid()):
-            continue
-        t = {k.k: k.v for k in o.tags}
-        newest = max(newest, f'{o.timestamp:%Y-%m-%d}')
-        if o.is_node():
-            geom, oid = shapely.Point(o.location.lon, o.location.lat), f'n{o.id}'
-        elif o.is_area():
-            try:
-                geom = shapely.from_wkb(bytes.fromhex(wkb.create_multipolygon(o)))
-            except RuntimeError:  # a broken outline
-                continue
-            oid = f"{'w' if o.from_way() else 'r'}{o.orig_id()}"
-        else:
-            continue
+    only = [
+        *(f'leisure={v}' for v in GROUNDS | {'park', 'recreation_ground', 'nature_reserve', 'dog_park', 'golf_course', 'stadium', 'water_park', 'fitness_centre', 'marina', 'resort', 'summer_camp'}),
+        *(f'amenity={v}' for v in ('school', 'kindergarten', 'university', 'college', 'place_of_worship', 'community_centre', 'social_centre')),
+        *(f'landuse={v}' for v in ('education', 'religious', 'recreation_ground', 'residential')), 'golf=driving_range', 'building=school']
+    nodes, drawn = areas([path], (b['south'] - 0.05, b['west'] - 0.05, b['north'] + 0.05, b['east'] + 0.05), only, edited=True)
+    for oid, t, geom in [(f'n{i}', t, shapely.Point(x, y)) for i, (x, y, t) in nodes.items()] + drawn:
+        newest = max(newest, t['@'])
         at = geom.centroid
         m2 = geom.area * 111_200 ** 2 * math.cos(math.radians(at.y))
         kind = site_kind(t)
         if t.get('building') == 'school' and t.get('name'):
             buildings.append((t['name'], at))
-        if kind and o.is_area() and (t.get('name') or kind in ('housing', 'park', 'school', 'campus', 'church')):
+        if kind and oid[0] != 'n' and (t.get('name') or kind in ('housing', 'park', 'school', 'campus', 'church')):
             sites.append({'id': oid, 'name': t.get('name'), 'kind': kind, 'geom': geom, 'm2': m2})
         for sport in sports_of(t):
             if b['south'] <= at.y <= b['north'] and b['west'] <= at.x <= b['east']:
@@ -273,7 +256,7 @@ def read(path, b):
         # the smallest real place it stands in, one with a name if there is one; housing only when nothing else holds it
         inside.sort(key=lambda x: (x['kind'] == 'housing', not x['name'], x['m2']))
         s['site'] = {k: inside[0][k] for k in ('id', 'name', 'kind')} if inside else None
-    return shapes, newest
+    return shapes, day(newest)
 
 
 def main():

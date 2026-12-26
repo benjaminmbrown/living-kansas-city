@@ -9,7 +9,7 @@ neighborhood associations. See NAMES.md.
 """
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["numpy", "osmium", "pyarrow", "shapely"]
+# dependencies = ["numpy", "pyarrow", "shapely"]
 # ///
 import datetime
 import json
@@ -23,11 +23,13 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 import numpy as np
-import osmium
 import pyarrow.parquet as pq
 import shapely
 from shapely.geometry import MultiPolygon, Point, Polygon, shape
 from shapely.ops import unary_union
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools" / "bake"))
+from osm_cut import areas
 
 BAKE = Path(__file__).parent
 CITY = BAKE.parent
@@ -35,7 +37,8 @@ OUT = CITY / "static" / "names"
 AGENT = {"User-Agent": "open-data-client/1.0"}
 KCMO = "https://data.kcmo.org/resource"
 
-C = json.loads((CITY / "city.json").read_text())["center"]
+CONFIG = json.loads((CITY / "city.json").read_text())
+C, B = CONFIG["center"], CONFIG["bounds"]
 _p = math.radians(C["lat"])
 M_LAT = 111132.954 - 559.822 * math.cos(2 * _p) + 1.175 * math.cos(4 * _p)  # shared/geo.ts
 M_LON = 111412.84 * math.cos(_p) - 93.5 * math.cos(3 * _p) + 0.118 * math.cos(5 * _p)
@@ -145,12 +148,8 @@ class Homes:
         unclassed = (cls == "") & np.isin(sub, ["", "residential"])
         sized = (self.area >= MIN_HOUSE) & (self.area <= MAX_HOUSE)
         # shops, offices and works on OpenStreetMap's commercial and industrial ground are not houses, whatever their size
-        trade = []
-        fp = osmium.FileProcessor(pbf).with_areas(osmium.filter.KeyFilter("landuse")).with_filter(osmium.filter.KeyFilter("landuse"))
-        for o in fp:
-            if o.is_area() and o.tags.get("landuse") in ("commercial", "retail", "industrial"):
-                trade += [[[n.lon, n.lat] for n in r] for r in o.outer_rings()]
-        ground = shapely.STRtree([shapely.transform(Polygon(r), local) for r in trade if len(r) >= 4])
+        trade = areas([pbf], (B["south"] - 0.02, B["west"] - 0.02, B["north"] + 0.02, B["east"] + 0.02), ["landuse=commercial", "landuse=retail", "landuse=industrial"])[1]
+        ground = shapely.STRtree([shapely.transform(Polygon(q.exterior), local) for _, _, g in trade for q in getattr(g, "geoms", [g])])
         on_trade = np.zeros(len(g), bool)
         on_trade[ground.query(shapely.point_on_surface(g), predicate="within")[0]] = True
         self.house |= unclassed & sized & ~on_trade
