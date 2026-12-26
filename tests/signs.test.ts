@@ -1,7 +1,8 @@
+import * as THREE from 'three';
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CITY } from '../shared/city.ts';
-import { LIMIT, SIGNAL, STOP, YIELD, lampOn, readSigns, signRows } from '../web/src/live/signs.ts';
+import { LIMIT, SIGNAL, STOP, YIELD, lampOn, readSigns, signRows, growth, resize } from '../web/src/live/signs.ts';
 
 describe('traffic signals', () => {
   it('never give both streets of a crossing green or yellow at once, and give each its turn, at every place', () => {
@@ -21,4 +22,17 @@ if (CITY.signs && existsSync(path)) describe('the city\'s signs', () => {
   it('do not stand on top of each other', () => {
     const at = new Map<string, number>(); let twice = 0; for (const s of all) { const k = `${s.kind},${Math.round(s.x)},${Math.round(s.z)},${Math.round(s.head * 3)}`; twice += at.has(k) ? 1 : 0; at.set(k, 1); } expect(twice / all.length).toBeLessThan(0.002);
   });
+});
+
+it('a sign is true to scale on the street and never more than twice its size', () => {
+  for (const d of [20, 120, 250]) expect(growth(d)).toBe(1);
+  expect(growth(400)).toBeGreaterThan(1);
+  for (const d of [600, 1300, 3000]) expect(growth(d)).toBe(2);
+});
+
+it('after a view with no signals, the next one still draws its poles', () => {
+  // three.js keeps the size of the first buffers here and draws no more than that: poles stayed away and their lamps hung in the air (2026-12-26)
+  const g = new THREE.InstancedBufferGeometry() as THREE.InstancedBufferGeometry & { _maxInstanceCount?: number };
+  g._maxInstanceCount = 0; resize(g, 60);
+  expect(g.instanceCount).toBe(60); expect(g._maxInstanceCount).toBeUndefined();
 });

@@ -25,6 +25,10 @@ export function lampOn(value: number, time: number): 0 | 1 | 2 {
 const LAMP = `float lampOn(float v,float time){ float across=mod(v,2.), own=mod(floor(v/2.),32.), all=60.+15.*mod(own,3.), t=mod(time+own*7.3,all), h=floor(all*.55);
   if(across>.5) return t<h?0.:t<all-6.?2.:t<all-2.?1.:0.; return t<h-6.?2.:t<h-2.?1.:0.; }
 vec3 lampCol(float s){ return s<.5?vec3(1.,.07,.03):s<1.5?vec3(1.,.58,.05):vec3(.08,1.,.52); }`;
+/** Draw this many. three.js remembers how many the first buffers held and never draws more, so it has to forget that when they are replaced. */
+export function resize(g: THREE.InstancedBufferGeometry, n: number) { g.instanceCount = n; delete (g as { _maxInstanceCount?: number })._maxInstanceCount; }
+/** How many times its real size a sign is drawn, by how far off the view is: true to scale on the street, and never more than twice, or it stands as tall as the houses. */
+export const growth = (dist: number) => Math.min(2, Math.max(1, dist / 250));
 /** How far from the pole a head hangs, first the one nearest to it. */
 export const armAt = (k: number) => 3.9 + 3.3 * k;
 
@@ -87,7 +91,7 @@ export class Signs {
     for (const o of [plates, masts, lamps]) { o.frustumCulled = false; this.en.scene.add(o); } this.meshes = { plates, masts, lamps };
   }
   private fill(x: number, z: number, far: number, small: number) {
-    const m = this.meshes!, put = (g: THREE.BufferGeometry, A: number[], F: number[], inst: boolean, name: string) => { const K = inst ? THREE.InstancedBufferAttribute : THREE.BufferAttribute; g.setAttribute(name, new K(new Float32Array(A), 3)); g.setAttribute('face', new K(new Float32Array(F), 4)); if (inst) (g as THREE.InstancedBufferGeometry).instanceCount = F.length / 4; else g.setDrawRange(0, F.length / 4); };
+    const m = this.meshes!, put = (g: THREE.BufferGeometry, A: number[], F: number[], inst: boolean, name: string) => { const K = inst ? THREE.InstancedBufferAttribute : THREE.BufferAttribute; g.setAttribute(name, new K(new Float32Array(A), 3)); g.setAttribute('face', new K(new Float32Array(F), 4)); if (inst) resize(g as THREE.InstancedBufferGeometry, F.length / 4); else g.setDrawRange(0, F.length / 4); };
     const PA: number[] = [], PF: number[] = [], MA: number[] = [], MF: number[] = [], LA: number[] = [], LF: number[] = []; this.near = [];
     for (let i = Math.floor((x - far) / GRID); i <= Math.floor((x + far) / GRID); i++) for (let j = Math.floor((z - far) / GRID); j <= Math.floor((z + far) / GRID); j++) for (const k of this.cells.get(i * 4096 + j) ?? []) {
       const s = this.all[k], away = Math.hypot(s.x - x, s.z - z); if (away > far || (s.kind !== SIGNAL && away > small)) continue; const y = Math.max(0, this.en.city.height(s.x, s.z)); if (away < small) this.near.push(k);
@@ -100,7 +104,7 @@ export class Signs {
     const p = this.en.rig.pose, show = this.on() && p.dist < 3200; if (show) this.load(); if (!show || !this.file || !this.en.city.heightData) { if (this.meshes) for (const o of Object.values(this.meshes)) o.visible = false; this.near = []; this.built = ''; return; }
     if (!this.meshes) this.make(); const m = this.meshes!, far = Math.min(3600, 500 + p.dist * 1.5), small = p.dist > 1300 ? 0 : Math.min(1300, 350 + p.dist * 1.2), step = Math.max(40, p.dist * 0.12), at = [Math.round(p.x / step), Math.round(p.z / step), Math.round(Math.log(p.dist) * 6), Math.round(this.en.city.height(p.x, p.z))].join();
     if (at !== this.built) { this.built = at; this.fill(p.x, p.z, far, small); }
-    this.big.value = Math.min(5.5, Math.max(1, p.dist / 95)); this.fade.value = 1 - Math.min(1, Math.max(0, (p.dist - 2200) / 1000)); this.pick2.value.set(this.selected, this.hover); m.plates.visible = m.masts.visible = p.dist < 1300; m.lamps.visible = true;
+    this.big.value = growth(p.dist); this.fade.value = 1 - Math.min(1, Math.max(0, (p.dist - 2200) / 1000)); this.pick2.value.set(this.selected, this.hover); m.plates.visible = m.masts.visible = p.dist < 1300; m.lamps.visible = true;
   }
   /** the sign under a point on the screen, or -1 */
   pick(px: number, py: number, w: number, h: number, spare = 5): number {
