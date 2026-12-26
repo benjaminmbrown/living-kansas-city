@@ -6,14 +6,14 @@
 
     uv run cities/kansas-city/bake/school_grounds.py --osm .geo/kansas-city/osm/region.osm.pbf
 
-Run it after school_fields.py, whose fields it counts. Outlines are OpenStreetMap's. `areas` names what the Boundaries button of a card shows: the
+Run it after school_fields.py and fields.py, whose fields it counts. The campuses of colleges and universities are in it too, with a name on the map and no area. Outlines are OpenStreetMap's. `areas` names what the Boundaries button of a card shows: the
 attendance area with the school's own name (static/aims, Johnson County only), or, where no such map is at hand, the public school district the
 grounds lie in, which is said on the button. A school is matched to an area by level and name, and must lie in it or within 3 km. Prints the
 schools of Johnson County districts that no area matched.
 """
 import argparse, difflib, functools, json, re
 from collections import Counter
-from school_fields import CITY, GROUNDS, level, read, schools_of
+from school_fields import CITY, GROUNDS, SKIP, level, read, schools_of
 from golf import pack
 
 AREA = {'high': 'High school', 'middle': 'Middle school', 'elementary': 'Elementary school'}
@@ -59,11 +59,22 @@ def area_of(name, where, areas):
     return None
 
 
+def campuses(path, b):
+    """[(id, name, website, shape)] of colleges and universities, each once."""
+    from osm_cut import areas
+    _, drawn = areas([path], tuple(b[k] for k in ('south', 'west', 'north', 'east')), ['amenity=university', 'amenity=college'])
+    out = []
+    for i, t, g in sorted(drawn, key=lambda r: -r[2].area):
+        if not t.get('name') or t.get('building') or SKIP.search(t['name']) or any(n == t['name'] and h.contains(g.representative_point()) for _, n, _, h in out): continue
+        out.append((i, t['name'], t.get('website') if re.match(r'https?://', t.get('website') or '') else None, g))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument('--osm', required=True); a = ap.parse_args()
     import shapely
     grounds, _, named, newest = read(a.osm, json.loads((CITY / 'city.json').read_text(encoding='utf-8'))['bounds'])
-    fields = json.loads((CITY / 'play' / 'schools.json').read_text(encoding='utf-8'))['places']
+    fields = [p for f in ('schools.json', 'fields.json') for p in json.loads((CITY / 'play' / f).read_text(encoding='utf-8'))['places']]
     areas, dists = {lv: shapes(f'aims/{lv}.json') for lv in AREA}, shapes('schools/districts.json'); johnson = shapely.union_all([g for l in areas.values() for _, _, g in l])
     rows, none, got = [], [], Counter()
     # smallest first, since the map takes the first outline under the pointer; the same school drawn twice, one outline in the other, is kept once
@@ -89,6 +100,11 @@ def main():
         if n: info += [['Fields on the map', ', '.join(f"{c} {k[0].lower() + k[1:]}{'s' if c > 1 else ''}" for k, c in n.most_common())]]
         polys = g.geoms if g.geom_type == 'MultiPolygon' else [g]
         rows.append({'id': f"grounds-{s['id']}", 'name': WHOLE if hand.get('others') else ' and '.join(here + also) if len(also) == 1 and {level(also[0]), level(s['school'])} <= set(AREA) and level(also[0]) != level(s['school']) else s['school'], 'sub': 'school grounds', 'rows': info, 'areas': list_, 'rings': [pack([(y, x) for x, y in r.coords]) for q in polys for r in (q.exterior, *q.interiors) if len(r.coords) > 3]})
+    for i, name, web, g in reversed(campuses(a.osm, json.loads((CITY / 'city.json').read_text(encoding='utf-8'))['bounds'])):
+        n = Counter(f['type'] for f in fields if g.contains(shapely.Point(f['lon'], f['lat']))); acres = shapely.transform(g, lambda p: p * [86505, 111017]).area / 4046.86; mid = g.representative_point()
+        info = [['Campus', f'About {round(acres)} acres' if acres >= 1.5 else 'Under 2 acres']] + ([['Fields on the map', ', '.join(f"{c} {k[0].lower() + k[1:]}{'s' if c > 1 else ''}" for k, c in n.most_common())]] if n else [])
+        polys = g.geoms if g.geom_type == 'MultiPolygon' else [g]
+        rows.append({'id': f'grounds-{i}', 'name': name, 'sub': 'campus', 'rows': info, 'areas': [], 'label': [round(mid.y, 5), round(mid.x, 5)], **({'web': web} if web else {}), 'rings': [pack([(y, x) for x, y in r.coords]) for q in polys for r in (q.exterior, *q.interiors) if len(r.coords) > 3]}); got['campus'] += 1
     out = CITY / 'static' / 'schools' / 'grounds.json'; out.write_text('{"asOf":' + json.dumps(newest) + ',"districts":[' + ',\n'.join(json.dumps(r, ensure_ascii=False, separators=(',', ':')) for r in rows) + ']}\n', encoding='utf-8', newline='\n')
     print(len(rows), 'school grounds;', dict(got), ';', out.stat().st_size // 1024, 'KB'); print('Johnson County schools without an area of their name:', none)
 

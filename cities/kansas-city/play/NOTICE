@@ -18,3 +18,7 @@ added by hand.
 schools.json is a database made from OpenStreetMap, (c) OpenStreetMap contributors, by ../bake/school_fields.py, also under the Open Database
 License 1.0. Changed from the original: only fields on school grounds, named after the school, outlines simplified to 0.6 m, and at the Blue
 Valley West site the school of each field and the kind of six of them added by hand from a USGS aerial photo.
+
+fields.json is a database made from OpenStreetMap, (c) OpenStreetMap contributors, by ../bake/fields.py, also under the Open Database
+License 1.0. Changed from the original: only sports fields and courts outside the lists above, named after the place they lie in, outlines
+simplified to 0.6 m, with private courts and those of unknown access labelled.

@@ -601,6 +601,7 @@
     { "id": "bike-trails", "name": "Mountain bike & park trails", "group": "Play", "on": true, "kinds": ["place"], "sources": "^kc-trails$", "icon": "bike", "color": "#8c6b3f", "far": 10, "size": 11, "filled": true },
     { "id": "complexes", "name": "Sports complex maps", "group": "Play", "on": true, "kinds": ["place"], "sources": "^kc-complexes$", "icon": "goal", "color": "#4f6d8a", "far": 4, "size": 12, "filled": true },
     { "id": "schoolfields", "name": "School sports fields", "group": "Play", "on": true, "kinds": ["place"], "sources": "^kc-schoolfields$", "icon": "goal", "color": "#7a6a3f", "far": 2, "size": 11, "filled": true },
+    { "id": "sportsfields", "name": "Park, college & club fields", "group": "Play", "on": true, "kinds": ["place"], "sources": "^kc-fields$", "icon": "goal", "color": "#4f7a4a", "far": 2, "size": 11, "filled": true },
     {
       "id": "more-play",
       "name": "More places to play",

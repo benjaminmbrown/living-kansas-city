@@ -167,7 +167,7 @@ const districtAt = (e: MouseEvent) => { if (!districts || !layer('districts')?.o
 /** More outlines, such as school areas, and maps of kinds, such as zoning. */
 const rgb = (c: string): [number, number, number, number] => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255).concat(1) as [number, number, number, number];
 const outlines = (CITY.outlines ?? []).map((o) => ({ o, d: o.quiet ? new Districts(o.file, en.city, () => layer(o.id)?.on === true && (en.mpp < 30 || !!layer(o.id)?.hi), undefined, rgb(o.color), rgb(o.color), () => !!layer(o.id)?.hi) : new Districts(o.file, en.city, () => layer(o.id)?.on === true, undefined, null, rgb(o.color)) })); app.outlines = outlines;
-for (const { d } of outlines) { en.scene.add(d.group); en.onFrame.push(() => d.update(en.mpp)); }
+for (const { o, d } of outlines) { d.loaded = (l) => labels.add(l.flatMap((x) => (x.label ? [{ n: x.name, x: toX(x.label[1]), z: toZ(x.label[0]), rank: 30, cls: 'mark', lo: 0, hi: 7, pad: 16, off: () => layer(o.id)?.on === false }] : []))); en.scene.add(d.group); en.onFrame.push(() => d.update(en.mpp)); }
 const areas = (CITY.areas ?? []).map((a) => ({ a, m: new Areas(a.id, a.file) })); let showing: Areas | null = null;
 if (areas.length) en.onFrame.push((dt) => {
   const on = areas.filter(({ a }) => layer(a.id).on).map(({ m }) => m), next = on.find((m) => m !== showing) ?? on[0] ?? null; // the one switched on last

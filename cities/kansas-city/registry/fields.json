@@ -1,0 +1,26 @@
+[
+ {
+  "id": "kc-fields",
+  "name": "Sports fields and courts, one by one (OpenStreetMap)",
+  "provider": "OpenStreetMap contributors",
+  "category": "culture",
+  "docs": "https://wiki.openstreetmap.org/wiki/Tag:leisure%3Dpitch",
+  "endpoint": "https://download.geofabrik.de/north-america/us.html",
+  "dataType": "OpenStreetMap ways, baked to a JSON file in the repo",
+  "coverage": "Fields and courts in the map area outside the grounds of schools and two complexes, which have lists of their own",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none while serving",
+  "updateFrequency": "re-bake by hand with cities/kansas-city/bake/fields.py",
+  "observedLatency": null,
+  "license": "ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/)",
+  "class": "static",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-26",
+   "result": "2,983 outlines read; MidAmerica Nazarene University looked at on the map. Not checked field by field."
+  },
+  "limitations": "Fields that are not in OpenStreetMap are missing. Where the map gives no sport the card says so. Whether a court is open to the public is often not known, and the label says that.",
+  "adapter": "cities/kansas-city/adapters/culture/fields.ts"
+ }
+]
