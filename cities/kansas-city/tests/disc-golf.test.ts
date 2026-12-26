@@ -12,14 +12,14 @@ describe('disc golf courses hole by hole', () => {
     expect(of('Art Nine').length).toBe(9); expect(of('Hidden Valley').length).toBe(9);
   });
   it('keeps the lengths of the park district maps: a basket given to the wrong tee would be far off', () => {
-    const f = (c: string, n: number) => Math.max(...of(c).find((r) => r.mark === String(n))!.feet!.map((v) => v));
-    expect(Math.abs(f('Big Bull Creek', 1) - 668)).toBeLessThan(15); expect(Math.abs(f('Big Bull Creek', 14) - 641)).toBeLessThan(15);
-    expect(of('Shawnee Mission Park').find((r) => r.mark === '5')!.feet!.some((v) => Math.abs(v - 217) < 15)).toBe(true);
+    const l = (r: Row) => r.paths!.map((p) => p.slice(1).reduce((n, q, i) => n + far(p[i], q), 0) * 3.2808), printed = rows.filter((r) => r.printed); expect(printed.length).toBe(54);
+    for (const r of printed) { const first = l(r)[0]; expect(Math.min(...r.printed!.map((f) => Math.abs(f - first))), `${r.name} ${r.printed} ${first}`).toBeLessThan(26); }
+    expect((toEntity(of('Big Bull Creek')[0], '2026-12-19')!.props as Record<string, string>).length).toBe('668 feet, as printed on the map');
   });
   it('stands the marker at the end of a line, and no throw is longer than a hole can be', () => {
     for (const r of rows.filter((r) => r.type === 'Disc golf hole' && r.paths)) {
       expect(far(r.paths![0].at(-1)!, [r.lat, r.lon]), r.name).toBeLessThan(2);
-      for (const v of r.feet!) { expect(v, r.name).toBeGreaterThan(80); expect(v, r.name).toBeLessThan(1300); }
+      for (const v of r.feet ?? r.printed!) { expect(v, r.name).toBeGreaterThan(80); expect(v, r.name).toBeLessThan(1300); }
     }
   });
   it('says what is missing where a course has no lines, and gives no number the map does not have', () => {
@@ -31,8 +31,13 @@ describe('disc golf courses hole by hole', () => {
     expect(p('Big Bull Creek').from).toMatch(/Johnson County Park & Recreation District/); expect(p('Big Bull Creek').lastUpdated).toBe('October 16, 2023');
     expect(p('Swope').from).toBe('OpenStreetMap'); expect(p('Swope').lastUpdated).toBe('December 19, 2026');
   });
+  it('claims no more than the map does: a point that is only marked as disc golf is not called a basket', () => {
+    const b = of('Blue Valley West'); expect(b.length).toBe(11); for (const r of b) { expect(r.type).toBe('Disc golf spot'); expect(r.has).toMatch(/not whether it is a tee or a basket.*may be closed/); }
+    expect(rows.some((r) => /practice/i.test(r.name))).toBe(false);
+    const e = entities().find((e) => e.label.startsWith('Lexington Lake Park disc'))!.props as Record<string, string>; expect(e.lastUpdated).toBe('December 20, 2023'); expect(e.from).toMatch(/Park & Recreation District/);
+  });
   it('lists each course once in the disc golf layer', () => {
     const c = entities().filter((e) => (e.props as { layer?: string }).layer === 'discgolf');
-    for (const n of ['Swope Park', 'Art Nine', 'Lexington Lake Park', 'Big Bull Creek', 'Prairie Center', 'Nottingham Forest Park']) expect(c.filter((e) => e.label.includes(n)).length, n).toBe(1);
+    for (const n of ['Swope Park', 'Art Nine', 'Lexington Lake Park', 'Big Bull Creek', 'Prairie Center', 'Harmony Elementary School']) expect(c.filter((e) => e.label.includes(n)).length, n).toBe(1);
   });
 });

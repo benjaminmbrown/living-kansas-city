@@ -7,7 +7,8 @@ inside the district's own course maps (GeoPDF), and which basket belongs to whic
 points where both have the same tee or basket. The rest is OpenStreetMap's, by id. Heritage Park is in complexes.py.
 
 A hole's line is straight from tee to basket unless OpenStreetMap maps its bends. Where a map has no line, none is drawn and the card says what is
-missing; where a map gives no number, none is given. disc_courses.json has the courses with none
+missing; where a map gives no number, none is given. Lengths on the district's
+holes are those printed on its maps, which follow the bends. disc_courses.json has the courses with none
 of play.json or venues.json within 300 m of a hole: run it after play.py and venues.py. Needs osmium.
 """
 import argparse, json, math, re
@@ -18,7 +19,8 @@ PLAY = Path(__file__).resolve().parent.parent / 'play'
 K = 111320 * math.cos(math.radians(38.98)); M = 111200
 far = lambda a, b: math.hypot((a[0] - b[0]) * M, (a[1] - b[1]) * K)
 long = lambda p: sum(far(a, b) for a, b in zip(p, p[1:]))
-OSM = 'OpenStreetMap'
+SCHOOL = 'At a school: may be closed to the public'
+SPOT = 'OpenStreetMap marks the spot, but not whether it is a tee or a basket'
 JC = 'https://jcprd.com/DocumentCenter/View/'
 KC = 'https://kcdiscgolf.org/courses/'
 
@@ -98,8 +100,8 @@ MAPPED = [
     ('Lakeside Hills disc golf course', 'Lake Olathe Park', KC + 'lakeside-hills', 'lines', (38.863, -94.877, 38.885, -94.853)),
     ('Prairie Center disc golf course', 'Prairie Center Park', KC + 'prairie-center', 'lines', (38.885, -94.860, 38.905, -94.836)),
     ('Bad Rock Creek disc golf course', 'Stocksdale Park', KC + 'bad-rock-creek', 'points', (39.225, -94.400, 39.243, -94.376)),
-    ('Nottingham Forest Park disc golf baskets', 'Nottingham Forest Park', None, 'points', (38.866, -94.702, 38.876, -94.690)),
-    ('Blue Valley Rec disc golf course', 'the grounds by Pleasant Ridge Middle School', 'https://www.bluevalleyrec.org/disc-golf-course-in-overland-park/', 'points', (38.822, -94.697, 38.840, -94.678)),
+    ('Harmony Elementary School disc golf baskets', 'Harmony Elementary School', None, 'points', (38.866, -94.702, 38.876, -94.690)),
+    ('Blue Valley West school grounds disc golf course', 'Blue Valley West school grounds', None, 'spots', (38.822, -94.697, 38.840, -94.678)),
 ]
 
 pt = lambda p: {'lat': round(p[0], 6), 'lon': round(p[1], 6)}
@@ -120,15 +122,15 @@ def county():
     for course, park, url, source, day, holes in COUNTY:
         for i, (number, said, tee, baskets) in enumerate(holes, 1):
             if tee is None:
-                rows.append({**row(course, park, url, f'b{i}', None, baskets[0], source=source, asOf=day), 'name': f'Practice basket, {course}', 'type': 'Disc golf basket', 'unnumbered': None}); continue
+                rows.append({**row(course, park, url, f'b{i}', None, baskets[0], source=source, asOf=day), 'name': f'Disc golf basket, {course}', 'has': "Its map shows no tee for it", 'type': 'Disc golf basket', 'unnumbered': None}); continue
             paths = [[tee, b] for b in baskets]
             off.append((course, number, said, round(long(paths[0]) * 3.2808)))
-            rows.append(row(course, park, url, number or f'h{i}', number, baskets[0], has=some(len(baskets), 'basket position'), feet=feet(paths), paths=[line(p) for p in paths], source=source, asOf=day))
+            rows.append(row(course, park, url, number or f'h{i}', number, baskets[0], has=some(len(baskets), 'basket position'), printed=sorted(said) if isinstance(said, tuple) else [said], paths=[line(p) for p in paths], source=source, asOf=day))
     return rows, off
 
 
 def read(pbf):
-    """Every disc golf shape of the extract: id, tags, points; and the day of the newest edit read."""
+    """Every disc golf shape of the extract: id, tags, points; and the day of the extract, taken from the newest edit among all sports in it."""
     out = []; new = None
     for o in osmium.FileProcessor(str(pbf)).with_locations().with_filter(osmium.filter.KeyFilter('disc_golf', 'sport')):
         t = dict(o.tags); new = max(new or o.timestamp, o.timestamp)
@@ -151,7 +153,9 @@ def mapped(shapes):
         here = [x for x in shapes if s < x[2][0][0] < n and w < x[2][0][1] < e]
         kind = lambda k: [x for x in here if x[1].get('disc_golf') == k]
         tees, baskets, lines = kind('tee'), kind('basket'), kind('hole')
-        if course.startswith('Blue Valley'): baskets = [x for x in here if x[1].get('sport') == 'disc_golf' and len(x[2]) == 1]
+        if how == 'spots':  # points of the sport and no more
+            rows += [{**row(course, park, url, i, None, p[0], has=f'{SPOT}. {SCHOOL}'), 'name': f'Disc golf spot, {course}', 'type': 'Disc golf spot', 'unnumbered': None} for i, t, p in here if t.get('sport') == 'disc_golf' and len(p) == 1]
+            left.append((course, len(here))); continue
         baskets = [b for b in baskets if 'practice' not in (b[1].get('name') or '').lower()]
         by = {}
         for i, t, p in lines:
@@ -171,7 +175,7 @@ def mapped(shapes):
             nums = sorted({number(x[1]) for x in tees + baskets} - {None})
             for k in nums:
                 b = [x[2][0] for x in baskets if number(x[1]) == k]; t = [mid(x[2]) for x in tees if number(x[1]) == k]
-                rows.append(row(course, park, url, k, k, (b or t)[0], has=(some(len(b), 'basket') + (' and ' + some(len(t), 'tee') if t else '') if b else some(len(t), 'tee')) + ' mapped, without the line of play'))
+                rows.append(row(course, park, url, k, k, (b or t)[0], has=(some(len(b), 'basket') + (' and ' + some(len(t), 'tee') if t else '') if b else some(len(t), 'tee')) + ' mapped, without the line of play' + (f'. {SCHOOL}' if 'School' in park else '')))
             for i, _, p in baskets:
                 if number(_) is None: rows.append({**row(course, park, url, i, None, p[0], has='Basket only, without a number on the map'), 'name': f'Disc golf basket, {course}', 'type': 'Disc golf basket'})
         left.append((course, len(tees), len(baskets), len(lines), sorted(x['mark'] for x in rows if x['area'] == course)))
@@ -184,12 +188,12 @@ def main():
     for x in off: print(*x, '' if x[2] is None or min(abs(x[3] - s) for s in (x[2] if isinstance(x[2], tuple) else (x[2],))) < 25 else '  <-- differs from the length on the map')
     for x in left: print(*x)
     ids = [r['id'] for r in rows]; assert len(ids) == len(set(ids)), [i for i in ids if ids.count(i) > 1]
-    head = json.dumps({'asOf': str(day), 'from': 'OpenStreetMap contributors (https://www.openstreetmap.org/copyright); rows with a "source" are read from the maps of that source', 'licence': 'ODbL-1.0'})
+    head = json.dumps({'asOf': str(day), 'from': 'OpenStreetMap contributors (https://www.openstreetmap.org/copyright), but for rows with a "source", which are read from the maps of that source', 'licence': 'ODbL-1.0 for the rows from OpenStreetMap'})
     save = lambda f, rs: (PLAY / f).write_text(head[:-1] + ',"places":[\n' + ',\n'.join(json.dumps({k: v for k, v in r.items() if v is not None}, ensure_ascii=False, separators=(',', ':')) for r in rs) + '\n]}\n', encoding='utf8')
     save('disc_golf.json', rows)
     listed = [(q['lat'], q['lon']) for f in ('play.json', 'venues.json') for q in json.loads((PLAY / f).read_text(encoding='utf8'))['places'] if q['topic'] == 'discgolf']; first = {}
     for r in rows: first.setdefault(r['area'], []).append(r)
-    save('disc_courses.json', [{'id': 'dgc-' + slug(k), 'topic': 'discgolf', 'type': 'Disc golf course', 'name': k, **pt(mid([(r['lat'], r['lon']) for r in v])), 'at': v[0]['at'], 'website': v[0].get('url'), 'source': v[0].get('source')} for k, v in first.items() if not any(far((r['lat'], r['lon']), q) < 300 for r in v for q in listed)])
+    save('disc_courses.json', [{'id': 'dgc-' + slug(k), 'topic': 'discgolf', 'type': 'Disc golf course', 'name': k, **pt(mid([(r['lat'], r['lon']) for r in v])), 'at': v[0]['at'], 'website': v[0].get('url'), 'source': v[0].get('source'), 'asOf': v[0].get('asOf'), 'access': SCHOOL if 'School' in v[0]['at'] else None} for k, v in first.items() if not any(far((r['lat'], r['lon']), q) < 300 for r in v for q in listed)])
     print(len(rows), 'places')
 
 

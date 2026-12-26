@@ -15,8 +15,8 @@ complexes.json is a database made from OpenStreetMap, (c) OpenStreetMap contribu
 License 1.0. Changed from the original: two sports complexes only, outlines simplified to 1 m, facilities, areas and a few approximate points
 added by hand.
 
-disc_golf.json and disc_courses.json are databases made from OpenStreetMap, (c) OpenStreetMap contributors, by ../bake/disc_golf.py, also under
-the Open Database License 1.0. Changed from the original: disc golf courses only, holes numbered from the nearest numbered tee or basket where
+disc_golf.json and disc_courses.json are databases made by ../bake/disc_golf.py. Their rows without a "source" are from OpenStreetMap, (c)
+OpenStreetMap contributors, also under the Open Database License 1.0. Changed from the original: disc golf courses only, holes numbered from the nearest numbered tee or basket where
 the line has no number. Rows with a "source" are not from OpenStreetMap: their tee and basket positions were computed from the course maps of
 the Johnson County Park & Recreation District (https://jcprd.com/519/Park-Maps).
 
