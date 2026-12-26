@@ -125,6 +125,8 @@ export interface City {
   night?: number;
   /** A file among the static files with made-up freight trains on the city's real track (see web/src/live/trains.ts and cities/kansas-city/bake/trains.py). */
   trains?: string;
+  /** A file among the static files with where made-up boats can go on the city's lakes and rivers (see web/src/live/boats.ts), made by tools/bake/boats.py. */
+  boats?: string;
   /** A file among the static files with traffic signals, stop, yield and speed limit signs, made by tools/bake/signs.py. For places that drive on the right. */
   signs?: string;
   /** A file among the static files with the city's water towers, { tanks: [...] } (see web/src/live/tanks.ts). */

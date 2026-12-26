@@ -51,7 +51,7 @@ export const LINES = 'Boundaries & stats';
 if (CITY.districts) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'venues') + 1, 0, { id: 'districts', name: CITY.districts.name, group: LINES, on: false, icon: 'flag', color: '#d957a8', far: 99 });
 { const own: Layer[] = [...(CITY.outlines ?? []).map((o): Layer => ({ id: o.id, name: o.name, group: LINES, on: !!o.quiet, icon: 'flag', color: o.color, far: 99 })), ...(CITY.areas ?? []).map((a): Layer => ({ id: a.id, name: a.name, group: LINES, on: false, icon: 'flag', color: '#8a8f7a', far: 99 }))]; LAYERS.splice(LAYERS.findIndex((l) => l.id === (CITY.districts ? 'districts' : 'venues')) + 1, 0, ...own); }
 /** Layers drawn from a file and not from a list of things: nothing to count, list or highlight. */
-export const DRAWN = new Set(['trees', 'decor', 'traffic', 'trains', 'race', 'towers', 'tanks', 'signs', 'districts', 'clouds', 'radar', ...(CITY.outlines ?? []).map((o) => o.id), ...(CITY.areas ?? []).map((a) => a.id)]);
+export const DRAWN = new Set(['trees', 'decor', 'traffic', 'boats', 'trains', 'race', 'towers', 'tanks', 'signs', 'districts', 'clouds', 'radar', ...(CITY.outlines ?? []).map((o) => o.id), ...(CITY.areas ?? []).map((a) => a.id)]);
 if (CITY.towers?.length || CITY.moreTowers) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'infra'), 0, { id: 'towers', name: 'Radio towers & masts', group: 'World', on: true, icon: 'sensor', color: '#a5553f', far: 99 });
 /** The holiday season it is today by the city's own calendar, for its lights. */
 export const SEASON = (() => { const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: CITY.tz }).format(new Date()).split('-').map(Number); return decorOn(CITY.decorations, y, m, d); })();
@@ -60,6 +60,7 @@ if (CITY.treeLayer) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'wildlife'), 
 if (CITY.tanks) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'infra'), 0, { id: 'tanks', name: 'Water towers', group: 'World', on: true, icon: 'drop', color: '#5f93b8', far: 99 });
 if (CITY.signs) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'roads'), 0, { id: 'signs', name: 'Traffic signals & signs', group: 'Streets', on: true, icon: 'alert', color: '#b8433c', far: 99, note: 'partly assumed' });
 if (CITY.trains) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'traffic') + 1, 0, { id: 'trains', name: 'Freight trains', group: 'Fun', on: true, icon: 'train', color: '#c9742e', far: 99, note: 'simulated' });
+if (CITY.boats) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'traffic') + 1, 0, { id: 'boats', name: 'Boats on lakes and rivers', group: 'Fun', on: true, icon: 'ferry', color: '#3d8a99', far: 99, note: 'simulated' });
 if (CITY.raceway) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'traffic') + 1, 0, { id: 'race', name: `Race cars at ${CITY.raceway.name}`, group: 'Fun', on: true, icon: 'car', color: '#c8372d', far: 99, note: 'simulated' });
 // a city may call a layer by its own name: city.json text.layers, by layer id
 for (const l of LAYERS) { const n = CITY.text?.layers?.[l.id]; if (n) l.name = n; }

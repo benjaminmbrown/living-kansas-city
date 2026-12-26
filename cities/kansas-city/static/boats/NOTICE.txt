@@ -1,0 +1,4 @@
+index.json is made by tools/bake/boats.py.
+The outlines of the water are from OpenStreetMap, (c) OpenStreetMap contributors (https://www.openstreetmap.org/copyright), and the file is offered
+under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/). The boats and where they go are made up. They do not say what
+boats a lake allows, or where any real boat is.

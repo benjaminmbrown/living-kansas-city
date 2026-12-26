@@ -29,6 +29,13 @@ def height(path, a):
     d = q - (p[:-1, 1:] + p[1:, :-1] - p[:-1, :-1]); assert np.abs(d).max() < 16384, 'ground too steep to pack'
     z = ((d << 1) ^ (d >> 31)).astype('<u2').ravel()
     open(path, 'wb').write(gzip.compress(b'LBH3' + struct.pack('<I', k) + (z & 255).astype('u1').tobytes() + (z >> 8).astype('u1').tobytes(), 9, mtime=0))
+def heights(path, gh, gw):
+    """The ground in 1/16 m, as packed by height() or as the bake first writes it."""
+    b = gzip.open(path).read(); n = gh * gw
+    if b[:4] == b'LBH2': raise ValueError('packed the old way: run codec.py of that time, or bake again')
+    if b[:4] != b'LBH3': return np.frombuffer(b, '<i2').reshape(gh, gw)
+    z = np.frombuffer(b, 'u1', n, 8).astype('i4') | np.frombuffer(b, 'u1', n, 8 + n).astype('i4') << 8
+    return ((z >> 1) ^ -(z & 1)).reshape(gh, gw).cumsum(0).cumsum(1) * struct.unpack_from('<I', b, 4)[0]
 def convert(f):
     b = gzip.open(f).read()
     if b[:4] == b'LBT2': return 0

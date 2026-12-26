@@ -44,6 +44,8 @@ Then check what it guessed:
   OpenStreetMap extracts. Signs that are not mapped are put where one would expect them, and their cards say so. When signals change is made up. For places that drive on the right. The bake needs [Rust](https://rustup.rs).
 - **`trains`.** Freight trains on the city's real main lines, by a made-up timetable that repeats: the path of a file among the static files. Trains, cards and
   layer all say they are simulated. `cities/kansas-city/bake/trains.py` makes one from OpenStreetMap extracts.
+- **`boats`.** Made-up boats on the city's lakes and large rivers: the path of a file among the static files, made by `tools/bake/boats.py` from the layers that
+  the bake reads. How many are out follows the season and the hour, by guess. The layer says that they are simulated.
 - **`raceway`.** A racetrack to draw, with a made-up race on it: cars, now and then a crash, and the crews that clear it, with floodlights
   and headlights at night. Give its `name` and `track`, the middle of the racing surface as [latitude, longitude] in the direction of
   racing. The layer and every card say it is simulated. Left out, there is none.
