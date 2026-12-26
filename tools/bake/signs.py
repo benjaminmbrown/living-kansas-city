@@ -19,6 +19,7 @@ B = json.load(open(f"cities/{os.environ['CITY']}/city.json", encoding='utf8'))['
 CLASS = {'motorway': 0, 'trunk': 1, 'primary': 2, 'secondary': 3, 'tertiary': 4, 'residential': 5, 'unclassified': 5, 'living_street': 5, 'service': 6}
 WIDTH = {0: 3.7, 1: 3.6, 2: 3.5, 3: 3.4, 4: 3.2, 5: 3.0, 6: 2.8}  # as bake.py draws them
 SIGNAL, STOP, YIELD, LIMIT = 0, 1, 2, 3
+ARM = 3.9  # how far from its pole a signal's first head hangs, as web/src/live/signs.ts draws it
 
 def number(s, d):
     try: return max(1, min(6, int(float(s.split(';')[0]))))
@@ -238,6 +239,15 @@ def make(marks, roads, at):
         for k, i in enumerate(todo):
             if k not in hit: place[i] = spot[k]
         todo = [i for k, i in enumerate(todo) if k in hit]
+    # a signal's first lamp hangs over a street or its edge. Past a wide or drawn-out crossing it can end up far out in the grass: come back towards its drivers until it does not
+    streets = shapely.STRtree(shapely.buffer(shapely.linestrings([[a, b] for a, b, r in every if r.c < 6]), [r.w / 2 for _, _, r in every if r.c < 6], quad_segs=2))
+    def over(p, far): return len(streets.query(shapely.Point(p), predicate='dwithin', distance=far)) > 0
+    for i, o in enumerate(out):
+        if o[3] != SIGNAL or over(beside(*place[i], o[2], 0, -ARM), 3): continue
+        tally['signals with their lamp off the street'] += 1
+        for fore, right in ((-2 * k, r) for k in range(1, 24) for r in (0, 1.5, 3)):
+            p = beside(o[0], o[1], o[2], fore, right)
+            if over(beside(*p, o[2], 0, -ARM), .5) and not len(tree.query(shapely.Point(p), predicate='intersects')): place[i] = p; tally['of those, brought back over it'] += 1; break
     lost = {i for i in todo if out[i][4]}; tally['assumed signs with no clear spot, left out'] = len(lost); tally['mapped ones still on a road, kept'] = len(todo) - len(lost)
     return [(*p, *s[2:]) for i, (p, s) in enumerate(zip(place, out)) if i not in lost], tally
 
