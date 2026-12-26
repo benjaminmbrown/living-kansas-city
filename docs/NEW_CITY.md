@@ -42,6 +42,8 @@ Then check what it guessed:
   Kansas City's were measured from laser surveys and aerial photos; see `web/src/live/tanks.ts` for the fields.
 - **`signs`.** Traffic signals, stop, yield and speed limit signs: the path of a file among the static files, made by `tools/bake/signs.py` from
   OpenStreetMap extracts. Signs that are not mapped are put where one would expect them, and their cards say so. When signals change is made up. For places that drive on the right. The bake needs [Rust](https://rustup.rs).
+- **`power`.** Overhead power lines with their towers and poles: the path of a file among the static files, made by `tools/bake/power.py` from OpenStreetMap
+  extracts, with heights from a laser survey if you have one. Lines that are not mapped are not made up, and in many places that is most of the small ones.
 - **`trains`.** Freight trains on the city's real main lines, by a made-up timetable that repeats: the path of a file among the static files. Trains, cards and
   layer all say they are simulated. `cities/kansas-city/bake/trains.py` makes one from OpenStreetMap extracts.
 - **`boats`.** Made-up boats on the city's lakes and large rivers: the path of a file among the static files, made by `tools/bake/boats.py` from the layers that

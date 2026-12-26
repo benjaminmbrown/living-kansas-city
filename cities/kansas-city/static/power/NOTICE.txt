@@ -1,0 +1,4 @@
+index.json is made by tools/bake/power.py.
+Lines, towers, poles, voltages and operators: (c) OpenStreetMap contributors (https://www.openstreetmap.org/copyright), offered under the Open Database
+License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/). Heights: measured from USGS 3D Elevation Program laser surveys (public domain) where a support
+stands clear of trees, otherwise assumed. Shapes are assumed. Only overhead lines that are mapped are included. Not for safety or engineering use.

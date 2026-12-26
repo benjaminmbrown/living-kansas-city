@@ -129,6 +129,8 @@ export interface City {
   boats?: string;
   /** A file among the static files with traffic signals, stop, yield and speed limit signs, made by tools/bake/signs.py. For places that drive on the right. */
   signs?: string;
+  /** A file among the static files with overhead power lines and their towers and poles (see web/src/live/power.ts), made by tools/bake/power.py. */
+  power?: string;
   /** A file among the static files with the city's water towers, { tanks: [...] } (see web/src/live/tanks.ts). */
   tanks?: string;
   /** a racetrack to draw, with a made-up race on it (see web/src/live/race.ts), marked as simulated: the middle of the racing surface as
