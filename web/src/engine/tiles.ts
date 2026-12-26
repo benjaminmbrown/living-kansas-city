@@ -147,7 +147,7 @@ export class City {
       (t as any).streets = s.streets;
       if (s.bp) add(new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.base), 0);
       if (s.wp) { add(new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.water), 4); (t as any).wet = Math.abs(this.height(t.cx, t.cz) - 2) < 6; }
-      if (s.op) add(new THREE.Mesh(geom(s.op, s.oa, s.oi, R), this.mats.overlay), 1);
+      if (s.op) { const g = geom(s.op, s.oa, s.oi, R); if (s.road) g.setAttribute('road', once(new THREE.BufferAttribute(s.road, 1))); add(new THREE.Mesh(g, this.mats.overlay), 1); }
       if (s.sp) add(new THREE.Mesh(geom(s.sp, s.sa, s.si, R + 500), this.mats.structure), 6, true);
     } else if (t.kind === 'f') {
       if (s.bp) { const o = new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.far); masked(o, 'gmask'); add(o, 0); }

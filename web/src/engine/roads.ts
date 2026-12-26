@@ -1,0 +1,32 @@
+/** What the simulated traffic has to know about each piece of road in a ground tile, worked out as the tile is unpacked. */
+const SIDEWALK = 27, STREET = 30, HIGHWAY = 32;
+/** set in a road's number when it is a street people drive through, not one that only leads to homes */
+export const THROUGH = 128;
+/** Sidewalks reach 1.3 m past the edge of a street of homes and 1.8 m past that of a through street (tools/bake/bake.py), here for both sides in 1/4 m. */
+const WIDE = 12.4;
+
+/** The strips of road surface in the order they were laid: first corner, the one after the last, and the middle of both ends in 1/16 m. The rounded ends of a strip follow it and are not part of it. */
+function strips(p: Int16Array, a: Uint8Array): { from: number; to: number; mat: number; wide: number; x0: number; z0: number; x1: number; z1: number }[] {
+  const out = [], n = a.length / 4, pair = (v: number) => v + 1 < n && a[v * 4 + 1] === 0 && a[v * 4 + 5] === 255, mid = (v: number, k: number) => (p[v * 4 + k] + p[v * 4 + 4 + k]) / 2;
+  for (let v = 0; v + 3 < n;) {
+    const mat = a[v * 4]; if (!(mat === SIDEWALK || (mat >= STREET && mat <= HIGHWAY)) || !pair(v) || !pair(v + 2) || a[v * 4 + 8] !== mat) { v++; continue; }
+    let e = v + 2; while (pair(e) && a[e * 4] === mat && a[e * 4 + 2] === a[v * 4 + 2] && a[e * 4 + 3] === a[v * 4 + 3]) e += 2;
+    out.push({ from: v, to: e, mat, wide: a[v * 4 + 2], x0: mid(v, 0), z0: mid(v, 2), x1: mid(e - 2, 0), z1: mid(e - 2, 2) }); v = e;
+  }
+  return out;
+}
+
+/** A number for every corner: 0 to 127 drawn by lot for each piece of road, so that no two streets have their cars in step, plus THROUGH. `p` rows of 4 in 1/16 m, `a` rows of 4 [material, place across, width in 1/4 m, lanes and lamps]. */
+export function roadIds(p: Int16Array, a: Uint8Array): Uint8Array {
+  const out = new Uint8Array(a.length / 4), all = strips(p, a), walks = new Map<string, typeof all>(), near = 8, cell = (x: number, z: number) => `${Math.round(x / 64)},${Math.round(z / 64)}`;
+  for (const s of all) if (s.mat === SIDEWALK) { const k = cell(s.x0, s.z0), l = walks.get(k); if (l) l.push(s); else walks.set(k, [s]); }
+  for (let j = 0; j < all.length; j++) {
+    const s = all[j]; if (s.mat === SIDEWALK) continue;
+    const u = Math.sin(s.x0 * 12.9898 + s.z0 * 78.233 + s.x1 * 37.719 + s.z1 * 4.581) * 43758.5453; let id = Math.floor((u - Math.floor(u)) * 128);
+    if (s.mat === STREET) find: for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) for (const w of walks.get(cell(s.x0 + i * 64, s.z0 + k * 64)) ?? []) if (Math.abs(w.x0 - s.x0) < near && Math.abs(w.z0 - s.z0) < near && Math.abs(w.x1 - s.x1) < near && Math.abs(w.z1 - s.z1) < near && w.wide > s.wide) { if (w.wide - s.wide > WIDE) id |= THROUGH; break find; }
+    // its rounded ends too, which come right after
+    let to = s.to; while (to < out.length && to < s.to + 10 && a[to * 4] === s.mat && a[to * 4 + 2] === s.wide && to !== all[j + 1]?.from) to++;
+    out.fill(id, s.from, to);
+  }
+  return out;
+}

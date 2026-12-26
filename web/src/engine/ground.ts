@@ -12,12 +12,12 @@ const col = PAL.map(([, c]) => { const k = new THREE.Color(c); return new THREE.
 export const MATS = Object.fromEntries(PAL.map(([n], i) => [n, i]));
 
 const VERT = COMMON_VERT + /* glsl */ `
-attribute vec4 pos4; attribute vec4 attr; varying vec3 vW; varying float vAlong; varying float vMat; varying float vW8; varying float vInfo; varying float vAcross; varying vec2 vL;
-void main(){ vec4 A=floor(attr*255.+.5); vec4 w=modelMatrix*vec4(pos4.xyz,1.); vW=w.xyz; vL=pos4.xz*2047.9375; vMat=A.x; vAcross=A.y/127.5-1.; vW8=A.z*.25; vInfo=A.w; vAlong=pos4.w*8191.75; gl_Position=projectionMatrix*viewMatrix*w; }`
+attribute vec4 pos4; attribute vec4 attr; attribute float road; varying float vRoad; varying vec3 vW; varying float vAlong; varying float vMat; varying float vW8; varying float vInfo; varying float vAcross; varying vec2 vL;
+void main(){ vRoad=road; vec4 A=floor(attr*255.+.5); vec4 w=modelMatrix*vec4(pos4.xyz,1.); vW=w.xyz; vL=pos4.xz*2047.9375; vMat=A.x; vAcross=A.y/127.5-1.; vW8=A.z*.25; vInfo=A.w; vAlong=pos4.w*8191.75; gl_Position=projectionMatrix*viewMatrix*w; }`
   ;
 
 const FRAG = COMMON_FRAG + /* glsl */ `
-varying vec3 vW; varying float vAlong; varying float vMat; varying float vW8; varying float vInfo; varying float vAcross; varying vec2 vL;
+varying float vRoad; varying vec3 vW; varying float vAlong; varying float vMat; varying float vW8; varying float vInfo; varying float vAcross; varying vec2 vL;
 uniform float uGlow,uLampKinds; uniform vec3 uPal[41]; uniform float uArea; uniform sampler2D uAreaMap; uniform vec4 uAreaBox; uniform vec3 uAreaPal[24];
 // the kinds' colours, mixed over a soft edge where four cells meet; rgb is the colour times a, a how much of the spot has a kind
 vec4 areaAt(vec2 xz,float px){ vec2 g=(xz-uAreaBox.xy)/uAreaBox.z-.5, f=fract(g); ivec2 i=ivec2(floor(g)), n=textureSize(uAreaMap,0); f=clamp((f-.5)/clamp(px/uAreaBox.z,.18,1.)+.5,0.,1.); vec4 s=vec4(0.);
@@ -75,12 +75,12 @@ void main(){
     float n=max(1.,floor(mod(vInfo,16.)+.5)), one=step(15.5,mod(vInfo,32.)), hw=vW8*.5, lw=(hw*2.-(m==32?2.4:m==31?1.6:2.))/n, d=vAcross*hw+lw*n*.5, ln=floor(d/lw);
     if(ln>=0.&&ln<n){
       float dir=one>.5?1.:(ln>=n*.5?1.:-1.); float gone=(m==32?uDrive.z:m==31?uDrive.y:uDrive.x)*(.9+.2*h11(ln+3.)); float gap=m==32?42.:m==31?38.:74.;
-      float s=dir*vAlong-gone; float cell=floor(s/gap); float r=h21(vec2(cell+ln*17.,floor(vInfo)+7.)); 
+      float s=dir*vAlong-gone; float cell=floor(s/gap); float rd=floor(vRoad+.5), thru=step(127.5,rd), r=h21(vec2(cell+ln*17.+rd*61.,floor(vInfo)+7.+rd*3.)); // each piece of road draws its own lot (roads.ts)
       // which way the road runs here, from how the distance along it changes, and so whether this lane leads towards the middle of the city (0,0) or away from it
       vec2 px1=dFdx(vW.xz), py1=dFdy(vW.xz); float det=px1.x*py1.y-px1.y*py1.x; vec2 way=vec2(dFdx(vAlong)*py1.y-dFdy(vAlong)*px1.y,dFdy(vAlong)*px1.x-dFdx(vAlong)*py1.x)/(abs(det)<1e-9?1e-9:det);
       float in1=abs(det)<1e-9?0.:dot(normalize(way+1e-6),-normalize(vW.xz+1e-3))*dir*smoothstep(1500.,5000.,length(vW.xz));
-      // side streets see a car now and then; those with more lanes a few more
-      float den=m==30?(n>2.5?.3:.03+.07*uTraffic)*(n>2.5?uTraffic:1.):clamp(uTraffic*(m==32?.92:.72)*(1.+.4*uLean*in1),0.,.95);
+      // a street of homes: two hundred houses make some two thousand trips a day of under a minute each on it, so one or two cars in a whole neighborhood, and hardly any at night. More on the streets that lead through
+      float den=m==30?(n>2.5?.3:mix(.02,.2,thru))*uTraffic:clamp(uTraffic*(m==32?.92:.72)*(1.+.4*uLean*in1),0.,.95);
       if(r<den){
         float o=fract(s/gap)*gap-gap*.5+(h11(cell*3.7+ln)-.5)*gap*.4, x=d-(ln+.5)*lw, big=step(.93,h11(cell+9.)); float L=2.2+big*2.4, W=.92+big*.25;
         float vis=smoothstep(2.6,.9,px); float body=(1.-smoothstep(L-.1,L+px*.6,abs(o)))*(1.-smoothstep(W-.1,W+px*.6,abs(x)));
