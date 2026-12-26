@@ -21,7 +21,8 @@ export function powerNet(f: PowerFile): NetLine[] {
 }
 
 export interface RailFile { asOf: string; ops: string[]; names: string[]; /** kind, name, operator, miles an hour, line */ lines: [number, number, number, number, number[]][] }
-export const RAILS: [string, string, string][] = [['#ff5a3c', 'Main lines', 'Main line track'], ['#ffa53c', 'Branch lines', 'Branch line track'], ['#b05cff', 'Yards, sidings and spurs', 'Yard, siding or spur track'], ['#3cc8ff', 'Streetcar', 'Streetcar track']];
+/** Colours of their own, as tracks and power lines are often shown together and run side by side. */
+export const RAILS: [string, string, string][] = [['#ff3fc8', 'Main lines', 'Main line track'], ['#ff9ccf', 'Branch lines', 'Branch line track'], ['#b8328f', 'Yards, sidings and spurs', 'Yard, siding or spur track'], ['#2fe6a4', 'Streetcar', 'Streetcar track']];
 export function railNet(f: RailFile, toX: (lon: number) => number, toZ: (lat: number) => number): NetLine[] {
   return f.lines.map(([kind, , , , l], id) => { const q: [number, number, number][] = []; let a = 0, b = 0; for (let i = 0; i < l.length; i += 2) { a += l[i]; b += l[i + 1]; q.push([toX(b / 1e5), toZ(a / 1e5), 0]); } return { id, q, color: RAILS[kind][0], minor: kind === 2 }; });
 }
