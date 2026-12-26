@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { load, toEntity } from '../adapters/culture/complexes.ts';
 import { insideWay } from '../../../web/src/live/ways.ts';
 
-const d = load(), of = (at: RegExp, type: RegExp) => d.places.filter((r) => at.test(r.at) && type.test(r.type));
+const [d] = load(), of = (at: RegExp, type: RegExp) => d.places.filter((r) => at.test(r.at) && type.test(r.type));
 const px = (p: number[]) => [p[1] * 86650, -p[0] * 111200] as [number, number];
 
 describe('kc-complexes', () => {

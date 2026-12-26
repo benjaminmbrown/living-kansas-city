@@ -64,13 +64,13 @@ describe('the bake of checked venues', () => {
 });
 
 describe('kc-play', () => {
-  const [data, venues] = load(), all = entities();
+  const files = load(), [data] = files, all = entities();
   it('puts every site in a layer of its own sport, none in a leftover layer', () => {
     const want: Record<string, string> = { basketball: 'basketball-courts', tennis: 'tennis-courts', pickleball: 'pickleball-courts', volleyball: 'volleyball-courts', golf: 'golf', discgolf: 'disc-golf', ballfields: 'ball-fields', fields: 'fields', skate: 'skate-parks', more: 'more-play' };
     expect(all.filter((e) => layerOfEntity(e)?.id !== want[String(e.props.layer)])).toEqual([]);
     expect(new Set(all.map((e) => e.props.layer)).size).toBe(10); expect(new Set(all.map((e) => e.id)).size).toBe(all.length);
   });
-  it('serves every row of both files', () => expect(all.length).toBe(data.places.length + venues.places.length));
+  it('serves every row of every file', () => expect(all.length).toBe(files.reduce((n, f) => n + f.places.length, 0)));
   it('says so in the name of every court that is private or unknown, and carries a date', () => {
     for (const p of data.places) { if (p.access === 'Marked private') expect(p.name).toMatch(/\(marked private\)$/); if (p.access?.startsWith('Unknown')) expect(p.name).toMatch(/\(access unknown\)$/); }
     expect(data.asOf).toMatch(/^20\d\d-\d\d-\d\d$/);

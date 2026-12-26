@@ -7,7 +7,7 @@
   "docs": "https://wiki.openstreetmap.org/wiki/Tag:leisure%3Dpitch",
   "endpoint": "https://overpass-api.de/api/interpreter",
   "dataType": "OpenStreetMap ways, baked to a JSON file in the repo",
-  "coverage": "Blue Valley Recreation Sports Complex and Scheels Overland Park Soccer Complex",
+  "coverage": "Blue Valley Recreation Sports Complex, Scheels Overland Park Soccer Complex, Heritage Park, Blue River Parkway, and 13 disc golf courses hole by hole",
   "auth": "none",
   "pricing": "free",
   "rateLimit": "none while serving",
@@ -20,7 +20,7 @@
    "at": "2026-12-24",
    "result": "every numbered outline checked against the complex's own map"
   },
-  "limitations": "Fields 3, 4 and 26 to 29 at Blue Valley, and a few amenities, are not in OpenStreetMap yet: they are points without outlines, marked approximate. Restrooms, concessions and which lot serves which fields were read by hand from the complexes' maps.",
+  "limitations": "Fields 3, 4 and 26 to 29 at Blue Valley, and a few amenities, are not in OpenStreetMap yet: they are points without outlines, marked approximate. Restrooms, concessions and which lot serves which fields were read by hand from the complexes' maps. Tees and baskets of the Johnson County Park & Recreation District's courses were computed from the coordinates in its course maps; some other courses have tees or baskets only.",
   "adapter": "cities/kansas-city/adapters/culture/complexes.ts"
  }
 ]
