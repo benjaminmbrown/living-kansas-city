@@ -10,6 +10,14 @@ describe('a category of layers as one', () => {
     switchGroup(ls); expect(ls.map((l) => l.on)).toEqual([true, true]);
     switchGroup(ls); expect(ls.map((l) => l.on)).toEqual([false, false]);
   });
+  it('can be switched all off again when some of its layers only show one at a time', () => {
+    // the map keeps one colouring of the ground; counting the others as off left the switch stuck on "turn all on"
+    const ls = [make('line', false), make('zoning', false, { one: true }), make('use', false, { one: true })], on = () => ls.map((l) => l.on);
+    switchGroup(ls); expect(on()).toEqual([true, true, false]); expect(groupState(ls)).toMatchObject({ on: 2, all: true });
+    switchGroup(ls); expect(on()).toEqual([false, false, false]); expect(groupState(ls).all).toBe(false);
+    ls[2].on = true; switchGroup(ls); expect(on()).toEqual([true, false, true]); // the one already showing is kept
+    ls[2].on = false; expect(groupState(ls).all).toBe(false);
+  });
   it('shows what it highlights, and leaves it showing when the highlight ends', () => {
     const ls = [make('a', false), make('b', true)];
     highlightGroup(ls); expect(ls.every((l) => l.on && l.hi)).toBe(true);

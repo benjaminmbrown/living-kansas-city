@@ -4,7 +4,7 @@ import { decorOn } from '../engine/decor.ts';
 import type { CityEvent, Entity, EntityKind, EventKind } from '../../../shared/model.ts';
 
 /** What can be switched on and off. Anything not listed here still exists in search and the feed. */
-export interface Layer { id: string; name: string; group: 'Moving' | 'Harbor & sky' | 'Streets' | 'City life' | 'Nature' | 'Play' | 'Under the city' | 'World' | 'Boundaries & stats' | /** made up for the joy of it */ 'Fun'; on: boolean; /** a baked overlay this layer shows, see overlays.ts */ overlay?: string; kinds?: EntityKind[]; events?: EventKind[]; icon: string; color: string; /** hide glyphs beyond this metres/pixel */ far: number; note?: string; /** what its colours mean, shown under the layer while it is on */ key?: [string, string][]; sources?: RegExp; notSources?: RegExp; /** marker size in pixels, 9.5 when left out */ size?: number; /** draw markers as solid discs in the layer colour, as live items are, so they stand out on the map */ filled?: boolean; /** only items whose props match all of these, so one topic layer can gather the same kind of thing from many sources */ where?: Record<string, RegExp>; /** the visitor picked it out: drawn larger, solid, at every zoom */ hi?: boolean }
+export interface Layer { id: string; name: string; group: 'Moving' | 'Harbor & sky' | 'Streets' | 'City life' | 'Nature' | 'Play' | 'Under the city' | 'World' | 'Boundaries & stats' | /** made up for the joy of it */ 'Fun'; on: boolean; /** a baked overlay this layer shows, see overlays.ts */ overlay?: string; kinds?: EntityKind[]; events?: EventKind[]; icon: string; color: string; /** hide glyphs beyond this metres/pixel */ far: number; note?: string; /** what its colours mean, shown under the layer while it is on */ key?: [string, string][]; sources?: RegExp; notSources?: RegExp; /** marker size in pixels, 9.5 when left out */ size?: number; /** draw markers as solid discs in the layer colour, as live items are, so they stand out on the map */ filled?: boolean; /** only items whose props match all of these, so one topic layer can gather the same kind of thing from many sources */ where?: Record<string, RegExp>; /** the visitor picked it out: drawn larger, solid, at every zoom */ hi?: boolean; /** colours the ground, as every layer with this does, so only one of them can show at a time */ one?: boolean }
 export const LAYERS: Layer[] = [
   { id: 'rail', name: 'Subway & trolleys', group: 'Moving', on: true, kinds: ['subway', 'lightrail'], icon: 'train', color: '#c9574d', far: 99 },
   { id: 'commuter', name: 'Commuter rail & Amtrak', group: 'Moving', on: true, kinds: ['commuter', 'amtrak'], icon: 'train', color: '#80276C', far: 99 },
@@ -49,7 +49,7 @@ for (const c of CITY.layers ?? []) { if (LAYERS.some((l) => l.id === c.id)) cont
 /** What is drawn over the ground to read rather than to see: whose district, what zone, how much of something. */
 export const LINES = 'Boundaries & stats';
 if (CITY.districts) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'venues') + 1, 0, { id: 'districts', name: CITY.districts.name, group: LINES, on: false, icon: 'flag', color: '#d957a8', far: 99 });
-{ const own: Layer[] = [...(CITY.outlines ?? []).map((o): Layer => ({ id: o.id, name: o.name, group: LINES, on: !!o.quiet, icon: 'flag', color: o.color, far: 99 })), ...(CITY.areas ?? []).map((a): Layer => ({ id: a.id, name: a.name, group: LINES, on: false, icon: 'flag', color: '#8a8f7a', far: 99 }))]; LAYERS.splice(LAYERS.findIndex((l) => l.id === (CITY.districts ? 'districts' : 'venues')) + 1, 0, ...own); }
+{ const own: Layer[] = [...(CITY.outlines ?? []).map((o): Layer => ({ id: o.id, name: o.name, group: LINES, on: !!o.quiet, icon: 'flag', color: o.color, far: 99 })), ...(CITY.areas ?? []).map((a): Layer => ({ id: a.id, name: a.name, group: LINES, on: false, icon: 'flag', color: '#8a8f7a', far: 99, one: true, ...((CITY.areas?.length ?? 0) > 1 ? { note: 'one at a time' } : {}) }))]; LAYERS.splice(LAYERS.findIndex((l) => l.id === (CITY.districts ? 'districts' : 'venues')) + 1, 0, ...own); }
 /** Layers drawn from a file and not from a list of things: nothing to count, list or highlight. */
 export const DRAWN = new Set(['trees', 'decor', 'traffic', 'boats', 'trains', 'race', 'towers', 'tanks', 'signs', 'districts', 'clouds', 'radar', ...(CITY.outlines ?? []).map((o) => o.id), ...(CITY.areas ?? []).map((a) => a.id)]);
 if (CITY.towers?.length || CITY.moreTowers) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'infra'), 0, { id: 'towers', name: 'Radio towers & masts', group: 'World', on: true, icon: 'sensor', color: '#a5553f', far: 99 });
@@ -103,10 +103,14 @@ export const saveLayers = () => { try { localStorage.setItem(KEY, JSON.stringify
 /** Drawn overlays, the weather and the simulated street cars have nothing to single out. Moving things glow; markers grow. */
 const QUIET = new Set((CITY.outlines ?? []).filter((o) => o.quiet).map((o) => o.id));
 export const canHighlight = (l: Layer) => !l.overlay && (!DRAWN.has(l.id) || QUIET.has(l.id));
+/** Is everything on that can be? Of the layers that show one at a time, one is all there can be. */
+const allOn = (ls: Layer[]) => ls.length > 0 && ls.every((l) => l.on || l.one) && (!ls.some((l) => l.one) || ls.some((l) => l.one && l.on));
+/** All of these on, or all off. Of those that show one at a time, the one showing stays, or the first comes on. */
+export const switchAll = (ls: readonly Layer[], to: boolean) => { const one = to ? ls.find((l) => l.one && l.on) ?? ls.find((l) => l.one) : null; for (const l of ls) l.on = to && (!l.one || l === one); };
 /** What a category's own buttons should say: is everything on, is everything that can be highlighted highlighted and showing? */
-export const groupState = (ls: Layer[]) => { const hi = ls.filter(canHighlight); return { on: ls.filter((l) => l.on).length, all: ls.length > 0 && ls.every((l) => l.on), can: hi.length > 0, hi: hi.length > 0 && hi.every((l) => l.hi && l.on) }; };
+export const groupState = (ls: Layer[]) => { const hi = ls.filter(canHighlight); return { on: ls.filter((l) => l.on).length, all: allOn(ls), can: hi.length > 0, hi: hi.length > 0 && hi.every((l) => l.hi && l.on) }; };
 /** Everything in a category on; or, when it all is, everything off. */
-export const switchGroup = (ls: Layer[]) => { const to = !groupState(ls).all; for (const l of ls) l.on = to; };
+export const switchGroup = (ls: Layer[]) => switchAll(ls, !allOn(ls));
 /** Everything in a category highlighted, which also shows it; or, when it all is, none of it (the layers stay on). */
 export const highlightGroup = (ls: Layer[]) => { const to = !groupState(ls).hi; for (const l of ls) if (canHighlight(l)) { l.hi = to; if (to) l.on = true; } };
 /** The layers a filter finds: every word typed must start a word of the layer's name, its note or its group's name. */
