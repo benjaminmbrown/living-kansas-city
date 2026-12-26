@@ -2,6 +2,13 @@
 /** Metres between bulbs, and how many of the strings' bulbs are drawn at each step back: every one, every 2nd, 4th, 8th. */
 const GAP = 0.7, /** taller than this, in metres, a building in a fully lit place keeps to one colour */ TOWER = 16;
 export interface Strings { /** x, y, z in 1/16 m, and a number per bulb: house * 128 + place along the string, or that less 32768 where every building is lit, the house then odd if it is a tower */ at: Int16Array; /** how many bulbs the coarsest level has, and the finer ones on top of it */ upto: [number, number, number, number] }
+/** A number from 0 to 255 for each string, the same for all of one house. Lots repeat over a tile, and those of the lit houses are few, so houses that only share a
+ * lot are told apart by where they stand: strings of one lot that lie close together are one house. */
+export function houses(l: { x: number; z: number; long: number; lot: number }[]): number[] {
+  const of = l.map((_, i) => i), root = (i: number): number => { while (of[i] !== i) i = of[i] = of[of[i]]; return i; }, lots = new Map<number, number[]>();
+  l.forEach((s, i) => { const same = lots.get(s.lot) ?? []; for (const j of same) if (Math.hypot(s.x - l[j].x, s.z - l[j].z) < 6 + (s.long + l[j].long) / 2) { const u = root(i), v = root(j); if (u !== v) of[Math.max(u, v)] = Math.min(u, v); } same.push(i); lots.set(s.lot, same); });
+  return l.map((_, i) => { const s = l[root(i)], u = Math.sin(s.x * 12.9898 + s.z * 78.233 + s.lot) * 43758.5453; return Math.floor((u - Math.floor(u)) * 256); });
+}
 /** Lights for a tile's buildings. `p` rows of 4 (position in 1/16 m, height above the foot), `a` rows of 4 (style, lot, height, tint), `i` triangles.
  * `share` of the houses take part; `all` says whether a point of the tile lies where every building does. */
 export function strings(p: Int16Array, a: Uint8Array, i: ArrayLike<number>, share: number, all: (x: number, z: number) => boolean): Strings {
@@ -14,10 +21,14 @@ export function strings(p: Int16Array, a: Uint8Array, i: ArrayLike<number>, shar
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, len = Math.hypot(nx, ny, nz); if (!len) continue; const side = Math.abs(ny) / len > 0.32 ? 1 : 2; // roof or wall
     const v = [id(A), id(B), id(C)]; if (every) for (const q of v) lit[q] = true; for (let k = 0; k < 3; k++) { const q = v[k], r = v[(k + 1) % 3], e = q < r ? q * 1048576 + r : r * 1048576 + q; edge.set(e, (edge.get(e) ?? 0) | side); }
   }
-  const by: number[][] = [[], [], [], []];
+  const by: number[][] = [[], [], [], []], hung: { q: number; r: number; d: number[]; n: number; one: boolean; long: number; x: number; z: number; lot: number }[] = [];
   for (const [e, sides] of edge) {
     if (sides !== 3) continue; const one = lit[Math.floor(e / 1048576)], q = where[Math.floor(e / 1048576)], r = where[e % 1048576]; if (p[q * 4 + 3] < 24 && p[r * 4 + 3] < 24) continue; // not the foot of a wall
-    const d = [0, 1, 2].map((k) => p[r * 4 + k] - p[q * 4 + k]), long = Math.hypot(...d) / 16, n = Math.floor(long / GAP), house = one ? (a[q * 4 + 1] & 254) | (a[q * 4 + 2] > TOWER ? 1 : 0) : a[q * 4 + 1]; if (n < 2) continue;
+    const d = [0, 1, 2].map((k) => p[r * 4 + k] - p[q * 4 + k]), long = Math.hypot(...d) / 16, n = Math.floor(long / GAP); if (n < 2) continue; hung.push({ q, r, d, n, one, long, x: (p[q * 4] + d[0] / 2) / 16, z: (p[q * 4 + 2] + d[2] / 2) / 16, lot: a[q * 4 + 1] });
+  }
+  const number = houses(hung);
+  for (const [i, { q, d, n, one }] of hung.entries()) {
+    const house = one ? (a[q * 4 + 1] & 254) | (a[q * 4 + 2] > TOWER ? 1 : 0) : number[i];
     for (let k = 0; k <= n; k++) by[k % 8 === 0 ? 0 : k % 4 === 0 ? 1 : k % 2 === 0 ? 2 : 3].push(p[q * 4] + (d[0] * k) / n, p[q * 4 + 1] + (d[1] * k) / n + 2, p[q * 4 + 2] + (d[2] * k) / n, house * 128 + (k % 128) - (one ? 32768 : 0));
   }
   let sum = 0; const upto = by.map((b) => (sum += b.length / 4)) as Strings['upto']; return { at: new Int16Array(by.flat()), upto };

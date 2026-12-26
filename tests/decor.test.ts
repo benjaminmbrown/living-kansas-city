@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { dayIn, decorOn, seasonOn, type Season } from '../web/src/engine/decor.ts';
-import { strings, wound } from '../web/src/engine/strings.ts';
+import { dayIn, decorOn, seasonOn, SHOWS, showOf, type Season } from '../web/src/engine/decor.ts';
+import { houses, strings, wound } from '../web/src/engine/strings.ts';
 import { leaves, phenology } from '../web/src/engine/sky.ts';
 
 const lights: Season[] = [
@@ -59,4 +59,15 @@ describe('lights on trees', () => {
   });
   it('reach the top of a wide tree without running out of bulbs', () => { const s = wound(new Int16Array(tree(14, 7)), new Uint8Array([60]), lit, 1); expect(s.upto[3]).toBeLessThan(200); expect(Math.max(...[...s.at].filter((_, k) => k % 4 === 1)) / 16).toBeGreaterThan(6.4); });
   it('leave a place alone where every building is lit, as its trees are not known to be', () => { const all = { at: new Int16Array([0, 80, 0, 5 * 128 - 32768]), upto: [1, 1, 1, 1] as [number, number, number, number] }; expect(wound(new Int16Array(tree(3, 5)), undefined, all, 1).upto[3]).toBe(0); });
+});
+
+describe('what holiday lights do', () => {
+  it('leaves no show out, and keeps a good part steady', () => {
+    const n = new Map<string, number>(); for (let h = 0; h < 256; h++) { const s = SHOWS.find((x) => showOf(h) < x[1])![0]; n.set(s, (n.get(s) ?? 0) + 1); }
+    for (const [name] of SHOWS) expect(n.get(name) ?? 0, name).toBeGreaterThan(6); expect(n.get('steady')! / 256).toBeCloseTo(SHOWS[0][1], 1); expect(SHOWS.at(-1)![1]).toBe(1);
+  });
+  it('gives houses that share a lot numbers of their own, so that they do not play in step, and one house a single number', () => {
+    const side = (x: number, z: number) => [{ x, z: z - 5, long: 12, lot: 7 }, { x: x + 6, z, long: 10, lot: 7 }, { x, z: z + 5, long: 12, lot: 7 }, { x: x - 6, z, long: 10, lot: 7 }], n = houses(Array.from({ length: 40 }, (_, k) => side(k * 60, 0)).flat());
+    for (let k = 0; k < 40; k++) expect(new Set(n.slice(k * 4, k * 4 + 4)).size).toBe(1); expect(new Set(n).size).toBeGreaterThan(30);
+  });
 });
