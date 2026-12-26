@@ -49,10 +49,14 @@ uv run cities/kansas-city/bake/pictures.py osm.json    # only to look for new pi
 
 Looks on Wikimedia Commons and writes candidates to `pictures-found.json`, which is not committed. A file is offered only when it is in
 one of Commons' categories of the area's neighborhoods, or is the picture or category Wikidata records for the item OpenStreetMap tags the
-neighborhood with, and only under public domain, CC0, CC BY or CC BY-SA. Geotags are not used. It asks once every three seconds and waits
+neighborhood with, and only under public domain, CC0, CC BY or CC BY-SA. It does not use geotags. It asks once every three seconds and waits
 when told to. Look at each candidate before copying it to `pictures.json`: it must show that neighborhood, and its subject must not be a
 person, a private home or a sculpture (outdoor sculpture stays its maker's work). Check the author reads as a name: some files hold a
 description in that field, and the file's page says who took it.
+
+Pictures of subdivisions and complexes were found the other way round, by asking Commons for files whose camera stood inside an outline
+(2026-12-26: 232 free photographs, 22 kept, for 16 places). Most show food, people or the view from orbit, so where the camera stood is only a
+reason to look: a building is kept when its name and the card's agree, a street or a trail when it is plainly the place.
 
 ## License
 
