@@ -173,6 +173,8 @@ export interface City {
     moving?: string;
     /** the first line of the welcome card, before "Click one to ride along"; Boston's words when left out */
     welcome?: string;
+    /** what a visitor can do here, each a few bold words and a sentence. With it, a first visit opens a list in place of the welcome card, until the visitor asks not to see it again; About starts with the same list */
+    can?: [string, string][];
     /** where building shapes come from, inside the core model and outside it */
     buildingCore?: string; buildingRest?: string;
     form?: string;

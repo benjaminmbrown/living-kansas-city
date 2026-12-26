@@ -181,6 +181,16 @@
     "searchBox": "A place, street, flight or event",
     "moving": "The planes, RideKC buses and the KC Streetcar are real and moving where they were last reported, a few seconds behind. The sun and weather follow the real ones.",
     "welcome": "Every plane, bus and streetcar here is real and moving now.",
+    "can": [
+      ["Watch the city move.", "Buses, the streetcar and planes are live. Double-click one to ride along."],
+      ["Find a place, or every place of a kind.", "Search a street, a park or a school, or type skate park to see them all."],
+      ["Choose what the map shows.", "Layers has trails, ball courts, golf, barbecue, power lines, zoning, crime counts and much more."],
+      ["Click anything.", "Buildings, trails, creeks, sports fields, school grounds and farm fields all open a card with details and where they come from."],
+      ["Change the light, the season and the weather.", "See the city at night, in the snow or in July."],
+      ["Take a tour, or save a view of your own.", "Both are under Places & saved views."],
+      ["Share what you see.", "Copy link sends the exact view you are looking at."],
+      ["Look for the extras.", "Races at Kansas Speedway, holiday lights, freight trains, boats, building crews, cattle and horses. These are simulated."]
+    ],
     "privacy": "https://livingkc.org/privacy.html",
     "terms": "https://livingkc.org/terms.html"
   },
