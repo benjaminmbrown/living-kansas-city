@@ -75,6 +75,7 @@ export class Towers {
   constructor(private en: Engine, private set: TowerSet[], private on: () => boolean = () => true) { en.scene.add(this.group); }
   /** Some more, from a file. */
   add(more: TowerSet[]) { this.set = [...this.set, ...more]; }
+  get list(): readonly TowerSet[] { return this.set; }
   /** Every tower in one shape for the steel and one for the lights, so that a hundred cost no more calls than one. */
   private build() {
     this.built = this.set.length; for (const o of [...this.group.children] as (THREE.Mesh | THREE.Points)[]) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); this.group.remove(o); } this.own = [];

@@ -48,6 +48,7 @@ export class Tanks {
   hover: string | null = null; selected: string | null = null; private set: Tank[] = []; private own: { t: Tank; x: number; y: number; z: number }[] = []; private mesh: THREE.Mesh | null = null;
   constructor(private en: Engine, private on: () => boolean) {}
   add(set: Tank[]) { this.set = set; }
+  get list(): readonly Tank[] { return this.set; }
   private build() {
     const P: number[] = [], N: number[] = [], C: number[] = [], W: number[] = [], I: number[] = [];
     this.own = this.set.map((t, who) => { const x = toX(t.lon), z = toZ(t.lat), y = Math.max(0, this.en.city.height(x, z)), m = shape(t), from = P.length / 3; for (let k = 0; k < m.p.length; k += 3) { P.push(m.p[k] + x, m.p[k + 1] + y - (m.p[k + 1] === 0 ? 1.5 : 0), m.p[k + 2] + z); W.push(who); } for (const v of m.n) N.push(v); for (const v of m.c) C.push(v); for (const i of m.i) I.push(from + i); return { t, x, y, z }; }); // the feet go a little into the ground, which slopes
