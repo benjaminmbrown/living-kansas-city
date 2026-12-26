@@ -7,7 +7,7 @@ import * as THREE from 'three';
  * of their own over the map, so that they show in the same colour by day and night and over any building.
  */
 export interface Spot { name: string; sub: string; x: number; z: number; open: () => void }
-export interface Raw extends Spot { /** what it is, as its card says */ kind: string; /** how many of them it stands for */ many?: number }
+export interface Raw extends Spot { /** what it is, as its card says */ kind: string; /** how many of them it stands for */ many?: number; /** has no name of its own, so another with the same words is another place */ plain?: boolean }
 export interface Kind { name: string; spots: Spot[] }
 
 const COURT = /^(tennis|pickleball|basketball|volleyball|sand volleyball|futsal)$/i, cap = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -34,7 +34,7 @@ export function sortKinds(all: Raw[]): Map<string, Kind> {
     const grid = new Map<string, Spot[]>(), named = new Map<string, Spot[]>(), spots: Spot[] = [], S = 60;
     for (const r of l.sort((a, b) => (b.many ?? 1) - (a.many ?? 1))) {
       const i = Math.floor(r.x / S), j = Math.floor(r.z / S); let one = false; for (let a = -1; a < 2 && !one; a++) for (let b = -1; b < 2 && !one; b++) one = !!grid.get(`${i + a},${j + b}`)?.some((s) => Math.hypot(s.x - r.x, s.z - r.z) < S);
-      const same = named.get(r.name) ?? []; if (one || same.some((s) => Math.hypot(s.x - r.x, s.z - r.z) < 1500)) continue;
+      const same = named.get(r.name) ?? []; if (one || (!r.plain && same.some((s) => Math.hypot(s.x - r.x, s.z - r.z) < 1500))) continue;
       const s: Spot = { name: r.name, sub: r.sub, x: r.x, z: r.z, open: r.open }; spots.push(s); named.set(r.name, [...same, s]); const k = `${i},${j}`; (grid.get(k) ?? grid.set(k, []).get(k)!).push(s);
     }
     out.set(name, { name, spots });

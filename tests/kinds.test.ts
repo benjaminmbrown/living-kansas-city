@@ -12,6 +12,10 @@ describe('kinds of place in the search', () => {
     expect(best('libraries', l)[0]).toBe('Library'); expect(best('churches', l)[0]).toBe('Place of worship'); expect(best('dog parks', l)[0]).toBe('Dog park');
     expect(best('golf', l)).toEqual(['Golf course', 'Disc golf course']); expect(best('parks', l)[0]).toBe('Park'); expect(best('mission', l)).toEqual([]); expect(best('sk', l)).toEqual([]);
   });
+  it('keeps places without a name of their own apart, though all are called the same', () => {
+    const site = (x: number, plain: boolean): Raw => ({ kind: 'Building site', name: 'Building site', plain, sub: '', x, z: 0, open() {} }), n = (l: Raw[]) => sortKinds(l).get('Building site')!.spots.length;
+    expect(n([site(0, true), site(400, true), site(430, true)])).toBe(2); expect(n([site(0, false), site(400, false)])).toBe(1);
+  });
   it('join two words for one thing, and put a field for two sports under both', () => {
     expect(sortKinds(l).get('Dog park')!.spots.map((s) => s.name)).toEqual(['E', 'F']);
     expect(kindsOf('Soccer and football field')).toEqual(['Soccer field', 'Football field']); expect(kindsOf('Tennis, pickleball and basketball field')).toEqual(['Tennis court', 'Pickleball court', 'Basketball court']); expect(kindsOf('Baseball & softball field')).toEqual(['Baseball field', 'Softball field']); expect(kindsOf('Skate park')).toEqual(['Skate park']);

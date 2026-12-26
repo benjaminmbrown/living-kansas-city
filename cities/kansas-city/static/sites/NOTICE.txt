@@ -1,0 +1,4 @@
+grounds.json and index.json are databases made from OpenStreetMap, (c) OpenStreetMap contributors (https://www.openstreetmap.org/copyright), by
+tools/bake/sites.py. They are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).
+Changed from the original: only building sites, outlines simplified to 1.5 m, and those untouched for 18 months or already built up left out. The machines and
+crews in index.json are made up: nobody reports what is on a site.

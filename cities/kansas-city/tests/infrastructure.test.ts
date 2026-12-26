@@ -24,6 +24,9 @@ describe('infrastructure', () => {
   it('does not call a jail, a laboratory or a chamber of commerce something else', () => {
     expect(all.find((e) => /Jail - Central/.test(e.label))!.props.type).toBe('Jail'); expect(named('Kansas City Police Crime Laboratory')!.props.type).toBe('Police facility'); expect(all.some((e) => /Chamber of Commerce/.test(e.label))).toBe(false);
   });
+  it('gives a railroad its full name where the map has only its letters (tools/bake/rails.py ... --same "KCT=Kansas City Terminal Railway")', () => {
+    const t = readFileSync(new URL('../static/rails/index.json', import.meta.url), 'utf8'); expect(t).toContain('"Kansas City Terminal Railway"');
+  });
   it('keeps a city hall and its annex next door apart, and does not claim to know what a pumping station pumps', () => {
     expect(named('Belton City Hall')).toBeTruthy(); expect(named('Belton City Hall Annex')).toBeTruthy();
     for (const e of all.filter((e) => e.props.type === 'Pumping station' && !e.props.runBy && e.props.name)) expect(e.props.whatItPumps, e.id).toBe('Not recorded on the map');

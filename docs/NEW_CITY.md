@@ -51,6 +51,9 @@ Then check what it guessed:
   layer all say they are simulated. `cities/kansas-city/bake/trains.py` makes one from OpenStreetMap extracts.
 - **`boats`.** Made-up boats on the city's lakes and large rivers: the path of a file among the static files, made by `tools/bake/boats.py` from the layers that
   the bake reads. How many are out follows the season and the hour, by guess. The layer says that they are simulated.
+- **`sites`.** Made-up machines and crews on the city's real building sites: the path of a file among the static files, made by `tools/bake/sites.py` from
+  OpenStreetMap extracts. The same run writes a file for `outlines`, which gives each site a card with what is to be built and when the site was last edited.
+  They work by day, on weekdays and some Saturdays. The layer and every card say that they are simulated.
 - **`raceway`.** A racetrack to draw, with a made-up race on it: cars, now and then a crash, and the crews that clear it, with floodlights
   and headlights at night. Give its `name` and `track`, the middle of the racing surface as [latitude, longitude] in the direction of
   racing. The layer and every card say it is simulated. Left out, there is none.

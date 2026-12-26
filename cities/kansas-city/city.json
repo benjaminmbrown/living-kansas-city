@@ -136,6 +136,7 @@
   "outlines": [
     { "id": "school-grounds", "name": "School grounds", "word": "School grounds", "file": "/schools/grounds.json", "color": "#4fc3d9", "quiet": true, "credit": { "from": "OpenStreetMap contributors", "url": "https://www.openstreetmap.org/copyright" } },
     { "id": "park-grounds", "name": "Park boundaries", "word": "Park", "file": "/parks/grounds.json", "color": "#b6f26b", "quiet": true, "credit": { "from": "OpenStreetMap contributors", "url": "https://www.openstreetmap.org/copyright", "note": "An outline is as people have mapped it, not a property line." } },
+    { "id": "building-sites", "name": "Building sites", "word": "Building site", "file": "/sites/grounds.json", "color": "#ffb02e", "quiet": true, "credit": { "from": "OpenStreetMap contributors", "url": "https://www.openstreetmap.org/copyright", "note": "Sites are as people have mapped them. One may be finished by now, and new ones may be missing." } },
     { "id": "school-elementary", "name": "Elementary school areas (Johnson County, KS)", "word": "Elementary school area", "file": "/aims/elementary.json", "color": "#d07cf0", "credit": { "from": "Johnson County AIMS", "url": "https://aims.jocogov.org", "note": "School areas change. Check an address with the school district." } },
     { "id": "school-middle", "name": "Middle school areas (Johnson County, KS)", "word": "Middle school area", "file": "/aims/middle.json", "color": "#5fd46a", "credit": { "from": "Johnson County AIMS", "url": "https://aims.jocogov.org", "note": "School areas change. Check an address with the school district." } },
     { "id": "school-high", "name": "High school areas (Johnson County, KS)", "word": "High school area", "file": "/aims/high.json", "color": "#ffb347", "credit": { "from": "Johnson County AIMS", "url": "https://aims.jocogov.org", "note": "School areas change. Check an address with the school district." } },
@@ -157,6 +158,7 @@
   "moreTowers": "/towers/index.json",
   "trains": "/trains/index.json",
   "boats": "/boats/index.json",
+  "sites": "/sites/index.json",
   "tanks": "/tanks/index.json",
   "signs": "/signs/kc.bin",
   "power": "/power/index.json",

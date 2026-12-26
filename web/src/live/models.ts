@@ -24,6 +24,11 @@ class B {
   }
   flat(pts: number[][], th: number, hex: string, tint = 0) { const k = new THREE.Color(hex), c = [k.r, k.g, k.b]; for (let i = 1; i < pts.length - 1; i++) { this.tri(pts[0], pts[i + 1], pts[i], c, tint, 0); const D = (q: number[]) => [q[0], q[1] - th, q[2]]; this.tri(D(pts[0]), D(pts[i]), D(pts[i + 1]), c, tint, 0); } return this; }
   fin(pts: number[][], hex: string, tint = 0) { const k = new THREE.Color(hex), c = [k.r, k.g, k.b]; for (let i = 1; i < pts.length - 1; i++) { this.tri(pts[0], pts[i], pts[i + 1], c, tint, 0); this.tri(pts[0], pts[i + 1], pts[i], c, tint, 0); } return this; }
+  /** a straight bar seen from the side, at x, from [height, z] to [height, z], h thick */
+  bar(x: number, [y0, z0]: [number, number], [y1, z1]: [number, number], w: number, h: number, hex: string, tint = 0) {
+    const k = new THREE.Color(hex), col = [k.r, k.g, k.b], l = Math.hypot(y1 - y0, z1 - z0) || 1, dy = (y1 - y0) / l, dz = (z1 - z0) / l, P = (s: number, up: number, end: number) => [x + (s * w) / 2, (end ? y1 : y0) + dz * up * h / 2, (end ? z1 : z0) - dy * up * h / 2], a = P(-1, -1, 0), b = P(1, -1, 0), c = P(1, -1, 1), d = P(-1, -1, 1), A = P(-1, 1, 0), B_ = P(1, 1, 0), C = P(1, 1, 1), D = P(-1, 1, 1);
+    return this.quad(A, D, C, B_, col, tint).quad(a, A, B_, b, col, tint).quad(b, B_, C, c, col, tint).quad(c, C, D, d, col, tint).quad(d, D, A, a, col, tint).quad(a, b, c, d, col, tint);
+  }
   build() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(this.c, 4)); g.setAttribute('glow', new THREE.Float32BufferAttribute(this.g, 1)); g.computeBoundingBox(); return g; }
 }
 const glass = '#20262c', dark = '#2b2d30', steel = '#b9bec2', white = '#f1efe9';
@@ -104,6 +109,38 @@ function tankcar() { const b = trucks(new B(), 17.5); b.box(0, 0.95, 0, 2.3, 0.3
 function boxcar() { const b = trucks(new B(), 17); b.box(0, 1.05, 0, 3, 3.35, 15.9, '#ffffff', { tint: 1 }).box(0, 4.4, 0, 3, 0.28, 15.9, '#a9aba9', { tx: 0.75 }); b.box(0, 1.25, 0, 3.1, 2.95, 3.4, '#ffffff', { tint: 0.86 }); for (const z of [-1.75, 1.75]) b.box(0, 1.15, z, 3.16, 3.1, 0.12, '#3a3836'); return b; }
 function autorack() { const b = trucks(new B(), 27.4); b.box(0, 0.8, 0, 2.85, 0.75, 27, '#a8862f').box(0, 1.55, 0, 2.95, 3.75, 26.6, '#ffffff', { tint: 1 }).box(0, 5.3, 0, 2.95, 0.4, 26.6, '#c6c8c7', { tx: 0.6 }); for (let z = -12; z <= 12; z += 3) b.box(0, 1.55, z, 3.04, 3.75, 0.16, '#8d8a7c'); for (const y of [2.75, 4]) b.box(0, y, 0, 3, 0.12, 26.5, '#8d8a7c'); return b; }
 function gondola() { const b = trucks(new B(), 16.5); b.box(0, 1.05, 0, 3, 1.55, 15.7, '#ffffff', { tint: 1 }).box(0, 2.45, 0, 2.6, 0.35, 14.8, '#4a3f38', { tx: 0.5, tz: 0.9 }); for (let z = -7; z <= 7; z += 2) b.box(0, 1.05, z, 3.12, 1.55, 0.14, '#ffffff', { tint: 0.75 }); return b; }
+/* building sites: dull yellow machines without a maker's mark, and the people who run them */
+const track = (b: B, x: number, l: number, h: number, w: number) => b.box(x, 0, 0, w, h * 0.5, l * 0.98, '#26262a', { tz: -0.12 }).box(x, h * 0.5, 0, w, h * 0.5, l * 0.98 + 0.24, '#2d2d31', { tz: 0.3 });
+const PAINT = '#c39a3e';
+/** big round tires with a painted hub, for machines whose wheels are as tall as a person */
+function tires(b: B, x: number, zs: number[], r: number, w: number) {
+  const n = 12, c = new THREE.Color('#222224'), k = [c.r, c.g, c.b], P = (px: number, z: number, i: number, q = r) => [px, r + Math.cos((i / n) * Math.PI * 2) * q, z + Math.sin((i / n) * Math.PI * 2) * q];
+  for (const s of [-1, 1]) for (const z of zs) { const out = s * (x + w / 2), inn = s * (x - w / 2), [hi, lo] = s > 0 ? [out, inn] : [inn, out]; for (let i = 0; i < n; i++) { b.quad(P(lo, z, i), P(lo, z, i + 1), P(hi, z, i + 1), P(hi, z, i), k); const o: [number[], number[], number[], number[]] = [P(out, z, i), P(out, z, i + 1), P(out, z, i + 1, r * 0.45), P(out, z, i, r * 0.45)]; if (s < 0) o.reverse(); b.quad(...o, k); } b.box(s * (x + w / 2 - 0.06), r * 0.62, z, 0.1, r * 0.76, r * 0.76, PAINT); }
+  return b;
+}
+function digger() { const b = new B(); for (const s of [-1.2, 1.2]) track(b, s, 4.4, 0.92, 0.6); return b.box(0, 0.35, 0, 1.9, 0.5, 2.2, '#3a3a3c').box(0, 0.85, 0, 1.3, 0.22, 1.3, '#2a2a2c'); }
+/** what turns on it: cab, engine and arm */
+function digarm() { const b = new B(); b.box(0, 1.05, 0.75, 2.7, 1.05, 3.1, PAINT, { tx: 0.06 }).box(0, 1.05, 2.35, 2.6, 1.2, 0.5, '#3b3b3d', { tx: 0.1 }).box(-0.85, 1.05, -0.65, 0.95, 1.9, 1.7, PAINT, { tz: 0.12 }).box(-0.85, 1.75, -0.65, 1, 0.95, 1.6, glass, { tz: 0.08 }).box(0.7, 2.1, 1.4, 0.16, 0.7, 0.16, '#2c2c2c'); return b.bar(0.15, [1.5, -0.5], [4.7, -2.9], 0.42, 0.62, PAINT).bar(0.15, [4.7, -2.8], [4.5, -5.3], 0.4, 0.5, PAINT).bar(0.15, [4.75, -5.3], [1.7, -6.5], 0.32, 0.42, PAINT).bar(0.15, [2.6, -0.9], [4.1, -2.9], 0.16, 0.16, '#b9bec2').box(0.15, 0.75, -6.3, 1.15, 1, 0.9, '#4a4745', { tz: 0.12, dz: -0.2 }); }
+function dozer() { const b = new B(); for (const s of [-1.05, 1.05]) track(b, s, 3.7, 1.05, 0.6); b.box(0, 0.55, -0.55, 1.35, 1.35, 2.6, PAINT, { tx: 0.08 }).box(0, 0.9, 0.95, 1.9, 0.8, 1.5, PAINT).box(0, 1.7, 0.75, 1.55, 1.25, 1.5, glass, { tx: 0.08, tz: 0.08 }).box(0, 2.95, 0.75, 1.75, 0.14, 1.75, PAINT).box(0.45, 1.9, -0.9, 0.14, 0.8, 0.14, '#2c2c2c'); b.box(0, 0.1, -2.75, 3.5, 1.15, 0.22, '#77726a', { dz: 0.12 }); for (const s of [-1.2, 1.2]) b.bar(s, [0.5, -2.65], [0.55, 0.2], 0.2, 0.26, PAINT); return b.box(0, 0.25, 2.45, 0.3, 0.9, 0.5, '#55524d'); }
+function loader() { const b = tires(new B(), 1.05, [-1.55, 1.55], 0.76, 0.56); return b.box(0, 0.8, 1.7, 1.9, 1.25, 2.5, PAINT, { tx: 0.1, tz: 0.1 }).box(0, 0.7, -0.9, 1.3, 0.75, 2.2, PAINT).box(0, 1.5, 0.05, 1.45, 1.55, 1.35, glass, { tx: 0.08, tz: 0.08 }).box(0, 3.05, 0.05, 1.65, 0.14, 1.6, PAINT).bar(-0.5, [1.6, -1.1], [0.75, -3.1], 0.22, 0.34, PAINT).bar(0.5, [1.6, -1.1], [0.75, -3.1], 0.22, 0.34, PAINT).box(0, 0.12, -3.6, 2.75, 1.05, 1.05, '#625d57', { tz: 0.12, dz: 0.15 }); }
+/** the truck that stays on the site, jointed behind the cab */
+function hauler() { const b = tires(new B(), 1.18, [-3.2, 1.3, 3.15], 0.86, 0.62); return b.box(0, 0.95, -3.7, 2.3, 1.05, 2.5, PAINT, { tz: 0.12 }).box(0, 2, -2.9, 1.8, 1.1, 1.5, glass, { tx: 0.08, tz: 0.1 }).box(0, 3.1, -2.9, 1.9, 0.12, 1.65, PAINT).box(0, 0.9, 0.6, 1, 0.55, 6.8, '#333336').box(0, 1.45, 1.9, 2.6, 1.55, 5.4, PAINT, { tx: -0.22, tz: -0.25 }).box(0, 2.75, 1.9, 2.6, 0.5, 5.1, '#7d6448', { tx: 0.5, tz: 1 }); }
+/** somebody on a site: hard hat, vest, dark trousers */
+function worker() { const b = new B(); for (const s of [-0.11, 0.11]) b.box(s, 0, 0, 0.17, 0.85, 0.2, '#343c48'); for (const s of [-0.29, 0.29]) b.box(s, 0.85, 0, 0.12, 0.58, 0.16, '#5a5f66'); return b.box(0, 0.85, 0, 0.44, 0.6, 0.26, W, { tint: 1, tx: 0.03 }).box(0, 1.05, 0, 0.46, 0.07, 0.28, '#d8d8cc').box(0, 1.47, 0, 0.2, 0.22, 0.22, '#a97e60').box(0, 1.64, 0, 0.27, 0.14, 0.31, '#ece8da', { tx: 0.05, tz: 0.05 }); }
+/** a heap of soil as a machine tips it: uneven, with a rounded top */
+function soil() {
+  const b = new B(), n = 14, rings: [number, number][] = [[4.9, -0.5], [4.1, 0.45], [2.9, 1.35], [1.5, 2], [0.02, 2.2]], P = (r: number, k: number) => { const a = ((k % n) / n) * Math.PI * 2, w = 1 + 0.13 * Math.sin((k % n) * 2.3 + r) + 0.09 * Math.sin((k % n) * 5.1 + r * 2); return [Math.sin(a) * rings[r][0] * w * 1.15, rings[r][1] * (0.9 + 0.12 * Math.sin((k % n) * 1.7 + r * 3)), Math.cos(a) * rings[r][0] * w]; };
+  for (let r = 0; r < rings.length - 1; r++) for (let k = 0; k < n; k++) { const c = new THREE.Color(['#6e5b45', '#77644c', '#675540'][(k * 5 + r * 3) % 3]); b.quad(P(r, k), P(r, k + 1), P(r + 1, k + 1), P(r + 1, k), [c.r, c.g, c.b]); } return b;
+}
+function office() { const b = new B(); b.box(0, 0, 0, 2.6, 0.5, 9.6, '#4a4a48').box(0, 0.5, 0, 3, 2.5, 10, '#d9d7cf').box(0, 3, 0, 3.1, 0.14, 10.1, '#a9aaa6'); for (const z of [-3.4, 0.4, 3.4]) b.box(0, 1.55, z, 3.04, 0.8, 1.1, glass); return b.box(-1.52, 0.55, -1.5, 0.05, 2, 0.9, '#6d7176').box(-2.1, 0, -1.5, 1.1, 0.5, 1.2, '#8b7a62'); }
+function toilet() { return new B().box(0, 0, 0, 1.15, 2.1, 1.15, W, { tint: 1 }).box(0, 2.1, 0, 1.2, 0.2, 1.2, '#dcdcd6', { tx: 0.12, tz: 0.12 }).box(0, 0.15, -0.6, 0.8, 1.8, 0.03, '#ffffff', { tint: 0.8 }); }
+/** a house so far: slab, studs and rafters, the front half with its boards on */
+function framed() {
+  const b = new B(), w = 11, l = 9, wood = '#c9a26c', H = 2.75; b.box(0, -0.6, 0, w + 0.4, 0.85, l + 0.4, '#a9a69e'); for (const z of [-l / 2, l / 2]) { for (const y of [0.25, H]) b.box(0, y, z, w, 0.1, 0.14, wood); for (let x = -w / 2; x <= w / 2 + 0.01; x += 0.92) b.box(x, 0.25, z, 0.07, H - 0.25, 0.14, wood); }
+  for (const x of [-w / 2, 0.8, w / 2]) { for (const y of [0.25, H]) b.box(x, y, 0, 0.14, 0.1, l, wood); for (let z = -l / 2; z <= l / 2 + 0.01; z += 0.9) b.box(x, 0.25, z, 0.14, H - 0.25, 0.07, wood); }
+  for (let x = -w / 2; x <= w / 2 + 0.01; x += 1.1) b.bar(x, [H, -l / 2 - 0.4], [H + 2.3, 0], 0.07, 0.18, wood).bar(x, [H + 2.3, 0], [H, l / 2 + 0.4], 0.07, 0.18, wood); b.box(0, H + 2.2, 0, w, 0.16, 0.08, wood);
+  return b.box(-w / 4 - 0.9, 0.3, -l / 2 - 0.05, w / 2 - 1.8, H - 0.2, 0.05, '#b8925c').box(-w / 2 - 0.05, 0.3, 0, 0.05, H - 0.2, l, '#b8925c').box(3.6, 0.25, -l / 2 - 2.2, 2.4, 0.55, 1.2, wood);
+}
 /* any car from afar: one metre long, to be stretched */
 const railbox = () => new B().box(0, 0.5, 0, 3, 3.9, 1, '#ffffff', { tint: 1 });
 export const MODELS: Record<string, { geo: THREE.BufferGeometry; len: number }> = Object.fromEntries(Object.entries({
@@ -115,6 +152,7 @@ export const MODELS: Record<string, { geo: THREE.BufferGeometry; len: number }> 
   racecar: [racecar(), 5], ambulance: [ambulance(), 6.6], firetruck: [firetruck(), 9], towtruck: [towtruck(), 6.8], lightpole: [lightpole(), 8],
   diesel: [diesel(), 22], stack: [stack(), 17.4], hopper: [hopper(), 18], coalcar: [coalcar(), 16.2], tankcar: [tankcar(), 17.5], boxcar: [boxcar(), 17], autorack: [autorack(), 27.4], gondola: [gondola(), 16.5], railbox: [railbox(), 1],
   pontoon: [pontoon(), 7.4], runabout: [runabout(), 6.4], jonboat: [jonboat(), 5], kayak: [kayak(), 4], sloop: [sloop(), 7.2], towboat: [towboat(), 30], barge: [barge(), 59.4],
+  digger: [digger(), 4.6], digarm: [digarm(), 9], dozer: [dozer(), 5.6], loader: [loader(), 7.2], hauler: [hauler(), 9.6], worker: [worker(), 0.5], soil: [soil(), 9], office: [office(), 10], toilet: [toilet(), 1.2], framed: [framed(), 9.8],
   container: [container(), 100], tanker: [tanker(), 100], cruise: [cruise(), 100], tug: [tug(), 28], sail: [sail(), 14], boat: [boat(), 20], fishing: [fishing(), 24],
 } as Record<string, [B, number]>).map(([k, [b, l]]) => [k, { geo: b.build(), len: l }]));
 
