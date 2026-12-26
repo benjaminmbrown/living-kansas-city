@@ -84,9 +84,9 @@ void main(){
     if(!con||bare<.02){ float edge=abs(dot(normalize(cameraPosition-vW),normalize(vN))); alpha*=mix(1.,smoothstep(.04,.3,edge+(big-.5)*.5+(leafy-.5)*.75*fine),soft); if(alpha<.1||(uA2C<.5&&alpha<.5)) discard; } }
   vec3 g=mix(vec3(.115,.170,.070),vec3(.185,.225,.095),r2); if(con) g=mix(vec3(.060,.112,.072),vec3(.092,.140,.084),r2);
   vec3 fall=r3<.28?vec3(.62,.20,.07):r3<.55?vec3(.70,.40,.08):r3<.78?vec3(.66,.52,.12):vec3(.42,.30,.12); vec3 spr=mix(vec3(.42,.50,.20),vec3(.82,.55,.60),step(.9,r3));
-  if(!con){ g=mix(g,fall,uAutumn*smoothstep(0.,.35,uAutumn+.35-r2*.5)); g=mix(g,spr,uSpring*.6); g=mix(g,mix(vec3(.20,.17,.15),vec3(.27,.23,.20),r2),bare); }
-  float ao=mix(mix(.42,.8,vM.y),1.,smoothstep(.05,.85,vY)); vec3 alb=mix(g,vec3(.86,.89,.93),uSnow*smoothstep(.1,.8,N.y)*(con?.75:.5)); alb*=vRad>0.&&vLp.y>.17?.40+.88*clump:1.;
-  vec3 c=lit(alb,N,vW,ao); float back=pow(max(dot(normalize(vW-cameraPosition),uSunDir),0.),3.); c+=g*uSunCol*back*.35*(1.-bare);
+  if(!con){ g=mix(g,fall,uAutumn*smoothstep(0.,.35,uAutumn+.35-r2*.5)); g=mix(g,spr,uSpring*.6); g=mix(g,mix(vec3(.140,.112,.089),vec3(.189,.152,.119),r2),bare); } /* as dark as the boughs that the haze stands for */
+  float ao=mix(mix(.42,.8,vM.y),1.,smoothstep(.05,.85,vY)); vec3 alb=mix(g,vec3(.86,.89,.93),uSnow*smoothstep(.1,.8,N.y)*(con?.75:.5)); bool leafed=vRad>0.&&vLp.y>.17; alb*=leafed?mix(.76+.62*clump,.40+.88*clump,bare):1.; /* on average as bright as the clumps of leaves a nearer tree has, so that a wood keeps its color where one kind gives way to the other */
+  vec3 c=lit(alb,N,leafed?vW+uSunDir*vRad*.8*(1.-bare):vW,ao); float back=pow(max(dot(normalize(vW-cameraPosition),uSunDir),0.),3.); c+=g*uSunCol*(back*.35+(leafed?.16*max(dot(-N,uSunDir),0.):0.))*(1.-bare);
   c+=vec3(1.,.72,.42)*alb*uLamps*.10*(1.-vY)*(1.-vM.y)*(1.-lightIn(vW.xz));
   if(uXray>.01) c=mix(c,c*.25,uXray);
   gl_FragColor=vec4(fog(c,vW,cameraPosition),alpha);
@@ -114,7 +114,7 @@ void main(){
 #ifndef MID
     if(shed) discard;
 #else
-    if(shed){ float tp=length(fwidth(vLeaf.xy)); alpha=mix(twigs(vLeaf.xy,seed,tp)*.85,.42*smoothstep(1.05,.35,length(vLeaf.xy)),smoothstep(.12,.5,tp)); /* twigs too fine to see one by one are a haze */ if(alpha<.06||(uA2C<.5&&alpha<ign)) discard; alb=mix(vec3(.20,.17,.15),vec3(.27,.23,.20),r2); } else {
+    if(shed){ float tp=length(fwidth(vLeaf.xy)); alpha=mix(twigs(vLeaf.xy,seed,tp)*.85,.42*smoothstep(1.05,.35,length(vLeaf.xy)),smoothstep(.12,.5,tp)); /* twigs too fine to see one by one are a haze */ if(alpha<.06||(uA2C<.5&&alpha<ign)) discard; alb=mix(vec3(.124,.100,.082),vec3(.167,.136,.110),r2); } else {
 #endif
     vec2 uv=vLeaf.xy; float px=length(fwidth(uv)), k=con?6.:5.2, w=max(px*k,.04), d=9.; float tone=0.;
     for(int j=0;j<2;j++){ float jf=float(j), t=seed*6.283+jf*1.1; vec2 g=mat2(cos(t),-sin(t),sin(t),cos(t))*uv*k*(1.+.27*jf)+seed*3.+jf*7.3; vec2 id=floor(g); float h=h21(id+seed+jf*31.), a=h*6.283; vec2 c=fract(g)-.5-(vec2(h21(id+3.7),h21(id+9.1))-.5)*.34; c=mat2(cos(a),-sin(a),sin(a),cos(a))*c; float e=length(c*(con?vec2(.62,2.4):vec2(1.,1.5)))-.46-.1*h; if(e<d){ d=e; tone=h; } }
