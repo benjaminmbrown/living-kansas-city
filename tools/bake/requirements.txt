@@ -2,6 +2,7 @@ numpy
 shapely>=2.1
 duckdb>=1.1
 osmium>=4
+orjson
 mapbox_earcut>=1
 pillow
 requests

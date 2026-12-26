@@ -87,7 +87,7 @@ echo "CITY=lisbon" >> .env      # or put CITY=lisbon in front of each command
 npm run bake
 ```
 
-This needs [uv](https://docs.astral.sh/uv/), 1 to 2 GB of disk and about 4 GB of memory, and takes 5 to 15 minutes. It builds
+This needs [uv](https://docs.astral.sh/uv/), 1 to 2 GB of disk and about 4 GB of memory, and takes 5 to 15 minutes. With [Rust](https://rustup.rs) installed, a large extract is read several times faster. It builds
 buildings, terrain, water, streets, trees and street lamps from OpenStreetMap, Overture Maps and open elevation tiles, into
 `web/public/city/`. Where a building's height is not recorded it is estimated from the kind of building, so towers that
 OpenStreetMap and Overture have no height for come out too short. Seattle's 35 by 38 km took about ten minutes, most of it

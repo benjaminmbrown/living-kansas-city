@@ -22,6 +22,9 @@ class Shapes(unittest.TestCase):
         ways = {1: way(0, 1, 2, 3, 0, leisure='track'), 3: way(4, 5, 6, 7, 4, leisure='track')}; parts = [(1, 'outer'), (3, 'inner')]
         self.assertEqual(list(shapes(ways, {9: (parts, WHOLE)}, 'leisure=track')), ['r9'])
         ways[3][2]['name'] = 'Infield'; self.assertEqual(set(shapes(ways, {9: (parts, WHOLE)}, 'leisure=track')), {'w3', 'r9'})
+    def test_grass_in_a_hole_of_the_grass_is_kept(self):
+        grass = {'type': 'multipolygon', 'natural': 'grassland'}; ways = {1: way(0, 1, 2, 3, 0, natural='grassland'), 3: way(4, 5, 6, 7, 4, natural='grassland')}
+        self.assertEqual(set(shapes(ways, {9: ([(1, 'outer'), (3, 'inner')], grass)}, 'natural')), {'w3', 'r9'})
     def test_what_does_not_close_or_is_not_asked_for_is_left_out(self):
         self.assertEqual(shapes({1: way(0, 1, 2, leisure='track'), 2: way(0, 1, 2, 3, 0, landuse='retail'), 3: way(0, 1, 2, 3, 0, leisure='track', area='no')}, {9: ([(1, 'outer')], WHOLE)}, 'leisure=track'), {})
     def test_however_it_is_drawn_a_ring_starts_in_the_west_and_runs_against_the_clock(self):
