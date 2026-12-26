@@ -142,6 +142,8 @@ export interface City {
   lawns?: boolean;
   /** A file among the static files with where made-up cattle and horses graze on the pastures around the city (see web/src/live/herds.ts), made by tools/bake/herds.py. */
   herds?: string;
+  /** A file among the static files with how sports fields and courts lie, for their lines, nets, hoops, goals and fences (see web/src/live/pitches.ts), made by tools/bake/pitches.py. */
+  pitches?: string;
   /** A file among the static files with traffic signals, stop, yield and speed limit signs, made by tools/bake/signs.py. For places that drive on the right. */
   signs?: string;
   /** A file among the static files with overhead power lines and their towers and poles (see web/src/live/power.ts), made by tools/bake/power.py. */

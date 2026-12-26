@@ -161,6 +161,7 @@
   "boats": "/boats/index.json",
   "sites": "/sites/index.json",
   "herds": "/herds/index.json",
+  "pitches": "/pitches/index.json",
   "lawns": true,
   "farms": { "crops": [
     { "id": "corn", "name": "Corn", "plant": ["04-15", "05-15"], "harvest": ["09-13", "10-18"], "height": 2.6, "ripe": "#c9b27a" },

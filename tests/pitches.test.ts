@@ -1,0 +1,30 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { CITY } from '../shared/city.ts';
+import { alike, covers, equip, fouls, Kit, layout, PAINT, pitchRows, place, sheet, type PitchFile, type PitchRow } from '../web/src/live/pitches.ts';
+
+const path = new URL(`../cities/${CITY.id}/static${CITY.pitches ?? '/none'}`, import.meta.url), file: PitchFile | null = CITY.pitches && existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null;
+const row = (how: number, h: number, long: number, wide: number, hoops = -1): PitchRow => [how, 1000, 2000, h, long, wide, 0, hoops, 7, 20260101], up = () => 0;
+const kit = (r: PitchRow) => { const k = new Kit(), l = layout(r); equip(k, l, up, r[10]); return { k, l }; };
+/** The places of a kit's posts and boards above a height, as [across, along] on the field. */
+const high = (r: PitchRow, y: number) => { const { k, l } = kit(r), out: [number, number][] = []; for (let i = 0; i < k.pos.length; i += 3) if (k.pos[i + 1] > y) { const x = k.pos[i] - l.x, z = k.pos[i + 2] - l.z; out.push([x * Math.cos(l.head) + z * Math.sin(l.head), x * Math.sin(l.head) - z * Math.cos(l.head)]); } return out; };
+
+describe('sports fields', () => {
+  it('run the way they are mapped: north up the field, east to the right', () => { const l = layout(row(2, 0, 110, 49)); expect(place(l, 0, 10)).toEqual([1000, 1990]); expect(place(l, 10, 0)).toEqual([1010, 2000]); const e = place(layout(row(2, 90, 110, 49)), 0, 10); expect(e[0]).toBeCloseTo(1010); expect(e[1]).toBeCloseTo(2000); });
+  it('never get lines wider than their outline, and full ones where there is room', () => { for (const h of [2, 3, 4, 5, 6, 7, 8, 9]) { const l = layout(row(h, 0, 30, 14, 2)); expect(l.len).toBeLessThanOrEqual(30.01); expect(l.wid).toBeLessThanOrEqual(14.01); } expect(layout(row(2, 0, 125, 60)).len).toBeCloseTo(109.73); });
+  it('have a football goal at each end, on the end line', () => { const p = high(row(2, 30, 125, 60), 5); expect(p.length).toBeGreaterThan(0); for (const [, v] of p) expect(Math.abs(Math.abs(v) - 54.86)).toBeLessThan(0.2); expect(new Set(p.map(([, v]) => Math.sign(v))).size).toBe(2); });
+  it('have two hoops on a full court and one on a half court', () => { const ends = (r: PitchRow) => new Set(high(r, 3.9).map(([, v]) => Math.sign(v))).size; expect(ends(row(4, 0, 28, 15))).toBe(2); expect(ends(row(4, 0, 16, 15))).toBe(1); expect(ends(row(4, 0, 28, 15, 1))).toBe(1); expect(ends(row(4, 0, 16, 15, 2))).toBe(2); });
+  it('have the backstop behind home plate, and bases as far apart as the field is big', () => { const p = high(row(0, 200, 115, 0), 5); expect(p.length).toBeGreaterThan(0); for (const [, v] of p) expect(v).toBeLessThan(0); expect(layout(row(0, 0, 115, 0)).base).toBeCloseTo(27.43); expect(layout(row(0, 0, 62, 0)).base).toBeCloseTo(18.29); expect(layout(row(1, 0, 95, 0)).base).toBeCloseTo(18.29); });
+  it('have no outfield fence where another field shares the ground', () => { const ring = [0, 0, 80, -80, 0, -110, -80, -80], n = (shared: boolean) => { const k = new Kit(); equip(k, layout(row(0, 0, 110, 0)), up, ring, shared); return k.net.length; }; expect(n(false)).toBeGreaterThan(n(true)); });
+  it('stop their foul lines at the fence', () => { const s = Math.SQRT1_2 * 100, w = 90 * Math.SQRT1_2; const [r, l] = fouls(layout(row(0, 0, 120, 0)), [0, 5, s + 5, -s + 5, 0, -120, -w - 5, -w + 5]); expect(r).toBeGreaterThan(90); expect(r).toBeLessThan(120); expect(l).toBeLessThan(r); expect(fouls(layout(row(0, 0, 120, 0)))).toEqual([120, 120]); });
+  it('lie on the ground', () => { const o = { pos: [], local: [], lay: [], more: [], idx: [] } as Parameters<typeof sheet>[3]; for (const r of [row(0, 40, 110, 0), row(3, 40, 100, 60)]) sheet(layout(r), (x, z) => x * 0.1 + z * 0.05, r, o); for (let i = 0; i < o.pos.length; i += 3) expect(o.pos[i + 1]).toBeCloseTo(o.pos[i] * 0.1 + o.pos[i + 2] * 0.05 + 0.04, 3); expect(Math.max(...o.idx)).toBe(o.pos.length / 3 - 1); });
+  it('are found under a point, turned the way they lie, and say what is not known', () => { const r = row(2, 90, 110, 49); expect(covers(r, 1050, 2020)).toBe(true); expect(covers(r, 1020, 2050)).toBe(false); const d: PitchRow = [0, 0, 0, 0, 80, 0, 1, -1, 7, 20240315, [0, 0, 50, -50, 0, -80, -50, -50]]; expect(covers(d, 0, -40)).toBe(true); expect(covers(d, 40, -10)).toBe(false); const c = Object.fromEntries(pitchRows(d, false)); expect(c['Last updated']).toContain('March 15, 2024'); expect(c.Markings).toContain('not surveyed'); expect(c.Surface).toBe('Grass'); });
+  it('look alike side by side, and only there', () => { const a = row(5, 0, 24, 11), b = [...a] as PitchRow, c = [...a] as PitchRow, d = [...a] as PitchRow; b[1] += 16; b[8] = 8; c[1] += 900; c[8] = 9; d[0] = 6; d[8] = 10; const l = alike([a, b, c, d]); expect(l.get(b)).toBe(l.get(a)); expect(l.get(c)).toBe(9); expect(l.get(d)).toBe(10); });
+  it('use nothing the oldest phones lack', () => { expect(PAINT).not.toMatch(/flat varying|exp2\(/); });
+});
+describe.runIf(file)('the fields of this city', () => {
+  it('are many, dated, and of sports we draw', () => { expect(file!.pitches.length).toBeGreaterThan(3000); for (const r of file!.pitches) { expect(r[0]).toBeLessThan(file!.sports.length); expect(r[9]).toBeGreaterThan(20050000); expect(r[4]).toBeGreaterThan(1); } });
+  it('put the home plates of a cloverleaf at its middle', () => { // four diamonds at 39.2151, -94.5108
+    const x = (-94.51083 + 94.5786) * 86504.67, z = -(39.21506 - 39.0997) * 111017.39, l = file!.pitches.filter((r) => r[0] < 2 && Math.hypot(r[1] - x, r[2] - z) < 60); expect(l.length).toBe(4); for (const r of l) { const a = (r[3] * Math.PI) / 180, c: [number, number] = [r[1] + Math.sin(a) * 50, r[2] - Math.cos(a) * 50]; expect(Math.hypot(c[0] - x, c[1] - z)).toBeGreaterThan(Math.hypot(r[1] - x, r[2] - z) + 30); } });
+});
+describe('cities without the file', () => { it('draw none', () => { if (CITY.id !== 'kansas-city') expect(CITY.pitches).toBeUndefined(); }); });

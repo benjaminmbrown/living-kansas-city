@@ -53,6 +53,10 @@ Then check what it guessed:
   the bake reads. How many are out follows the season and the hour, by guess. The layer says that they are simulated.
 - **`lawns`.** `true` gives houses driveways where the map has none, mows each yard in its own way (web/src/engine/yards.ts), and draws land without a use on the map, and land with homes on it, as mown grass that is green or dormant with the season. Leave it out for
   a dry city, or one built up from wall to wall.
+- **`pitches`.** Lines and equipment for sports fields and courts: the path of a file among the static files, made by `tools/bake/pitches.py` from the same OpenStreetMap
+  extract. Outlines and sports are the map's; the markings are the usual ones of each sport, fitted to the outline. Left out, fields stay plain.
+- **`text.can`.** What a visitor can do on the map, as `["A few words.", "A sentence."]` pairs. With it, a first visit opens the list until the visitor asks not to see it
+  again, and About starts with it. Left out, the short welcome card shows.
 - **`herds`.** Made-up cattle and horses on the pastures around the city: the path of a file among the static files, made by `tools/bake/herds.py` from
   OpenStreetMap extracts. The layer and each herd's card say that they are simulated, and whether the pasture is mapped or assumed.
 - **`sites`.** Made-up machines and crews on the city's real building sites: the path of a file among the static files, made by `tools/bake/sites.py` from
