@@ -138,6 +138,8 @@ export interface City {
   boats?: string;
   /** A file among the static files with where made-up machines and crews stand on the city's building sites (see web/src/live/sites.ts), made by tools/bake/sites.py together with a file for "outlines", which gives each site its card. */
   sites?: string;
+  /** Land without a use on the map, and land with homes on it, is mown grass that follows the seasons, as it is where it rains enough. Without it, that land is drawn plain. */
+  lawns?: boolean;
   /** A file among the static files with where made-up cattle and horses graze on the pastures around the city (see web/src/live/herds.ts), made by tools/bake/herds.py. */
   herds?: string;
   /** A file among the static files with traffic signals, stop, yield and speed limit signs, made by tools/bake/signs.py. For places that drive on the right. */

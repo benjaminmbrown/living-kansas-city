@@ -1,0 +1,64 @@
+/**
+ * What stands in the fields (tools/bake/farms.py tells them from grass, city.json "farms" names the crops). The plants are drawn as see-through layers above the ground,
+ * as high as the crop is on the day: rows with depth close up, and one raised canopy from further off. The card of a field reads the same day.
+ */
+import * as THREE from 'three';
+import { CITY } from '../../../shared/city.ts';
+import type { Fields } from './crops-cut.ts';
+import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
+
+/** The day of the year of a "month-day". */
+export const dayOf = (d: string) => { const [m, k] = d.split('-').map(Number); return (Date.UTC(2001, m - 1, k) - Date.UTC(2001, 0, 1)) / 864e5 + 1; };
+/** The city's crops for the shader, by their number in the tiles less one: first and last day of planting and of harvest, and the ripe colour with the height. */
+const crops = CITY.farms?.crops ?? [], eight = <T,>(f: (i: number) => T) => Array.from({ length: 8 }, (_, i) => f(i));
+export const cropDays = eight((i) => (crops[i] ? new THREE.Vector4(...crops[i].plant.map(dayOf), ...crops[i].harvest.map(dayOf)) : new THREE.Vector4()));
+export const cropLook = eight((i) => { const k = new THREE.Color(crops[i]?.ripe ?? '#000000'); return new THREE.Vector4(k.r, k.g, k.b, crops[i]?.height ?? 1); });
+
+/** The crop calendar in the shaders. `cropAt` gives the days since a field was sown, those from sowing to harvest, and its two own numbers. stageOf() is the same in script. */
+export const CALENDAR = /* glsl */ `
+uniform float uFarmDay; uniform vec4 uCropDays[8], uCropLook[8];
+float own11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
+vec4 cropAt(int kind,float num){ vec4 D=uCropDays[kind-1]; float r=own11(num*1.37+float(kind)*3.1), q=own11(num*2.71+7.), sown=mix(D.x,D.y,r); return vec4(mod(uFarmDay-sown+365.,365.),mod(mix(D.z,D.w,q)-sown+365.,365.),r,q); }
+// what is sown in autumn stands low all winter and shoots up in spring
+float cropCover(vec4 A){ return A.y>200.?max(.38*smoothstep(8.,45.,A.x),smoothstep(A.y-105.,A.y-62.,A.x)):smoothstep(7.,58.,A.x); }
+float cropTilled(vec4 A){ float cut=step(A.y,A.x); return max(1.-cut,max(smoothstep(26.+20.*A.z,20.+20.*A.z,365.-A.x),step(.72,A.w)*smoothstep(18.,26.,A.x-A.y))); } // most stubble lies until spring, some is turned under in autumn
+float cropTall(vec4 A,float full){ if(A.x>=A.y) return (1.-cropTilled(A))*min(.3,full*.12); return full*(A.y>200.?max(.13*smoothstep(8.,45.,A.x),smoothstep(A.y-95.,A.y-45.,A.x)):smoothstep(5.,78.,A.x)); }`;
+
+const sm = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, fr = (x: number) => x - Math.floor(x), own11 = (p: number) => { p = fr(p * 0.1031); p *= p + 33.33; p *= p + p; return fr(p); }, year = (x: number) => ((x % 365) + 365) % 365;
+/** How a field's crop stands on a day of the year: its height in metres and what a farmer would call it. `kind` and `num` are as in the tiles. */
+export function stageOf(day: number, kind: number, num: number): { tall: number; stage: string } {
+  const D = cropDays[kind - 1], full = cropLook[kind - 1].w, r = own11(num * 1.37 + kind * 3.1), q = own11(num * 2.71 + 7), sown = D.x + (D.y - D.x) * r, age = year(day - sown), life = year(D.z + (D.w - D.z) * q - sown);
+  if (age >= life) { const tilled = Math.max(1 - sm(20 + 20 * r, 26 + 20 * r, 365 - age), q >= 0.72 ? sm(18, 26, age - life) : 0); return tilled > 0.5 ? { tall: 0, stage: 'Harvested, the ground is tilled' } : { tall: (1 - tilled) * Math.min(0.3, full * 0.12), stage: 'Harvested, stubble is left' }; }
+  const tall = full * (life > 200 ? Math.max(0.13 * sm(8, 45, age), sm(life - 95, life - 45, age)) : sm(5, 78, age));
+  return { tall, stage: age < 8 ? 'Just sown' : age > life - 14 ? 'Ripe, ready to harvest' : age > life - 34 ? 'Ripening' : life > 200 && age < life - 95 && age > 45 ? 'Low for the winter' : tall < full * 0.12 ? 'Coming up' : tall < full * 0.9 ? 'Growing' : 'Full height' };
+}
+
+/** Layers of plants by quality, the highest first, so that those below it are mostly hidden before they cost anything. */
+export const LAYERS_OF_PLANTS = 14;
+const layers = new Float32Array(LAYERS_OF_PLANTS).map((_, i) => 1 - (i + 0.35) / LAYERS_OF_PLANTS);
+const VERT = COMMON_VERT + CALENDAR + /* glsl */ `
+attribute vec4 pos4; attribute vec4 attr; attribute float layer; uniform float uLayers; varying vec3 vW; varying float vL; varying vec4 vA; varying vec3 vF; varying float vTall;
+void main(){ vec4 A=floor(attr*255.+.5); int kind=int(A.z); vec4 w=modelMatrix*vec4(pos4.xyz,1.); vA=vec4(0.); vL=layer; vTall=0.; vF=vec3(A.y,A.z,A.w);
+  if(kind<1||kind>8||uFarmDay<.5){ gl_Position=vec4(2.,2.,2.,1.); return; }
+  vA=cropAt(kind,A.w); vTall=cropTall(vA,uCropLook[kind-1].w); vL=1.-(1.-layer)*float(${LAYERS_OF_PLANTS})/uLayers; if(vTall<.04){ gl_Position=vec4(2.,2.,2.,1.); return; }
+  w.y+=vTall*vL+.03; vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
+const FRAG = COMMON_FRAG + CALENDAR + /* glsl */ `
+varying vec3 vW; varying float vL; varying vec4 vA; varying vec3 vF; varying float vTall;
+void main(){
+  int kind=int(vF.y+.5); vec4 K=uCropLook[kind-1]; float px=max(length(dFdx(vW.xz)),length(dFdy(vW.xz))), a=floor(vF.x+.5)*3.14159265/256.; vec2 across=vec2(-sin(a),cos(a)), along=vec2(cos(a),sin(a)); float u=dot(vW.xz,across), v=dot(vW.xz,along);
+  bool corn=K.w>1.6, drilled=vA.y>200., cut=vA.x>=vA.y; float wide=drilled?.19:.76, rowN=floor(u/wide), d=abs(fract(u/wide)-.5)*wide, step1=corn?.34:.22, cell=floor(v/step1+h11(rowN)*7.), h=h21(vec2(rowN,cell)), on=cropCover(vA), ripe=smoothstep(vA.y-34.,vA.y-9.,vA.x);
+  // how far from its row a plant reaches at this height: corn is widest at the middle and ends in a tassel, beans are round, stubble is bare stalks
+  float reach=cut?.05+.03*h:corn?(vL>.88?.07:.10+.34*sin(3.14*min(1.,vL*.95+.08))):(.12+.30*on)*sqrt(max(0.,1.-vL*vL*.75)); if(corn&&!cut) reach*=.25+.75*on; reach*=.55+.75*h;
+  float leaf=noise(vW.xz*1.9+vL*3.1); reach*=.7+.6*leaf; if(vL>.62+.42*h) reach*=.35;
+  float seen=smoothstep(.16,.5,px); if(d*(1.-seen)>reach) discard; if(seen>.5&&cut&&h21(floor(vW.xz*1.3))>.4) discard; // too far to tell rows apart, the canopy closes
+  float s=noise(vW.xz*.0031)*.6+noise(vW.xz*.0137)*.4; vec3 green=${'cropGreen(corn,drilled,s)'}, c=mix(green,K.rgb,cut?1.:ripe); if(corn&&!cut&&vL>.86&&vA.x>66.) c=mix(c,vec3(.62,.52,.30),mix(.6,.12,seen));
+  if(cut&&!corn) c*=.72; c*=.78+.42*leaf; c*=1.-.42*(1.-seen)*smoothstep(.04,wide*.5,d); c*=.86+.28*noise(vW.xz*.083); c*=1.-.10*smoothstep(3.,.8,px)*step(.5,fract(u/12.2)); // dark between the rows, clumps, and the passes of the machine c*=mix(.38+.62*vL,.9+.1*vL,seen); c=mix(c,vec3(.86,.88,.92),clamp(uSnow*smoothstep(.55,1.,vL)*.7,0.,1.)); c*=1.-.25*uWet;
+  vec3 N=normalize(vec3(across.x*(fract(u/wide)-.5)*.9*(1.-seen),1.,across.y*(fract(u/wide)-.5)*.9*(1.-seen))); gl_FragColor=vec4(fog(lit(c,N,vW,.55+.45*vL),vW,cameraPosition),1.); }`;
+/** The green of a crop, for the ground below and the plants on it: corn dark and bluish, beans light, wheat in between. */
+export const GREENS = /* glsl */ `vec3 cropGreen(bool corn,bool drilled,float s){ return corn?mix(vec3(.115,.205,.085),vec3(.15,.245,.10),s):drilled?mix(vec3(.19,.31,.13),vec3(.23,.35,.15),s):mix(vec3(.215,.315,.095),vec3(.255,.355,.12),s); }`;
+export const cropUniforms = { uCropDays: { value: cropDays }, uCropLook: { value: cropLook } };
+export function cropMaterial() { return new THREE.ShaderMaterial({ uniforms: { ...U, ...cropUniforms, uLayers: { value: LAYERS_OF_PLANTS } }, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 /* above the ground of the tile, as the field itself is: the two are cut into different triangles */, vertexShader: VERT, fragmentShader: FRAG.replace('void main(){', GREENS + '\nvoid main(){') }); }
+export function cropMesh(f: Fields, mat: THREE.Material, reach: number) {
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('pos4', new THREE.BufferAttribute(f.p, 4, true)); g.setAttribute('attr', new THREE.BufferAttribute(f.a, 4, true)); g.setAttribute('layer', new THREE.InstancedBufferAttribute(layers, 1)); g.setIndex(new THREE.BufferAttribute(f.i, 1)); g.instanceCount = LAYERS_OF_PLANTS; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), reach);
+  const o = new THREE.Mesh(g, mat); o.userData.crops = true; return o;
+}

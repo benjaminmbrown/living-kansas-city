@@ -1,3 +1,4 @@
+import { stageOf } from '../engine/crops.ts';
 import { herdRows, type Herds } from '../live/herds.ts';
 import { plays, setPlays } from '../engine/decor.ts';
 import { cardPhoto } from '../../../shared/cardphoto.ts';
@@ -127,6 +128,10 @@ export class App {
     const o = this.towers?.find(name); if (!o) return; this.select({ t: 'place', name: o.t.name, kind: o.t.kind, x: o.x, z: o.z, tower: name, more: o.t.more ?? null, rows: [...o.t.rows, ['Last updated', this.day(o.t.asOf)]] }, false); if (fly) this.en.rig.flyTo({ x: o.x, z: o.z, dist: o.t.height * 5.5, tilt: 8 });
   }
   /** The card of a car or truck in the made-up race, which the view then follows. */
+  /** The card of a field. */ field(kind: number, num: number, x: number, z: number) {
+    const crop = CITY.farms!.crops[kind - 1], built = this.en.city.meta.built, last: [string, string][] = built ? [['Last updated', this.day(built)]] : []; if (!crop) { this.select({ t: 'place', name: kind === 200 ? 'Meadow' : 'Pasture', kind: 'Farmland', x, z, rows: last }, false); return; }
+    const { stage, tall } = stageOf(U.uFarmDay.value, kind, num); this.select({ t: 'place', name: `${crop.name} field`, kind: 'Farm field', x, z, rows: [['Stage', stage], ...(tall > 0.04 ? [['Height', METRIC ? `About ${tall.toFixed(1)} m` : tall < 0.6 ? `About ${Math.max(1, Math.round(tall * 39.37))} in` : `About ${Math.round(tall * 3.281)} ft`] as [string, string]] : []), ['Crop', 'Assumed for nearly every field: the map seldom records what is grown'], ['Stage from', 'Usual planting and harvest dates here'], ...last] }, false);
+  }
   herds: Herds | null = null; /** The card of a made-up herd. */ herd(i: number) { const f = this.herds?.file; if (f) this.select({ t: 'place', name: f.herds[i][3] ? 'Horses' : 'Cattle', kind: 'Simulated animals', x: f.herds[i][0], z: f.herds[i][1], rows: herdRows(f, i, METRIC) }, false); }
   /** The card of a made-up freight train, which the view then follows. */
   training(id: string) {
