@@ -39,7 +39,10 @@ uv run cities/kansas-city/bake/pictures.py osm.json    # only to look for new pi
 - **Homes associations** (`hoas.py cards`, after every run of `details.py`) come from `hoa_sites.json`: pages found by looking for a place by
   name, kept only when the page itself was read and says it is about that place. No board members, phones or addresses. A card without one does
   not mean there is no association. `hoas.py` alone writes the layer of associations registered with Kansas City, Missouri.
-- **Pictures** are listed by hand in `pictures.json`, keyed `"Name|Town"`. See below.
+  `"builder": true` there marks the page of the company that laid a subdivision out or builds in it. Those were matched by name and town, and
+  then read: many names are used twice in the area, and a page for the other one is worse than none.
+- **Pictures** are listed by hand in `pictures.json`, keyed `"Name|Town"`, and put on the cards by `details.py` and `hoas.py cards`. More than
+  one makes a gallery. See below.
 - Nothing about residents, owners or value is read or written.
 
 ## Pictures (`pictures.py`)

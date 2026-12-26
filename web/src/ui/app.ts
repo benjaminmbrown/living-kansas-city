@@ -56,6 +56,16 @@ const STAT: Record<string, string> = { IN_TRANSIT_TO: 'Next stop', STOPPED_AT: '
 const OCC: Record<string, string> = { EMPTY: 'empty', MANY_SEATS_AVAILABLE: 'many seats', FEW_SEATS_AVAILABLE: 'few seats', STANDING_ROOM_ONLY: 'standing room', CRUSHED_STANDING_ROOM_ONLY: 'packed', FULL: 'full', NOT_ACCEPTING_PASSENGERS: 'not boarding' };
 const get = (k: string, d: any) => { try { return JSON.parse(localStorage.getItem('lb.' + k) ?? 'null') ?? d; } catch { return d; } }, put = (k: string, v: any) => { try { localStorage.setItem('lb.' + k, JSON.stringify(v)); } catch { /* private mode */ } };
 
+/** Pictures of one place: a single one as it is, several in a strip to swipe, with buttons for a mouse or a keyboard. One that will not load leaves the strip. */
+function gallery(figs: HTMLElement[], name: string): HTMLElement | null {
+  if (figs.length < 2) return figs[0] ?? null;
+  const strip = h('div', { class: 'strip', tabindex: '0', role: 'group', 'aria-label': `Pictures of ${name}` }, ...figs), at = () => Math.round(strip.scrollLeft / Math.max(1, strip.clientWidth));
+  const step = (d: number) => { const n = strip.children.length; strip.scrollTo({ left: ((at() + d + n) % n) * strip.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+  const count = h('span', { 'aria-live': 'polite' }), bar = h('div', { class: 'turn' }, h('button', { 'aria-label': 'Previous picture', onclick: () => step(-1) }, '\u2039'), count, h('button', { 'aria-label': 'Next picture', onclick: () => step(1) }, '\u203a'));
+  const say = () => { const n = strip.children.length; bar.hidden = n < 2; count.textContent = `${Math.min(at() + 1, n)} of ${n}`; };
+  strip.addEventListener('scroll', say, { passive: true }); new MutationObserver(say).observe(strip, { childList: true }); say();
+  return h('div', { class: 'gallery' }, strip, bar);
+}
 export class App {
   root = document.getElementById('ui')!; sel: Sel | null = null; private panel = h('aside', { class: 'panel', hidden: true, 'aria-label': 'Details' }); private drawer = h('section', { class: 'drawer', hidden: true }); private open = ''; private feedEl = h('ol', { class: 'feed' }); private clockEl = h('span', { class: 'clock' }); private dateEl = h('span', { class: 'date' }); private wxEl = h('span', { class: 'wx' }); private status = h('button', { class: 'status', title: 'Data sources', onclick: () => this.toggle('sources') }); private bar = h('div', { class: 'tbar' }); private toast = h('div', { class: 'toast', role: 'status' }); poi: Poi[] = []; streets: [string, number, number][] = []; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[] = []; ambient = false; private feedOpen: boolean = get('feed', innerWidth > 760 && innerHeight > 520); private panelT = 0; private lastPanel = ''; notify: boolean = get('notify', false); hood: string | null = null;
   constructor(private en: Engine, private live: Live, private fleet: Fleet, private world: World, private clock: Clock, private hooks: { radar: () => void; drawHood: (r: [number, number][] | [number, number][][] | null) => void; plain: (on: boolean) => void; overlays?: () => void; past?: PastMaps; future?: Future; tours?: Tours }) {
@@ -282,7 +292,7 @@ export class App {
     const hood = this.hoods.find((x) => x.n === s.com!.area), town = d?.t ?? (hood ? null : this.hoodAt(s.x, s.z)), link = (text: string, href: string) => (safeUrl(href) ? h('a', { href, target: '_blank', rel: 'noopener noreferrer nofollow' }, text) : null);
     const rows = [...facts(d ?? {}, (n) => n.toLocaleString(LOCALE)).map(([k, v]) => this.row(k, v)), d?.u && safeUrl(d.u) ? this.row('Website', link(new URL(d.u).hostname.replace(/^www\./, ''), d.u)) : null, ...this.association(d)].filter(Boolean) as Node[];
     return [h('p', { class: 'kick' }, [d?.k ?? s.kind, town].filter(Boolean).join(' · ')), h('h2', {}, s.name), rows.length ? h('dl', {}, ...rows) : null,
-      ...(d?.p ?? []).map((p) => h('figure', { class: 'com' }, h('img', { src: cardPhoto(p.u), alt: p.d ?? s.name, loading: 'lazy', onerror: (e: Event) => (e.target as HTMLElement).closest('figure')?.remove() }), h('figcaption', {}, link(`${p.d ? p.d + '. ' : ''}Picture: ${p.a}`, p.f), ', ', (p.cu && link(p.c, p.cu)) || p.c))),
+      gallery((d?.p ?? []).map((p) => h('figure', { class: 'com' }, h('img', { src: cardPhoto(p.u), alt: p.d ?? s.name, loading: 'lazy', onerror: (e: Event) => (e.target as HTMLElement).closest('figure')?.remove() }), h('figcaption', {}, link(`${p.d ? p.d + '. ' : ''}Picture: ${p.a}`, p.f), ', ', (p.cu && link(p.c, p.cu)) || p.c))), s.name),
       hood ? h('div', { class: 'acts' }, h('button', { class: 'pri', onclick: () => this.explore(hood.n) }, 'Explore')) : null,
       d?.h || d?.b || d?.r ? h('p', { class: 'prov soft' }, 'Outline and counts: © OpenStreetMap contributors and Overture Maps Foundation, with county and city records.') : null];
   }
@@ -290,7 +300,7 @@ export class App {
   private association(d: Detail | undefined): (Node | null)[] {
     const a = d?.a; if (!a || !safeUrl(a.url)) return []; const link = (text: string, href: string) => h('a', { href, target: '_blank', rel: 'noopener noreferrer nofollow' }, text), seen = new Set([a.url]);
     const more = Object.entries(a.pages ?? {}).filter(([k, u]) => PAGES[k] && safeUrl(u) && !seen.has(u) && seen.add(u)).flatMap(([k, u], i) => [i ? ', ' : '', link(PAGES[k], u)]);
-    return [a.rental ? (d!.u ? null : this.row('Website', link(new URL(a.url).hostname.replace(/^www\./, ''), a.url))) : this.row('Homes association', link(a.name, a.url)), more.length ? this.row('On its site', h('span', {}, ...more)) : null, a.by ? this.row('Managed by', a.by) : null, this.row('Page last checked', this.day(a.checked))];
+    return [a.rental ? (d!.u ? null : this.row('Website', link(new URL(a.url).hostname.replace(/^www\./, ''), a.url))) : this.row(a.builder ? 'Builder' : 'Homes association', link(a.name, a.url)), more.length ? this.row('On its site', h('span', {}, ...more)) : null, a.by ? this.row('Managed by', a.by) : null, this.row('Page last checked', this.day(a.checked))];
   }
   /** What Wikipedia says about the building on a card, with its picture, each credited as their licences ask. */
   private async wiki(w: NonNullable<BuildingRecord['wk']>, box: HTMLElement, still: () => boolean) {

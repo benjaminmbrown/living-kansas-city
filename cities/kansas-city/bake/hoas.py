@@ -5,7 +5,7 @@
 """Homes associations, for the layer of that name and for the cards of subdivisions and complexes.
 
     uv run cities/kansas-city/bake/hoas.py            static/hoas/kcmo.json, from the city's registered associations
-    uv run cities/kansas-city/bake/hoas.py cards      static/names/d/*.json, from hoa_sites.json; run it again after details.py
+    uv run cities/kansas-city/bake/hoas.py cards      static/names/d/*.json, from hoa_sites.json and pictures.json; run it again after details.py
 
 The city's list (data.kcmo.org, pvda-3rmd) holds Kansas City, Missouri associations that registered with it. Only a group's name, status, website,
 date and ground are asked for, never who runs it or how to reach them. The list is old, and so are many of its websites: each address is asked
@@ -68,11 +68,15 @@ def layer():
 
 def cards():
     places = json.loads((BAKE / 'hoa_sites.json').read_text(encoding='utf-8'))['places']; left = set(places)
+    pictures = json.loads((BAKE / 'pictures.json').read_text(encoding='utf-8')); name = {r[4]: r[0] for r in json.loads((CITY / 'static' / 'names' / 'index.json').read_text(encoding='utf-8'))}
     for f in sorted((CITY / 'static' / 'names' / 'd').glob('*_*.json')):
         d = json.loads(f.read_text(encoding='utf-8')); was = json.dumps(d)
         for k, v in d.items():
             v.pop('a', None)
             if k in places: v['a'] = places[k]; left.discard(k)
+            p = pictures.get(f"{name.get(k)}|{v.get('t') or ''}")
+            if p: v['p'] = p
+            else: v.pop('p', None)
         if json.dumps(d) != was: f.write_text(json.dumps(d, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print(f'{len(places) - len(left)} cards of {len(places)} given a page', sorted(left) or '')
 

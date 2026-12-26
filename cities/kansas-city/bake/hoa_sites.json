@@ -1,11 +1,92 @@
 {
- "about": "Associations found by searching for each place by name. No page found does not mean there is no association.",
+ "about": "Pages found for each place by name: its association's, its own, or with builder that of the company that laid it out or builds there. No page found does not mean there is no association.",
  "places": {
+  "p1288": {
+   "name": "Hunt Midwest",
+   "url": "https://www.huntmidwestkc.com/communities/kansas-city/reserve-at-riverstone",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
+  "p2512": {
+   "name": "Don Julian Builders",
+   "url": "https://www.donjulianbuilders.com/communities/kansas-city-mo/forest-ridge-estates",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
+  "p2684": {
+   "name": "Don Julian Builders",
+   "url": "https://www.donjulianbuilders.com/communities/kansas-city-mo/overland-ridge",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
+  "p35": {
+   "name": "Don Julian Builders",
+   "url": "https://www.donjulianbuilders.com/communities/parkville-mo/riss-lake",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
+  "p360": {
+   "name": "Don Julian Builders",
+   "url": "https://www.donjulianbuilders.com/communities/parkville-mo/thousand-oaks",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
+  "p427": {
+   "name": "Don Julian Builders",
+   "url": "https://www.donjulianbuilders.com/communities/kansas-city-mo/tiffany-greens",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
+  "p581": {
+   "name": "Brittany Oaks Homes Association",
+   "url": "https://brittanyoaks.org/",
+   "checked": "2026-12-25"
+  },
+  "r12447515": {
+   "name": "Hunt Midwest",
+   "url": "https://www.huntmidwestkc.com/communities/lees-summit/eagle-creek",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
+  "r12457769": {
+   "name": "Timber's Edge",
+   "url": "https://www.timbersedge.org/",
+   "checked": "2026-12-26"
+  },
+  "r14328977": {
+   "name": "Amber Meadows/Amber Lakes Subdivisions",
+   "url": "https://www.eneighbors.com/p/amberlakesmeadows",
+   "checked": "2026-12-25"
+  },
+  "r17841362": {
+   "name": "Dave Richards Homes",
+   "url": "https://daverichardshomes.com/where-we-build/foxberry-estates/",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
+  "r19961021": {
+   "name": "Rodrock Homes",
+   "url": "https://rodrockhomes.com/communities/ridgestone-meadows/",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
   "r19983443": {
    "name": "Tremont Manor",
    "url": "https://www.eneighbors.com/neighborhood/!h_1483722018",
    "by": "FirstService Residential",
    "checked": "2026-12-25"
+  },
+  "r20290970": {
+   "name": "Hunt Midwest",
+   "url": "https://www.huntmidwestkc.com/communities/kansas-city/cadence",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
+  "r21140251": {
+   "name": "Falcon Lakes",
+   "url": "https://www.falconlakeskc.com/",
+   "builder": true,
+   "checked": "2026-12-26"
   },
   "r21995675": {
    "name": "Stewart Heights East HOA",
@@ -25,6 +106,12 @@
    },
    "checked": "2026-12-25"
   },
+  "w1068298122": {
+   "name": "Summit Homes",
+   "url": "https://www.summithomeskc.com/communities/kansas-city-area/kansas-city/somerbrook",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
   "w1068298123": {
    "name": "Brooke Meadows",
    "url": "https://www.ha-kc.org/index.php/brookemeadows-home",
@@ -36,11 +123,138 @@
    },
    "checked": "2026-12-25"
   },
+  "w1076402199": {
+   "name": "Amber Meadows/Amber Lakes Subdivisions",
+   "url": "https://www.eneighbors.com/p/amberlakesmeadows",
+   "checked": "2026-12-25"
+  },
+  "w1086842727": {
+   "name": "Rodrock Development",
+   "url": "https://www.rodrock.com/communities/olathe-ks/stonebridge-trails",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
+  "w1086843601": {
+   "name": "Rodrock Development",
+   "url": "https://www.rodrock.com/communities/olathe-ks/stonebridge-park",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
+  "w1124702014": {
+   "name": "Summit Homes",
+   "url": "https://www.summithomeskc.com/communities/kansas-city-area/kansas-city/holly-farms",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
+  "w1145219624": {
+   "name": "Hunt Midwest",
+   "url": "https://www.huntmidwestkc.com/communities/lees-summit/hook-farms",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
+  "w1171473952": {
+   "name": "Don Julian Builders",
+   "url": "https://www.donjulianbuilders.com/communities/overland-park-ks/wilshire-hills",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
+  "w1172771718": {
+   "name": "Don Julian Builders",
+   "url": "https://www.donjulianbuilders.com/communities/leawood-ks/the-hills-of-leawood",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
+  "w1364124300": {
+   "name": "Summit Homes",
+   "url": "https://www.summithomeskc.com/communities/kansas-city-area/raymore/cunningham-at-creekmoor",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
+  "w1408386355": {
+   "name": "Don Julian Builders",
+   "url": "https://www.donjulianbuilders.com/communities/kansas-city-mo/creekside",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
   "w1436263302": {
    "name": "Creekside Woods",
    "url": "https://creeksidewoods.camkc.com/",
    "by": "Community Association Management",
    "checked": "2026-12-25"
+  },
+  "w1449416346": {
+   "name": "Lambie Homes",
+   "url": "https://lambiehomes.com/community/mize-hill/",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
+  "w1449416347": {
+   "name": "Rodrock Development",
+   "url": "https://www.rodrock.com/communities/lenexa-ks/arbor-lake",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
+  "w1454802847": {
+   "name": "Hunt Midwest",
+   "url": "https://www.huntmidwestkc.com/communities/kansas-city/benson-place",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
+  "w1458855349": {
+   "name": "Gabriel Homes",
+   "url": "https://gabrielhomesinc.com/communities/watercrest-landing/",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
+  "w1476661595": {
+   "name": "Summit Homes",
+   "url": "https://www.summithomeskc.com/communities/kansas-city-area/blue-springs/retreat-at-chapman-farms",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
+  "w1533756239": {
+   "name": "Gabriel Homes",
+   "url": "https://gabrielhomesinc.com/communities/sanctuary/",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
+  "w1585658189": {
+   "name": "Arbor Ridge",
+   "url": "https://www.arborridgeks.com/",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
+  "w290089842": {
+   "name": "Hunt Midwest",
+   "url": "https://www.huntmidwestkc.com/communities/kansas-city/staley-hills",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
+  "w503239066": {
+   "name": "Don Julian Builders",
+   "url": "https://www.donjulianbuilders.com/communities/kansas-city-mo/montebella",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
+  "w503495613": {
+   "name": "Highland Acres-Lakeside Heights Homes Association",
+   "url": "https://www.neighborhoodlink.com/Highland_Acres-Lakeside_Heights",
+   "checked": "2026-12-25"
+  },
+  "w503495614": {
+   "name": "Highland Acres-Lakeside Heights Homes Association",
+   "url": "https://www.neighborhoodlink.com/Highland_Acres-Lakeside_Heights",
+   "checked": "2026-12-25"
+  },
+  "w503884449": {
+   "name": "Claymont North Homes Association",
+   "url": "https://claymontnorth.org/",
+   "checked": "2026-12-25"
+  },
+  "w505416911": {
+   "name": "The Coves Homes Association",
+   "url": "https://eneighbors.com/neighborhood/!h_121661155",
+   "checked": "2026-12-22"
   },
   "w544054260": {
    "name": "Ward Parkway Estates",
@@ -63,6 +277,11 @@
    },
    "checked": "2026-12-25"
   },
+  "w555123913": {
+   "name": "Woodbridge Homes Association",
+   "url": "https://woodbridgekc.com/",
+   "checked": "2026-12-22"
+  },
   "w620479993": {
    "name": "The Oaks at Prairie View",
    "url": "https://www.theoaksatprairieview.com/",
@@ -82,6 +301,18 @@
     "amenities": "https://scholarsrow.com/amenities/"
    },
    "checked": "2026-12-25"
+  },
+  "w918167030": {
+   "name": "Rodrock Development",
+   "url": "https://www.rodrock.com/communities/overland-park-ks/mission-ranch",
+   "builder": true,
+   "checked": "2026-12-26"
+  },
+  "w920177870": {
+   "name": "Rodrock Homes",
+   "url": "https://rodrockhomes.com/communities/terrybrook-farms/",
+   "builder": true,
+   "checked": "2026-12-26"
   },
   "w990850926": {
    "name": "Windemere Homes Association",

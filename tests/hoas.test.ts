@@ -24,4 +24,10 @@ describe('homes associations', () => {
     expect(Object.keys(on).length).toBeGreaterThan(5); const host = (u: string) => new URL(u).hostname.split('.').slice(-2).join('.');
     for (const [k, a] of Object.entries(on)) { expect(a).toEqual(sites[k]); expect(a.checked).toMatch(/^\d{4}-\d\d-\d\d$/); for (const [p, u] of Object.entries<string>(a.pages ?? {})) { expect(PAGES[p]).toBeTruthy(); expect(host(u)).toBe(host(a.url)); } }
   });
+  it('call a company that builds there a builder, never the association, and keep out places that only share a name', () => {
+    const firms = /rodrock|huntmidwest|gabrielhomes|lambiehomes|summithomes|donjulian|daverichards/;
+    for (const [k, a] of Object.entries(sites)) { if (firms.test(a.url)) expect(a.builder, k).toBe(true); expect(a.builder && a.rental, k).toBeFalsy(); }
+    // Bristol Highlands by Lambie is in Lenexa and Prairie Ridge by Summit in Spring Hill; the map's own are in Kansas City, Missouri and Prairie Village
+    for (const id of ['w499184644', 'w546723368', 'w1039176719', 'w918373320']) expect(sites[id], id).toBeUndefined();
+  });
 });
