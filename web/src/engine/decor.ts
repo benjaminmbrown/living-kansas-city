@@ -32,15 +32,15 @@ export const decorUniforms = { /** the colours of a string, four to a set; a hou
 /** Sets of up to four colours each, repeated to fill. */
 export function paintBulbs(sets: string[][], alone: string[] = sets[0]) { for (let k = 0; k < ALONE; k++) { const c = new THREE.Color().setStyle(alone[k % alone.length], THREE.LinearSRGBColorSpace); decorUniforms.uAlone.value[k].set(c.r, c.g, c.b); } for (let s = 0; s < SETS; s++) for (let k = 0; k < 4; k++) { const set = sets[s % sets.length], c = new THREE.Color().setStyle(set[k % set.length], THREE.LinearSRGBColorSpace); decorUniforms.uBulb.value[s * 4 + k].set(c.r, c.g, c.b); } }
 /** How a string plays, by a number for the house (0 to 1), the bulb's place along it and its colour's place in the set: four in ten do something, as the controllers
- * sold with such strings do; the rest are steady. Never faster than one change a second, and all steady for whoever asks their computer for less motion.
+ * sold with such strings do; the rest are steady. They go nearly dark in between: a bulb at a third of its strength still looks full on against the night. Never faster than one change a second, and all steady for whoever asks their computer for less motion.
  * uTime starts over after an hour, so every rhythm fits into that a whole number of times. */
 export const PLAY_GLSL = `float play(float house,float k,float slot,float t){ const float T=6.2831853; float p=fract(house*31.7), a=T*(t*.25+p);
   if(house<.6) return .95+.05*sin(T*t*.3+k*2.4);
-  if(house<.7) return .62+.38*sin(a); // the whole string swells and fades
-  if(house<.82){ float n=fract(sin(k*12.9898+p*78.233)*43758.5453); return 1.-.85*pow(.5+.5*sin(T*(t*(n<.33?.2:n<.66?.35:.5)+n*9.)),6.); } // bulbs dip out one by one
-  if(house<.9){ float x=smoothstep(-.35,.35,sin(a)); return mix(.12,1.15,mod(slot,2.)<.5?x:1.-x); } // every other colour in turn
-  if(house<.96) return .22+.95*pow(.5+.5*sin(T*(k/16.-t*.5)),2.); // light runs along the string
-  return mix(.1,1.1,smoothstep(-.2,.2,sin(a*2.))); }`; // all on, all off
+  if(house<.7) { float x=.5+.5*sin(a); return .02+1.13*x*x; } // the whole string swells and fades
+  if(house<.82){ float n=fract(sin(k*12.9898+p*78.233)*43758.5453); return 1.1-1.08*smoothstep(.35,.85,.5+.5*sin(T*(t*(n<.33?.2:n<.66?.35:.5)+n*9.))); } // bulbs dip out one by one
+  if(house<.9){ float x=smoothstep(-.35,.35,sin(a)); return mix(.01,1.2,mod(slot,2.)<.5?x:1.-x); } // every other colour in turn
+  if(house<.96) { float x=.5+.5*sin(T*(k/16.-t*.5)); return .03+1.2*x*x*x; } // light runs along the string
+  return mix(.01,1.15,smoothstep(-.2,.2,sin(a*2.))); }`; // all on, all off
 /** 1 for a visitor whose computer asks for less motion, until they choose for themselves */
 const still = { value: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0 };
 export const bulbUniforms = { uHour: U.uHour, uTime: U.uTime, uStill: still, ...decorUniforms };
