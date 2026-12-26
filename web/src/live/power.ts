@@ -82,7 +82,10 @@ interface Cell { own: number[]; spans: [number, number][] }
 export class Power {
   hover = -1; selected = -1; file: PowerFile | null = null; group = new THREE.Group(); private cells = new Map<string, Cell>(); private made = new Map<string, THREE.Mesh[]>(); private heads: number[][] = []; private turn: Float32Array = new Float32Array(); private lead: Int32Array = new Int32Array(); private slots = new Map<number, number[]>(); private asked = false; private mats: THREE.ShaderMaterial[] | null = null; private shapes = new Map<number, Shape>(); private sel = { value: new THREE.Vector2(-1, -1) };
   constructor(private en: Engine, private on: () => boolean, private url: string) { this.group.visible = false; en.scene.add(this.group); }
-  private load() { if (this.asked) return; this.asked = true; void fetch(this.url, { priority: 'low' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((d: PowerFile) => this.read(d)).catch(() => { setTimeout(() => (this.asked = false), 60000); }); }
+  private wait: Promise<PowerFile> | null = null;
+  /** The file, whether the towers are being drawn or not. */
+  whole(): Promise<PowerFile> { return (this.wait ??= fetch(this.url, { priority: 'low' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((d: PowerFile) => { this.read(d); return d; }).catch((e) => { this.wait = null; throw e; })); }
+  private load() { if (this.asked) return; this.asked = true; void this.whole().catch(() => { setTimeout(() => (this.asked = false), 60000); }); }
   private read(f: PowerFile) {
     const n = f.s.length / 5; this.turn = new Float32Array(n); this.lead = new Int32Array(n).fill(-1); const cell = (s: number) => { const k = `${Math.floor(f.s[s * 5] / CELL)},${Math.floor(f.s[s * 5 + 1] / CELL)}`; let c = this.cells.get(k); if (!c) this.cells.set(k, (c = { own: [], spans: [] })); return c; };
     f.lines.forEach(([, , , , l], i) => { const h = headings(l, f.s); this.heads.push(h); l.forEach((s, j) => { if (this.lead[s] < 0) { this.lead[s] = i; const a = h[j]; this.turn[s] = a > Math.PI / 2 ? a - Math.PI : a <= -Math.PI / 2 ? a + Math.PI : a; cell(s).own.push(s); } const q = this.slots.get(s); if (!q) this.slots.set(s, [i]); else if (!q.includes(i)) q.push(i); if (j < l.length - 1) cell(s).spans.push([i, j]); }); }); this.file = f;

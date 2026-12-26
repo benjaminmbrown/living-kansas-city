@@ -1,0 +1,26 @@
+[
+ {
+  "id": "kc-facilities",
+  "name": "Power and water facilities, police and fire stations, city halls (OpenStreetMap)",
+  "provider": "OpenStreetMap contributors",
+  "category": "civic",
+  "docs": "https://wiki.openstreetmap.org/wiki/Map_features",
+  "endpoint": "https://download.geofabrik.de/north-america/us.html",
+  "dataType": "OpenStreetMap areas and points, baked to a JSON file in the repo",
+  "coverage": "Substations, power plants, solar farms and battery sites; water and wastewater plants, pumping stations and water tanks; police stations, fire stations and city halls on this map",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none while serving",
+  "updateFrequency": "re-bake by hand with cities/kansas-city/bake/facilities.py",
+  "observedLatency": null,
+  "license": "ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/)",
+  "class": "static",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-26",
+   "result": "617 places; two entries for one building kept once; names and cities read through by eye"
+  },
+  "limitations": "Only what volunteers have mapped: some places have no name or operator, and a station that opened or closed lately may be missing or still shown. Pipes and cables under the ground are not shown.",
+  "adapter": "cities/kansas-city/adapters/civic/facilities.ts"
+ }
+]

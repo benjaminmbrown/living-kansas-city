@@ -44,6 +44,9 @@ Then check what it guessed:
   OpenStreetMap extracts. Signs that are not mapped are put where one would expect them, and their cards say so. When signals change is made up. For places that drive on the right. The bake needs [Rust](https://rustup.rs).
 - **`power`.** Overhead power lines with their towers and poles: the path of a file among the static files, made by `tools/bake/power.py` from OpenStreetMap
   extracts, with heights from a laser survey if you have one. Lines that are not mapped are not made up, and in many places that is most of the small ones.
+  Once the layer is highlighted, the lines show at every zoom in the color of their voltage (`web/src/live/network.ts`).
+- **`rails`.** Train tracks as lines at every zoom, by kind, off at the start if you list `rails` in `layersOffAtStart`: the path of a file among the static
+  files, made by `tools/bake/rails.py` from OpenStreetMap extracts.
 - **`trains`.** Freight trains on the city's real main lines, by a made-up timetable that repeats: the path of a file among the static files. Trains, cards and
   layer all say they are simulated. `cities/kansas-city/bake/trains.py` makes one from OpenStreetMap extracts.
 - **`boats`.** Made-up boats on the city's lakes and large rivers: the path of a file among the static files, made by `tools/bake/boats.py` from the layers that

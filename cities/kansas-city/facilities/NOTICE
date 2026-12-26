@@ -1,0 +1,4 @@
+facilities.json is a database made from OpenStreetMap, (c) OpenStreetMap contributors (https://www.openstreetmap.org/copyright), by
+../bake/facilities.py. It is available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).
+Changed from the original: only power and water facilities, police and fire stations and city halls, two entries for one place kept once, and
+outlines simplified to 1 m.
