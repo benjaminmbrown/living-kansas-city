@@ -15,7 +15,7 @@ import { Live } from './live/store.ts';
 import { Fleet } from './live/fleet.ts';
 import { World } from './live/world.ts';
 import { SEASON, layer, layerOfEntity, setPresence } from './live/layers.ts';
-import { paintBulbs } from './engine/decor.ts';
+import { paintBulbs, setPlays } from './engine/decor.ts';
 import { outdated, script } from './live/fresh.ts';
 import { App, VIEWS, type Poi } from './ui/app.ts';
 import { startAnalytics, consentCard } from './ui/analytics.ts';
@@ -58,6 +58,7 @@ const OPENING = isPhone() ? CITY.view.openPhone ?? CITY.view.open : CITY.view.op
 // shareable camera in the URL hash
 // shared links carry it in ?v= too, because Facebook and others drop the hash
 const hash = /^#([-\d.]+),([-\d.]+),([\d.]+),([-\d.]+),([\d.]+)/.exec(location.hash) ?? /^()([-\d.]+),([-\d.]+),([\d.]+),([-\d.]+),([\d.]+)$/.exec(new URLSearchParams(location.search).get('v') ?? '')?.slice(1) as RegExpExecArray | null; en.rig.snap(hash ? { x: +hash[1], z: +hash[2], dist: +hash[3], az: +hash[4], tilt: +hash[5] } : { ...OPENING, ...OPEN_FROM });
+{ const m = pref('decorMoves', null); if (typeof m === 'boolean') setPlays(m); }
 if (SEASON) { en.city.decor = { share: SEASON.share, trees: SEASON.trees, all: (SEASON.all ?? []).map((p) => [toX(p.lon), toZ(p.lat), p.r]) }; paintBulbs(SEASON.sets, SEASON.all?.[0]?.colors); en.onFrame.push(() => { en.city.showDecor = layer('decor').on; }); }
 try { await en.city.init((s) => prog(s === 'terrain' ? 'Raising the land' : s, 0.3)); } catch (e) { prog('The city files could not be loaded. Retrying shortly.', 0.06); setTimeout(() => location.reload(), 12000); throw e; }
 prog('Finding everyone', 0.5);

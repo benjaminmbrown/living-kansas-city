@@ -41,7 +41,7 @@ export const PLAY_GLSL = `float play(float house,float k,float slot,float t){ co
   if(house<.9){ float x=smoothstep(-.35,.35,sin(a)); return mix(.12,1.15,mod(slot,2.)<.5?x:1.-x); } // every other colour in turn
   if(house<.96) return .22+.95*pow(.5+.5*sin(T*(k/16.-t*.5)),2.); // light runs along the string
   return mix(.1,1.1,smoothstep(-.2,.2,sin(a*2.))); }`; // all on, all off
-/** 1 for a visitor whose computer asks for less motion */
+/** 1 for a visitor whose computer asks for less motion, until they choose for themselves */
 const still = { value: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0 };
 export const bulbUniforms = { uHour: U.uHour, uTime: U.uTime, uStill: still, ...decorUniforms };
 /** The light of a bulb at this moment from the number it carries (strings.ts), and in `a` 0 when it is off, 1 when on, 2 when on a tower. With only each `every`th bulb drawn, those still take all the colours in turn. Most go off toward midnight. */
@@ -51,6 +51,7 @@ export const BULB_GLSL = PLAY_GLSL + `uniform float uStill,uHour,uTime; uniform 
     return vec4(col*(uStill>.5?1.:play(one?0.:fract(h*.7548777),k,slot,uTime)),(one?uHour>3.&&uHour<12.:fract(h*.37)<late*.7)?0.:tower?2.:1.); }`;
 /** whether strings that play are to be seen playing */
 export const plays = () => still.value < 0.5;
+export const setPlays = (on: boolean) => { still.value = on ? 0 : 1; };
 export const bulbMaterial = new THREE.ShaderMaterial({
   uniforms: { uLamps: U.uLamps, uPx: U.uPx, ...bulbUniforms }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   vertexShader: BULB_GLSL + `attribute vec4 bulb; uniform float uPx,uLamps; varying vec3 vC;
