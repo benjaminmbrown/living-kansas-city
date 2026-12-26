@@ -53,10 +53,25 @@
    "url": "https://www.timbersedge.org/",
    "checked": "2026-12-26"
   },
+  "r14189963": {
+   "name": "Clay Meadows Homeowners Association",
+   "url": "https://claymeadows.org/",
+   "checked": "2026-12-26"
+  },
+  "r14313659": {
+   "name": "My Amber Meadows",
+   "url": "https://www.myambermeadows.com/",
+   "checked": "2026-12-26"
+  },
   "r14328977": {
    "name": "Amber Meadows/Amber Lakes Subdivisions",
    "url": "https://www.eneighbors.com/p/amberlakesmeadows",
    "checked": "2026-12-25"
+  },
+  "r17637594": {
+   "name": "Hillcrest Farm",
+   "url": "https://www.hillcrestfarm.org/",
+   "checked": "2026-12-26"
   },
   "r17841362": {
    "name": "Dave Richards Homes",
@@ -82,6 +97,11 @@
    "builder": true,
    "checked": "2026-12-26"
   },
+  "r20734885": {
+   "name": "Woodland Park Homeowners Association",
+   "url": "https://woodlandparkshawnee.org/",
+   "checked": "2026-12-26"
+  },
   "r21140251": {
    "name": "Falcon Lakes",
    "url": "https://www.falconlakeskc.com/",
@@ -95,6 +115,41 @@
     "amenities": "https://www.stewartheightseast.com/park-information"
    },
    "checked": "2026-12-25"
+  },
+  "r7774537": {
+   "name": "Prairie Hills Homes Association",
+   "url": "https://www.prairiehillshomes.org/",
+   "checked": "2026-12-26"
+  },
+  "w1060101597": {
+   "name": "Rock Hill HOA",
+   "url": "https://rockhillhoa.info/",
+   "checked": "2026-12-26"
+  },
+  "w1060121894": {
+   "name": "Sherwood Village HOA",
+   "url": "https://www.sherwoodvillagehoa.com/",
+   "checked": "2026-12-26"
+  },
+  "w1060121904": {
+   "name": "Stonebridge Owners Association",
+   "url": "https://www.stonebridgehoa.net/",
+   "checked": "2026-12-26"
+  },
+  "w1060922861": {
+   "name": "Weatherstone Homeowners Association",
+   "url": "https://weatherstone64015.org/home/",
+   "checked": "2026-12-26"
+  },
+  "w1060922867": {
+   "name": "Weatherstone West",
+   "url": "https://weatherstonewest.com/",
+   "checked": "2026-12-26"
+  },
+  "w1060922868": {
+   "name": "Deer Run Homes Association",
+   "url": "https://deerrunhomesassociation.com/",
+   "checked": "2026-12-26"
   },
   "w1063424884": {
    "name": "Brookridge Estates",
@@ -122,6 +177,11 @@
     "meetings_news": "https://www.ha-kc.org/index.php/75-minutes"
    },
    "checked": "2026-12-25"
+  },
+  "w1075204734": {
+   "name": "Nottingham Place Homes Association",
+   "url": "https://npha.weebly.com/about.html",
+   "checked": "2026-12-26"
   },
   "w1076402199": {
    "name": "Amber Meadows/Amber Lakes Subdivisions",
@@ -158,16 +218,31 @@
    "builder": true,
    "checked": "2026-12-26"
   },
+  "w1172242120": {
+   "name": "Oak Park Homes Association",
+   "url": "https://oakparkkansas.com/",
+   "checked": "2026-12-26"
+  },
   "w1172771718": {
    "name": "Don Julian Builders",
    "url": "https://www.donjulianbuilders.com/communities/leawood-ks/the-hills-of-leawood",
    "builder": true,
    "checked": "2026-12-26"
   },
+  "w1286706070": {
+   "name": "Four Colonies Homes Association",
+   "url": "https://www.fourcolonies.net/",
+   "checked": "2026-12-26"
+  },
   "w1364124300": {
    "name": "Summit Homes",
    "url": "https://www.summithomeskc.com/communities/kansas-city-area/raymore/cunningham-at-creekmoor",
    "builder": true,
+   "checked": "2026-12-26"
+  },
+  "w1367140905": {
+   "name": "Raintree Lake Property Owners Association",
+   "url": "https://rlpoa.com/",
    "checked": "2026-12-26"
   },
   "w1408386355": {
@@ -206,6 +281,16 @@
    "builder": true,
    "checked": "2026-12-26"
   },
+  "w1458855351": {
+   "name": "Falcon Ridge HOA",
+   "url": "https://falconridgehoa.net/",
+   "checked": "2026-12-26"
+  },
+  "w1458855362": {
+   "name": "Lakepointe Homeowners Association",
+   "url": "https://www.lakepointehomeowners.com/",
+   "checked": "2026-12-26"
+  },
   "w1476661595": {
    "name": "Summit Homes",
    "url": "https://www.summithomeskc.com/communities/kansas-city-area/blue-springs/retreat-at-chapman-farms",
@@ -230,6 +315,16 @@
    "builder": true,
    "checked": "2026-12-26"
   },
+  "w290628230": {
+   "name": "Copperleaf of Kansas City HOA",
+   "url": "https://kccopperleaf.com/",
+   "checked": "2026-12-26"
+  },
+  "w501102809": {
+   "name": "Carriage Hills North HOA",
+   "url": "https://carriagehillsnorthkc.org/",
+   "checked": "2026-12-26"
+  },
   "w503239066": {
    "name": "Don Julian Builders",
    "url": "https://www.donjulianbuilders.com/communities/kansas-city-mo/montebella",
@@ -251,10 +346,20 @@
    "url": "https://claymontnorth.org/",
    "checked": "2026-12-25"
   },
+  "w504298864": {
+   "name": "Persimmon Hill HOA",
+   "url": "https://www.persimmonhill.org/",
+   "checked": "2026-12-26"
+  },
   "w505416911": {
    "name": "The Coves Homes Association",
    "url": "https://eneighbors.com/neighborhood/!h_121661155",
    "checked": "2026-12-22"
+  },
+  "w535401149": {
+   "name": "Armour Hills Homes Association",
+   "url": "https://armourhills.org/",
+   "checked": "2026-12-26"
   },
   "w544054260": {
    "name": "Ward Parkway Estates",
@@ -266,6 +371,16 @@
     "meetings_news": "https://www.ha-kc.org/index.php/335-minutes"
    },
    "checked": "2026-12-25"
+  },
+  "w546723380": {
+   "name": "Town & Country Estates Homes Association",
+   "url": "https://www.townandcountry-estates.org/",
+   "checked": "2026-12-26"
+  },
+  "w552338604": {
+   "name": "Stoneridge HOA",
+   "url": "https://www.stoneridgehoa.info/",
+   "checked": "2026-12-26"
   },
   "w553801408": {
    "name": "Canyon Creek Apartments",
@@ -282,6 +397,21 @@
    "url": "https://woodbridgekc.com/",
    "checked": "2026-12-22"
   },
+  "w561444608": {
+   "name": "Historic Westheight Neighborhood Association",
+   "url": "https://www.historicwestheight.org/",
+   "checked": "2026-12-26"
+  },
+  "w570793248": {
+   "name": "Hazelwood Home Association",
+   "url": "https://www.hoainfokck.com/",
+   "checked": "2026-12-26"
+  },
+  "w577183135": {
+   "name": "Stonegate of the Good Ranch",
+   "url": "https://stonegatehoa.net/",
+   "checked": "2026-12-26"
+  },
   "w620479993": {
    "name": "The Oaks at Prairie View",
    "url": "https://www.theoaksatprairieview.com/",
@@ -291,6 +421,16 @@
     "amenities": "https://www.theoaksatprairieview.com/amenities"
    },
    "checked": "2026-12-25"
+  },
+  "w667346165": {
+   "name": "Vista Del Verde Community Association",
+   "url": "https://vista-del-verde.org/",
+   "checked": "2026-12-26"
+  },
+  "w667372942": {
+   "name": "Oak Tree Farm",
+   "url": "https://www.oaktreefarms.org/",
+   "checked": "2026-12-26"
   },
   "w702965686": {
    "name": "Scholars Row",
@@ -306,6 +446,11 @@
    "name": "Rodrock Development",
    "url": "https://www.rodrock.com/communities/overland-park-ks/mission-ranch",
    "builder": true,
+   "checked": "2026-12-26"
+  },
+  "w918634004": {
+   "name": "Deer Run HOA",
+   "url": "https://www.deerrunop.org/",
    "checked": "2026-12-26"
   },
   "w920177870": {
