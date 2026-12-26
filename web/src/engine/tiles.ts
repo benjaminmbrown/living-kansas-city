@@ -17,6 +17,7 @@ import { bulbs } from './decor.ts';
 import type { Circle } from './clearing.ts';
 import { cropMaterial, cropMesh, LAYERS_OF_PLANTS } from './crops.ts';
 import { fieldIn, type Fields } from './crops-cut.ts';
+/** How far around the view distant ground is fetched ahead (m). */ const AROUND = 14000;
 /** How far away lamps still go into the light map (m), and the size of a step in a tree's place. */ const POOLS = 6500, POLES = 1400, TREE_UNIT = 0.0625;
 /** Frames between building one tile's shade and the next, so that none is felt. */ const SHADE_EVERY = 2;
 const glowOn = () => U.uLamps.value > 0.02 && U.uGlow.value > 0;
@@ -246,8 +247,9 @@ export class City {
       const d = Math.hypot(cp.x - cx, cp.y, cp.z - cz), t = this.get(kind, tx, ty)!; this.want(t, d * 0.5 + (kind === 'l' ? 3000 : 0)); (t as any).gmask = (t as any).bmask = full;
       if (t.state === 2 && full < 65535) { for (const o of t.objs) { o.visible = true; if (kind === 'l' && d < MID * 1.6) this.casters.push(o); } } else if (t.state !== 2) { miss++; if (kind === 'l' && tooSmall(d, pxScale, innerHeight)) specks++; }
     }
-    // Distant terrain and skyline are small. Once the first view is in, fetch all of it so no flight ever outruns the ground.
-    if (this.loadedOnce && q >= 0.7 && this.queue.length === 0 && this.inflight < 3) for (const kind of ['f', 'l'] as const) { let n = 0; for (const k of this.have[kind]) { const [tx, ty] = k.split('_').map(Number), t = this.get(kind, tx, ty)!; if (t.state === 0 && n++ < 2) this.want(t, 9e5); else if (t.state !== 0) t.used = this.frame; } }
+    // Distant terrain and skyline: once the first view is in, fetch what lies around it too, nearest first, so that no flight outruns the ground. Not the whole city:
+    // that is most of what a visit would download, for ground most visitors never see. What is there already stays.
+    if (this.loadedOnce && q >= 0.7 && this.queue.length === 0 && this.inflight < 3) for (const kind of ['f', 'l'] as const) { const next: [number, Tile][] = []; for (const k of this.have[kind]) { const [tx, ty] = k.split('_').map(Number), t = this.get(kind, tx, ty)!, away = Math.hypot(t.cx - focus.x, t.cz - focus.z); if (t.state === 0) { if (away < AROUND) next.push([away, t]); } else t.used = this.frame; } next.sort((x, y) => x[0] - y[0]); for (const [away, t] of next.slice(0, 2)) this.want(t, 9e5 + away); }
     this.waterInView = water || this.seaInView(cam);
     this.pending = miss + this.ready.length; if (this.frame > 5) { if (miss === specks) this.whole = true; if (miss === 0) this.loadedOnce = true; }
     this.pump(); if (this.frame % 120 === 0) this.evict();
