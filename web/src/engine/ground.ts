@@ -58,12 +58,13 @@ void main(){
   bool veg=(m>=1&&m<=6)||m==8||m==18||m==24||m==25;
   if(m==27&&vInfo>64.5&&vInfo<65.5){ float own=h21(floor(vW.xz*.05)); alb=mix(vec3(.60,.59,.56),vec3(.70,.69,.65),own); float j=min(abs(fract(vAlong/3.)-.5)*3.,vW8>4.?abs(vAcross)*vW8*.5:9.); alb*=1.-.22*smoothstep(.09,.03,j)*smoothstep(.12,.03,px); alb*=.95+.1*noise(vW.xz*1.7); } // a concrete driveway, cast in slabs
   if(uLawn>.5&&(m==0||m==10||m==11||m==12||m==13)){ // yards and verges: mown grass, a little different from one plot to the next
-    vec2 plot=floor(vW.xz/vec2(23.,31.)+noise(vW.xz*.004)*1.5); float own=h21(plot), fine=smoothstep(2.,.35,px), s=noise(vW.xz*.021); vec3 g=mix(vec3(.30,.41,.155),vec3(.375,.465,.20),s*.7+own*.3*fine); g*=.95+.10*mix(.5,own,fine)+.10*(noise(vW.xz*.37)-.5)*fine;
+    vec2 plot=floor(vW.xz/vec2(23.,31.)+noise(vW.xz*.004)*1.5); float own=h21(plot), fine=smoothstep(2.,.35,px), s=noise(vW.xz*.021); vec3 g=mix(vec3(.150,.205,.075),vec3(.215,.262,.108),s*.6+own*.4*fine); g*=.92+.16*mix(.5,own,fine)+.16*(noise(vW.xz*.37)-.5)*fine; float turf=noise(vW.xz*2.3)*.6+noise(vW.xz*6.1)*.4; g*=1.+.30*(turf-.5)*smoothstep(.9,.2,px); g=mix(g,vec3(.27,.25,.13),.22*smoothstep(.5,.8,noise(vW.xz*.11+7.))*fine); /* thin places, where soil and old blades show */
     g=mix(mix(vec3(.47,.43,.28),vec3(.41,.39,.25),s),g,.22+.78*uGrass); if(uHasLots>.5&&px<4.&&(m==0||m==10)) g=yard(g,vL,px,uLawn); alb=mix(alb,g,m==11?.45:m==12?.35:1.); veg=m!=11&&m!=12; }
   if(m==21||m==38||m==20&&abs(normalize(cross(dFdx(vW),dFdy(vW))).y)<.4){ N=normalize(cross(dFdx(vW),dFdy(vW))); if(m==21) alb*=.82+.18*step(.12,fract(vW.y*.8)); }
   if(veg||m==10||m==13){
     float g=veg?1.:.35; float s=noise(vW.xz*.05);
     vec3 dorm=mix(vec3(.47,.45,.29),vec3(.40,.41,.27),s); alb=mix(alb,dorm,(1.-uGrass)*.5*g);
+    if(uLawn>.5&&veg&&m!=0&&m!=12) alb*=mix(vec3(1.),vec3(.60,.63,.50)*(.94+.12*noise(vW.xz*.9)),uGrass); // where yards have the green of real turf, parks, golf and meadows do too
     if(m==2||m==24||m==25) alb=mix(alb,mix(vec3(.44,.25,.09),vec3(.50,.36,.12),s),uAutumn*uLeaf*.4);
     alb*=.86+.26*rough; if(m==4&&px<2.) alb*=.97+.06*step(.5,fract(dot(vW.xz,vec2(.7,.7))*.1));
     if(m==3&&vW8>.1&&uFarmDay>.5) alb=fieldAt(vW.xz,int(vW8*4.+.5),(vAcross+1.)*127.5,vInfo,rough,px);
