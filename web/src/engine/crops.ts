@@ -21,14 +21,14 @@ float own11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 vec4 cropAt(int kind,float num){ vec4 D=uCropDays[kind-1]; float r=own11(num*1.37+float(kind)*3.1), q=own11(num*2.71+7.), sown=mix(D.x,D.y,r); return vec4(mod(uFarmDay-sown+365.,365.),mod(mix(D.z,D.w,q)-sown+365.,365.),r,q); }
 // what is sown in autumn stands low all winter and shoots up in spring
 float cropCover(vec4 A){ return A.y>200.?max(.38*smoothstep(8.,45.,A.x),smoothstep(A.y-105.,A.y-62.,A.x)):smoothstep(7.,58.,A.x); }
-float cropTilled(vec4 A){ float cut=step(A.y,A.x); return max(1.-cut,max(smoothstep(26.+20.*A.z,20.+20.*A.z,365.-A.x),step(.72,A.w)*smoothstep(18.,26.,A.x-A.y))); } // most stubble lies until spring, some is turned under in autumn
-float cropTall(vec4 A,float full){ if(A.x>=A.y) return (1.-cropTilled(A))*min(.3,full*.12); return full*(A.y>200.?max(.13*smoothstep(8.,45.,A.x),smoothstep(A.y-95.,A.y-45.,A.x)):smoothstep(5.,78.,A.x)); }`;
+float cropTilled(vec4 A){ float cut=step(A.y,A.x); return max(1.-cut,max(smoothstep(26.+20.*A.z,20.+20.*A.z,365.-A.x),step(.88,A.w)*smoothstep(18.,26.,A.x-A.y))); } // most stubble lies until spring, some is turned under in autumn
+float cropTall(vec4 A,float full){ if(A.x>=A.y) return (1.-cropTilled(A))*full*(full>1.6?.19:.12); return full*(A.y>200.?max(.13*smoothstep(8.,45.,A.x),smoothstep(A.y-95.,A.y-45.,A.x)):smoothstep(5.,78.,A.x)); }`;
 
 const sm = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, fr = (x: number) => x - Math.floor(x), own11 = (p: number) => { p = fr(p * 0.1031); p *= p + 33.33; p *= p + p; return fr(p); }, year = (x: number) => ((x % 365) + 365) % 365;
 /** How a field's crop stands on a day of the year: its height in metres and what a farmer would call it. `kind` and `num` are as in the tiles. */
 export function stageOf(day: number, kind: number, num: number): { tall: number; stage: string } {
   const D = cropDays[kind - 1], full = cropLook[kind - 1].w, r = own11(num * 1.37 + kind * 3.1), q = own11(num * 2.71 + 7), sown = D.x + (D.y - D.x) * r, age = year(day - sown), life = year(D.z + (D.w - D.z) * q - sown);
-  if (age >= life) { const tilled = Math.max(1 - sm(20 + 20 * r, 26 + 20 * r, 365 - age), q >= 0.72 ? sm(18, 26, age - life) : 0); return tilled > 0.5 ? { tall: 0, stage: 'Harvested, the ground is tilled' } : { tall: (1 - tilled) * Math.min(0.3, full * 0.12), stage: 'Harvested, stubble is left' }; }
+  if (age >= life) { const tilled = Math.max(1 - sm(20 + 20 * r, 26 + 20 * r, 365 - age), q >= 0.88 ? sm(18, 26, age - life) : 0); return tilled > 0.5 ? { tall: 0, stage: 'Harvested, the ground is tilled' } : { tall: (1 - tilled) * full * (full > 1.6 ? 0.19 : 0.12), stage: 'Harvested, stubble is left' }; }
   const tall = full * (life > 200 ? Math.max(0.13 * sm(8, 45, age), sm(life - 95, life - 45, age)) : sm(5, 78, age));
   return { tall, stage: age < 8 ? 'Just sown' : age > life - 14 ? 'Ripe, ready to harvest' : age > life - 34 ? 'Ripening' : life > 200 && age < life - 95 && age > 45 ? 'Low for the winter' : tall < full * 0.12 ? 'Coming up' : tall < full * 0.9 ? 'Growing' : 'Full height' };
 }
@@ -48,11 +48,15 @@ void main(){
   int kind=int(vF.y+.5); vec4 K=uCropLook[kind-1]; float px=max(length(dFdx(vW.xz)),length(dFdy(vW.xz))), a=floor(vF.x+.5)*3.14159265/256.; vec2 across=vec2(-sin(a),cos(a)), along=vec2(cos(a),sin(a)); float u=dot(vW.xz,across), v=dot(vW.xz,along);
   bool corn=K.w>1.6, drilled=vA.y>200., cut=vA.x>=vA.y; float wide=drilled?.19:.76, rowN=floor(u/wide), d=abs(fract(u/wide)-.5)*wide, step1=corn?.34:.22, cell=floor(v/step1+h11(rowN)*7.), h=h21(vec2(rowN,cell)), on=cropCover(vA), ripe=smoothstep(vA.y-34.,vA.y-9.,vA.x);
   // how far from its row a plant reaches at this height: corn is widest at the middle and ends in a tassel, beans are round, stubble is bare stalks
-  float reach=cut?.05+.03*h:corn?(vL>.88?.07:.10+.34*sin(3.14*min(1.,vL*.95+.08))):(.12+.30*on)*sqrt(max(0.,1.-vL*vL*.75)); if(corn&&!cut) reach*=.25+.75*on; reach*=.55+.75*h;
-  float leaf=noise(vW.xz*1.9+vL*3.1); reach*=.7+.6*leaf; if(vL>.62+.42*h) reach*=.35;
-  float seen=smoothstep(.16,.5,px); if(d*(1.-seen)>reach) discard; if(seen>.5&&cut&&h21(floor(vW.xz*1.3))>.4) discard; // too far to tell rows apart, the canopy closes
+  float reach=cut?.05+.03*h:corn?(vL>.86?.05:.10+.34*sin(3.14*min(1.,vL*.98+.08))):(.04+.38*on)*sqrt(max(0.,1.-vL*vL*.75)); if(corn&&!cut) reach*=(.10+.90*on*on*(3.-2.*on))*(1.-.38*ripe); // a thin green line on bare soil at first; the leaves hang when dry
+  reach*=.55+.75*h;
+  float dv=(fract(v/step1+h11(rowN)*7.)-.5)*step1, leaf=noise(vW.xz*1.9+vL*3.1); if(corn&&!cut) reach*=1.-.5*pow(abs(dv)/step1*2.,2.); reach*=.7+.6*leaf; if(vL>.62+.42*h) reach*=.35;
+  // an ear on each plant from midsummer, golden once the husk has dried; cut stalks stand alone, with straw between them
+  bool ear=corn&&!cut&&vA.x>72.&&vL>.32&&vL<.54&&length(vec2(d-.14*(.7+.6*h),dv))<.055; if(corn&&cut) reach=vL>.4?(abs(dv)<.05?.045:0.):.05+.12*h*leaf;
+  float seen=smoothstep(.16,.5,px); if(!ear&&d*(1.-seen)>reach) discard; if(corn&&!cut&&vL>.86&&length(vec2(d,dv))*(1.-seen)>.055) discard; if(seen>.5&&h21(floor(vW.xz*1.3))>(cut?.4:smoothstep(.45,.9,on))) discard; // too far to tell rows apart, the canopy closes
   float s=noise(vW.xz*.0031)*.6+noise(vW.xz*.0137)*.4; vec3 green=${'cropGreen(corn,drilled,s)'}, c=mix(green,K.rgb,cut?1.:ripe); if(corn&&!cut&&vL>.86&&vA.x>66.) c=mix(c,vec3(.62,.52,.30),mix(.6,.12,seen));
-  if(cut&&!corn) c*=.72; c*=.78+.42*leaf; c*=1.-.42*(1.-seen)*smoothstep(.04,wide*.5,d); c*=.86+.28*noise(vW.xz*.083); c*=1.-.10*smoothstep(3.,.8,px)*step(.5,fract(u/12.2)); // dark between the rows, clumps, and the passes of the machine c*=mix(.38+.62*vL,.9+.1*vL,seen); c=mix(c,vec3(.86,.88,.92),clamp(uSnow*smoothstep(.55,1.,vL)*.7,0.,1.)); c*=1.-.25*uWet;
+  if(ear) c=mix(vec3(.62,.60,.16),vec3(.90,.62,.10),smoothstep(vA.y-60.,vA.y-20.,vA.x)); else if(corn) c=mix(c,vec3(.78,.64,.26),.08*ripe);
+  if(cut&&!corn) c*=.72; c*=.78+.42*leaf; c*=1.-.42*(1.-seen)*smoothstep(.04,wide*.5,d); c*=.86+.28*noise(vW.xz*.083); c*=1.-.10*smoothstep(3.,.8,px)*step(.5,fract(u/12.2)); /* dark between the rows, clumps, and the passes of the machine */ c*=mix(.38+.62*vL,.9+.1*vL,seen); c=mix(c,vec3(.86,.88,.92),clamp(uSnow*smoothstep(.55,1.,vL)*.7,0.,1.)); c*=1.-.25*uWet;
   vec3 N=normalize(vec3(across.x*(fract(u/wide)-.5)*.9*(1.-seen),1.,across.y*(fract(u/wide)-.5)*.9*(1.-seen))); gl_FragColor=vec4(fog(lit(c,N,vW,.55+.45*vL),vW,cameraPosition),1.); }`;
 /** The green of a crop, for the ground below and the plants on it: corn dark and bluish, beans light, wheat in between. */
 export const GREENS = /* glsl */ `vec3 cropGreen(bool corn,bool drilled,float s){ return corn?mix(vec3(.115,.205,.085),vec3(.15,.245,.10),s):drilled?mix(vec3(.19,.31,.13),vec3(.23,.35,.15),s):mix(vec3(.215,.315,.095),vec3(.255,.355,.12),s); }`;

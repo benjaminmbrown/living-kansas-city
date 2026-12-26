@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 import { CITY } from '../../../shared/city.ts';
+import { YARD_GLSL } from './yards.ts';
 import { CALENDAR, cropUniforms, GREENS } from './crops.ts';
 export { dayOf } from './crops.ts';
 
@@ -12,6 +13,8 @@ const PAL: [string, string][] = [
   ['street', '#86837f'], ['avenue', '#7a7774'], ['highway', '#6f6d6b'], ['runway', '#6e6f72'], ['taxiway', '#8a8987'], ['rail', '#8d8274'], ['breakwater', '#9c948a'], ['water', '#4f7f8e'], ['deckside', '#b2aca2'], ['busway', '#a0685a'], ['concourse', '#c8c0b0'],
 ];
 const col = PAL.map(([, c]) => { const k = new THREE.Color(c); return new THREE.Vector3(k.r, k.g, k.b); });
+/** The day of the year, from 1, where a city has lawns and they are switched on; 0 otherwise. */
+export const lawn = { value: CITY.lawns ? 1 : 0 };
 export const MATS = Object.fromEntries(PAL.map(([n], i) => [n, i]));
 
 const VERT = COMMON_VERT + /* glsl */ `
@@ -29,6 +32,7 @@ vec4 areaAt(vec2 xz,float px){ vec2 g=(xz-uAreaBox.xy)/uAreaBox.z-.5, f=fract(g)
 uniform float uLawn;
 ${CALENDAR}
 ${GREENS}
+${YARD_GLSL}
 // A field, meadow or pasture (tools/bake/farms.py): what grows there, which way its rows run and a number of its own. Each has its own days in the weeks its crop is planted and cut.
 // Rows are drawn only as large as they can be seen; what replaces them has the same colour on the whole, so a field keeps its shade as you come closer.
 vec3 fieldAt(vec2 xz,int kind,float turn,float num,float rough,float px){
@@ -37,9 +41,9 @@ vec3 fieldAt(vec2 xz,int kind,float turn,float num,float rough,float px){
     vec3 green=kind==200?mix(vec3(.35,.41,.19),vec3(.42,.42,.24),s):mix(vec3(.31,.42,.16),vec3(.38,.44,.20),s), dry=kind==200?mix(vec3(.49,.41,.27),vec3(.43,.37,.25),s):mix(vec3(.47,.42,.26),vec3(.41,.38,.23),s);
     vec3 c=mix(dry,green,uGrass)*(.94+.12*r); float tuft=noise(xz*.31)-.5; return c*(1.+tuft*(kind==200?.34:.16)*smoothstep(3.,.5,px)); }
   vec4 K=uCropLook[kind-1], A=cropAt(kind,num); float cover=cropCover(A), ripe=smoothstep(A.y-34.,A.y-9.,A.x), cut=step(A.y,A.x), tilled=cropTilled(A); bool corn=K.w>1.6;
-  vec3 soil=mix(vec3(.225,.185,.14),vec3(.30,.25,.19),s)*(.92+.16*r), leaf=cropGreen(corn,A.y>200.,s), stub=corn?mix(soil,K.rgb*1.1,.75):mix(soil,K.rgb*.85,.5); // corn leaves a pale litter of stalks, beans next to nothing
-  leaf=mix(leaf,K.rgb,ripe); float v=smoothstep(.34,.12,px), pass=smoothstep(2.6,.9,px), row=abs(fract(u/.76)-.5)*2., on=cover*(1.-cut);
-  vec3 bare=mix(stub,soil,tilled); bare*=1.+(row-.5)*.26*v+(step(.5,fract(u/12.2))-.5)*.07*pass; // furrows, and the passes of the machine
+  vec3 soil=mix(vec3(.172,.140,.102),vec3(.236,.196,.146),s)*(.92+.16*r), leaf=cropGreen(corn,A.y>200.,s), stub=corn?mix(soil,K.rgb*1.1,.75):mix(soil,K.rgb*.85,.5); // corn leaves a pale litter of stalks, beans next to nothing
+  leaf=mix(leaf,K.rgb,ripe); float v=smoothstep(.42,.14,px), pass=smoothstep(2.6,.9,px), row=abs(fract(u/.76)-.5)*2., on=cover*(1.-cut);
+  vec3 bare=mix(stub,soil,tilled); bare*=1.+(row-.5)*mix(.30,.62,tilled)*v+(step(.5,fract(u/12.2))-.5)*.07*pass; // furrows, and the passes of the machine
   float plant=mix(on,1.-smoothstep(on*1.15-.12,on*1.15+.02,row),v*(1.-smoothstep(.86,1.,on))*step(.02,on)); vec3 c=mix(bare,leaf*(1.-.2*v*row*on),plant);
   c*=1.-.09*on*pass*smoothstep(.9,1.,abs(fract(u/24.4)-.5)*2.); return c*(.93+.14*rough); }
 float band(float x,float c,float w,float aa){return 1.-smoothstep(w,w+aa,abs(x-c));}
@@ -51,9 +55,10 @@ void main(){
   float px=max(length(dFdx(vW)),length(dFdy(vW)));
   vec3 alb=uPal[m]; vec3 N=terrainN(vW.xz,2.1); float rough=noise(vW.xz*.011)*.6+noise(vW.xz*.0017)*.4; vec3 emit=vec3(0.); float road=0.;
   bool veg=(m>=1&&m<=6)||m==8||m==18||m==24||m==25;
+  if(m==27&&vInfo>64.5&&vInfo<65.5){ float own=h21(floor(vW.xz*.05)); alb=mix(vec3(.60,.59,.56),vec3(.70,.69,.65),own); float j=min(abs(fract(vAlong/3.)-.5)*3.,vW8>4.?abs(vAcross)*vW8*.5:9.); alb*=1.-.22*smoothstep(.09,.03,j)*smoothstep(.12,.03,px); alb*=.95+.1*noise(vW.xz*1.7); } // a concrete driveway, cast in slabs
   if(uLawn>.5&&(m==0||m==10||m==11||m==12||m==13)){ // yards and verges: mown grass, a little different from one plot to the next
     vec2 plot=floor(vW.xz/vec2(23.,31.)+noise(vW.xz*.004)*1.5); float own=h21(plot), fine=smoothstep(2.,.35,px), s=noise(vW.xz*.021); vec3 g=mix(vec3(.30,.41,.155),vec3(.375,.465,.20),s*.7+own*.3*fine); g*=.95+.10*mix(.5,own,fine)+.10*(noise(vW.xz*.37)-.5)*fine;
-    g=mix(mix(vec3(.47,.43,.28),vec3(.41,.39,.25),s),g,.22+.78*uGrass); alb=mix(alb,g,m==11?.45:m==12?.35:1.); veg=m!=11&&m!=12; }
+    g=mix(mix(vec3(.47,.43,.28),vec3(.41,.39,.25),s),g,.22+.78*uGrass); if(uHasLots>.5&&px<4.&&(m==0||m==10)) g=yard(g,vL,px,uLawn); alb=mix(alb,g,m==11?.45:m==12?.35:1.); veg=m!=11&&m!=12; }
   if(m==21||m==38||m==20&&abs(normalize(cross(dFdx(vW),dFdy(vW))).y)<.4){ N=normalize(cross(dFdx(vW),dFdy(vW))); if(m==21) alb*=.82+.18*step(.12,fract(vW.y*.8)); }
   if(veg||m==10||m==13){
     float g=veg?1.:.35; float s=noise(vW.xz*.05);
@@ -125,7 +130,7 @@ void main(){
 export function groundMaterial(mode: 'base' | 'overlay' | 'structure' | 'far' | 'faroverlay') {
   const far = mode.startsWith('far'), ov = mode === 'overlay' || mode === 'faroverlay';
   const m = new THREE.ShaderMaterial({
-    uniforms: { ...U, uLampKinds: mode === 'overlay' ? U.uLampKinds : { value: 0 } /* the pools lie on the ground, so a bridge keeps its pattern, but for the light map, which falls on it too */, uPal: { value: col }, ...cropUniforms, uLawn: { value: CITY.lawns ? 1 : 0 }, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 }, uFarO: { value: new THREE.Vector2() } },
+    uniforms: { ...U, uLampKinds: mode === 'overlay' ? U.uLampKinds : { value: 0 } /* the pools lie on the ground, so a bridge keeps its pattern, but for the light map, which falls on it too */, uPal: { value: col }, ...cropUniforms, uLawn: lawn, uLots: { value: null }, uHomes: { value: null }, uHasLots: { value: 0 }, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 }, uFarO: { value: new THREE.Vector2() } },
     vertexShader: VERT, fragmentShader: FRAG, side: mode === 'structure' || mode === 'base' || mode === 'far' ? THREE.DoubleSide : THREE.FrontSide,
   });
   if (ov) { m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -1.5; m.polygonOffsetUnits = -6; }

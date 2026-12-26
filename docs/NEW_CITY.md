@@ -51,7 +51,7 @@ Then check what it guessed:
   layer all say they are simulated. `cities/kansas-city/bake/trains.py` makes one from OpenStreetMap extracts.
 - **`boats`.** Made-up boats on the city's lakes and large rivers: the path of a file among the static files, made by `tools/bake/boats.py` from the layers that
   the bake reads. How many are out follows the season and the hour, by guess. The layer says that they are simulated.
-- **`lawns`.** `true` draws land without a use on the map, and land with homes on it, as mown grass that is green or dormant with the season. Leave it out for
+- **`lawns`.** `true` gives houses driveways where the map has none, mows each yard in its own way (web/src/engine/yards.ts), and draws land without a use on the map, and land with homes on it, as mown grass that is green or dormant with the season. Leave it out for
   a dry city, or one built up from wall to wall.
 - **`herds`.** Made-up cattle and horses on the pastures around the city: the path of a file among the static files, made by `tools/bake/herds.py` from
   OpenStreetMap extracts. The layer and each herd's card say that they are simulated, and whether the pasture is mapped or assumed.
