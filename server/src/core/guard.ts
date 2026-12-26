@@ -46,3 +46,6 @@ export class BodyCache {
   get(k: string) { const b = this.m.get(k); if (b) { this.m.delete(k); this.m.set(k, b); } return b; }
   set(k: string, b: Buffer) { const o = this.m.get(k); if (o) this.bytes -= o.length; this.m.delete(k); if (b.length > this.max / 2) return; this.m.set(k, b); this.bytes += b.length; for (const [x, v] of this.m) { if (this.bytes <= this.max) break; this.m.delete(x); this.bytes -= v.length; } }
 }
+
+/** Whether a browser already has the file with this tag. A proxy that compresses a file marks its tag as weak (W/), and the browser sends it back like that. */
+export const sameTag = (sent: string | undefined, tag: string) => !!sent && sent.split(',').some((t) => t.trim().replace(/^W\//, '') === tag);
