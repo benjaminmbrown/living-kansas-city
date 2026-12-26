@@ -1,0 +1,95 @@
+/**
+ * The simulated street traffic near the camera, as small models instead of paint on the road. Which spots of which lanes have a vehicle, and how they move, is the same as in
+ * the ground shader (engine/ground.ts), which goes on painting them farther off; `uCars` says where the one ends and the other begins. All of it is made up: no real vehicle is shown.
+ */
+import * as THREE from 'three';
+import type { Engine } from '../engine/engine.ts';
+import { U } from '../engine/env.ts';
+import { THROUGH, type Lanes } from '../engine/roads.ts';
+import { Batch, MODELS } from './models.ts';
+
+const STREET = 30, HIGHWAY = 32;
+const fr = (v: number) => v - Math.floor(v), step = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** The draws of engine/env.ts. */
+export const h11 = (p: number) => { p = fr(p * 0.1031); p *= p + 33.33; p *= p + p; return fr(p); };
+export const h21 = (x: number, y: number) => { let a = fr(x * 0.1031), b = fr(y * 0.1031), c = a; const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d; return fr((a + b) * c); };
+
+/** How many of a hundred vehicles are of each kind, by street, avenue and highway. Assumed, not counted: long-haul trucks keep to the highways, and what serves homes is on the streets. */
+export const MIX: Record<string, [number, number, number]> = {
+  sedan: [30, 30, 27], hatch: [9, 8, 6], suv: [31, 29, 26], pickup: [17, 17, 15], minivan: [6, 5, 4], van: [3, 4, 4], motorcycle: [1, 1, 1],
+  boxtruck: [1.6, 3, 4], utility: [1, 1.2, 0.8], dump: [0.2, 0.8, 1.2], garbage: [0.2, 0.2, 0], rig: [0, 0.8, 11],
+};
+const KINDS = Object.keys(MIX), TOTAL = [0, 1, 2].map((r) => KINDS.reduce((s, k) => s + MIX[k][r], 0));
+/** `road` 0 for a street, 1 an avenue, 2 a highway; `u` from 0 to 1 */
+export function kindOf(road: number, u: number): string { let left = u * TOTAL[road]; for (const k of KINDS) { left -= MIX[k][road]; if (left < 0) return k; } return 'sedan'; }
+const PAINT = ['#e9e9e6', '#e9e9e6', '#e9e9e6', '#17181a', '#17181a', '#17181a', '#6d7175', '#6d7175', '#a9adb0', '#a9adb0', '#2c3440', '#414c5a', '#542a28', '#653430', '#3a443c', '#5f564a', '#a89f8e', '#42332f'];
+const WORK = ['#efefec', '#efefec', '#efefec', '#efefec', '#b9a05a', '#4e5c6c', '#6a3f3a', '#5a665a'], TRAILER = ['#f0f0ed', '#f0f0ed', '#f0f0ed', '#cfd3d6', '#b9bdc0', '#8c9196', '#4a5664', '#69463f'], HAULS = ['trailer', 'trailer', 'trailer', 'trailer', 'tanktrailer', 'flatbed'];
+
+/** The share of a lane's spots that have a car, as in the shader. `inward` from -1 to 1: how squarely the lane leads to the middle of the city. */
+export function filled(mat: number, lanes: number, id: number, busy: number, lean: number, inward: number): number {
+  if (mat === STREET) return (lanes > 2 ? 0.3 : id & THROUGH ? 0.2 : 0.02) * busy;
+  return Math.min(0.95, Math.max(0, busy * (mat === HIGHWAY ? 0.92 : 0.72) * (1 + 0.4 * lean * inward)));
+}
+export interface Spot { /** metres along the road of its middle */ at: number; /** 1 along the road, -1 against it */ dir: number; /** metres to the right of the middle of the road */ side: number; /** 0 to 1, its own number for the kind, the paint and the rest */ seed: number }
+/** Every vehicle on the piece of road from `a` to `b` metres. `drive` metres driven so far on streets, avenues and highways; `den` the share of full spots by direction. */
+export function spots(mat: number, w8: number, info: number, id: number, a: number, b: number, drive: [number, number, number], den: (dir: number) => number, out: Spot[]) {
+  const n = Math.max(1, info % 16), one = info % 32 >= 16, r = mat - STREET, lw = (w8 / 4 - [2, 1.6, 2.4][r]) / n, gap = [74, 38, 42][r];
+  for (let ln = 0; ln < n; ln++) {
+    const dir = one || ln >= n / 2 ? 1 : -1, gone = drive[r] * (0.9 + 0.2 * h11(ln + 3)), d = den(dir), s0 = (dir > 0 ? a : -b) - gone, s1 = (dir > 0 ? b : -a) - gone;
+    for (let c = Math.floor(s0 / gap); c <= Math.floor(s1 / gap); c++) {
+      if (h21(c + ln * 17 + id * 61, info + 7 + id * 3) >= d) continue; const s = (c + 0.5) * gap + (h11(c * 3.7 + ln) - 0.5) * gap * 0.4; if (s < s0 || s > s1) continue;
+      out.push({ at: dir * (s + gone), dir, side: (ln + 0.5 - n / 2) * lw, seed: h21(c * 1.7 + ln * 5 + 3, id * 7 + info + 11) });
+    }
+  }
+}
+
+/** metres per pixel from which a vehicle is only a few pixels long, and paint will do */
+const FAR = 0.95;
+interface Way { from: number; to: number; mat: number; wide: number; info: number; id: number; a: number; b: number; x: number; z: number; r: number }
+export class Cars {
+  group = new THREE.Group(); /** how many are drawn */ count = 0; private batch = new Map<string, Batch>(); private beams: THREE.InstancedMesh; private ways = new WeakMap<Lanes, Way[]>(); private list: Spot[] = [];
+  private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(0, 0, 0, 'YXZ'); private V = new THREE.Vector3(); private S = new THREE.Vector3(1, 1, 1); private C = new THREE.Color(); private A = [0, 0, 0]; private B = [0, 0, 0]; private view = new THREE.Frustum(); private ball = new THREE.Sphere();
+  constructor(private en: Engine, private on: () => boolean) {
+    const q = new THREE.PlaneGeometry(1, 1); q.rotateX(-Math.PI / 2); q.translate(0, 0, -0.5);
+    this.beams = new THREE.InstancedMesh(q, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...U }, vertexShader: 'varying vec2 vU; void main(){ vU=vec2(position.x*2.,-position.z); gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.); gl_Position.z-=.0012*gl_Position.w; }', fragmentShader: 'precision highp float; uniform float uLamps,uWet; varying vec2 vU; void main(){ float w=.22+.6*max(0.,vU.y), x=abs(vU.x)/w; gl_FragColor=vec4(vec3(1.,.94,.80)*exp(-x*x*2.)*smoothstep(0.,.06,vU.y)*pow(max(0.,1.-vU.y),1.6)*(1.-smoothstep(.8,1.,abs(vU.x)))*max(uLamps,uWet*.35)*.55,1.); }' }), 1500);
+    this.beams.frustumCulled = false; this.beams.renderOrder = 7; this.beams.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(this.beams); this.group.visible = false; en.scene.add(this.group);
+  }
+  private b(k: string) { let b = this.batch.get(k); if (!b) this.batch.set(k, (b = new Batch(MODELS[k].geo, false, this.group, (o) => this.en.casters.push(o)))); return b; }
+  private of(l: Lanes): Way[] {
+    let w = this.ways.get(l); if (w) return w; w = [];
+    for (let k = 0; k < l.ways.length; k += 6) { const [from, to, mat, wide, info, id] = l.ways.subarray(k, k + 6), i = from * 4, j = (to - 1) * 4, a = l.at[i + 3], b = l.at[j + 3]; if (b > a) w.push({ from, to, mat, wide, info, id, a, b, x: (l.at[i] + l.at[j]) / 2, z: (l.at[i + 2] + l.at[j + 2]) / 2, r: (b - a) / 2 }); }
+    this.ways.set(l, w); return w;
+  }
+  /** The place `s` metres along a road, kept on it. */
+  private place(l: Lanes, w: Way, s: number, out: number[]) {
+    const P = l.at; let lo = w.from, hi = w.to - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m * 4 + 3] <= s) lo = m; else hi = m; }
+    const i = lo * 4, j = hi * 4, u = (s - P[i + 3]) / (P[j + 3] - P[i + 3] || 1); for (let k = 0; k < 3; k++) out[k] = P[i + k] + (P[j + k] - P[i + k]) * u;
+  }
+  /** One piece of a vehicle, its middle `s` metres along the road. */
+  private put(l: Lanes, w: Way, q: Spot, s: number, cx: number, cz: number, model: string, color: string, seed: number): number {
+    const L = MODELS[model].len, A = this.A, B = this.B; this.place(l, w, s + q.dir * L * 0.35, A); this.place(l, w, s - q.dir * L * 0.35, B);
+    const dx = A[0] - B[0], dz = A[2] - B[2], run = Math.hypot(dx, dz) || 1, side = q.side * q.dir, x = cx + (A[0] + B[0]) / 2 - (dz / run) * side, z = cz + (A[2] + B[2]) / 2 + (dx / run) * side, y = (A[1] + B[1]) / 2 + 0.04;
+    this.E.set(Math.atan2(A[1] - B[1], run), Math.atan2(-dx, -dz), 0); this.Q.setFromEuler(this.E); this.M.compose(this.V.set(x, y, z), this.Q, this.S.set(1, 1, 1)); this.b(model).add(this.M, this.C.set(color).multiplyScalar(0.8), seed, 0); return y;
+  }
+  /** Is any of a ball in the picture? What is just outside may still throw its shadow or its light in. */
+  private seen(x: number, y: number, z: number, r: number) { this.ball.center.set(x, y, z); this.ball.radius = r + 25; return this.view.intersectsSphere(this.ball); }
+  update() {
+    const en = this.en, p = en.rig.pose, reach = en.mpp < FAR && this.on() && !!en.city.heightData ? Math.min(1500 * en.city.quality, p.dist * 1.4 + 180) : 0; U.uCars.value.set(p.x, p.z, reach); this.group.visible = reach > 0; this.count = 0; let beams = 0;
+    if (!reach) { for (const b of this.batch.values()) b.flush(); return; }
+    const D = U.uDrive.value, drive: [number, number, number] = [D.x, D.y, D.z], busy = U.uTraffic.value, lean = U.uLean.value, lit = Math.max(U.uLamps.value, U.uWet.value * 0.35) > 0.02, cam = en.rig.cam; this.view.setFromProjectionMatrix(this.M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    for (const t of en.city.lanes(p.x, p.z, reach)) for (const l of t.lanes) for (const w of this.of(l)) {
+      if (Math.hypot(t.cx + w.x - p.x, t.cz + w.z - p.z) > reach + w.r || !this.seen(t.cx + w.x, l.at[w.from * 4 + 1], t.cz + w.z, w.r)) continue;
+      const i = w.from * 4, j = (w.to - 1) * 4, ux = l.at[j] - l.at[i], uz = l.at[j + 2] - l.at[i + 2], gx = t.cx + w.x, gz = t.cz + w.z, far = Math.hypot(gx, gz) || 1, inward = (-(ux * gx + uz * gz) / (far * (Math.hypot(ux, uz) || 1))) * step(1500, 5000, far), n = Math.max(1, w.info % 16);
+      this.list.length = 0; spots(w.mat, w.wide, w.info, w.id, w.a, w.b, drive, (dir) => filled(w.mat, n, w.id, busy, lean, inward * dir), this.list);
+      for (const q of this.list) {
+        this.place(l, w, q.at, this.A); if (Math.hypot(t.cx + this.A[0] - p.x, t.cz + this.A[2] - p.z) > reach || !this.seen(t.cx + this.A[0], this.A[1], t.cz + this.A[2], 0)) continue;
+        const kind = kindOf(w.mat - STREET, q.seed), u = fr(q.seed * 977), v = fr(q.seed * 4409), pick = (c: string[], r: number) => c[Math.floor(r * c.length)]; this.count++;
+        let front = MODELS[kind === 'rig' ? 'tractor' : kind].len / 2, y: number;
+        if (kind === 'rig') { y = this.put(l, w, q, q.at + q.dir * 7.6, t.cx, t.cz, 'tractor', pick(PAINT, u), u); front += 7.6; const h = pick(HAULS, v); this.put(l, w, q, q.at - q.dir * 2.6, t.cx, t.cz, h, h === 'trailer' ? pick(TRAILER, u) : '#c9cdd0', u); }
+        else y = this.put(l, w, q, q.at, t.cx, t.cz, kind, pick(kind === 'van' || kind === 'boxtruck' || kind === 'utility' || kind === 'dump' || kind === 'garbage' ? WORK : PAINT, u), u);
+        if (lit && beams < 1500) { this.place(l, w, q.at, this.A); this.place(l, w, q.at + q.dir * (front + 6), this.B); const dx = this.B[0] - this.A[0], dz = this.B[2] - this.A[2], run = Math.hypot(dx, dz) || 1, side = q.side * q.dir; this.E.set(Math.atan2(this.B[1] - this.A[1], run), Math.atan2(-dx, -dz), 0); this.Q.setFromEuler(this.E); this.M.compose(this.V.set(t.cx + this.A[0] + (dx * front - dz * side) / run, y + 0.05, t.cz + this.A[2] + (dz * front + dx * side) / run), this.Q, this.S.set(kind === 'motorcycle' ? 4 : 7, 1, 20)); this.beams.setMatrixAt(beams++, this.M); }
+      }
+    }
+    this.beams.count = beams; this.beams.visible = beams > 0; this.beams.instanceMatrix.needsUpdate = beams > 0; for (const b of this.batch.values()) b.flush();
+  }
+}

@@ -71,7 +71,7 @@ void main(){
     emit+=lc*lum*k*uLamps*.8*(alb+.12);
   } else if(uLamps>.01&&(m==27||m==16||m==17||m==19||m==20||m==11)) emit+=vec3(1.,.75,.5)*alb*uLamps*(m==19?.22:m==27?(vInfo>63.5&&vInfo<127.5?0.:.09):.045); // a sidewalk along an unlit street is dark too
   ${'' /* representative traffic: simulated, density follows observed/typical conditions */}
-  if(uTrafficOn>.5&&m>=30&&m<=32&&vInfo<250.){
+  if(uTrafficOn>.5&&m>=30&&m<=32&&vInfo<250.&&distance(vW.xz,uCars.xy)>=uCars.z){
     float n=max(1.,floor(mod(vInfo,16.)+.5)), one=step(15.5,mod(vInfo,32.)), hw=vW8*.5, lw=(hw*2.-(m==32?2.4:m==31?1.6:2.))/n, d=vAcross*hw+lw*n*.5, ln=floor(d/lw);
     if(ln>=0.&&ln<n){
       float dir=one>.5?1.:(ln>=n*.5?1.:-1.); float gone=(m==32?uDrive.z:m==31?uDrive.y:uDrive.x)*(.9+.2*h11(ln+3.)); float gap=m==32?42.:m==31?38.:74.;

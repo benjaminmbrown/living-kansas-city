@@ -30,3 +30,15 @@ export function roadIds(p: Int16Array, a: Uint8Array): Uint8Array {
   }
   return out;
 }
+
+/** The roads of a ground tile as lines to drive along. */
+export interface Lanes { /** rows of [x, height, z, metres along the road], in the tile's own metres */ at: Float32Array; /** rows of [first row of `at`, the one after the last, material, width in 1/4 m, lanes and lamps, number of the road] */ ways: Int32Array }
+export function lanesOf(p: Int16Array, a: Uint8Array, ids: Uint8Array): Lanes {
+  const at: number[] = [], ways: number[] = [];
+  for (const s of strips(p, a)) {
+    if (s.mat === SIDEWALK) continue; const from = at.length / 4;
+    for (let v = s.from; v < s.to; v += 2) at.push((p[v * 4] + p[v * 4 + 4]) / 32, (p[v * 4 + 1] + p[v * 4 + 5]) / 32, (p[v * 4 + 2] + p[v * 4 + 6]) / 32, p[v * 4 + 3] / 4);
+    ways.push(from, at.length / 4, s.mat, s.wide, a[s.from * 4 + 3], ids[s.from]);
+  }
+  return { at: new Float32Array(at), ways: new Int32Array(ways) };
+}

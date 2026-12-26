@@ -1,3 +1,4 @@
+import type { Lanes } from './roads.ts';
 import { heightFile, shoreFile, tileList, tilesVersion } from '../../../shared/tilefiles.ts';
 import * as THREE from 'three';
 import { U } from './env.ts';
@@ -22,7 +23,7 @@ export interface CityMeta {
   tiles: Record<'g' | 'f' | 'b' | 'm' | 'l' | 't', [number, number][]>; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[]; styles: string[];
 }
 type Decoded = { head: any; s: Sections; bytes: number };
-interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; cz: number; state: 0 | 1 | 2 | 3; objs: THREE.Object3D[]; used: number; info?: Int16Array; names?: string[]; bytes: number; wantT: number; fails: number }
+interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; cz: number; state: 0 | 1 | 2 | 3; objs: THREE.Object3D[]; used: number; info?: Int16Array; names?: string[]; bytes: number; wantT: number; fails: number; lanes?: Lanes[] }
 
 /** normalized int16 -> metres */
 const SC = 32767 / 16;
@@ -135,6 +136,8 @@ export class City {
     return false;
   }
   /** Scene objects for a loaded tile, hidden until chosen. */
+  /** The loaded ground tiles with roads within `r` metres of a place. */
+  *lanes(x: number, z: number, r: number): Generator<{ cx: number; cz: number; lanes: Lanes[] }> { for (const t of this.tiles.values()) if (t.kind === 'g' && t.state === 2 && t.lanes?.length && Math.abs(t.cx - x) < r + 700 && Math.abs(t.cz - z) < r + 700) yield { cx: t.cx, cz: t.cz, lanes: t.lanes }; }
   private build(t: Tile, d: Decoded) {
     const { head, s } = d; t.bytes = d.bytes;
     const add = (o: THREE.Mesh, order: number, cast = false) => {
@@ -144,7 +147,7 @@ export class City {
     const masked = (o: THREE.Mesh, which: 'gmask' | 'bmask') => { o.onBeforeRender = (_r, _s, _c, _g, mat: any) => { if (!mat.uniforms?.uMaskLo) return; mat.uniforms.uMaskLo.value = (t as any)[which] ?? 0; mat.uniformsNeedUpdate = true; }; };
     const R = t.kind === 'f' || t.kind === 'l' ? 2900 : 740;
     if (t.kind === 'g') {
-      (t as any).streets = s.streets;
+      (t as any).streets = s.streets; t.lanes = [...(s.lane ? [{ at: s.lane, ways: s.ways }] : []), ...(s.span ? [{ at: s.span, ways: s.spans }] : [])] as unknown as Lanes[];
       if (s.bp) add(new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.base), 0);
       if (s.wp) { add(new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.water), 4); (t as any).wet = Math.abs(this.height(t.cx, t.cz) - 2) < 6; }
       if (s.op) { const g = geom(s.op, s.oa, s.oi, R); if (s.road) g.setAttribute('road', once(new THREE.BufferAttribute(s.road, 1))); add(new THREE.Mesh(g, this.mats.overlay), 1); }
