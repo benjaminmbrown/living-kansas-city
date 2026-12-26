@@ -22,3 +22,6 @@ __pycache__/
 .vscode/
 .idea/
 *.swp
+
+# the build of the Rust tool
+tools/osm/target/

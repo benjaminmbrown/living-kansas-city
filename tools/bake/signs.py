@@ -3,7 +3,7 @@ not, those one would expect there. Each keeps which of the two it is.
 
     CITY=<id> PYTHONPATH=tools/bake python tools/bake/signs.py OUT.bin DAY area.osm.pbf [another.osm.pbf ...]
 
-DAY is the day of the extract, YYYY-MM-DD. Needs osmium, shapely and pyproj. Data (c) OpenStreetMap contributors, ODbL 1.0.
+DAY is the day of the extract, YYYY-MM-DD. Needs shapely, pyproj and Rust (see osm_cut.py). Data (c) OpenStreetMap contributors, ODbL 1.0.
 
 What is assumed: where a pole stands and what it carries (one mast over each approach, on its far right corner); who stops where no sign is mapped:
 a smaller street at a bigger one, the stem of a T unless both are short quiet streets, everyone where two busy streets meet without signals, and the shorter of two equal streets that
@@ -12,10 +12,10 @@ cross; and where along a street its speed limit, which is mapped, is posted. Dri
 OUT is little-endian: 'LBS1', the day as uint32 (YYYYMMDD), the count, then two uint32 a sign. Low word: x (19 bits) and bits 0-12 of z; high word:
 z's other 6 bits, heading (8), kind (3), assumed (1), value (8). x and z are quarter metres east and south of the city's middle, plus 262144. The heading is
 the way the drivers it is for are going, 0 north, 64 east. Value: a limit in mph, or for a signal its street (bit 0), its place's own number (1-5), heads less one (6-7)."""
-import collections, json, math, os, struct, sys, time, zlib
-import osmium, shapely, geo
+import collections, gc, json, math, os, struct, sys, time, zlib
+import numpy as np, shapely, geo
+from osm_cut import cut
 B = json.load(open(f"cities/{os.environ['CITY']}/city.json", encoding='utf8'))['bounds']
-IN = lambda lon, lat: B['west'] < lon < B['east'] and B['south'] < lat < B['north']
 CLASS = {'motorway': 0, 'trunk': 1, 'primary': 2, 'secondary': 3, 'tertiary': 4, 'residential': 5, 'unclassified': 5, 'living_street': 5, 'service': 6}
 WIDTH = {0: 3.7, 1: 3.6, 2: 3.5, 3: 3.4, 4: 3.2, 5: 3.0, 6: 2.8}  # as bake.py draws them
 SIGNAL, STOP, YIELD, LIMIT = 0, 1, 2, 3
@@ -35,19 +35,16 @@ class Road:
         s.w = w; m = t.get('maxspeed', '').replace(' mph', ''); s.mph = int(m) if m.isdigit() and 5 <= int(m) <= 75 and int(m) % 5 == 0 else 0
 
 def read(files):
-    marks, roads, at = {}, {}, {}
-    for f in files:
-        for o in osmium.FileProcessor(f).with_locations().with_filter(osmium.filter.KeyFilter('highway', 'traffic_sign')):
-            t = o.tags
-            if o.is_node():
-                if IN(o.lon, o.lat) and (t.get('highway') in ('traffic_signals', 'stop', 'give_way') or t.get('traffic_sign', '').startswith(('US:R1-1', 'US:R1-2', 'stop', 'maxspeed'))): marks[o.id] = dict(t); e, k = geo.fwd(o.lon, o.lat); at[o.id] = (float(e), -float(k))
-            elif o.is_way() and t.get('highway', '').replace('_link', '') in CLASS and t.get('area') != 'yes':
-                n = [(q.ref, q.lon, q.lat) for q in o.nodes if q.location.valid()]
-                if len(n) < 2 or not any(IN(x, y) for _, x, y in n): continue
-                for i, x, y in n:
-                    if i not in at: e, k = geo.fwd(x, y); at[i] = (float(e), -float(k))
-                roads[o.id] = Road(o.id, [i for i, _, _ in n], dict(t))
-    return marks, roads, at
+    marks, roads, at = {}, {}, {}; nodes, ways = cut(files, (B['south'], B['west'], B['north'], B['east']), ['highway', 'traffic_sign'])
+    def place(i, lon, lat): at[i] = (lon, lat)
+    for i, (lon, lat, t) in nodes.items():
+        if t.get('highway') in ('traffic_signals', 'stop', 'give_way') or t.get('traffic_sign', '').startswith(('US:R1-1', 'US:R1-2', 'stop', 'maxspeed')): marks[i] = t; place(i, lon, lat)
+    for i, (ids, line, t) in ways.items():
+        if t.get('highway', '').replace('_link', '') not in CLASS or t.get('area') == 'yes' or len(ids) < 2: continue
+        for n, (lon, lat) in zip(ids, line): place(n, lon, lat)
+        roads[i] = Road(i, ids, t)
+    e, k = geo.fwd(*np.array(list(at.values())).T)  # all at once: one by one takes longer than the rest together
+    return marks, roads, dict(zip(at, zip(e.tolist(), (-k).tolist())))
 
 def turn(a, b): return (a - b + 180) % 360 - 180
 class Net:
@@ -252,6 +249,7 @@ def pack(signs, day):
     return b''.join(d)
 
 if __name__ == '__main__':
+    gc.disable()  # millions of small things are made and all are kept: looking for ones to drop only takes time
     t0 = time.time(); data = read(sys.argv[3:]); print('read in', round(time.time() - t0), 's'); signs, tally = make(*data)
     signs = [s for s in signs if abs(s[0]) < 65000 and abs(s[1]) < 65000]; open(sys.argv[1], 'wb').write(pack(signs, sys.argv[2])); print(len(signs), 'signs')
     for k, v in sorted(tally.items()): print(f'{v:7}  {k}')
