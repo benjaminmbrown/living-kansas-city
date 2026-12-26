@@ -35,7 +35,7 @@ class Road:
         s.w = w; m = t.get('maxspeed', '').replace(' mph', ''); s.mph = int(m) if m.isdigit() and 5 <= int(m) <= 75 and int(m) % 5 == 0 else 0
 
 def read(files):
-    marks, roads, at = {}, {}, {}; nodes, ways = cut(files, (B['south'], B['west'], B['north'], B['east']), ['highway', 'traffic_sign'])
+    marks, roads, at = {}, {}, {}; nodes, ways, _ = cut(files, (B['south'], B['west'], B['north'], B['east']), ['highway', 'traffic_sign'])
     def place(i, lon, lat): at[i] = (lon, lat)
     for i, (lon, lat, t) in nodes.items():
         if t.get('highway') in ('traffic_signals', 'stop', 'give_way') or t.get('traffic_sign', '').startswith(('US:R1-1', 'US:R1-2', 'stop', 'maxspeed')): marks[i] = t; place(i, lon, lat)

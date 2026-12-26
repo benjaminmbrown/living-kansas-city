@@ -1,23 +1,16 @@
 """Made-up freight trains on the real main lines: routes from one edge of the map to another, and a timetable that repeats.
-  uv run --with osmium --with numpy --with pyproj --with shapely python trains.py kansas.osm.pbf missouri.osm.pbf     (CITY and PYTHONPATH=tools/bake set; writes ../static/trains/)
+  uv run --with numpy --with pyproj --with shapely python trains.py kansas.osm.pbf missouri.osm.pbf     (CITY and PYTHONPATH=tools/bake set; writes ../static/trains/; needs Rust, see osm_cut.py)
 Routes keep to main track, turn only as a train can and prefer the right-hand one of two tracks. In the timetable no two trains are ever at
 the same point of the track at once, so they neither meet head on nor run through each other. Only the track is real."""
 import bisect, collections, datetime, heapq, json, math, os, random, sys
-import osmium, geo
+import geo
+from osm_cut import cut
 HERE = os.path.dirname(os.path.abspath(__file__)); B = json.load(open(f'{HERE}/../city.json', encoding='utf8'))['bounds']
 IN = lambda lon, lat: B['west'] < lon < B['east'] and B['south'] < lat < B['north']
-class Ways(osmium.SimpleHandler):
-    def __init__(s): super().__init__(); s.w = {}
-    def way(s, w):
-        if w.tags.get('railway') != 'rail': return
-        try: c = [(n.ref, n.lon, n.lat) for n in w.nodes]
-        except osmium.InvalidLocationError: return
-        if any(IN(x, y) for _, x, y in c): s.w[w.id] = dict(c=c, t=dict((k.k, k.v) for k in w.tags))
 M = .44704   # miles an hour in metres a second
-H = Ways()
-for f in sys.argv[1:]: H.apply_file(f, locations=True, idx='sparse_mem_array')
+WAYS = [dict(c=[(n, x, y) for n, (x, y) in zip(ids, line)], t=t) for ids, line, t in cut(sys.argv[1:], (B['south'], B['west'], B['north'], B['east']), ['railway=rail'])[1].values()]
 P = {}; LL = {}; adj = collections.defaultdict(list); info = {}; deck = {}
-for w in H.w.values():
+for w in WAYS:
     t = w['t']; br = t.get('bridge', 'no') != 'no'
     if t.get('service') in ('yard', 'spur') or t.get('usage') == 'industrial' or t.get('tunnel', 'no') != 'no': continue
     cost = {'crossover': 3, 'siding': 2.5}.get(t.get('service'), 1) * (1 if t.get('usage') == 'main' else 1.4)
