@@ -5,6 +5,8 @@
 
     ... trees.py plant OUT_DIR TILES NEW_TILES      then puts them into a copy of the city's tiles
 
+    ... trees.py dry TILES NEW_TILES LAYERS         then takes out of a copy those that stand in water
+
 Works on one 1 km map square at a time and writes OUT_DIR/<tx>_<ty>.npy: rows of [east, north, height, crown radius] in decimetres from the
 square's south-west corner, tallest first. Squares already written are skipped, so a stopped run goes on where it was. Points are read from
 the public copy of the survey on AWS (see roofs/ept_fetch.py) and not kept; OUT_DIR/heights keeps each square's 1 m height map, so that
@@ -165,9 +167,40 @@ def plant(src, old, new, paved=None):
     for f, d in (('meta.json', json.dumps(meta, separators=(',', ':')).encode()),): (new / f).unlink(); (new / (f + '.gz')).unlink(); (new / f).write_bytes(d); (new / (f + '.gz')).write_bytes(gzip.compress(d, 9, mtime=0))
     print('planted', count, 'trees in', squares, 'squares;', moved, 'moved off a road,', gone, 'dropped; tiles version', meta['v'])
 
+WET = 5  # a trunk this near the bank belongs on it; one further out is a bridge, a boat or a dock that the laser took for a tree
+def _waters(path, grid, meta):
+    import pickle, shapely
+    global A, AT, GR, ME; A = [p for r in pickle.load(open(path, 'rb')) for p in shapely.get_parts(r)]; shapely.prepare(A); AT = shapely.STRtree(A); GR = np.load(grid, mmap_mode='r'); ME = meta
+def _ground(x, y):
+    m = ME; fx, fy = np.clip((x - m['gx0']) / m['cell'], 0, m['gw'] - 1.001), np.clip((y - m['gn0']) / m['cell'], 0, m['gh'] - 1.001); i, j = fx.astype(int), fy.astype(int); u, v = fx - i, fy - j
+    return (GR[j, i] * (1 - u) + GR[j, i + 1] * u) * (1 - v) + (GR[j + 1, i] * (1 - u) + GR[j + 1, i + 1] * u) * v
+def _dried(f):
+    import shapely, relight
+    h, S = relight.load(f); t = S.get('t')
+    if t is None or not len(t): return 0, 0
+    tx, ty = map(int, Path(f).name.split('.')[0].split('_')); e, n = tx * 1000 + 500 + t[:, 0] / 16, ty * 1000 + 500 - t[:, 2] / 16; P = shapely.points(e, n); i, k = AT.query(P, predicate='intersects')
+    if not len(i): return 0, 0
+    i, first = np.unique(i, return_index=True); k = k[first]; keep = np.ones(len(t), bool); t = t.copy(); moved = 0
+    for a, b in zip(i, k):
+        bank = A[b].boundary; d = bank.distance(P[a]); q = bank.interpolate(bank.project(P[a])); l = d or 1; x, y = q.x + (q.x - e[a]) / l * .8, q.y + (q.y - n[a]) / l * .8
+        if d > WET or not (abs(x - tx * 1000 - 500) < 500 and abs(y - ty * 1000 - 500) < 500) or len(AT.query(shapely.Point(x, y), predicate='intersects')): keep[a] = False; continue
+        t[a, 0], t[a, 2], t[a, 1] = round((x - tx * 1000 - 500) * 16), round(-(y - ty * 1000 - 500) * 16), round(float(_ground(x, y)) * 16); moved += 1
+    S['t'], S['c'] = (t[keep], S['c'][keep]) if keep.any() else (None, None); relight.save(f, h, S); return moved, int((~keep).sum())
+def dry(old, new, layers):
+    """Copy the tiles OLD to NEW without trees that stand in water. LAYERS is the osm/layers.pkl that the tiles were baked from."""
+    import codec, gzip, hashlib, json, pickle, shutil, tempfile
+    old, new = Path(old), Path(new); assert not new.exists(), f'{new} is already there'; meta = json.load(open(old / 'meta.json')); W = [r[0] for r in pickle.load(open(layers, 'rb'))['water'] if r[0].area > 200 and r[1] != 'wastewater']
+    shutil.copytree(old, new, copy_function=os.link, ignore=shutil.ignore_patterns('meta.json*')); tmp = tempfile.mkdtemp(); pickle.dump(W, open(f'{tmp}/w', 'wb')); np.save(f'{tmp}/g.npy', codec.heights(old / 'height.bin.gz', meta['gh'], meta['gw']) / 16)
+    with ProcessPoolExecutor(10, initializer=_waters, initargs=(f'{tmp}/w', f'{tmp}/g.npy', {k: meta[k] for k in ('gx0', 'gn0', 'cell', 'gw', 'gh')})) as pool: n = np.array(list(pool.map(_dried, [str(f) for f in sorted((new / 't').glob('*.gz'))], chunksize=16)))
+    shutil.rmtree(tmp); H = hashlib.sha256(meta['v'].encode())
+    for f in sorted((new / 't').glob('*.gz')): H.update(f.name.encode()); H.update(f.read_bytes())
+    meta['v'] = H.hexdigest()[:10]; d = json.dumps(meta, separators=(',', ':')).encode(); (new / 'meta.json').write_bytes(d); (new / 'meta.json.gz').write_bytes(gzip.compress(d, 9, mtime=0))
+    print(n[:, 0].sum(), 'moved to the bank,', n[:, 1].sum(), 'dropped, in', int((n.sum(1) > 0).sum()), 'squares; tiles version', meta['v'])
+
 def main():
     a = sys.argv[1:]
     if a[0] == 'roads': return roads(*a[1:3])
+    if a[0] == 'dry': return dry(*a[1:4])
     if a[0] == 'plant': return plant(*a[1:5])
     jobs = 6
     if '--jobs' in a: i = a.index('--jobs'); jobs = int(a[i + 1]); del a[i:i + 2]
