@@ -64,13 +64,13 @@ def meetings(roads):
     """Says whether two freeways meet within 350 m of a point: the junctions large enough to be lit from tall masts."""
     H = [r for r in roads if r[1] == 0]; main = [r[0] for r in H if not r[4] and r[0].length > 5]; ramp = [r[0] for r in H if r[4]]
     if not main or not ramp: return lambda x, y: False
-    a = np.array([(g.coords[-1][0] - g.coords[0][0], g.coords[-1][1] - g.coords[0][1]) for g in main]); way = np.arctan2(a[:, 1], a[:, 0]); mt, rt, memo = STRtree(main), STRtree(ramp), {}
+    a = np.array([(g.coords[-1][0] - g.coords[0][0], g.coords[-1][1] - g.coords[0][1]) for g in main]); way = np.arctan2(a[:, 1], a[:, 0]); mt, rt, ramps, memo = STRtree(main), STRtree(ramp), np.array(ramp), {}
     def at(x, y):
         k = (round(x / 40), round(y / 40))
         if k not in memo:
             p = shapely.points(x, y); w = way[mt.query(p, predicate='dwithin', distance=350)]
             turned = bool(len(w)) and float(np.abs(np.sin(w[:, None] - w[None, :])).max()) > math.sin(math.radians(40))
-            memo[k] = turned and float(shapely.length(shapely.intersection(np.array(ramp)[rt.query(p, predicate='dwithin', distance=350)], p.buffer(350))).sum()) > 1500
+            memo[k] = turned and float(shapely.length(shapely.intersection(ramps[rt.query(p, predicate='dwithin', distance=350)], p.buffer(350))).sum()) > 1500
         return memo[k]
     return at
 

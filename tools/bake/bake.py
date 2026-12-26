@@ -66,7 +66,7 @@ HG = np.round(HG * Q) / Q
 LOWG = ndimage.minimum_filter(ndimage.gaussian_filter(HG, 1), 13); LOWG = ndimage.gaussian_filter(LOWG, 4)
 log('height grid', HG.shape, float(HG.min()), float(HG.max()))
 def bil(G, x, n):
-    fx = np.clip((np.asarray(x) - GX0) / CELL, 0, GW - 1.001); fn = np.clip((np.asarray(n) - GN0) / CELL, 0, GH - 1.001)
+    fx = np.minimum(np.maximum((np.asarray(x) - GX0) / CELL, 0), GW - 1.001); fn = np.minimum(np.maximum((np.asarray(n) - GN0) / CELL, 0), GH - 1.001)
     i, j = fx.astype(int), fn.astype(int); a, b = fx - i, fn - j
     return (G[j, i] * (1 - a) + G[j, i + 1] * a) * (1 - b) + (G[j + 1, i] * (1 - a) + G[j + 1, i + 1] * a) * b
 def height(x, n): return bil(HG, x, n)
@@ -165,10 +165,16 @@ def secs(prefix, mesh, ox, on):
     p, a, i = r
     if len(p) < 65536: i = i.astype('u2')
     return {prefix + 'p': p, prefix + 'a': a, prefix + 'i': i}
-def tri_poly(p):
-    ext = np.asarray(p.exterior.coords)[:-1, :2]; rings = [ext] + [np.asarray(r.coords)[:-1, :2] for r in p.interiors]
-    v = np.concatenate(rings); e = np.cumsum([len(r) for r in rings]).astype('u4')
-    return v, earcut.triangulate_float64(v, e).reshape(-1, 3)
+def tri_polys(ps):
+    """triangles of each polygon that has any: [(corners, corner numbers)]"""
+    rings, of = shapely.get_rings(ps, return_index=True); c, at = shapely.get_coordinates(rings, return_index=True)
+    k = np.bincount(at) - 1; v = c[np.append(at[1:] == at[:-1], False)]; e = np.cumsum(k); nr = np.cumsum(np.bincount(of)); out = []
+    for i in range(len(nr)):
+        r0 = nr[i - 1] if i else 0; a = e[r0 - 1] if r0 else 0; q = v[a:e[nr[i] - 1]]
+        try: t = earcut.triangulate_float64(q, (e[r0:nr[i]] - a).astype('u4')).reshape(-1, 3)
+        except Exception: continue
+        if len(t): out.append((q, t))
+    return out
 def polys(g):
     if g is None or g.is_empty: return
     for p in shapely.get_parts(g):
@@ -178,22 +184,22 @@ def grid_cells(x0, n0, size, k):
     s = size / k; i, j = np.meshgrid(np.arange(k), np.arange(k)); i, j = i.ravel(), j.ravel()
     return shapely.box(x0 + i * s, n0 + j * s, x0 + (i + 1) * s, n0 + (j + 1) * s)
 def drape(mesh, g, cells, ctree, mat, hf, rnd=0):
+    # the ground height is looked up once for the whole shape: asking for each small square is most of the time a bake takes
+    V, T, n = [], [], 0
     for p in polys(g):
         hit = ctree.query(p, predicate='intersects')
         if not len(hit): continue
         shapely.prepare(p)
-        full = shapely.contains_properly(p, cells[hit])
-        for c in hit[full]:
-            v = shapely.get_coordinates(cells[c])[:4]; z = hf(v[:, 0], v[:, 1])
-            mesh.add(np.column_stack([v, z, np.zeros(4)]), np.tile([mat, 128, 0, rnd], (4, 1)), [0, 1, 2, 0, 2, 3])
-        for q in shapely.intersection(p, cells[hit[~full]]):
-            for r in polys(q):
-                try: v, t = tri_poly(r)
-                except Exception: continue
-                if not len(t): continue
-                A = v[t]; cr = (A[:, 1, 0] - A[:, 0, 0]) * (A[:, 2, 1] - A[:, 0, 1]) - (A[:, 1, 1] - A[:, 0, 1]) * (A[:, 2, 0] - A[:, 0, 0])
-                t = np.where((cr < 0)[:, None], t[:, ::-1], t)
-                mesh.add(np.column_stack([v, hf(v[:, 0], v[:, 1]), np.zeros(len(v))]), np.tile([mat, 128, 0, rnd], (len(v), 1)), t)
+        full = shapely.contains_properly(p, cells[hit]); k = hit[full]
+        if len(k):
+            V.append(shapely.get_coordinates(cells[k]).reshape(-1, 5, 2)[:, :4].reshape(-1, 2))
+            T.append((n + np.arange(len(k))[:, None, None] * 4 + np.array([[0, 1, 2], [0, 2, 3]])).reshape(-1, 3)); n += 4 * len(k)
+        cut = shapely.intersection(p, cells[hit[~full]]); kind, area = shapely.get_type_id(cut), shapely.area(cut)
+        parts = cut[area > 0.05].tolist() if (kind == 3).all() else [r for q in cut for r in polys(q)]
+        for v, t in tri_polys(np.array(parts, object)) if parts else (): V.append(v); T.append(t.astype('i8') + n); n += len(v)
+    if not n: return
+    v, t = np.concatenate(V), np.concatenate(T); A = v[t]; cr = (A[:, 1, 0] - A[:, 0, 0]) * (A[:, 2, 1] - A[:, 0, 1]) - (A[:, 1, 1] - A[:, 0, 1]) * (A[:, 2, 0] - A[:, 0, 0])
+    mesh.add(np.column_stack([v, hf(v[:, 0], v[:, 1]), np.zeros(n)]), np.tile([mat, 128, 0, rnd], (n, 1)), np.where((cr < 0)[:, None], t[:, ::-1], t))
 def densify(c, step):
     d = np.hypot(*np.diff(c, axis=0).T); n = np.maximum(1, np.ceil(d / step).astype(int)); out = [c[0]]
     for k in range(len(d)):
@@ -450,18 +456,17 @@ def landmark(nm):
 
 def rnd01(x, n): return (math.sin(x * 12.9898 + n * 78.233) * 43758.5453) % 1.0
 class BMesh:
-    def __init__(s): s.p = []; s.a = []; s.i = []; s.n = 0
+    def __init__(s): s.v = []; s.b = []; s.a = []; s.k = []; s.i = []; s.n = 0
     def add(s, v, base, sty, rnd, idx, top, ox, on, tint=0):
-        q = np.empty((len(v), 4), 'i2'); q[:, 0] = np.clip(np.round((v[:, 0] - ox) * Q), -32767, 32767); q[:, 1] = np.clip(np.round(v[:, 2] * Q), -32767, 32767)
-        q[:, 2] = np.clip(np.round(-(v[:, 1] - on) * Q), -32767, 32767); q[:, 3] = np.clip(np.round((v[:, 2] - base) * 8), -32767, 32767)
-        a = np.tile(np.array([sty, int(rnd * 255), min(255, int(round(top - base))), tint], 'u1'), (len(v), 1))
-        s.p.append(q); s.a.append(a); s.i.append(np.asarray(idx, 'i8').reshape(-1) + s.n); s.n += len(v)
+        s.o = ox, on; s.v.append(v); s.b.append(base); s.a.append((sty, int(rnd * 255), min(255, int(round(top - base))), tint)); s.k.append(len(v))
+        s.i.append(np.asarray(idx, 'i8').reshape(-1) + s.n); s.n += len(v)
     def secs(s, pre=''):
         if not s.n: return {}
+        v = np.concatenate(s.v); q = np.empty((s.n, 4)); q[:, 0] = (v[:, 0] - s.o[0]) * Q; q[:, 1] = v[:, 2] * Q; q[:, 2] = -(v[:, 1] - s.o[1]) * Q; q[:, 3] = (v[:, 2] - np.repeat(s.b, s.k)) * 8
         i = np.concatenate(s.i).astype('u4'); i = i.astype('u2') if s.n < 65536 else i
-        return {pre + 'p': np.concatenate(s.p), pre + 'a': np.concatenate(s.a), pre + 'i': i}
+        return {pre + 'p': np.clip(np.round(q), -32767, 32767).astype('i2'), pre + 'a': np.repeat(np.array(s.a, 'u1'), s.k, axis=0), pre + 'i': i}
 def extrude(p, z0, z1, below=4.0):
-    ext = [np.asarray(shapely.geometry.polygon.orient(p).exterior.coords)[:-1, :2]] + [np.asarray(r.coords)[:-1, :2] for r in shapely.geometry.polygon.orient(p).interiors]
+    ext = [shapely.get_coordinates(r)[:-1] for r in shapely.get_rings(shapely.orient_polygons(p))]
     V, I, n = [], [], 0
     for r in ext:
         k = len(r); V.append(np.column_stack([r, np.full(k, z0 - below)])); V.append(np.column_stack([r, np.full(k, z1)])); j = (np.arange(k) + 1) % k; a = np.arange(k)
@@ -483,7 +488,7 @@ def surface(s, z0, below=4.0):
 def obb(p):
     r = shapely.minimum_rotated_rectangle(p)
     if r.geom_type != 'Polygon': return None
-    c = np.asarray(shapely.geometry.polygon.orient(r).exterior.coords)[:4, :2]; a, b = np.hypot(*(c[1] - c[0])), np.hypot(*(c[2] - c[1]))
+    c = shapely.get_coordinates(shapely.orient_polygons(r))[:4]; a, b = np.hypot(*(c[1] - c[0])), np.hypot(*(c[2] - c[1]))
     if a < b: c = np.roll(c, -1, axis=0); a, b = b, a
     return c, a, b, r.area
 def gable(c, z0, eave, ridge, hip, below=4.0):
@@ -503,8 +508,8 @@ for x, y, lt, ht in L.get('tree', []):
 LIGHTS = collections.defaultdict(list)
 for x, y in L.get('lamp', []):
     LIGHTS[(int(x // TILE), int(y // TILE))].append((x, y))
-# Supplement lamps along lit or town-centre streets so built-up areas glow at night
-for g, cl, mat, w, br, lyr, one, nl, name, link, lit in ROADS:
+# Supplement lamps along lit or town-centre streets so built-up areas glow at night (a city with lamp rules has its own way, below)
+for g, cl, mat, w, br, lyr, one, nl, name, link, lit in ROADS if BAKE.get('lamps') is None else []:
     if cl > 5 or link or g.length < 15: continue
     is_lit = (lit == 'yes')
     if not is_lit:
@@ -544,8 +549,8 @@ def building_tile(tx, ty):
     x0, n0 = tx * TILE, ty * TILE; ox, on = x0 + 500, n0 + 500; bx = box(x0, n0, x0 + TILE, n0 + TILE)
     B, M = BMesh(), BMesh(); names = {}; info = []; tall = []
     bld_geoms = []
-    def emit_mid(foot, z0, top, sty, r, tint=0):
-        o = obb(foot)
+    def emit_mid(foot, z0, top, sty, r, tint=0, o=None):
+        o = o or obb(foot)
         if o is None: return
         c, a, b, ar = o
         if foot.area / max(ar, 1) > 0.72 or foot.area < 350: v, i = extrude(Polygon(c), z0, top, 3)
@@ -610,7 +615,7 @@ def building_tile(tx, ty):
         for p in polys(g):
             c = shapely.get_coordinates(p); z0 = float(height(c[:, 0], c[:, 1]).min()); area = p.area
             sty_name, tint = lm if lm else (style(hood, h, area, bcls, sub or '', r), 0)
-            sty = STY[sty_name]; o = obb(p)
+            sty = STY[sty_name]; o = around = obb(p)
             if o is None: continue
             rec(*p.bounds, z0, z0 + h, nm)
             if surf and area == whole:
@@ -639,7 +644,7 @@ def building_tile(tx, ty):
                 ps = p.simplify(0.35)
                 if ps.geom_type != 'Polygon' or not ps.is_valid: ps = p
                 v, t = extrude(ps, z0, z0 + h); B.add(v, z0, sty, r, t, z0 + h, ox, on, tint)
-            emit_mid(p, z0, z0 + (h if sty else h * .9), sty, r, tint)
+            emit_mid(p, z0, z0 + (h if sty else h * .9), sty, r, tint, around)
 
     out = None
     if B.n:
@@ -736,11 +741,14 @@ if __name__ == '__main__':
                 if bn: man['b'].append((tx, ty))
                 if mn: man['m'].append((tx, ty))
                 if tn or ln: man['t'].append((tx, ty))
-                far[(math.floor(tx / 4), math.floor(ty / 4))] += keep
-    for (tx, ty), items in far.items():
+                far[(math.floor(tx / 4), math.floor(ty / 4))].append((tx, ty, keep))
+    # tiles come back in whatever order they finish: put in order, the same data always gives the same files
+    for (tx, ty), parts in sorted(far.items()):
+        items = [t for _, _, keep in sorted(parts, key=lambda q: q[:2]) for t in keep]
         B = BMesh(); ox, on = tx * 4000 + 2000, ty * 4000 + 2000
         for v, z0, sty, r, i, top, a, tint in items: B.add(v, z0, sty, r, i, top, ox, on, tint)
         if B.n: write(f'{OUT}/l/{tx}_{ty}.bin', {}, B.secs()); man['l'].append((tx, ty)); tot['lv'] += B.n
+    for v in man.values(): v.sort()
     # A square that raised would be a hole in the city, and nothing downstream would say so.
     if failed: raise SystemExit(f'{len(failed)} tiles failed: {failed[:8]} (see ERR above)')
     # A place always has buildings. Zero vertices means the Overture clip or the frame transform is
