@@ -66,10 +66,10 @@ def work(free, kind, streets, area, rng, want=None):
         if p: out.append([k, p[0], p[1], p[2], p[3] if len(p) > 3 else L])
         return p
     want = want or (1 if area < 15000 else 2 if area < 120000 else 3); mids = []
-    for _ in range(400):
+    for _ in range(4000 if want > 3 else 400):
         if len(mids) == want: break
         x, n = rng.uniform(x0, x1), rng.uniform(n0, n1)
-        if free.ok(x, n, 13) and all(math.hypot(x - a, n - b) > 90 for a, b in mids): mids.append((x, n))
+        if free.ok(x, n, 13) and all(math.hypot(x - a, n - b) > (75 if want > 3 else 90) for a, b in mids): mids.append((x, n))
     if kind == 'residential':            # houses going up beside the streets that are already there
         n = 0
         for _ in range(120):

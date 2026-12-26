@@ -160,6 +160,7 @@
   "trains": "/trains/index.json",
   "boats": "/boats/index.json",
   "sites": "/sites/index.json",
+  "herds": "/herds/index.json",
   "farms": { "crops": [
     { "id": "corn", "name": "Corn", "plant": ["04-15", "05-15"], "harvest": ["09-13", "10-18"], "height": 2.6, "ripe": "#bdae8c" },
     { "id": "soybeans", "name": "Soybeans", "plant": ["05-15", "06-20"], "harvest": ["10-04", "11-05"], "height": 0.9, "ripe": "#a59778" },

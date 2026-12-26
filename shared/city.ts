@@ -138,6 +138,8 @@ export interface City {
   boats?: string;
   /** A file among the static files with where made-up machines and crews stand on the city's building sites (see web/src/live/sites.ts), made by tools/bake/sites.py together with a file for "outlines", which gives each site its card. */
   sites?: string;
+  /** A file among the static files with where made-up cattle and horses graze on the pastures around the city (see web/src/live/herds.ts), made by tools/bake/herds.py. */
+  herds?: string;
   /** A file among the static files with traffic signals, stop, yield and speed limit signs, made by tools/bake/signs.py. For places that drive on the right. */
   signs?: string;
   /** A file among the static files with overhead power lines and their towers and poles (see web/src/live/power.ts), made by tools/bake/power.py. */

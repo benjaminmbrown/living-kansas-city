@@ -27,7 +27,7 @@ describe.runIf(file && cards)('the building sites of this city', () => {
   const all = () => cards.districts.map((d: any) => ({ d, r: rings(d) }));
   it('stands everything on a real site, with a few machines however large it is', () => {
     const shapes = all(); expect(file!.sites.length).toBeGreaterThan(100);
-    for (const [x, z, , l] of file!.sites) { expect(l.length % 5).toBe(0); expect(l.length / 5).toBeLessThan(50); const own = shapes.filter((s: any) => inside(s.r, x, z)); expect(own.length, `${x},${z}`).toBeGreaterThan(0); for (let i = 0; i < l.length; i += 5) { expect(WHAT[l[i]]).toBeTruthy(); expect(own.some((s: any) => inside(s.r, x + l[i + 1] / 10, z + l[i + 2] / 10)), `${WHAT[l[i]]} at ${x},${z}`).toBe(true); } }
+    for (const [x, z, id, l] of file!.sites) { expect(l.length % 5).toBe(0); expect(l.length / 5).toBeLessThan(id === 1 ? 180 : 50); /* 1 was added by hand, as large as it is */ const own = shapes.filter((s: any) => inside(s.r, x, z)); expect(own.length, `${x},${z}`).toBeGreaterThan(0); for (let i = 0; i < l.length; i += 5) { expect(WHAT[l[i]]).toBeTruthy(); expect(own.some((s: any) => inside(s.r, x + l[i + 1] / 10, z + l[i + 2] / 10)), `${WHAT[l[i]]} at ${x},${z}`).toBe(true); } }
   });
   it('says on every card when the site was last edited, and that what is on it is simulated', () => {
     for (const d of cards.districts) { const rows = Object.fromEntries(d.rows); expect(rows['Site last edited on the map'] ?? rows['Last updated'], d.name).toMatch(/^[A-Z][a-z]+ \d{1,2}, 20\d\d$/); if (rows['Last updated']) expect(rows.From, d.name).toBeTruthy(); expect(rows['To be built']).toBeTruthy(); }
