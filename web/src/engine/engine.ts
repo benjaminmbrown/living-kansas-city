@@ -53,13 +53,13 @@ export class Engine {
   }
   private setShadow(n: number) { this.sRT?.dispose(); this.sRT = new THREE.WebGLRenderTarget(n, n, { depthBuffer: true }); const d = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; this.sRT.depthTexture = d; U.uShadowMap.value = d; U.uShadowTexel.value = 1 / n; /* allocate now: at night the shadow pass may never run, and an unallocated depth texture makes every draw invalid */ this.r.setRenderTarget(this.sRT); this.r.clear(); this.r.setRenderTarget(null); }
   setQuality(q: Tier | 'auto') { this.auto = q === 'auto'; const g = q === 'auto' ? guessTier(this.gpu) : q; this.ceiling = 3; this.apply(g === 'software' ? 'mini' : g); }
-  private apply(t: Tier) { const c = SETTINGS[t]; this.tier = t; this.post.aoOn = c.ao; this.post.reflOn = c.refl; this.post.dofMax = c.dof; this.city.quality = c.city; this.city.budget = c.budget; treeUniforms.uA2C.value = c.samples ? 1 : 0; if (this.sRT?.width !== c.shadow) this.setShadow(c.shadow); this.scale = 1; this.slow = this.fast = 0; this.settle = performance.now() + 2500; this.sDirty = true; this.resize(); }
+  private apply(t: Tier) { const c = SETTINGS[t]; this.tier = t; this.post.aoOn = c.ao; this.post.reflOn = c.refl; this.post.dofMax = c.dof; this.city.quality = c.city; this.city.budget = c.budget; this.city.least = c.reach ?? 1; this.city.more = c.more ?? 1; const shadow = Math.min(c.shadow, this.r.capabilities.maxTextureSize); treeUniforms.uA2C.value = c.samples ? 1 : 0; if (this.sRT?.width !== shadow) this.setShadow(shadow); this.scale = 1; this.slow = this.fast = 0; this.settle = performance.now() + 2500; this.sDirty = true; this.resize(); }
   /** overrides the tier's pixel budget, for stills */ pxBudget: number | null = null;
   /** The canvas always matches the display. The scene renders inside a pixel budget and is sharpened up to it. */
   resize() {
     const p = this.canvas.parentElement!, w = Math.max(1, p.clientWidth), h = Math.max(1, p.clientHeight), c = SETTINGS[this.tier], dpr = Math.min(devicePixelRatio, c.dpr);
     const ow = Math.round(w * dpr), oh = Math.round(h * dpr), s = Math.min(1, Math.sqrt((this.pxBudget ?? c.maxPx) / (ow * oh))) * this.scale, iw = Math.max(2, Math.round(ow * s)), ih = Math.max(2, Math.round(oh * s));
-    this.post.samples = c.samples > 2 && iw * ih > 3.3e6 ? 2 : c.samples; /* dense displays need less multisampling */ this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); this.post.sharp = s < 0.99 ? 0.75 : 0.4; this.post.size(iw, ih, ow, oh); this.rig.resize(w, h);
+    this.post.samples = c.samples > 2 && iw * ih > 3.3e6 && this.tier !== 'ultra' ? 2 : c.samples; /* dense displays need less multisampling */ this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); this.post.sharp = s < 0.99 ? 0.75 : 0.4; this.post.size(iw, ih, ow, oh); this.rig.resize(w, h);
     U.uPx.value = (2 * Math.tan((this.rig.cam.fov * Math.PI) / 360)) / ih; U.uRes.value.set(iw, ih); U.uReflTex.value = this.post.refl.texture;
   }
   /** One line for the settings panel and bug reports. */
@@ -110,7 +110,9 @@ export class Engine {
    * not enough. After a calm spell it tries one step back up, and remembers for a while if that did not hold.
    */
   private cap = 1; private capUntil = 0; private raisedAt = 0; private dire = 0;
+  /** Ultra was too much for this computer: it has gone back to high. */ onTooSlow = () => {};
   private adapt(now: number) {
+    if (this.tier === 'ultra' && now > this.settle && this.city.pending <= 6) { this.slow = this.frameMs > 66 ? this.slow + 1 : Math.max(0, this.slow - 2); if (this.slow >= 16) { this.apply('high'); this.onTooSlow(); } return; }
     if (!this.auto || now < this.settle || this.city.pending > 6) return; const c = SETTINGS[this.tier], i = TIERS.indexOf(this.tier);
     if (this.frameMs > 20) { this.slow += this.frameMs > 45 ? 2 : 1; this.fast = 0; } else if (this.frameMs < 17.6) { this.fast++; this.slow = Math.max(0, this.slow - 1); } else { this.slow = Math.max(0, this.slow - 1); this.fast = 0; }
     if (now > this.capUntil) this.cap = 1;

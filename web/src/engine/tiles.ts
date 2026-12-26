@@ -48,11 +48,11 @@ const NEAR_TREE = 600, NEAR_MOST = 2000;
 const SLOW_TREE = 420, SLOW_MOST = 1000;
 /** How far they still have their boughs and clumps of leaves, and how far those cast the shadow. */
 const MID_TREE = 2200, SHADE_TREE = 800;
-/** The visitor's choice of detail distance (City.reach, 1 to 3) as it works on trees: they grow small on the screen long before they grow few. */
+/** The visitor's choice of detail distance (City.reach, 1 to 3, or 4 in ultra) as it works on trees: they grow small on the screen long before they grow few. */
 export const treeReach = (reach: number) => ({ near: 1 + (reach - 1) * 0.9, most: 1 + (reach - 1) * 2.5, mid: 1 + (reach - 1) * 0.4 });
 /** The trees nearest the eye, gathered out of the tiles each time the view changes and drawn in full. The tiles' own copies fade out in the
  * same ring (uNearR). When more stand within reach than the tier allows, the ring closes in. */
-const MOST = treeReach(3).most;
+const MOST = treeReach(4).most;
 export class CloseTrees {
   mesh: THREE.Mesh; private g = new THREE.InstancedBufferGeometry(); private inst = new Int16Array(NEAR_MOST * MOST * 4); private crown = new Uint8Array(NEAR_MOST * MOST); private org = new Float32Array(NEAR_MOST * MOST * 3); private key = '';
   constructor() {
@@ -229,8 +229,8 @@ export class City {
       if (shown) { shown.used = this.frame; bmask.set(pk, (bmask.get(pk) ?? 0) + bit); for (const o of shown.objs) { if (o.userData.glow) { o.visible = vis && glowOn(); continue; } if (o.userData.upto) { o.visible = vis && this.showDecor && U.uLamps.value > 0.02 && (!o.userData.tree || (this.showTrees && treeUniforms.uKeep.value >= 1)); const s = (d * pxScale) / q; (o as THREE.Points).geometry.setDrawRange(0, o.userData.upto[s < 260 ? 3 : s < 520 ? 2 : s < 1000 ? 1 : 0]); continue; } o.visible = vis; this.casters.push(o); } }
       if (glowOn() && d < POOLS) for (const kind of ['b', 't']) { const p = this.tiles.get(`${kind}${tx}_${ty}`); if (p?.state !== 2) continue; if (kind === 't') this.shadeOf(p); else this.porchesOf(p); for (const o of p.objs) if (o.userData.upto) { if (this.showDecor && (!o.userData.tree || this.showTrees)) this.strings.push(o as THREE.Points); } else if (o.userData.glow || (o.userData.shade && this.showTrees)) this.pools.push(o as THREE.Mesh); }
       const gt = this.tiles.get(`g${tx}_${ty}`); if (gt?.state === 2 && d < NEAR_G) for (const o of gt.objs) if (o.userData.cast) this.casters.push(o);
-      if (d < TREE) { const t = this.get('t', tx, ty); this.want(t, pri + 400); if (t?.state === 2) for (const o of t.objs) { if (o.userData.glow) { o.visible = vis && glowOn(); continue; } if (o.userData.pole) { o.visible = vis && d < POLES * q; continue; } if (o.userData.boughs || o.userData.shade) continue; if (o.userData.lamp) { o.visible = vis && U.uLamps.value > 0.02; if (U.uLamps.value > 0.02) this.lights.push(o); } else if (!this.showTrees) o.visible = false; else { o.visible = vis; const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry, src = this.treeGeo[d < (g.getAttribute('crown') ? TREE1 * 0.32 : TREE1) ? 0 : 1] /* surveyed woods are dense: the plain shape sooner */.getAttribute('position'); if (g.getAttribute('position') !== src) g.setAttribute('position', src); const k = Math.min(1, Math.max(0.22, 1.25 - d / TREE)); g.instanceCount = Math.round(o.userData.n * k * (0.4 + 0.6 * Math.min(1, q))); if (d < (TREE / this.reach) * 0.6) this.casters.push(o); if (vis && d < (q < 0.7 ? SLOW_TREE : NEAR_TREE) * q * more.near) wood.push(o as THREE.Mesh);
-        if (d < MIDT) { const w = this.boughsOf(t, o as THREE.Mesh); (w.geometry as THREE.InstancedBufferGeometry).instanceCount = g.instanceCount; w.visible = vis; if (d < SHADE_TREE * q) this.casters.push(w); if (d + 1420 < MIDT * 0.8) o.visible = false; /* every tree here has its boughs */ } } } }
+      if (d < TREE) { const t = this.get('t', tx, ty); this.want(t, pri + 400); if (t?.state === 2) for (const o of t.objs) { if (o.userData.glow) { o.visible = vis && glowOn(); continue; } if (o.userData.pole) { o.visible = vis && d < POLES * q * this.more; continue; } if (o.userData.boughs || o.userData.shade) continue; if (o.userData.lamp) { o.visible = vis && U.uLamps.value > 0.02; if (U.uLamps.value > 0.02) this.lights.push(o); } else if (!this.showTrees) o.visible = false; else { o.visible = vis; const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry, src = this.treeGeo[d < (g.getAttribute('crown') ? TREE1 * 0.32 : TREE1) ? 0 : 1] /* surveyed woods are dense: the plain shape sooner */.getAttribute('position'); if (g.getAttribute('position') !== src) g.setAttribute('position', src); const k = Math.min(1, Math.max(0.22, 1.25 - d / TREE)); g.instanceCount = Math.round(o.userData.n * k * (0.4 + 0.6 * Math.min(1, q))); if (d < (TREE / this.reach) * 0.6) this.casters.push(o); if (vis && d < (q < 0.7 ? SLOW_TREE : NEAR_TREE) * q * more.near) wood.push(o as THREE.Mesh);
+        if (d < MIDT) { const w = this.boughsOf(t, o as THREE.Mesh); (w.geometry as THREE.InstancedBufferGeometry).instanceCount = g.instanceCount; w.visible = vis; if (d < SHADE_TREE * q * this.more) this.casters.push(w); if (d + 1420 < MIDT * 0.8) o.visible = false; /* every tree here has its boughs */ } } } }
     }
     for (const kind of ['f', 'l'] as const) for (const k of this.have[kind] ?? []) {
       const [tx, ty] = k.split('_').map(Number), cx = tx * 4000 + 2000, cz = -(ty * 4000 + 2000); sph.center.set(cx, 60, cz); sph.radius = 3000;
@@ -244,7 +244,7 @@ export class City {
     this.pending = miss + this.ready.length; if (this.frame > 5) { if (miss === specks) this.whole = true; if (miss === 0) this.loadedOnce = true; }
     this.pump(); if (this.frame % 120 === 0) this.evict();
     this.sea?.position.set(0, U.uTide.value, 0); // not there yet when looking ahead
-    treeUniforms.uMidR.value = MIDT; treeUniforms.uShadR.value = MIDT ? SHADE_TREE * q : 0; treeUniforms.uKeep.value = 1; if (!this.close.mesh.parent) this.group.add(this.close.mesh); this.close.pick(cam, frustum, wood, this.quality, this.built, this.reach);
+    treeUniforms.uMidR.value = MIDT; treeUniforms.uShadR.value = MIDT ? SHADE_TREE * q * this.more : 0; treeUniforms.uKeep.value = 1; if (!this.close.mesh.parent) this.group.add(this.close.mesh); this.close.pick(cam, frustum, wood, this.quality, this.built, this.reach);
   }
   /** Pools of light and shade around the view, for the light map. */ readonly pools: THREE.Mesh[] = []; /** Holiday lights there. */ readonly strings: THREE.Points[] = [];
   /** The shade that lamps make behind a tile's trees. Worked out at night only, once, and one tile at a time. */
@@ -266,9 +266,10 @@ export class City {
     const w = new THREE.Mesh(g, boughMaterial); w.position.copy(o.position); w.renderOrder = 8; w.visible = false; w.matrixAutoUpdate = false; w.updateMatrix(); w.userData.boughs = true; w.userData.depth = boughDepth; w.userData.n = o.userData.n; this.group.add(w); w.updateMatrixWorld(true); t.objs.push(w); o.userData.twin = w; return w;
   }
   /** How many times further out than usual the ground, buildings and trees are drawn in full: the visitor's choice, for a fast computer. */
-  reach = 1;
+  /** The visitor's choice of detail distance, the least the quality asks for, and how much farther out than usual small things are drawn. */ chosen = 1; least = 1; more = 1;
+  get reach() { return Math.max(this.chosen, this.least); } set reach(v: number) { this.chosen = v; }
   private evict() {
-    const list = [...this.tiles.values()].filter((t) => t.state === 2 && t.kind !== 'f' && t.kind !== 'l').sort((a, b) => a.used - b.used); let bytes = list.reduce((s, t) => s + t.bytes, 0); const cap = this.budget * Math.min(1, this.quality) * this.reach ** 2;
+    const list = [...this.tiles.values()].filter((t) => t.state === 2 && t.kind !== 'f' && t.kind !== 'l').sort((a, b) => a.used - b.used); let bytes = list.reduce((s, t) => s + t.bytes, 0); const cap = Math.min(6e9, this.budget * Math.min(1, this.quality) * this.reach ** 2);
     for (const t of list) { if (bytes < cap || this.frame - t.used < 240) break; bytes -= t.bytes; this.drop(t); }
   }
   /** March a ray through building boxes of loaded tiles. Returns the first building hit; its id is the tile and the record's place in it. */

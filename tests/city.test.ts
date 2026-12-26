@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { ADAPTER_DIRS, loadAdapters, loadRegistry, REGISTRY_DIRS, ROOT, tilesCity, tilesDir } from '../server/src/core/load.ts';
@@ -119,5 +119,7 @@ describe('renderer portability', () => {
   const dir = ROOT + 'web/src/', src = (readdirSync(dir, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts')).map((f) => readFileSync(dir + f, 'utf8')).join('\n');
   it('avoids shader features that Direct3D emulates slowly or inexactly', () => { expect(src).not.toMatch(/flat varying/); expect(src).not.toMatch(/exp2\(/); });
   it('keeps the default display mode free of extra passes', async () => { const { MODES } = await import('../web/src/engine/modes.ts'); expect(MODES.default).toEqual({ id: 'default', edges: null, overlay: false, mono: false }); for (const [id, m] of Object.entries(MODES)) { expect(m.id).toBe(id); if (m.edges) { for (const c of [...m.edges.line, ...m.edges.back]) { expect(c).toBeGreaterThanOrEqual(0); expect(c).toBeLessThanOrEqual(1); } expect(m.edges.keep).toBeLessThan(1); } } });
+  // Ultra asks for gigabytes of graphics memory: were it on the ladder or a first guess, computers that cannot carry it would be sent there.
+  it('never chooses ultra by itself', async () => { const { SETTINGS, TIERS, guessTier } = await import('../web/src/engine/device.ts'); vi.stubGlobal('matchMedia', () => ({ matches: false })); expect(TIERS).not.toContain('ultra'); for (const g of ['NVIDIA GeForce RTX 5090', 'AMD Radeon RX 6800 XT', 'Apple M4 Max']) expect(guessTier(g)).toBe('high'); vi.unstubAllGlobals(); expect(SETTINGS.ultra.reach).toBeGreaterThan(3); expect(SETTINGS.ultra.maxPx).toBeGreaterThan(SETTINGS.high.maxPx); });
   it('orders quality tiers sensibly', async () => { const { SETTINGS, TIERS } = await import('../web/src/engine/device.ts'); for (let i = 1; i < TIERS.length; i++) { const a = SETTINGS[TIERS[i - 1]], b = SETTINGS[TIERS[i]]; expect(b.maxPx).toBeGreaterThan(a.maxPx); expect(b.city).toBeGreaterThan(a.city); expect(b.budget).toBeGreaterThan(a.budget); } expect(SETTINGS.high.refl && SETTINGS.high.ao).toBe(true); });
 });

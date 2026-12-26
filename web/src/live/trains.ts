@@ -78,7 +78,7 @@ export class Trains {
     const q = this.en.rig.pose, view = [q.x, q.z, q.dist, q.az, q.tilt, this.hover, this.selected, this.on(), !!this.table, !!this.en.city.heightData, U.uLamps.value > 0.02].join(), ms = performance.now(); if (this.en.mpp > 4 && view === this.drawn && ms < this.due) return; this.drawn = view; this.due = ms + 100;
     const T = this.table, mpp = this.en.mpp, show = !!T && this.on() && mpp < FAR && !!this.en.city.heightData; this.group.visible = show; this.seen.length = 0; this.runs = T && this.on() ? T.out(this.clock() / 1000) : [];
     if (!show) { for (const b of this.batch.values()) b.flush(); return; }
-    const p = this.en.rig.pose, reach = p.dist * 1.7 + 1500, wide = Math.min(4, Math.max(1, mpp * 0.75)), city = this.en.city, plain = mpp > NEAR, /* from afar, a few cars as one piece */ step = mpp > 9 ? 8 : mpp > 4 ? 4 : 1, P = this.lamps.geometry.getAttribute('position') as THREE.BufferAttribute, R = this.lamps.geometry.getAttribute('red') as THREE.BufferAttribute; let n = 0, beams = 0;
+    const p = this.en.rig.pose, reach = p.dist * 1.7 + 1500, wide = Math.min(4, Math.max(1, mpp * 0.75)), city = this.en.city, plain = mpp > NEAR * this.en.city.more, /* from afar, a few cars as one piece */ step = mpp > 9 ? 8 : mpp > 4 ? 4 : 1, P = this.lamps.geometry.getAttribute('position') as THREE.BufferAttribute, R = this.lamps.geometry.getAttribute('red') as THREE.BufferAttribute; let n = 0, beams = 0;
     for (const r of this.runs) {
       const tr = T!.tracks[r.line], sel = r.id === this.selected ? 1 : r.id === this.hover ? 0.6 : 0, last = r.train.cars.length - 1;
       for (let k = 0; k <= last; k = k === last ? k + 1 : Math.min(last, k + step)) {

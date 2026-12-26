@@ -1,12 +1,15 @@
-export type Tier = 'mini' | 'low' | 'medium' | 'high';
+export type Tier = 'mini' | 'low' | 'medium' | 'high' | 'ultra';
+/** The steps the engine moves between by itself. Ultra is not one of them: it is only ever chosen, and needs a strong graphics card. */
 export const TIERS: Tier[] = ['mini', 'low', 'medium', 'high'];
 export interface Settings {
   /** cap on canvas pixels per CSS pixel */ dpr: number;
   /** internal render budget in pixels; above it the scene renders smaller and is sharpened up to the display */ maxPx: number;
   minScale: number; ao: boolean; refl: boolean; samples: number; shadow: number; city: number; budget: number; drops: number; dof: number;
+  /** least detail distance (City.reach) */ reach?: number; /** how much farther out cars, signs, power lines, boats and tree shadows are drawn */ more?: number;
 }
 /** What each tier spends. Light, palette and motion are the same everywhere; density, reach and resolution change. */
 export const SETTINGS: Record<Tier, Settings> = {
+  ultra: { dpr: 2, maxPx: 8.4e6, minScale: 1, ao: true, refl: true, samples: 4, shadow: 8192, city: 1, budget: 640e6, drops: 9000, dof: 1, reach: 4, more: 2 },
   high: { dpr: 2, maxPx: 4.2e6, minScale: 0.72, ao: true, refl: true, samples: 4, shadow: 4096, city: 1, budget: 640e6, drops: 9000, dof: 1 },
   medium: { dpr: 2, maxPx: 3.0e6, minScale: 0.7, ao: true, refl: true, samples: 4, shadow: 2048, city: 0.72, budget: 320e6, drops: 6000, dof: 1 },
   low: { dpr: 1.5, maxPx: 2.1e6, minScale: 0.65, ao: false, refl: false, samples: 2, shadow: 2048, city: 0.5, budget: 160e6, drops: 3500, dof: 0.8 },

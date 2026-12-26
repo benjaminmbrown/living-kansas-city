@@ -82,8 +82,8 @@ export class Boats {
   load(f: BoatFile) { this.fleet = new Fleet(f); }
   private b(k: string) { let b = this.batch.get(k); if (!b) this.batch.set(k, (b = new Batch(MODELS[k].geo, false, this.group, (o) => this.en.casters.push(o)))); return b; }
   update() {
-    const en = this.en, p = en.rig.pose, show = !!this.fleet && this.on() && en.mpp < FAR_TOW; this.group.visible = show; this.count = 0; if (!show) { for (const b of this.batch.values()) b.flush(); return; }
-    const now = this.clock() / 1000, lit = U.uLamps.value > 0.02, list = this.fleet!.out(now, U.uLeaf.value, U.uLamps.value, p.x, p.z, en.mpp < FAR ? Math.min(5000, p.dist * 1.6 + 300) : p.dist * 1.6, en.mpp >= FAR); let wakes = 0, lamps = 0;
+    const en = this.en, p = en.rig.pose, show = !!this.fleet && this.on() && en.mpp < FAR_TOW * en.city.more; this.group.visible = show; this.count = 0; if (!show) { for (const b of this.batch.values()) b.flush(); return; }
+    const now = this.clock() / 1000, lit = U.uLamps.value > 0.02, list = this.fleet!.out(now, U.uLeaf.value, U.uLamps.value, p.x, p.z, en.mpp < FAR * en.city.more ? Math.min(5000 * en.city.more, p.dist * 1.6 + 300) : p.dist * 1.6, en.mpp >= FAR * en.city.more); let wakes = 0, lamps = 0;
     const lp = this.lamps.geometry.getAttribute('position') as THREE.BufferAttribute, lc = this.lamps.geometry.getAttribute('col') as THREE.BufferAttribute;
     for (const o of list) {
       this.count++; const y = o.y + 0.02, u = (o.seed * 977) % 1, big = o.craft === 'tow', bob = big ? 0 : Math.sin(now * 1.3 + o.seed * 40) * 0.035;

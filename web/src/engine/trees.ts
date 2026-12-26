@@ -36,12 +36,12 @@ void main(){
   if(hh(I.zyx*.017)>uKeep) q*=0.; vRad=rad;
   vec3 foot=I.xyz*.0625;
 #ifdef NEAR
-  float thick=H*.2+.4;
+  float thick=H*.2+.4, own=thick;
 #ifndef MID
   foot+=org;
 #endif
   if(leaf.w<0.) thick=max(thick,min(thick*5.,uPx*distance(uEye,(modelMatrix*vec4(foot,1.)).xyz)*.4/max(length(off),.001))); // a bough never gets thinner than a pixel can show
-  float cs=(.42+.105*min(rad,7.))*(con?.8:1.); vec3 o2=off; o2.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*o2.xz; q+=o2*(leaf.w<0.?thick:cs); vLeaf=leaf; vC=foot+vec3(0.,H*.58,0.);
+  float cs=(.42+.105*min(rad,7.))*(con?.8:1.); vec3 o2=off; o2.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*o2.xz; q+=o2*(leaf.w<0.?thick:cs); vLeaf=leaf; if(leaf.w<0.) vLeaf.x=own/thick; /* how much of what is drawn is bough */ vC=foot+vec3(0.,H*.58,0.);
 #endif
   float hk=crown>0.?clamp(rad*3.4/H,.45,1.):1.; vMid=vec4((modelMatrix*vec4(foot+vec3(0.,H*(1.-.42*hk),0.),1.)).xyz,H*.44*hk);
   float eye=distance(uEye,(modelMatrix*vec4(foot,1.)).xyz); vNear=uNearR>0.?1.-smoothstep(uNearR*.82,uNearR,eye):0.; vFar=max(vNear,uMidR>0.?1.-smoothstep(uMidR*.8,uMidR,eye):0.);
@@ -108,13 +108,13 @@ void main(){
 #endif
   bool con=vR>.86; float r2=fract(vR*13.7), r3=fract(vR*31.3); vec3 N=normalize(vW-vC+vec3(0.,vRad*.25,0.)); float alpha=1.; vec3 alb; float back=0.;
   if(vLeaf.w<0.){ // wood
-    alb=mix(vec3(.17,.135,.105),vec3(.25,.215,.18),r2)*(.75+.5*noise(vec2(vW.x+vW.z,vW.y*.25)*.35)); N=normalize(vN);
+    alb=mix(vec3(.17,.135,.105),vec3(.25,.215,.18),r2)*(.75+.5*noise(vec2(vW.x+vW.z,vW.y*.25)*.35)); N=normalize(vN); alpha=clamp(vLeaf.x*1.6,.22,1.); if(uA2C<.5&&alpha<ign) discard;
   } else {
     float seed=vLeaf.w+vR*17.; bool shed=!con&&fract(seed*7.13)>uLeaf; // a clump lets go of its leaves at its own time
 #ifndef MID
     if(shed) discard;
 #else
-    if(shed){ alpha=twigs(vLeaf.xy,seed,length(fwidth(vLeaf.xy)))*.85; if(alpha<.06||(uA2C<.5&&alpha<ign)) discard; alb=mix(vec3(.20,.17,.15),vec3(.27,.23,.20),r2); } else {
+    if(shed){ float tp=length(fwidth(vLeaf.xy)); alpha=mix(twigs(vLeaf.xy,seed,tp)*.85,.42*smoothstep(1.05,.35,length(vLeaf.xy)),smoothstep(.12,.5,tp)); /* twigs too fine to see one by one are a haze */ if(alpha<.06||(uA2C<.5&&alpha<ign)) discard; alb=mix(vec3(.20,.17,.15),vec3(.27,.23,.20),r2); } else {
 #endif
     vec2 uv=vLeaf.xy; float px=length(fwidth(uv)), k=con?6.:5.2, w=max(px*k,.04), d=9.; float tone=0.;
     for(int j=0;j<2;j++){ float jf=float(j), t=seed*6.283+jf*1.1; vec2 g=mat2(cos(t),-sin(t),sin(t),cos(t))*uv*k*(1.+.27*jf)+seed*3.+jf*7.3; vec2 id=floor(g); float h=h21(id+seed+jf*31.), a=h*6.283; vec2 c=fract(g)-.5-(vec2(h21(id+3.7),h21(id+9.1))-.5)*.34; c=mat2(cos(a),-sin(a),sin(a),cos(a))*c; float e=length(c*(con?vec2(.62,2.4):vec2(1.,1.5)))-.46-.1*h; if(e<d){ d=e; tone=h; } }

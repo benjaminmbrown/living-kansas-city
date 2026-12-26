@@ -101,10 +101,10 @@ export class Signs {
     put(m.plates.geometry, PA, PF, true, 'at'); put(m.masts.geometry, MA, MF, true, 'at'); put(m.lamps.geometry, LA, LF, false, 'position');
   }
   update() {
-    const p = this.en.rig.pose, show = this.on() && p.dist < 3200; if (show) this.load(); if (!show || !this.file || !this.en.city.heightData) { if (this.meshes) for (const o of Object.values(this.meshes)) o.visible = false; this.near = []; this.built = ''; return; }
-    if (!this.meshes) this.make(); const m = this.meshes!, far = Math.min(3600, 500 + p.dist * 1.5), small = p.dist > 1300 ? 0 : Math.min(1300, 350 + p.dist * 1.2), step = Math.max(40, p.dist * 0.12), at = [Math.round(p.x / step), Math.round(p.z / step), Math.round(Math.log(p.dist) * 6), Math.round(this.en.city.height(p.x, p.z))].join();
+    const p = this.en.rig.pose, show = this.on() && p.dist < 3200 * this.en.city.more; if (show) this.load(); if (!show || !this.file || !this.en.city.heightData) { if (this.meshes) for (const o of Object.values(this.meshes)) o.visible = false; this.near = []; this.built = ''; return; }
+    if (!this.meshes) this.make(); const m = this.meshes!, more = this.en.city.more, far = Math.min(3600 * more, 500 + p.dist * 1.5), small = p.dist > 1300 * more ? 0 : Math.min(1300 * more, 350 + p.dist * 1.2), step = Math.max(40, p.dist * 0.12), at = [Math.round(p.x / step), Math.round(p.z / step), Math.round(Math.log(p.dist) * 6), Math.round(this.en.city.height(p.x, p.z))].join();
     if (at !== this.built) { this.built = at; this.fill(p.x, p.z, far, small); }
-    this.big.value = growth(p.dist); this.fade.value = 1 - Math.min(1, Math.max(0, (p.dist - 2200) / 1000)); this.pick2.value.set(this.selected, this.hover); m.plates.visible = m.masts.visible = p.dist < 1300; m.lamps.visible = true;
+    this.big.value = growth(p.dist); this.fade.value = 1 - Math.min(1, Math.max(0, (p.dist - 2200 * more) / (1000 * more))); this.pick2.value.set(this.selected, this.hover); m.plates.visible = m.masts.visible = p.dist < 1300 * more; m.lamps.visible = true;
   }
   /** the sign under a point on the screen, or -1 */
   pick(px: number, py: number, w: number, h: number, spare = 5): number {

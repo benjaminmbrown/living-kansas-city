@@ -112,7 +112,7 @@ export class Power {
     const ms = this.mats.map((m, i) => { const o = new THREE.Mesh(g, m); o.renderOrder = 44 + i * 5; this.group.add(o); return o; }); this.made.set(key, ms);
   }
   update() {
-    const p = this.en.rig.pose, show = this.on() && p.dist < FAR; if (show) this.load(); this.group.visible = show; if (!show || !this.file || !this.en.city.heightData) return; this.sel.value.set(this.selected, this.hover);
+    const p = this.en.rig.pose, show = this.on() && p.dist < FAR * this.en.city.more; if (show) this.load(); this.group.visible = show; if (!show || !this.file || !this.en.city.heightData) return; this.sel.value.set(this.selected, this.hover);
     const c = this.en.rig.cam.position, R = Math.min(5600, 1600 + p.dist * 1.6); let best = '', near = R;
     for (let i = Math.floor((p.x - R) / CELL); i <= Math.floor((p.x + R) / CELL); i++) for (let j = Math.floor((p.z - R) / CELL); j <= Math.floor((p.z + R) / CELL); j++) { const k = `${i},${j}`; if (this.made.has(k) || !this.cells.has(k)) continue; const d = Math.min(Math.hypot((i + 0.5) * CELL - p.x, (j + 0.5) * CELL - p.z), Math.hypot((i + 0.5) * CELL - c.x, (j + 0.5) * CELL - c.z)); if (d < near) { near = d; best = k; } }
     if (best) this.build(best); // one square a frame, the nearest first
