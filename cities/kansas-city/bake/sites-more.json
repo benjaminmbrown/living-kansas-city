@@ -1,0 +1,62 @@
+[
+ {
+  "id": "x1",
+  "name": "East Village of Leawood: stores and offices",
+  "kind": "retail",
+  "groups": 4,
+  "ring": [
+   [
+    38.884094,
+    -94.611893
+   ],
+   [
+    38.884094,
+    -94.608217
+   ],
+   [
+    38.888436,
+    -94.608217
+   ],
+   [
+    38.888472,
+    -94.609119
+   ],
+   [
+    38.888616,
+    -94.610968
+   ],
+   [
+    38.888688,
+    -94.611893
+   ],
+   [
+    38.884094,
+    -94.611893
+   ]
+  ],
+  "rows": [
+   [
+    "To be built",
+    "Stores and offices, the shopping side of a 116-acre development with homes, apartments and parks. No stores have been named in what we found"
+   ],
+   [
+    "Work so far",
+    "About 44 acres graded from May 2025 to October 2026, by the contractor's account. Streets and utilities were under way in January 2026"
+   ],
+   [
+    "From",
+    "Superior Bowen (contractor) and the Martin City Telegraph"
+   ],
+   [
+    "Last updated",
+    "December 26, 2026"
+   ]
+  ],
+  "sources": [
+   "https://www.superiorbowen.com/project/east-village-of-leawood/",
+   "https://martincitytelegraph.com/skc-construction-picks-of-2026/",
+   "https://martincitytelegraph.com/massive-east-leawood-village-at-135th-state-line-moves-forward/"
+  ],
+  "note": "Between State Line Road, 135th Street, Pawnee Lane and 133rd Street. Drawn by hand along those streets: about 40 acres inside them. OpenStreetMap still has it as a field and a wood of 2021."
+ }
+]

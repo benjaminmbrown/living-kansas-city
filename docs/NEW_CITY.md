@@ -53,7 +53,8 @@ Then check what it guessed:
   the bake reads. How many are out follows the season and the hour, by guess. The layer says that they are simulated.
 - **`sites`.** Made-up machines and crews on the city's real building sites: the path of a file among the static files, made by `tools/bake/sites.py` from
   OpenStreetMap extracts. The same run writes a file for `outlines`, which gives each site a card with what is to be built and when the site was last edited.
-  They work by day, on weekdays and some Saturdays. The layer and every card say that they are simulated.
+  A site that is not on the map yet can be added by hand with `--more`, and
+  `tools/bake/cleared.py` then takes its trees out of the tiles. The crews work at any hour. The layer and every card say that they are simulated.
 - **`farms`.** What grows in the fields around the city: up to eight crops, each with the weeks it is planted and cut, its height and its ripe color, from the
   farm service of your region. Fields then go through the year: tilled, first shoots, full rows, ripe, stubble; each has days of its own in those weeks. It
   needs tiles that `tools/bake/farms.py TILES OUT region.osm.pbf` has been over, which tells fields, meadows and pastures from plain grass. Run it after the

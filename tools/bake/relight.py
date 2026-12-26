@@ -35,6 +35,7 @@ def one(job):
         save(t, h, S); return 0 if l is None else len(l)
     if 'oa' in S and 'oa' in fresh and S['oa'].shape == fresh['oa'].shape: # what farms.py wrote over plain grass stays
         k = (S['oa'][:, 0] == 3) & (fresh['oa'][:, 0] == 3) & (S['oa'][:, 2] > 0); fresh['oa'] = fresh['oa'].copy(); fresh['oa'][k, 1:3] = S['oa'][k, 1:3]
+        k = (S['oa'][:, 0] == 15) & np.isin(fresh['oa'][:, 0], (1, 2, 3, 8, 24, 25)); fresh['oa'][k, :3] = S['oa'][k, :3] # and what cleared.py made bare
     if set(S) != set(fresh): raise SystemExit(f'{kind}/{f}: the two bakes hold different parts')
     for k in S:
         if S[k].shape != fresh[k].shape: raise SystemExit(f'{kind}/{f} {k}: the two bakes are not of the same data')

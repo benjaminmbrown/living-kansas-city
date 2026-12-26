@@ -1,7 +1,8 @@
 """Building sites from OpenStreetMap extracts, and where made-up machines and crews can stand on them.
-  CITY=<city> python tools/bake/sites.py OUTLINES.json SPOTS.json area.osm.pbf [another.osm.pbf ...] [--trees DIR]
+  CITY=<city> python tools/bake/sites.py OUTLINES.json SPOTS.json area.osm.pbf [another.osm.pbf ...] [--trees DIR] [--more MORE.json]
 OUTLINES.json is for the "outlines" of city.json (a card for each site), SPOTS.json for its "sites" (web/src/live/sites.ts). TREES is a folder of
-trees as cities/kansas-city/bake/trees.py writes them, so that nothing stands under one. Run it again after a new extract.
+trees as cities/kansas-city/bake/trees.py writes them, so that nothing stands under one. MORE lists sites that are not on the map yet, each with an id of x and a number, a name,
+a kind, a ring of [lat, lon], the rows of its card and the pages they come from; tools/bake/cleared.py takes the trees off those. Run it again after a new extract.
 Only the sites are real: ground drawn as landuse=construction. Nobody marks a site as finished for sure, so one is left out when nobody has touched it on the
 map for 18 months, or when buildings already cover a quarter of it. What stands on a site is made up. However large the site, there are one to three places of
 work with a handful of machines each. They keep clear of buildings, streets, tracks, water and trees."""
@@ -58,13 +59,13 @@ class Free:
             if all(self.ok(*s, 4) for s in steps): self.taken += [(*s, 4) for s in steps]; return x, n, h, L
 
 
-def work(free, kind, streets, area, rng):
+def work(free, kind, streets, area, rng, want=None):
     """[what, x, north, heading, length] of everything on one site."""
     out = []; x0, n0, x1, n1 = free.box
     def put(k, p, L=0):
         if p: out.append([k, p[0], p[1], p[2], p[3] if len(p) > 3 else L])
         return p
-    want = 1 if area < 15000 else 2 if area < 120000 else 3; mids = []
+    want = want or (1 if area < 15000 else 2 if area < 120000 else 3); mids = []
     for _ in range(400):
         if len(mids) == want: break
         x, n = rng.uniform(x0, x1), rng.uniform(n0, n1)
@@ -104,11 +105,12 @@ def shade(trees, g):
 
 
 def main():
-    args = sys.argv[1:]; trees = None
+    args = sys.argv[1:]; trees = None; more = []
+    if '--more' in args: i = args.index('--more'); more = json.loads(Path(args[i + 1]).read_text(encoding='utf-8')); del args[i:i + 2]
     if '--trees' in args: i = args.index('--trees'); trees = Path(args[i + 1]); del args[i:i + 2]
     outlines, spots, *files = args; box = (geo.S, geo.W, geo.N, geo.E); _, shapes = areas(files, box, ['landuse=construction', 'building', 'natural=water', 'water', 'landuse=reservoir', 'admin_level=8', 'admin_level=4'], edited=True)
     _, ways, _ = cut(files, box, ['highway', 'railway=rail', 'waterway=stream', 'waterway=river', '@']); newest = max(int(t['@']) for _, _, t in ways.values() if t.get('@')); old = newest - MONTHS * 30.44 * 86400
-    local = lambda g: shapely.make_valid(geo.to_local(g)); here = [s for s in shapes if s[1].get('landuse') == 'construction' and not s[1].get('building')]; found = [(i, t, local(g)) for i, t, g in here]
+    local = lambda g: shapely.make_valid(geo.to_local(g)); here = [s for s in shapes if s[1].get('landuse') == 'construction' and not s[1].get('building')]; here += [(m['id'], {'construction': m['kind'], 'name': m['name'], 'more': m}, shapely.Polygon([(b, a) for a, b in m['ring']])) for m in more]; found = [(i, t, local(g)) for i, t, g in here]
     around = shapely.union_all([shapely.box(a - 0.001, b - 0.001, c + 0.001, d + 0.001) for a, b, c, d in (g.bounds for _, _, g in here)]); shapely.prepare(around)  # the rest of the city is no concern
     other = [g for _, t, g in shapes if t.get('building') or t.get('natural') == 'water' or t.get('water') or t.get('landuse') == 'reservoir']; sg = [local(g) for g, k in zip(other, shapely.intersects(around, np.array(other))) if k]
     roads = []
@@ -119,17 +121,18 @@ def main():
     adm = lambda k: [(t['name'], geo.to_local(g)) for _, t, g in shapes if t.get('admin_level') == k and t.get('name') and t.get('boundary') == 'administrative']; towns, states = adm('8'), adm('4')
     cards, rows, left, what = [], [], {'untouched for long': 0, 'mostly built': 0, 'small': 0}, [0] * 10
     for i, t, g in sorted(found, key=lambda s: s[2].area):
-        if int(t.get('@', 0)) < old: left['untouched for long'] += 1; continue
+        own = t.get('more')
+        if not own and int(t.get('@', 0)) < old: left['untouched for long'] += 1; continue
         if g.area < LEAST: left['small'] += 1; continue
         near = [sg[k] for k in st.query(g, 'dwithin', 8)]; built = shapely.union_all([q for q in near if q.geom_type.endswith('Polygon')]).intersection(g).area / g.area if near else 0
         if built > BUILT: left['mostly built'] += 1; continue
-        lines = [roads[k] for k in rt.query(g, 'dwithin', 20)]; clear = g.buffer(-4).difference(shapely.union_all([q.buffer(5) for q in near] + [q.buffer(w) for q, w, _ in lines] + shade(trees, g)))
+        lines = [roads[k] for k in rt.query(g, 'dwithin', 20)]; clear = g.buffer(-4).difference(shapely.union_all([q.buffer(5) for q in near] + [q.buffer(w) for q, w, _ in lines] + ([] if own else shade(trees, g))))
         rng = random.Random(i); streets = [q for l, _, k in lines if k in ('residential', 'living_street', 'unclassified', 'construction') for q in getattr(l.intersection(g), 'geoms', [l.intersection(g)]) if q.geom_type == 'LineString' and q.length > 30]
-        kind = t.get('construction') or ''; stuff = work(Free(clear, rng), kind, streets, g.area, rng) if clear.area > 400 else []; mid = g.representative_point(); name = t.get('name')
+        kind = t.get('construction') or ''; stuff = work(Free(clear, rng), kind, streets, g.area, rng, own and own.get('groups')) if clear.area > 400 else []; mid = g.representative_point(); name = t.get('name')
         if stuff: rows.append([round(mid.x), round(-mid.y), int(i[1:]) % 9973, [round(v) for k, x, n, h, L in stuff for v in (k, (x - mid.x) * 10, (mid.y - n) * 10, h, L * 10)]])
         for q in stuff: what[q[0]] += 1
         town = next((m for m, q in towns if q.contains(mid)), None); state = next((m for m, q in states if q.contains(mid)), None)
-        info = [['City', ', '.join(x for x in (town or ('Outside city limits' if state else None), state) if x)], ['To be built', WHAT.get(kind, 'Not recorded on the map')], ['Size', size(g.area)], ['Site last edited on the map', said(int(t['@']))], ['Crews and machines', 'Simulated: nobody reports what is on the site' if stuff else None]]
+        info = [['City', ', '.join(x for x in (town or ('Outside city limits' if state else None), state) if x)], *([] if own else [['To be built', WHAT.get(kind, 'Not recorded on the map')]]), ['Size', size(g.area)], *(own['rows'] if own else [['Site last edited on the map', said(int(t['@']))]]), ['Crews and machines', 'Simulated: nobody reports what is on the site' if stuff else None]]
         polys = [p for p in getattr(g, 'geoms', [g]) if p.geom_type == 'Polygon']; ll = lambda r: [geo.inv(x, n)[::-1] for x, n in r.coords]
         cards.append({'id': f'site-{i}', 'name': name or 'Building site', 'sub': 'building site', **({} if name else {'unnamed': True}), 'rows': [r for r in info if r[1]], 'rings': [pack(ll(r), 1.5) for q in polys for r in (q.exterior, *q.interiors) if len(r.coords) > 3]})
     top = '"asOf":' + json.dumps(day(newest)); put = lambda f, k, l: (Path(f).parent.mkdir(parents=True, exist_ok=True), Path(f).write_text('{' + top + f',"{k}":[' + ',\n'.join(json.dumps(r, ensure_ascii=False, separators=(',', ':')) for r in l) + ']}\n', encoding='utf-8', newline='\n'))
