@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { CITY } from '../../../shared/city.ts';
-import type { Fields } from './crops-cut.ts';
+import { ACROSS, type Fields } from './crops-cut.ts';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 
 /** The day of the year of a "month-day". */
@@ -37,32 +37,36 @@ export function stageOf(day: number, kind: number, num: number): { tall: number;
 export const LAYERS_OF_PLANTS = 14;
 const layers = new Float32Array(LAYERS_OF_PLANTS).map((_, i) => 1 - (i + 0.35) / LAYERS_OF_PLANTS);
 const VERT = COMMON_VERT + CALENDAR + /* glsl */ `
-attribute vec4 pos4; attribute vec4 attr; attribute float layer; uniform float uLayers; varying vec3 vW; varying float vL; varying vec4 vA; varying vec3 vF; varying float vTall;
-void main(){ vec4 A=floor(attr*255.+.5); int kind=int(A.z); vec4 w=modelMatrix*vec4(pos4.xyz,1.); vA=vec4(0.); vL=layer; vTall=0.; vF=vec3(A.y,A.z,A.w);
+attribute vec4 pos4; attribute vec4 attr; attribute float layer; uniform float uLayers; varying vec3 vW; varying float vL; varying vec4 vA; varying vec3 vF; varying float vTall; varying vec2 vT;
+void main(){ vT=pos4.xz*2.0479375+.5; vec4 A=floor(attr*255.+.5); int kind=int(A.z); vec4 w=modelMatrix*vec4(pos4.xyz,1.); vA=vec4(0.); vL=layer; vTall=0.; vF=vec3(A.y,A.z,A.w);
   if(kind<1||kind>8||uFarmDay<.5){ gl_Position=vec4(2.,2.,2.,1.); return; }
   vA=cropAt(kind,A.w); vTall=cropTall(vA,uCropLook[kind-1].w); vL=1.-(1.-layer)*float(${LAYERS_OF_PLANTS})/uLayers; if(vTall<.04){ gl_Position=vec4(2.,2.,2.,1.); return; }
   w.y+=vTall*vL+.03; vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
 const FRAG = COMMON_FRAG + CALENDAR + /* glsl */ `
-varying vec3 vW; varying float vL; varying vec4 vA; varying vec3 vF; varying float vTall;
+uniform float uStandR; uniform vec3 uStandEye; uniform sampler2D uOver; varying vec2 vT; varying vec3 vW; varying float vL; varying vec4 vA; varying vec3 vF; varying float vTall;
 void main(){
-  int kind=int(vF.y+.5); vec4 K=uCropLook[kind-1]; float px=max(length(dFdx(vW.xz)),length(dFdy(vW.xz))), a=floor(vF.x+.5)*3.14159265/256.; vec2 across=vec2(-sin(a),cos(a)), along=vec2(cos(a),sin(a)); float u=dot(vW.xz,across), v=dot(vW.xz,along);
+  if(texture2D(uOver,vT).r>.5) discard; int kind=int(vF.y+.5); vec4 K=uCropLook[kind-1]; if(vA.y<=200.&&distance(vW,uStandEye)<uStandR) discard; float px=max(length(dFdx(vW.xz)),length(dFdy(vW.xz))), a=floor(vF.x+.5)*3.14159265/256.; vec2 across=vec2(-sin(a),cos(a)), along=vec2(cos(a),sin(a)); float u=dot(vW.xz,across), v=dot(vW.xz,along);
   bool corn=K.w>1.6, drilled=vA.y>200., cut=vA.x>=vA.y; float wide=drilled?.19:.76, rowN=floor(u/wide), d=abs(fract(u/wide)-.5)*wide, step1=corn?.34:.22, cell=floor(v/step1+h11(rowN)*7.), h=h21(vec2(rowN,cell)), on=cropCover(vA), ripe=smoothstep(vA.y-34.,vA.y-9.,vA.x);
   // how far from its row a plant reaches at this height: corn is widest at the middle and ends in a tassel, beans are round, stubble is bare stalks
-  float reach=cut?.05+.03*h:corn?(vL>.86?.05:.10+.34*sin(3.14*min(1.,vL*.98+.08))):(.04+.38*on)*sqrt(max(0.,1.-vL*vL*.75)); if(corn&&!cut) reach*=(.10+.90*on*on*(3.-2.*on))*(1.-.38*ripe); // a thin green line on bare soil at first; the leaves hang when dry
+  float reach=cut?.05+.03*h:corn?(vL>.86?.05:.07+.27*sin(3.14*min(1.,vL*.9+.06))):(.04+.38*on)*sqrt(max(0.,1.-vL*vL*.75)); if(corn&&!cut) reach*=(.10+.90*on*on*(3.-2.*on))*(1.-.38*ripe); // a thin green line on bare soil at first; the leaves hang when dry
   reach*=.55+.75*h;
-  float dv=(fract(v/step1+h11(rowN)*7.)-.5)*step1, leaf=noise(vW.xz*1.9+vL*3.1); if(corn&&!cut) reach*=1.-.5*pow(abs(dv)/step1*2.,2.); reach*=.7+.6*leaf; if(vL>.62+.42*h) reach*=.35;
-  // an ear on each plant from midsummer, golden once the husk has dried; cut stalks stand alone, with straw between them
+  float dv=(fract(v/step1+h11(rowN)*7.)-.5)*step1, leaf=noise(vW.xz*1.9+vL*3.1); if(corn&&!cut) reach*=1.-.5*pow(abs(dv)/step1*2.,2.); reach*=corn?.35+1.2*noise(vW.xz*7.3+vL*9.7):.7+.6*leaf; /* leaves stick out here and there, a row is no hedge */ if(vL>.62+.42*h) reach*=.35;
+  // an ear on each plant from midsummer, green like the leaves until the husk has dried; cut stalks stand alone, with straw between them
   bool ear=corn&&!cut&&vA.x>72.&&vL>.32&&vL<.54&&length(vec2(d-.14*(.7+.6*h),dv))<.055; if(corn&&cut) reach=vL>.4?(abs(dv)<.05?.045:0.):.05+.12*h*leaf;
   float seen=smoothstep(.16,.5,px); if(!ear&&d*(1.-seen)>reach) discard; if(corn&&!cut&&vL>.86&&length(vec2(d,dv))*(1.-seen)>.055) discard; if(seen>.5&&h21(floor(vW.xz*1.3))>(cut?.4:smoothstep(.45,.9,on))) discard; // too far to tell rows apart, the canopy closes
   float s=noise(vW.xz*.0031)*.6+noise(vW.xz*.0137)*.4; vec3 green=${'cropGreen(corn,drilled,s)'}, c=mix(green,K.rgb,cut?1.:ripe); if(corn&&!cut&&vL>.86&&vA.x>66.) c=mix(c,vec3(.62,.52,.30),mix(.6,.12,seen));
-  if(ear) c=mix(vec3(.62,.60,.16),vec3(.90,.62,.10),smoothstep(vA.y-60.,vA.y-20.,vA.x)); else if(corn) c=mix(c,vec3(.78,.64,.26),.08*ripe);
+  if(ear) c=mix(c*1.15,vec3(.82,.62,.24),ripe); else if(corn) c=mix(c,vec3(.78,.64,.26),.08*ripe);
   if(cut&&!corn) c*=.72; c*=.78+.42*leaf; c*=1.-.42*(1.-seen)*smoothstep(.04,wide*.5,d); c*=.86+.28*noise(vW.xz*.083); c*=1.-.10*smoothstep(3.,.8,px)*step(.5,fract(u/12.2)); /* dark between the rows, clumps, and the passes of the machine */ c*=mix(.38+.62*vL,.9+.1*vL,seen); c=mix(c,vec3(.86,.88,.92),clamp(uSnow*smoothstep(.55,1.,vL)*.7,0.,1.)); c*=1.-.25*uWet;
   vec3 N=normalize(vec3(across.x*(fract(u/wide)-.5)*.9*(1.-seen),1.,across.y*(fract(u/wide)-.5)*.9*(1.-seen))); gl_FragColor=vec4(fog(lit(c,N,vW,.55+.45*vL),vW,cameraPosition),1.); }`;
 /** The green of a crop, for the ground below and the plants on it: corn dark and bluish, beans light, wheat in between. */
 export const GREENS = /* glsl */ `vec3 cropGreen(bool corn,bool drilled,float s){ return corn?mix(vec3(.115,.205,.085),vec3(.15,.245,.10),s):drilled?mix(vec3(.19,.31,.13),vec3(.23,.35,.15),s):mix(vec3(.215,.315,.095),vec3(.255,.355,.12),s); }`;
-export const cropUniforms = { uCropDays: { value: cropDays }, uCropLook: { value: cropLook } };
-export function cropMaterial() { return new THREE.ShaderMaterial({ uniforms: { ...U, ...cropUniforms, uLayers: { value: LAYERS_OF_PLANTS } }, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 /* above the ground of the tile, as the field itself is: the two are cut into different triangles */, vertexShader: VERT, fragmentShader: FRAG.replace('void main(){', GREENS + '\nvoid main(){') }); }
+/** Where plants.ts draws plants one by one instead: within this of the eye, metres. */
+export const standing = { uStandR: { value: 0 }, uStandEye: { value: new THREE.Vector3() } };
+export const cropUniforms = { ...standing, uCropDays: { value: cropDays }, uCropLook: { value: cropLook } };
+export function cropMaterial() { return new THREE.ShaderMaterial({ uniforms: { ...U, ...cropUniforms, uLayers: { value: LAYERS_OF_PLANTS }, uOver: { value: null } }, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 /* above the ground of the tile, as the field itself is: the two are cut into different triangles */, vertexShader: VERT, fragmentShader: FRAG.replace('void main(){', GREENS + '\nvoid main(){') }); }
 export function cropMesh(f: Fields, mat: THREE.Material, reach: number) {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('pos4', new THREE.BufferAttribute(f.p, 4, true)); g.setAttribute('attr', new THREE.BufferAttribute(f.a, 4, true)); g.setAttribute('layer', new THREE.InstancedBufferAttribute(layers, 1)); g.setIndex(new THREE.BufferAttribute(f.i, 1)); g.instanceCount = LAYERS_OF_PLANTS; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), reach);
-  const o = new THREE.Mesh(g, mat); o.userData.crops = true; return o;
+  const o = new THREE.Mesh(g, mat); o.userData.crops = true;
+  const over = new THREE.DataTexture(f.over ?? new Uint8Array(ACROSS * ACROSS), ACROSS, ACROSS, THREE.RedFormat); over.needsUpdate = true; o.userData.over = over; o.onBeforeRender = (_r, _s, _c, _g, m) => { const u = (m as THREE.ShaderMaterial).uniforms; u.uOver.value = over; (m as THREE.ShaderMaterial).uniformsNeedUpdate = true; };
+  return o;
 }

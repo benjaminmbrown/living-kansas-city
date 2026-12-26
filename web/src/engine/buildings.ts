@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
+import { AWAKE_GLSL } from './lamps.ts';
 
 const VERT = COMMON_VERT + /* glsl */ `
 attribute vec4 pos4; attribute vec4 attr; attribute vec4 yr4; uniform float uYear; varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL;
@@ -9,7 +10,7 @@ void main(){ vec4 w=modelMatrix*vec4(pos4.xyz,1.); vW=w.xyz; vP=pos4.xyz*2047.93
 
 // styles: 0 wood 1 brick 2 brownstone 3 stone 4 concrete 5 glass 6 industrial 7 civic 8 structure 9 modern
 // tints, for named landmarks: 1 gilded dome 2 mirror glass 3 white steeple 4 white shells, glass south front 5 ballpark green 6 lit sign 7 no windows 8 tall arched windows 9 white structure
-const FRAG = COMMON_FRAG + /* glsl */ `
+const FRAG = COMMON_FRAG + AWAKE_GLSL + /* glsl */ `
 varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uMode,uMaskLo;
 vec3 pick(vec3 a,vec3 b,vec3 c,vec3 d,float r){return r<.25?a:r<.5?b:r<.75?c:d;}
 void main(){
@@ -52,9 +53,11 @@ void main(){
       vec3 gl=mix(vec3(.13,.15,.17),vec3(.26,.31,.35),r3); alb=mix(alb,mix(gl,wall*.55,glass*.35),win*(.86));
       if(st!=5&&px<.45&&lod>.5) alb*=1.-.18*smoothstep(wf*.5+.06,wf*.5,abs(fr.x))*smoothstep(wfh*.5+.02,wfh*.5+.10,-(fr.y-.04)+.02)*(1.-win);
       ${'' /* who is awake: homes peak in the evening, offices in the day with a sparse late floor */}
-      float hr=uHour, late=hr<12.?hr+24.:hr, bed=21.5+3.5*fract(r*17.3)+4.*step(.95,fract(r*41.7)); ${'' /* each house has its own bedtime, and a few stay up */}
-      float home=smoothstep(16.,19.5,late)*(1.-smoothstep(bed-.1,bed+.1,late))+smoothstep(5.2,7.,hr)*(1.-smoothstep(7.5,9.5,hr))*.6, off=smoothstep(6.,8.5,hr)*(1.-smoothstep(17.5,21.5,hr))+.11;
-      bool office=H>42.||st==5||st==4||st==7||st==6; float occ=office?off*.56+.06:home*.42+.03; if(st==6) occ*=.35; if(st==3) occ*=.8;
+      float hr=uHour, late=hr<12.?hr+24.:hr, bed=21.5+3.5*fract(r*17.3)+4.*step(.96,fract(r*41.7));
+      ${'' /* a house is one home; a taller building holds many, each with hours of its own */}
+      float own=H>10.?h21(vec2(floor(u/9.)+r*83.,ce.y+r*29.)):r;
+      float home=homeAwake(own,hr), off=smoothstep(6.,8.5,hr)*(1.-smoothstep(17.5,21.5,hr))+.11;
+      bool office=H>42.||st==5||st==4||st==7||st==6; float occ=office?off*.56+.06:home*.45; if(st==6) occ*=.35; if(st==3) occ*=.8;
       occ*=mix(.12,1.15,smoothstep(.12,.55,fract(r*29.3))); ${'' /* some buildings are simply dark tonight */}
       float fl=h21(vec2(ce.y,r*97.)); float oc=office?occ*(.25+1.15*step(.45,fl)*fl)*(.45+.75*r3):occ*(.5+r3); float on=step(id,oc); float flick=h21(ce+r*13.);
       vec3 lc=office?mix(vec3(1.,.83,.60),vec3(.80,.89,1.),step(.62,h21(vec2(ce.y*.37,r*71.)))*.85):mix(vec3(1.,.58,.26),vec3(1.,.77,.50),flick); if(flick>.965&&!office) lc=vec3(.45,.6,1.);

@@ -29,7 +29,7 @@ uniform float uGlow,uLampKinds; uniform vec3 uPal[41]; uniform float uArea; unif
 vec4 areaAt(vec2 xz,float px){ vec2 g=(xz-uAreaBox.xy)/uAreaBox.z-.5, f=fract(g); ivec2 i=ivec2(floor(g)), n=textureSize(uAreaMap,0); f=clamp((f-.5)/clamp(px/uAreaBox.z,.18,1.)+.5,0.,1.); vec4 s=vec4(0.);
   for(int k=0;k<4;k++){ ivec2 o=ivec2(k&1,k>>1), p=i+o; if(p.x<0||p.y<0||p.x>=n.x||p.y>=n.y) continue; int c=int(texelFetch(uAreaMap,p,0).r*255.+.5); if(c>0&&c<24) s+=vec4(uAreaPal[c],1.)*(o.x==1?f.x:1.-f.x)*(o.y==1?f.y:1.-f.y); }
   return s; } uniform float uMode; uniform vec2 uFarO; uniform float uMaskLo;
-uniform float uLawn;
+uniform float uLawn; uniform float uStandR; uniform vec3 uStandEye;
 ${CALENDAR}
 ${GREENS}
 ${YARD_GLSL}
@@ -45,6 +45,7 @@ vec3 fieldAt(vec2 xz,int kind,float turn,float num,float rough,float px){
   leaf=mix(leaf,K.rgb,ripe); float v=smoothstep(.42,.14,px), pass=smoothstep(2.6,.9,px), row=abs(fract(u/.76)-.5)*2., on=cover*(1.-cut);
   vec3 bare=mix(stub,soil,tilled); bare*=1.+(row-.5)*mix(.30,.62,tilled)*v+(step(.5,fract(u/12.2))-.5)*.07*pass; // furrows, and the passes of the machine
   float plant=mix(on,1.-smoothstep(on*1.15-.12,on*1.15+.02,row),v*(1.-smoothstep(.86,1.,on))*step(.02,on)); vec3 c=mix(bare,leaf*(1.-.2*v*row*on),plant);
+  if(A.y<=200.&&distance(vW,uStandEye)<uStandR) c=mix(c,bare*mix(1.,.45,on),.9*(1.-cut)); // soil in the shade of the plants that stand here
   c*=1.-.09*on*pass*smoothstep(.9,1.,abs(fract(u/24.4)-.5)*2.); return c*(.93+.14*rough); }
 float band(float x,float c,float w,float aa){return 1.-smoothstep(w,w+aa,abs(x-c));}
 void main(){

@@ -15,6 +15,7 @@ import { CELLS, paving, type Yards } from './yards.ts';
 import { glowMesh, lampGlow } from './glow.ts';
 import { bulbs } from './decor.ts';
 import type { Circle } from './clearing.ts';
+import { Standing } from './plants.ts';
 import { cropMaterial, cropMesh, LAYERS_OF_PLANTS } from './crops.ts';
 import { fieldIn, type Fields } from './crops-cut.ts';
 /** How far around the view distant ground is fetched ahead (m). */ const AROUND = 14000;
@@ -158,7 +159,7 @@ export class City {
       if (s.bp) add(yards(new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.base)), 0);
       if (s.wp) { add(new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.water), 4); (t as any).wet = Math.abs(this.height(t.cx, t.cz) - 2) < 6; }
       if (s.op) { const g = geom(s.op, s.oa, s.oi, R); if (s.road) g.setAttribute('road', once(new THREE.BufferAttribute(s.road, 1))); add(yards(new THREE.Mesh(g, this.mats.overlay)), 1); }
-      if (s.fp) { const f = { p: s.fp, a: s.fa, i: s.fi } as unknown as Fields; (t as any).fields = f; add(cropMesh(f, this.mats.crops, R / SC), 5); }
+      if (s.fp) { const f = { p: s.fp, a: s.fa, i: s.fi, over: s.fo } as unknown as Fields; (t as any).fields = f; add(cropMesh(f, this.mats.crops, R / SC), 5); }
       if (s.sp) add(new THREE.Mesh(geom(s.sp, s.sa, s.si, R + 500), this.mats.structure), 6, true);
     } else if (t.kind === 'f') {
       if (s.bp) { const o = new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.far); masked(o, 'gmask'); add(o, 0); }
@@ -205,10 +206,14 @@ export class City {
         .finally(() => { this.inflight--; if (!this.loadedOnce) this.pump(); /* behind the loading screen frames can be far apart: do not wait for one to ask for the next */ });
     }
   }
+  private standing?: Standing;
+  private stand(cam: THREE.PerspectiveCamera, frustum: THREE.Frustum, q: number) {
+    this.standing ??= new Standing((tx, ty) => { if (!this.have.g?.has(`${tx}_${ty}`)) return null; const t = this.tiles.get(`g${tx}_${ty}`); return t?.state === 2 ? ((t as any).fields as Fields | undefined) ?? null : undefined; }, (x, z) => this.height(x, z)); if (!this.standing.group.parent) this.group.add(this.standing.group); this.standing.update(cam, frustum, U.uFarmDay.value > 0.5, q);
+  }
   private clear: Circle[] = [];
   /** Circles in which the tiles' own buildings and trees are left out, as something better is drawn there. Tiles that are in already are fetched again. */
   clearAt(c: Circle[]) { this.clear.push(...c); for (const t of this.tiles.values()) if (t.state === 2 && this.within(t)) this.drop(t); }
-  private drop(t: Tile) { for (const o of t.objs) { this.group.remove(o); if (o.userData.boughs) for (const k of ['position', 'off', 'leaf']) (o as THREE.Mesh).geometry.deleteAttribute(k); /* every tile's boughs share these */ (o as THREE.Mesh).geometry.dispose(); } (t as any).lots?.forEach((x: THREE.Texture) => x.dispose()); for (const k of ['lots', 'under', 'walls', 'paved', 'lit']) (t as any)[k] = undefined; t.objs = []; t.state = 0; t.info = undefined; }
+  private drop(t: Tile) { for (const o of t.objs) { this.group.remove(o); if (o.userData.boughs) for (const k of ['position', 'off', 'leaf']) (o as THREE.Mesh).geometry.deleteAttribute(k); /* every tile's boughs share these */ (o as THREE.Mesh).geometry.dispose(); (o.userData.over as THREE.Texture | undefined)?.dispose(); } (t as any).lots?.forEach((x: THREE.Texture) => x.dispose()); for (const k of ['lots', 'under', 'walls', 'paved', 'lit']) (t as any)[k] = undefined; t.objs = []; t.state = 0; t.info = undefined; }
   private near(t: Tile, [x, z, r]: Circle) { const h = (t.kind === 'f' || t.kind === 'l' ? 2000 : 500) + r + 30; return Math.abs(x - t.cx) < h && Math.abs(z - t.cz) < h; }
   private within(t: Tile): Circle[] | undefined { if (!'bmlt'.includes(t.kind)) return undefined; const l = this.clear.filter((q) => this.near(t, q)); return l.length ? l.map(([x, z, r]) => [x - t.cx, z - t.cz, r]) : undefined; }
   private show(t: Tile | null, on: boolean) { if (t && t.state === 2) for (const o of t.objs) o.visible = on; }
@@ -250,6 +255,7 @@ export class City {
     // Distant terrain and skyline: once the first view is in, fetch what lies around it too, nearest first, so that no flight outruns the ground. Not the whole city:
     // that is most of what a visit would download, for ground most visitors never see. What is there already stays.
     if (this.loadedOnce && q >= 0.7 && this.queue.length === 0 && this.inflight < 3) for (const kind of ['f', 'l'] as const) { const next: [number, Tile][] = []; for (const k of this.have[kind]) { const [tx, ty] = k.split('_').map(Number), t = this.get(kind, tx, ty)!, away = Math.hypot(t.cx - focus.x, t.cz - focus.z); if (t.state === 0) { if (away < AROUND) next.push([away, t]); } else t.used = this.frame; } next.sort((x, y) => x[0] - y[0]); for (const [away, t] of next.slice(0, 2)) this.want(t, 9e5 + away); }
+    if (this.heightData) this.stand(cam, frustum, q); // not before the heights are in
     this.waterInView = water || this.seaInView(cam);
     this.pending = miss + this.ready.length; if (this.frame > 5) { if (miss === specks) this.whole = true; if (miss === 0) this.loadedOnce = true; }
     this.pump(); if (this.frame % 120 === 0) this.evict();
