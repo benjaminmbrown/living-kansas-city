@@ -61,9 +61,11 @@ export function drives(info: Int16Array, walls: Float32Array, streets: Float32Ar
   return { drives: out, tally, homes };
 }
 /** What the tile worker is asked for a tile's yards, and gives back. */
-export interface YardJob { info: Int16Array; walls: Float32Array; streets: Float32Array; ground: Uint8Array }
+export interface YardJob { info: Int16Array; walls: Float32Array; streets: Float32Array; ground: Uint8Array; /** the file of the tile's real lots, where the city has one */ url?: string }
+/** The real lots of a tile, in tenths of a metre: outlines, and the lines two of them share, the second lot on the right hand; see city.json "lots". */
+export interface Plat { l: number[][]; s: number[][] }
 export interface Yards { drives: Drive[]; tally: Tally; lots: ReturnType<typeof lots> | null }
-export function yards(j: YardJob): Yards { const r = drives(j.info, j.walls, j.streets, j.ground); return { drives: r.drives, tally: r.tally, lots: r.homes.length ? lots(r.homes) : null }; }
+export function yards(j: YardJob, plat?: Plat | null): Yards { const r = drives(j.info, j.walls, j.streets, j.ground); return { drives: r.drives, tally: r.tally, lots: !r.homes.length ? null : plat ? platted(lots(r.homes), r.homes, plat) : lots(r.homes) }; }
 /** The driveways as ground of the tile's own kind: corners and triangles for the material that draws streets. `high` gives the height of the ground at a place in the tile. */
 export function paving(list: Drive[], high: (x: number, z: number) => number): { p: Int16Array; a: Uint8Array; i: Uint32Array } | null {
   if (!list.length) return null; const p: number[] = [], a: number[] = [], i: number[] = [];
@@ -91,10 +93,11 @@ export function beyond(x: number, z: number, a: Home, b: Home): number {
 }
 /** Whose yard each square of a tile is, and whose is over the nearest line, counted from 1, as two bytes each, so that the line can be drawn exactly;
  * and the houses, two entries of four each: place, turn and own number, then half the width and depth. */
-export function lots(homes: Home[]): { map: Uint8Array; table: Float32Array; rows: number } {
+export interface Lots { map: Uint8Array; table: Float32Array; rows: number }
+export function lots(homes: Home[]): Lots {
   const map = new Uint8Array(CELLS * CELLS * 4), who = new Uint16Array(CELLS * CELLS * NEAREST), how = new Float32Array(CELLS * CELLS * NEAREST).fill(YARD * YARD), rows = Math.max(1, Math.ceil(homes.length / ROW)), table = new Float32Array(rows * ROW * 8), n = Math.ceil(YARD / CELL);
   homes.forEach((h, k) => {
-    table.set([h.x, h.z, h.turn, lot(h.x, h.z, 7), h.w, h.d, 0, 0], k * 8); const X = Math.floor(h.x / CELL + CELLS / 2), Z = Math.floor(h.z / CELL + CELLS / 2);
+    table.set([h.x, h.z, h.turn, lot(h.x, h.z, 7), h.w, h.d, SIDE, DEEP], k * 8); const X = Math.floor(h.x / CELL + CELLS / 2), Z = Math.floor(h.z / CELL + CELLS / 2);
     for (let z = Math.max(0, Z - n); z <= Math.min(CELLS - 1, Z + n); z++) for (let x = Math.max(0, X - n); x <= Math.min(CELLS - 1, X + n); x++) {
       const o = (z * CELLS + x) * NEAREST, d = ((x + 0.5 - CELLS / 2) * CELL - h.x) ** 2 + ((z + 0.5 - CELLS / 2) * CELL - h.z) ** 2; let j = NEAREST; while (j > 0 && d < how[o + j - 1]) j--; if (j === NEAREST) continue;
       for (let m = NEAREST - 1; m > j; m--) { how[o + m] = how[o + m - 1]; who[o + m] = who[o + m - 1]; } how[o + j] = d; who[o + j] = k + 1;
@@ -108,6 +111,37 @@ export function lots(homes: Home[]): { map: Uint8Array; table: Float32Array; row
   }
   return { map, table, rows };
 }
+const /** land that is somebody's lot, but has no house */ NOBODY = 65535, /** squares past a lot's front that are still mown with it, out to the street */ VERGE = 3;
+/** The same with the real lots of a city that has them. The map gets a second half, a square's nearest line as the way it faces and how far it lies from the square's middle, two bytes each;
+ * all noughts where there is none, and the line between the two houses is worked out as before. Houses on one lot share one lawn. */
+export function platted(rough: Lots, homes: Home[], plat: Plat): Lots {
+  const N = CELLS * CELLS, map = new Uint8Array(N * 8), of = new Int32Array(N).fill(-1), table = rough.table, keeper = new Int32Array(plat.l.length), middle = (c: number) => (c + 0.5 - CELLS / 2) * CELL, inLot = new Int32Array(homes.length).fill(-1);
+  const boxes = plat.l.map((p) => { let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (let k = 0; k < p.length; k += 2) { x0 = Math.min(x0, p[k] / 10); x1 = Math.max(x1, p[k] / 10); z0 = Math.min(z0, p[k + 1] / 10); z1 = Math.max(z1, p[k + 1] / 10); } return [x0, z0, x1, z1]; });
+  const holds = (n: number, x: number, z: number) => { const p = plat.l[n], b = boxes[n]; if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) return false; let odd = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { const az = p[i + 1] / 10, bz = p[j + 1] / 10; if (az > z !== bz > z && x < ((p[j] - p[i]) / 10) * ((z - az) / (bz - az)) + p[i] / 10) odd = !odd; } return odd; };
+  const cell = (v: number) => Math.min(CELLS - 1, Math.max(0, Math.floor(v / CELL + CELLS / 2)));
+  plat.l.forEach((_, n) => {
+    const b = boxes[n]; if (b[2] < -500 || b[0] > 500 || b[3] < -500 || b[1] > 500) return;
+    for (let z = cell(b[1]); z <= cell(b[3]); z++) for (let x = cell(b[0]); x <= cell(b[2]); x++) if (of[z * CELLS + x] < 0 && holds(n, middle(x), middle(z))) of[z * CELLS + x] = n;
+  });
+  homes.forEach((h, k) => { const n = boxes.findIndex((_, n) => holds(n, h.x, h.z)); if (n < 0) return; inLot[k] = n; const was = keeper[n] ? homes[keeper[n] - 1] : null; if (!was || h.w * h.d > was.w * was.d) keeper[n] = k + 1; });
+  const shares = new Map<number, number>(); for (const n of inLot) if (n >= 0) shares.set(n, (shares.get(n) ?? 0) + 1);
+  homes.forEach((_, k) => { if (inLot[k] >= 0) table.set((shares.get(inLot[k]) ?? 1) > 2 ? [500, 500] : [45, 70], k * 8 + 6); });
+  // the strip between a lot and its street is mown with the lot
+  for (let round = 0; round < VERGE; round++) { const was = of.slice(); for (let c = 0; c < N; c++) if (was[c] < 0) { const x = c % CELLS, near = [x ? was[c - 1] : -1, x < CELLS - 1 ? was[c + 1] : -1, was[c - CELLS] ?? -1, was[c + CELLS] ?? -1]; of[c] = Math.max(...near); } }
+  const lines: number[][] = plat.l.map(() => []); plat.s.forEach((s, k) => { lines[s[0]]?.push(k); lines[s[1]]?.push(k); });
+  for (let c = 0; c < N; c++) {
+    const n = of[c], put = (o: number, v: number) => { map[c * 4 + o] = v & 255; map[c * 4 + o + 1] = v >> 8; }, half = N * 4;
+    if (n < 0) { const a = rough.map[c * 4] + rough.map[c * 4 + 1] * 256; if (a && inLot[a - 1] < 0) { for (let o = 0; o < 4; o++) map[c * 4 + o] = rough.map[c * 4 + o]; } continue; }
+    const x = middle(c % CELLS), z = middle(Math.floor(c / CELLS)); let best = 12 * 12, a = keeper[n] || NOBODY, b = 0, way = 0, off = 0;
+    for (const k of lines[n]) {
+      const s = plat.s[k], x0 = s[2] / 10, z0 = s[3] / 10, dx = s[4] / 10 - x0, dz = s[5] / 10 - z0, L = Math.hypot(dx, dz); if (!L) continue; const t = Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / (L * L))), d = (x - x0 - dx * t) ** 2 + (z - z0 - dz * t) ** 2; if (d >= best) continue;
+      const sign = s[0] === n ? 1 : -1, nx = (-dz / L) * sign, nz = (dx / L) * sign; best = d; b = keeper[s[0] === n ? s[1] : s[0]] || NOBODY; way = Math.atan2(nz, nx); off = (x - x0) * nx + (z - z0) * nz;
+    }
+    if (a === NOBODY && (!b || b === NOBODY)) continue; if (b && off > 0 && holds(n, x, z)) b = 0; // round the inside of a bend
+    put(0, a); put(2, b); if (b) { put(half, Math.round(((way + Math.PI) / (2 * Math.PI)) * 65535)); put(half + 2, Math.round((off + 16) * 2047)); } else put(half + 2, 1);
+  }
+  return { map, table, rows: rough.rows };
+}
 /** How each yard is kept. Nobody knows that, so it is drawn by lot: a day of the week or fortnight it is mown on, the way the mower goes, and how good the grass is. The stripes are
  * clear when just mown and gone within the week; a few yards are left to grow, and a few are half done. `day` is the day of the year. */
 export const YARD_GLSL = /* glsl */ `
@@ -119,8 +153,10 @@ float beyond(vec2 p,vec4 A,vec2 a,vec4 B,vec2 b){ // as beyond() above
   float l=max(.01,length(d)); return dot(p-A.xy,d)/l-l*.5; }
 vec3 yard(vec3 g,vec2 p,float px,float day){
   ivec2 c=ivec2(floor(p/4.+125.)); if(c.x<0||c.y<0||c.x>249||c.y>249) return g; vec4 id=floor(texelFetch(uLots,c,0)*255.+.5); int a=int(id.x+id.y*256.+.5), b=int(id.z+id.w*256.+.5); if(a==0) return g;
-  int k=a-1, row=k/64; vec4 A=texelFetch(uHomes,ivec2((k-row*64)*2,row),0); vec2 size=texelFetch(uHomes,ivec2((k-row*64)*2+1,row),0).xy; float edge=9.; if(b>0){ int j=b-1, r=j/64; vec4 B=texelFetch(uHomes,ivec2((j-r*64)*2,r),0); vec2 sb=texelFetch(uHomes,ivec2((j-r*64)*2+1,r),0).xy; edge=beyond(p,A,size,B,sb); if(edge>0.){ A=B; size=sb; } edge=abs(edge); }
-  vec2 d=p-A.xy, f=vec2(cos(A.z),sin(A.z)), q=vec2(dot(d,vec2(-f.y,f.x)),dot(d,f)); if(abs(q.x)>size.x+20.||abs(q.y)>size.y+34.) return g;
+  float edge=9.; vec4 l=textureSize(uLots,0).y>250?floor(texelFetch(uLots,c+ivec2(0,250),0)*255.+.5):vec4(0.); bool plat=l.z+l.w>0.;
+  if(plat&&b>0){ float w=(l.x+l.y*256.)/65535.*6.2831853-3.1415927; edge=dot(p-(vec2(c)-124.5)*4.,vec2(cos(w),sin(w)))+(l.z+l.w*256.)/2047.-16.; if(edge>0.){ a=b; } edge=abs(edge); } if(a==65535) return g;
+  int k=a-1, row=k/64; vec4 A=texelFetch(uHomes,ivec2((k-row*64)*2,row),0), S=texelFetch(uHomes,ivec2((k-row*64)*2+1,row),0); vec2 size=S.xy; if(!plat&&b>0){ int j=b-1, r=j/64; vec4 B=texelFetch(uHomes,ivec2((j-r*64)*2,r),0); vec2 sb=texelFetch(uHomes,ivec2((j-r*64)*2+1,r),0).xy; edge=beyond(p,A,size,B,sb); if(edge>0.){ A=B; size=sb; } edge=abs(edge); }
+  vec2 d=p-A.xy, f=vec2(cos(A.z),sin(A.z)), q=vec2(dot(d,vec2(-f.y,f.x)),dot(d,f)); if(abs(q.x)>size.x+S.z||abs(q.y)>size.y+S.w) return g;
   float r1=own11(A.w*913.7), r2=own11(A.w*517.3+3.), r3=own11(A.w*331.9+9.), r4=own11(A.w*771.1+5.), every=r1<.75?7.:12.+3.*r1, since=mod(day+floor(r2*every),every); bool left=r3>.94, half1=r3<.035;
   if(left) since=30.; if(half1) since=q.x>(r4-.5)*size.x*2.?0.:11.;
   float t=r4<.30?mowed(q.x):r4<.48?mowed(q.y):r4<.68?mowed((q.x+q.y*(r1<.4?1.:-1.))*.7071):r4<.82?.5*(mowed(q.x)+mowed(q.y)):r4<.93?mowed(max(abs(d.x)-size.x,abs(d.y)-size.y)):0.;

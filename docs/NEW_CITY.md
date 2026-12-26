@@ -51,6 +51,7 @@ Then check what it guessed:
   layer all say they are simulated. `cities/kansas-city/bake/trains.py` makes one from OpenStreetMap extracts.
 - **`boats`.** Made-up boats on the city's lakes and large rivers: the path of a file among the static files, made by `tools/bake/boats.py` from the layers that
   the bake reads. How many are out follows the season and the hour, by guess. The layer says that they are simulated.
+- **`lots`.** With `lawns`, a folder in `static/` with the real outlines of lots, such as `"/lots"`, so that lawns end where the property does. `index.json` holds `tiles` (names like `"-11_16"`), `updated` and `by`; each `<tx>_<ty>.json` holds outlines and the lines two lots share, as described at the top of `cities/kansas-city/bake/lots.py`. Houses in tiles without a file, and houses on no lot, get a yard worked out from where the houses stand. Publish shapes only, and only where the source allows it.
 - **`lawns`.** `true` gives houses driveways where the map has none, mows each yard in its own way (web/src/engine/yards.ts), and draws land without a use on the map, and land with homes on it, as mown grass that is green or dormant with the season. Leave it out for
   a dry city, or one built up from wall to wall.
 - **`pitches`.** Lines and equipment for sports fields and courts: the path of a file among the static files, made by `tools/bake/pitches.py` from the same OpenStreetMap

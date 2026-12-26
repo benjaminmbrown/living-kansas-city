@@ -12,6 +12,7 @@ import { lampsOf, shadeMesh, shades } from './lightmap.ts';
 import { poleMesh } from './poles.ts';
 import { porches } from './porches.ts';
 import { CELLS, paving, type Yards } from './yards.ts';
+import { CITY } from '../../../shared/city.ts';
 import { glowMesh, lampGlow } from './glow.ts';
 import { bulbs } from './decor.ts';
 import type { Circle } from './clearing.ts';
@@ -21,6 +22,9 @@ import { fieldIn, type Fields } from './crops-cut.ts';
 /** How far around the view distant ground is fetched ahead (m). */ const AROUND = 14000;
 /** How far away lamps still go into the light map (m), and the size of a step in a tree's place. */ const POOLS = 6500, POLES = 1400, TREE_UNIT = 0.0625;
 /** Frames between building one tile's shade and the next, so that none is felt. */ const SHADE_EVERY = 2;
+/** The tiles with real lots; nothing until their list has come, and yards wait for it. */
+let platted: Set<string> | undefined = CITY.lots ? undefined : new Set();
+if (CITY.lots && typeof document !== 'undefined') fetch(`${CITY.lots}/index.json`).then((r) => (r.ok ? r.json() : { tiles: [] })).catch(() => ({ tiles: [] })).then((d: { tiles: string[] }) => { platted = new Set(d.tiles); });
 const glowOn = () => U.uLamps.value > 0.02 && U.uGlow.value > 0;
 
 export interface CityMeta {
@@ -273,11 +277,11 @@ export class City {
   private shadedAt = -1;
   /** The driveways of a tile's houses: once, one tile at a time, when both its houses and its streets are there. */
   private drivesOf(t: Tile, g: Tile) {
-    const w = (t as any).walls as Float32Array | undefined, u = (g as any).under as Uint8Array | undefined, s = (g as any).streets as Float32Array | undefined; if (!w || !t.info || !u || !s || (t as any).paved || !this.workers.length) return;
+    const w = (t as any).walls as Float32Array | undefined, u = (g as any).under as Uint8Array | undefined, s = (g as any).streets as Float32Array | undefined; if (!w || !t.info || !u || !s || (t as any).paved || !this.workers.length || !platted) return;
     const asked = {}; (t as any).paved = asked; if ((t as any).lit) (t as any).walls = undefined; // a tile let go and loaded again asks anew: what comes for the old one is dropped
-    const id = ++this.jid; new Promise<any>((ok, no) => { this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, yards: { info: t.info, walls: w, streets: s, ground: u } }); }).then((d) => this.ready.push(() => {
+    const id = ++this.jid; new Promise<any>((ok, no) => { this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, yards: { info: t.info, walls: w, streets: s, ground: u, url: platted!.has(`${t.tx}_${t.ty}`) ? `${CITY.lots}/${t.tx}_${t.ty}.json` : undefined } }); }).then((d) => this.ready.push(() => {
       const y = d.y as Yards; if ((t as any).paved !== asked || t.state !== 2) return; (t as any).tally = y.tally;
-      if (y.lots) { const map = new THREE.DataTexture(y.lots.map, CELLS, CELLS), table = new THREE.DataTexture(y.lots.table, 128, y.lots.rows, THREE.RGBAFormat, THREE.FloatType); map.needsUpdate = table.needsUpdate = true; (t as any).lots = [map, table]; /* kept with the houses, as the ground can go and come back without them */ }
+      if (y.lots) { const map = new THREE.DataTexture(y.lots.map, CELLS, y.lots.map.length / CELLS / 4), table = new THREE.DataTexture(y.lots.table, 128, y.lots.rows, THREE.RGBAFormat, THREE.FloatType); map.needsUpdate = table.needsUpdate = true; (t as any).lots = [map, table]; /* kept with the houses, as the ground can go and come back without them */ }
       const q = paving(y.drives, (x, z) => this.height(x + t.cx, z + t.cz)); if (!q) return;
       const o = new THREE.Mesh(geom(q.p, q.a, q.i, 740), this.mats.overlay); o.userData.yard = true; o.position.set(t.cx, 0, t.cz); o.scale.setScalar(SC); o.renderOrder = 2; o.matrixAutoUpdate = false; o.updateMatrix(); o.visible = false; this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true); this.built++;
     })).catch(() => { /* the houses stay without */ });

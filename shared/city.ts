@@ -140,6 +140,8 @@ export interface City {
   sites?: string;
   /** Land without a use on the map, and land with homes on it, is mown grass that follows the seasons, as it is where it rains enough. Without it, that land is drawn plain. */
   lawns?: boolean;
+  /** With "lawns": a folder among the static files with the real outlines of lots; see docs/NEW_CITY.md */
+  lots?: string;
   /** A file among the static files with where made-up cattle and horses graze on the pastures around the city (see web/src/live/herds.ts), made by tools/bake/herds.py. */
   herds?: string;
   /** The color of lakes, ponds, creeks and rivers seen from above, such as "#36402f". Left out, they are a clear blue-green. */
