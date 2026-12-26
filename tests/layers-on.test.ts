@@ -65,6 +65,12 @@ describe('the order of the panel', () => {
   });
 });
 
+describe('the fun section', () => {
+  it('holds what is made up for the joy of it, and nothing real', async () => {
+    if (CITY.id !== 'kansas-city') return; const { LAYERS } = await layers('all'), fun = LAYERS.filter((l) => l.group === 'Fun'), ids = fun.map((l) => l.id);
+    expect(ids).toEqual(expect.arrayContaining(['race', 'trains'])); expect(fun.every((l) => l.note === 'simulated')).toBe(true); expect(LAYERS.find((l) => l.id === 'decor')?.group ?? 'Fun').toBe('Fun'); // no lights between seasons
+  });
+});
 describe('boundaries and statistics', () => {
   it('have a section of their own, apart from what goes on in the city', async () => {
     if (CITY.id !== 'kansas-city') return; const { LAYERS, LINES } = await layers('all'), of = (id: string) => LAYERS.find((l) => l.id === id)!.group;
