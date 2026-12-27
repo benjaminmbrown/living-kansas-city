@@ -11,7 +11,7 @@ import { lampKind } from './lamps.ts';
 import { lampsOf, shadeMesh, shades } from './lightmap.ts';
 import { poleMesh } from './poles.ts';
 import { porches } from './porches.ts';
-import { CELLS, paving, type Yards } from './yards.ts';
+import { CELLS, nextDoor, paving, type Home, type Lots, type Yards } from './yards.ts';
 import { CITY } from '../../../shared/city.ts';
 import { glowMesh, lampGlow } from './glow.ts';
 import { bulbs } from './decor.ts';
@@ -217,7 +217,7 @@ export class City {
   private clear: Circle[] = [];
   /** Circles in which the tiles' own buildings and trees are left out, as something better is drawn there. Tiles that are in already are fetched again. */
   clearAt(c: Circle[]) { this.clear.push(...c); for (const t of this.tiles.values()) if (t.state === 2 && this.within(t)) this.drop(t); }
-  private drop(t: Tile) { for (const o of t.objs) { this.group.remove(o); if (o.userData.boughs) for (const k of ['position', 'off', 'leaf']) (o as THREE.Mesh).geometry.deleteAttribute(k); /* every tile's boughs share these */ (o as THREE.Mesh).geometry.dispose(); (o.userData.over as THREE.Texture | undefined)?.dispose(); } (t as any).lots?.forEach((x: THREE.Texture) => x.dispose()); for (const k of ['lots', 'under', 'walls', 'paved', 'lit']) (t as any)[k] = undefined; t.objs = []; t.state = 0; t.info = undefined; }
+  private drop(t: Tile) { for (const o of t.objs) { this.group.remove(o); if (o.userData.boughs) for (const k of ['position', 'off', 'leaf']) (o as THREE.Mesh).geometry.deleteAttribute(k); /* every tile's boughs share these */ (o as THREE.Mesh).geometry.dispose(); (o.userData.over as THREE.Texture | undefined)?.dispose(); } (t as any).lots?.forEach((x: THREE.Texture) => x.dispose()); for (const k of ['homes', 'edges', 'beside', 'lots', 'under', 'walls', 'paved', 'lit']) (t as any)[k] = undefined; t.objs = []; t.state = 0; t.info = undefined; }
   private near(t: Tile, [x, z, r]: Circle) { const h = (t.kind === 'f' || t.kind === 'l' ? 2000 : 500) + r + 30; return Math.abs(x - t.cx) < h && Math.abs(z - t.cz) < h; }
   private within(t: Tile): Circle[] | undefined { if (!'bmlt'.includes(t.kind)) return undefined; const l = this.clear.filter((q) => this.near(t, q)); return l.length ? l.map(([x, z, r]) => [x - t.cx, z - t.cz, r]) : undefined; }
   private show(t: Tile | null, on: boolean) { if (t && t.state === 2) for (const o of t.objs) o.visible = on; }
@@ -244,7 +244,7 @@ export class City {
       const full = d < FULL, b = full ? this.get('b', tx, ty) : null, m = this.get('m', tx, ty); this.want(b, pri + 50); let shown: Tile | null = null;
       if (b && b.state === 2) shown = b; else { this.want(m, pri + 20); if (m && m.state === 2) shown = m; else if (full === false) { const b2 = this.tiles.get(`b${tx}_${ty}`); if (b2?.state === 2) shown = b2; } if (vis && (full ? b : m && !shown)) miss++; }
       if (shown) { shown.used = this.frame; bmask.set(pk, (bmask.get(pk) ?? 0) + bit); for (const o of shown.objs) { if (o.userData.yard) { o.visible = vis && lawn.value > 0; continue; } if (o.userData.glow) { o.visible = vis && glowOn(); continue; } if (o.userData.upto) { o.visible = vis && this.showDecor && U.uLamps.value > 0.02 && (!o.userData.tree || (this.showTrees && treeUniforms.uKeep.value >= 1)); const s = (d * pxScale) / q; (o as THREE.Points).geometry.setDrawRange(0, o.userData.upto[s < 260 ? 3 : s < 520 ? 2 : s < 1000 ? 1 : 0]); continue; } o.visible = vis; this.casters.push(o); } }
-      if (lawn.value && d < 1600 * q) { const b = this.tiles.get(`b${tx}_${ty}`), g = this.tiles.get(`g${tx}_${ty}`); if (b?.state === 2 && g?.state === 2) this.drivesOf(b, g); }
+      if (lawn.value && d < 1600 * q) { const b = this.tiles.get(`b${tx}_${ty}`), g = this.tiles.get(`g${tx}_${ty}`); if (b?.state === 2 && g?.state === 2) this.drivesOf(b, g); if (b?.state === 2 && (b as any).edges) this.edgesOf(b); }
       if (glowOn() && d < POOLS) for (const kind of ['b', 't']) { const p = this.tiles.get(`${kind}${tx}_${ty}`); if (p?.state !== 2) continue; if (kind === 't') this.shadeOf(p); else this.porchesOf(p); for (const o of p.objs) if (o.userData.upto) { if (this.showDecor && (!o.userData.tree || this.showTrees)) this.strings.push(o as THREE.Points); } else if (o.userData.glow || (o.userData.shade && this.showTrees)) this.pools.push(o as THREE.Mesh); }
       const gt = this.tiles.get(`g${tx}_${ty}`); if (gt?.state === 2 && d < NEAR_G) for (const o of gt.objs) if (o.userData.cast) this.casters.push(o);
       if (d < TREE) { const t = this.get('t', tx, ty); this.want(t, pri + 400); if (t?.state === 2) for (const o of t.objs) { if (o.userData.glow) { o.visible = vis && glowOn(); continue; } if (o.userData.pole) { o.visible = vis && d < POLES * q * this.more; continue; } if (o.userData.boughs || o.userData.shade) continue; if (o.userData.lamp) { o.visible = vis && U.uLamps.value > 0.02; if (U.uLamps.value > 0.02) this.lights.push(o); } else if (!this.showTrees) o.visible = false; else { o.visible = vis; const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry, src = this.treeGeo[d < (g.getAttribute('crown') ? TREE1 * 0.32 : TREE1) ? 0 : 1] /* surveyed woods are dense: the plain shape sooner */.getAttribute('position'); if (g.getAttribute('position') !== src) g.setAttribute('position', src); const k = Math.min(1, Math.max(0.22, 1.25 - d / TREE)); g.instanceCount = Math.round(o.userData.n * k * (0.4 + 0.6 * Math.min(1, q))); if (d < (TREE / this.reach) * 0.6) this.casters.push(o); if (vis && d < (q < 0.7 ? SLOW_TREE : NEAR_TREE) * q * more.near) wood.push(o as THREE.Mesh);
@@ -275,13 +275,27 @@ export class City {
     const m = shadeMesh(shades(l, rows), o.position); if (m) { this.group.add(m); t.objs.push(m); this.built++; }
   }
   private shadedAt = -1;
+  private platOf = (t: Tile) => (platted?.has(`${t.tx}_${t.ty}`) ? `${CITY.lots}/${t.tx}_${t.ty}.json` : undefined);
+  /** Whose yard is where on a tile. Kept with its houses, as the ground can go and come back without them. */
+  private lotsOf(t: Tile, l: Lots | null) {
+    (t as any).lots?.forEach((x: THREE.Texture) => x.dispose()); (t as any).lots = undefined; if (!l) return;
+    const map = new THREE.DataTexture(l.map, CELLS, l.map.length / CELLS / 4), table = new THREE.DataTexture(l.table, 128, l.rows, THREE.RGBAFormat, THREE.FloatType); map.needsUpdate = table.needsUpdate = true; (t as any).lots = [map, table];
+  }
+  private edging = false;
+  /** A yard goes on over the edge of a tile: divide the land again with the houses next door, when those have come. One tile at a time. */
+  private edgesOf(t: Tile) {
+    if (this.edging || !this.workers.length) return; const own = (t as any).homes as Home[], near: Home[] = []; (t as any).edges = false;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const n = a || b ? this.tiles.get(`b${t.tx + a}_${t.ty + b}`) : undefined, h = (n as any)?.homes as Home[] | undefined; if (n && h) near.push(...nextDoor(h, n.cx - t.cx, n.cz - t.cz)); }
+    if (!near.length || near.length === (t as any).beside) return; (t as any).beside = near.length; this.edging = true;
+    const id = ++this.jid; new Promise<any>((ok, no) => { this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, edges: { homes: [...own, ...near], url: this.platOf(t) } }); }).then((d) => this.ready.push(() => { this.edging = false; if (t.state === 2 && (t as any).homes === own) this.lotsOf(t, d.l); })).catch(() => { this.edging = false; });
+  }
   /** The driveways of a tile's houses: once, one tile at a time, when both its houses and its streets are there. */
   private drivesOf(t: Tile, g: Tile) {
     const w = (t as any).walls as Float32Array | undefined, u = (g as any).under as Uint8Array | undefined, s = (g as any).streets as Float32Array | undefined; if (!w || !t.info || !u || !s || (t as any).paved || !this.workers.length || !platted) return;
     const asked = {}; (t as any).paved = asked; if ((t as any).lit) (t as any).walls = undefined; // a tile let go and loaded again asks anew: what comes for the old one is dropped
-    const id = ++this.jid; new Promise<any>((ok, no) => { this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, yards: { info: t.info, walls: w, streets: s, ground: u, url: platted!.has(`${t.tx}_${t.ty}`) ? `${CITY.lots}/${t.tx}_${t.ty}.json` : undefined } }); }).then((d) => this.ready.push(() => {
+    const id = ++this.jid; new Promise<any>((ok, no) => { this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, yards: { info: t.info, walls: w, streets: s, ground: u, url: this.platOf(t) } }); }).then((d) => this.ready.push(() => {
       const y = d.y as Yards; if ((t as any).paved !== asked || t.state !== 2) return; (t as any).tally = y.tally;
-      if (y.lots) { const map = new THREE.DataTexture(y.lots.map, CELLS, y.lots.map.length / CELLS / 4), table = new THREE.DataTexture(y.lots.table, 128, y.lots.rows, THREE.RGBAFormat, THREE.FloatType); map.needsUpdate = table.needsUpdate = true; (t as any).lots = [map, table]; /* kept with the houses, as the ground can go and come back without them */ }
+      (t as any).homes = y.homes; this.lotsOf(t, y.lots); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const n = this.tiles.get(`b${t.tx + a}_${t.ty + b}`) as any; if (n?.homes) n.edges = true; }
       const q = paving(y.drives, (x, z) => this.height(x + t.cx, z + t.cz)); if (!q) return;
       const o = new THREE.Mesh(geom(q.p, q.a, q.i, 740), this.mats.overlay); o.userData.yard = true; o.position.set(t.cx, 0, t.cz); o.scale.setScalar(SC); o.renderOrder = 2; o.matrixAutoUpdate = false; o.updateMatrix(); o.visible = false; this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true); this.built++;
     })).catch(() => { /* the houses stay without */ });

@@ -23,7 +23,7 @@ const lot = (x: number, z: number, k: number) => { const s = Math.sin(x * 12.989
 
 export interface Drive { /** the garage door */ x: number; z: number; /** where it meets the street */ sx: number; sz: number; wide: number; paved: 'concrete' | 'asphalt' }
 /** A house and its yard: the middle, the way to the street as an angle from east towards south, and half its width and depth. */
-export interface Home { x: number; z: number; turn: number; w: number; d: number }
+export interface Home { x: number; z: number; turn: number; w: number; d: number; /** a number of its own, the same seen from any tile */ own: number }
 /** What became of the houses of a tile. */
 export interface Tally { homes: number; built: number; mapped: number; far: number; blocked: number }
 const /** metres from the door to the street at most and at least */ LONG = 38, SHORT = 3, G = 32;
@@ -38,7 +38,7 @@ export function drives(info: Int16Array, walls: Float32Array, streets: Float32Ar
   for (let k = 0; k + 6 < info.length; k += 7) {
     const X0 = Math.min(info[k], info[k + 2]) / 4, X1 = Math.max(info[k], info[k + 2]) / 4, Z0 = Math.min(-info[k + 1], -info[k + 3]) / 4, Z1 = Math.max(-info[k + 1], -info[k + 3]) / 4, y = info[k + 4] / 4, w = X1 - X0, d = Z1 - Z0;
     if (w < 7.5 || d < 7.5 || w > 36 || d > 36 || w * d < 80 || info[k + 5] / 4 - y > 13) continue; // sheds and garages, and what is too big for one family
-    const x = (X0 + X1) / 2, z = (Z0 + Z1) / 2, here = under(x, z); if (BARRED.has(here) || here === 11 || here === 12 || here === 13) continue; tally.homes++; const home: Home = { x, z, turn: Math.PI / 2, w: w / 2, d: d / 2 }; homes.push(home);
+    const x = (X0 + X1) / 2, z = (Z0 + Z1) / 2, here = under(x, z); if (BARRED.has(here) || here === 11 || here === 12 || here === 13) continue; tally.homes++; const home: Home = { x, z, turn: Math.PI / 2, w: w / 2, d: d / 2, own: lot(x, z, 7) }; homes.push(home);
     const S = around(nearS, X0 - LONG, Z0 - LONG, X1 + LONG, Z1 + LONG), near = new Float32Array(S.length * 4); S.forEach((q, n) => near.set(streets.subarray(q, q + 4), n * 4)); const f = S.length ? facing(x, z, near) : null; if (!f) { tally.far++; continue; } home.turn = Math.atan2(f[1], f[0]);
     let mapped = false; for (let a = X0 - 6; a <= X1 + 6 && !mapped; a += CELL) for (let b = Z0 - 6; b <= Z1 + 6; b += CELL) { const m = under(a, b); if (m === SERVICE || m === PARKING) { mapped = true; break; } } if (mapped) { tally.mapped++; continue; }
     const mine: number[] = [], others: number[] = []; for (const q of around(nearW, X0 - LONG, Z0 - LONG, X1 + LONG, Z1 + LONG)) { const u = (walls[q] + walls[q + 2]) / 2, v = (walls[q + 1] + walls[q + 3]) / 2; (u > X0 - 0.5 && u < X1 + 0.5 && v > Z0 - 0.5 && v < Z1 + 0.5 ? mine : others).push(q); }
@@ -64,8 +64,13 @@ export function drives(info: Int16Array, walls: Float32Array, streets: Float32Ar
 export interface YardJob { info: Int16Array; walls: Float32Array; streets: Float32Array; ground: Uint8Array; /** the file of the tile's real lots, where the city has one */ url?: string }
 /** The real lots of a tile, in tenths of a metre: outlines, and the lines two of them share, the second lot on the right hand; see city.json "lots". */
 export interface Plat { l: number[][]; s: number[][] }
-export interface Yards { drives: Drive[]; tally: Tally; lots: ReturnType<typeof lots> | null }
-export function yards(j: YardJob, plat?: Plat | null): Yards { const r = drives(j.info, j.walls, j.streets, j.ground); return { drives: r.drives, tally: r.tally, lots: !r.homes.length ? null : plat ? platted(lots(r.homes), r.homes, plat) : lots(r.homes) }; }
+export interface Yards { drives: Drive[]; tally: Tally; homes: Home[]; lots: Lots | null }
+/** Whose land is whose, once the houses over the edges of the tile are known too: `homes` holds both, and `url` is as above. */
+export interface EdgeJob { homes: Home[]; url?: string }
+export const divide = (homes: Home[], plat?: Plat | null): Lots | null => (!homes.length ? null : plat ? platted(lots(homes), homes, plat) : lots(homes));
+/** The houses of a tile next door that matter to this one, `dx` and `dz` metres from its middle: those whose yard may reach over the edge. */
+export const nextDoor = (homes: Home[], dx: number, dz: number): Home[] => homes.filter((h) => Math.abs(h.x + dx) < 500 + YARD && Math.abs(h.z + dz) < 500 + YARD).map((h) => ({ ...h, x: h.x + dx, z: h.z + dz }));
+export function yards(j: YardJob, plat?: Plat | null): Yards { const r = drives(j.info, j.walls, j.streets, j.ground); return { drives: r.drives, tally: r.tally, homes: r.homes, lots: divide(r.homes, plat) }; }
 /** The driveways as ground of the tile's own kind: corners and triangles for the material that draws streets. `high` gives the height of the ground at a place in the tile. */
 export function paving(list: Drive[], high: (x: number, z: number) => number): { p: Int16Array; a: Uint8Array; i: Uint32Array } | null {
   if (!list.length) return null; const p: number[] = [], a: number[] = [], i: number[] = [];
@@ -97,7 +102,7 @@ export interface Lots { map: Uint8Array; table: Float32Array; rows: number }
 export function lots(homes: Home[]): Lots {
   const map = new Uint8Array(CELLS * CELLS * 4), who = new Uint16Array(CELLS * CELLS * NEAREST), how = new Float32Array(CELLS * CELLS * NEAREST).fill(YARD * YARD), rows = Math.max(1, Math.ceil(homes.length / ROW)), table = new Float32Array(rows * ROW * 8), n = Math.ceil(YARD / CELL);
   homes.forEach((h, k) => {
-    table.set([h.x, h.z, h.turn, lot(h.x, h.z, 7), h.w, h.d, SIDE, DEEP], k * 8); const X = Math.floor(h.x / CELL + CELLS / 2), Z = Math.floor(h.z / CELL + CELLS / 2);
+    table.set([h.x, h.z, h.turn, h.own, h.w, h.d, SIDE, DEEP], k * 8); const X = Math.floor(h.x / CELL + CELLS / 2), Z = Math.floor(h.z / CELL + CELLS / 2);
     for (let z = Math.max(0, Z - n); z <= Math.min(CELLS - 1, Z + n); z++) for (let x = Math.max(0, X - n); x <= Math.min(CELLS - 1, X + n); x++) {
       const o = (z * CELLS + x) * NEAREST, d = ((x + 0.5 - CELLS / 2) * CELL - h.x) ** 2 + ((z + 0.5 - CELLS / 2) * CELL - h.z) ** 2; let j = NEAREST; while (j > 0 && d < how[o + j - 1]) j--; if (j === NEAREST) continue;
       for (let m = NEAREST - 1; m > j; m--) { how[o + m] = how[o + m - 1]; who[o + m] = who[o + m - 1]; } how[o + j] = d; who[o + j] = k + 1;
