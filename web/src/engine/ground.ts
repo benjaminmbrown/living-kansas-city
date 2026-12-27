@@ -58,7 +58,8 @@ void main(){
   float px=max(length(dFdx(vW)),length(dFdy(vW)));
   vec3 alb=uPal[m]; vec3 N=terrainN(vW.xz,2.1); float rough=noise(vW.xz*.011)*.6+noise(vW.xz*.0017)*.4; vec3 emit=vec3(0.); float road=0.;
   bool veg=(m>=1&&m<=6)||m==8||m==18||m==24||m==25;
-  if(m==27){ float kind=mod(floor(vInfo+.5),64.)-2., s=vAlong, d=vAcross*vW8*.5; if(kind>-.5){ // what a sidewalk is made of (sidewalks.ts): new, old and pebbled concrete, brick, asphalt, concrete scored in squares, and the plain concrete of kerbs and corners
+  if(m==27){ float kind=mod(floor(vInfo+.5),64.)-2., s=vAlong, d=vAcross*vW8*.5; if(kind>6.5){ float dots=length(fract(vec2(vAlong,d)/.12)-.5); alb=mix(vec3(.235,.115,.085),vec3(.30,.155,.115),noise(vW.xz*3.))*(1.+.35*smoothstep(.3,.15,dots)*smoothstep(.06,.015,px)); } // the pad of raised dots at a kerb (crossings.ts)
+    else if(kind>-.5){ // what a sidewalk is made of (sidewalks.ts): new, old and pebbled concrete, brick, asphalt, concrete scored in squares, and the plain concrete of kerbs and corners
     vec2 w=vW.xz; float soft=noise(w*1.3), pour=h21(floor(vec2(s/30.,vInfo+.5)));
     #define JOINT(at,every,wide) (smoothstep(wide,wide*.3,abs(fract((at)/(every))-.5)*(every))*smoothstep((every)*.06,(every)*.015,px))
     if(kind<.5||kind>5.5){ alb=mix(vec3(.48,.465,.43),vec3(.57,.56,.52),pour)*(.94+.12*soft); if(kind<.5) alb*=1.-.26*JOINT(s,1.6,.07); }
@@ -101,6 +102,9 @@ void main(){
     road=1.; float ax=abs(vAcross), hw=vW8*.5, d=vAcross*hw, aa=px*.9; float n=floor(mod(vInfo,16.)+.5), one=step(15.5,mod(vInfo,32.));
     alb*=.94+.1*noise(vW.xz*.021);
     if(m>=30&&m<=32&&vW8>63.6){ if(px>1.3) discard; alb=mix(uPal[30],alb,clamp((vAcross+1.)*.9107-.4286,0.,1.)); } // where roads meet, no paint (joins.ts); from afar there is none anyway, and the painted traffic shows
+    else if(m==30&&vW8>63.4){ // paint for people on foot (crossings.ts)
+      if(px>1.3) discard; float how=mod(floor(vInfo+.5),64.), bar=1.-smoothstep(.30-aa*.5,.30+aa*.5,abs(fract(vAlong/1.2)-.5)*1.2), line=smoothstep(.79-px*.4,.79+px*.4,ax), on=how>2.5?max(bar,line):how>1.5?line:bar; if(on<.02) discard;
+      alb=mix(alb,vec3(.86,.85,.80),on*(.72+.28*smoothstep(.3,.6,noise(vW.xz*2.1)))*smoothstep(1.3,.5,px)); }
     else if(m>=30&&m<=32){
       float vis=smoothstep(1.3,.25,px), dash=step(.6,fract(vAlong/12.)); vec3 wl=vec3(.93,.91,.86), yl=vec3(.86,.66,.2);
       float lw=(hw*2.-(m==32?2.4:m==31?1.6:2.))/max(n,1.);
@@ -123,13 +127,13 @@ void main(){
     float far=smoothstep(1.,6.,px), near=mix(mix(q,.09,uLampKinds*uGlow),.03,lightIn(vW.xz)), lum=mix(near,.24,far), k=m==28?0.:m==29?.13:m==30?.56:m==31?.98:m==39?.6:1.;
     // the two upper bits: 0 as ever, 1 no lamps along it, 2 neutral white, 3 sodium (tools/bake/lamps.py)
     float lit4=vInfo<250.?floor(vInfo/64.):0.; if(lit4==1.) k=0.;
-    if(m>=30&&m<=32&&vW8>63.6){ lit4=floor(vAlong+.5); k*=clamp(vInfo/60.,0.,1.); lum=mix(mix(mix(.3,.09,uLampKinds*uGlow),.03,lightIn(vW.xz)),.24,far); } // where roads meet, from the lit ones to the dark (joins.ts)
+    if(m>=30&&m<=32&&vW8>63.4){ if(vW8<63.6){ if(lit4==1.) k=0.; } else { lit4=floor(vAlong+.5); k*=clamp(vInfo/60.,0.,1.); } lum=mix(mix(mix(.3,.09,uLampKinds*uGlow),.03,lightIn(vW.xz)),.24,far); } // where roads meet, from the lit ones to the dark (joins.ts)
     vec3 lc=m==32?vec3(1.,.70,.40):mix(vec3(1.,.62,.30),vec3(1.,.83,.60),smoothstep(.35,.65,noise(vW.xz*.0006+.37)));
     if(lit4==2.) lc=vec3(1.,.90,.74); else if(lit4==3.) lc=vec3(1.,.56,.20);
     emit+=lc*lum*k*uLamps*.8*(alb+.12);
   } else if(uLamps>.01&&(m==27||m==16||m==17||m==19||m==20||m==11)) emit+=vec3(1.,.75,.5)*alb*uLamps*(m==19?.22:m==27?(vInfo>63.5&&vInfo<127.5?0.:mod(floor(vInfo+.5),64.)>1.5?.035:.09):.045); // a sidewalk along an unlit street is dark too
   ${'' /* representative traffic: simulated, density follows observed/typical conditions */}
-  if(uTrafficOn>.5&&m>=30&&m<=32&&vW8<63.6&&vInfo<250.&&distance(vW.xz,uCars.xy)>=uCars.z){
+  if(uTrafficOn>.5&&m>=30&&m<=32&&vW8<63.4&&vInfo<250.&&distance(vW.xz,uCars.xy)>=uCars.z){
     float n=max(1.,floor(mod(vInfo,16.)+.5)), one=step(15.5,mod(vInfo,32.)), hw=vW8*.5, lw=(hw*2.-(m==32?2.4:m==31?1.6:2.))/n, d=vAcross*hw+lw*n*.5, ln=floor(d/lw);
     if(ln>=0.&&ln<n){
       float dir=one>.5?1.:(ln>=n*.5?1.:-1.); float gone=(m==32?uDrive.z:m==31?uDrive.y:uDrive.x)*(.9+.2*h11(ln+3.)); float gap=m==32?42.:m==31?38.:74.;
