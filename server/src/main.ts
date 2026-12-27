@@ -97,7 +97,7 @@ const feedback = new Feedback({ wanted: !!CITY.feedback, env: process.env, publi
 const AN = CITY.analytics, UM = AN?.umami ? ' ' + new URL(AN.umami.script).origin : '', GS = AN?.ga4 ? ' https://www.googletagmanager.com' : '', GC = AN?.ga4 ? ' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com' : '';
 const CSP = "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com" + UM + GS + FB.script + "; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:" + GC + "; media-src 'self'" + (CITY.streams ? ' https:' : '') + "; font-src 'self' data:; connect-src 'self' https://cloudflareinsights.com" + UM + GC + FB.frame + "; frame-ancestors 'self'; base-uri 'none'; form-action " + (CITY.newsletter ? new URL(CITY.newsletter.action).origin : "'none'");
 let indexHtml: Buffer | null = null;
-const viewOf = (u: URL) => { const v = u.searchParams.get('v') ?? ''; return /^-?\d+,-?\d+,\d+,\d+,\d+$/.test(v) ? v : null; };
+const viewOf = (u: URL) => { const v = u.searchParams.get('v') ?? ''; return /^-?\d+,-?\d+,\d+,\d+,\d+(,-?\d+,-?\d+,\d+(\.\d)?,-?\d+)?$/.test(v) ? v : null; };
 function itemPreview(u: URL) {
   const id = u.searchParams.get('item'), v = viewOf(u); if (!id || id.length > 200) return v ? { title: CITY.title, text: CITY.description, url: `${PUBLIC_URL}/?v=${v}` } : null;
   const e: any = store.entities.get(id) ?? store.events.get(id); if (!e) return null;

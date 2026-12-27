@@ -7,6 +7,19 @@ const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 /** How far the view can be moved: the city's bounds from city.json, in scene metres (north is -z), with 3 km to spare so the edge can be looked at. */
 const EDGE = 3000;
 export const PAN = { x0: toX(CITY.bounds.west) - EDGE, x1: toX(CITY.bounds.east) + EDGE, z0: toZ(CITY.bounds.north) - EDGE, z1: toZ(CITY.bounds.south) + EDGE };
+/** metres: as near as the view comes to what it looks at */ export const NEAREST = 25;
+/** The lens: long over the city, wide for looking around. WIDER is how much closer the eye stands with the wide one for the same picture. */
+const LONG = 20, WIDE = 55, tan = (deg: number) => Math.tan((deg * Math.PI) / 360), WIDER = tan(WIDE) / tan(LONG);
+const /** the eye's height at least, over the ground */ EYE = 1.7, /** and at most */ SKY = 6000, /** degrees up or down */ UP = 80;
+/** Free look: where the eye is, and which way it looks (pitch: degrees above the horizon). */
+interface Eye { x: number; y: number; z: number; az: number; pitch: number }
+const turn = (az: number) => Math.round(((az % 360) + 360) % 360) % 360;
+/** A view as an address has it: x, z, distance, bearing and tilt, and after them, when looking around, where the eye is: x, z, height over the ground and pitch. */
+export interface View { pose: Pose; eye: { x: number; z: number; over: number; pitch: number } | null }
+export function readView(s: string): View | null {
+  const v = s.split(','), n = v.map(Number); if ((v.length !== 5 && v.length !== 9) || v.some((q, i) => q === '' || !Number.isFinite(n[i])) || n[2] <= 0) return null;
+  return { pose: { x: n[0], z: n[1], dist: n[2], az: n[3], tilt: n[4] }, eye: v.length === 9 ? { x: n[5], z: n[6], over: n[7], pitch: n[8] } : null };
+}
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 /** Long-lens orbit camera: the narrow field of view gives the miniature, near-isometric look. */
@@ -16,6 +29,8 @@ export class CameraRig {
   pose: Pose = { x: 900, z: -300, dist: 6400, az: 318, tilt: 42 };
   goal: Pose = { ...this.pose };
   /** how far out a visitor can zoom; a flight may go farther, and then the way back starts from there */ private get most() { return Math.max(130000, this.goal.dist); }
+  /** set while looking around from one spot, instead of circling a point on the ground */ private eye: Eye | null = null; private aim: Eye | null = null;
+  onFree: ((on: boolean) => void) | null = null;
   focus = new THREE.Vector3(); private focusY = 10;
   follow: (() => THREE.Vector3 | null) | null = null;
   onUser: (() => void) | null = null; onFollowLost: (() => void) | null = null;
@@ -31,42 +46,85 @@ export class CameraRig {
       const p = this.ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; this.moved += Math.abs(dx) + Math.abs(dy);
       if (this.ptr.size === 2) {
         p.x = e.clientX; p.y = e.clientY; const [a, b] = [...this.ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y), ang = Math.atan2(b.y - a.y, b.x - a.x); this.user();
-        if (this.pinch > 0) this.goal.dist = clamp(this.goal.dist * (this.pinch / Math.max(d, 1)), 220, this.most); let da = ang - this.pinchAng; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; this.goal.az -= (da * 180) / Math.PI; this.goal.tilt = clamp(this.goal.tilt + dy * 0.06, 12, 89); this.pinch = d; this.pinchAng = ang; return;
+        if (this.aim) { if (this.pinch > 0) this.step((d - this.pinch) * 0.012, -dx * 0.004, dy * 0.004); this.pinch = d; this.pinchAng = ang; return; }
+        if (this.pinch > 0) this.goal.dist = clamp(this.goal.dist * (this.pinch / Math.max(d, 1)), NEAREST, this.most); let da = ang - this.pinchAng; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; this.goal.az -= (da * 180) / Math.PI; this.goal.tilt = clamp(this.goal.tilt + dy * 0.06, 12, 89); this.pinch = d; this.pinchAng = ang; return;
       }
       if (this.moved < 4) return; p.x = e.clientX; p.y = e.clientY;
+      if (this.aim) { this.user(); const k = (1.3 * this.cam.fov) / Math.max(1, this.el.clientHeight); this.aim.az -= dx * k; this.aim.pitch = clamp(this.aim.pitch + dy * k, -89, UP); return; }
       if (this.mode === 'rot') { this.user(true); this.goal.az -= dx * 0.28; this.goal.tilt = clamp(this.goal.tilt + dy * 0.2, 12, 89); }
       else if (this.mode === 'pan') { this.user(); const g = this.rayGround(e.clientX, e.clientY); if (g && this.grab) { const mx = this.grab.x - g.x, mz = this.grab.z - g.z; this.goal.x += mx; this.goal.z += mz; this.pose.x += mx; this.pose.z += mz; this.vel.x = this.vel.x * 0.6 + mx * 0.4; this.vel.z = this.vel.z * 0.6 + mz * 0.4; this.place(); } else this.grab = g; }
     });
-    const up = (e: PointerEvent) => { if (this.ptr.delete(e.pointerId) && this.mode === 'pan' && this.moved > 4) { this.goal.x += this.vel.x * 7; this.goal.z += this.vel.z * 7; } this.mode = null; if (this.ptr.size === 1) { const [p] = this.ptr.values(); this.mode = 'pan'; this.grab = this.rayGround(p.x, p.y); } };
+    const up = (e: PointerEvent) => { if (this.ptr.delete(e.pointerId) && this.mode === 'pan' && this.moved > 4 && !this.aim) { this.goal.x += this.vel.x * 7; this.goal.z += this.vel.z * 7; } this.mode = null; if (this.ptr.size === 1) { const [p] = this.ptr.values(); this.mode = 'pan'; this.grab = this.rayGround(p.x, p.y); } };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('wheel', (e) => {
-      e.preventDefault(); this.user(true); const k = Math.exp(clamp(e.deltaY * (e.deltaMode ? 18 : 1), -240, 240) * (e.ctrlKey ? 0.006 : 0.0016)), nd = clamp(this.goal.dist * k, 220, this.most), f = nd / this.goal.dist;
+      e.preventDefault(); if (this.aim) { this.user(); this.step(-clamp(e.deltaY * (e.deltaMode ? 18 : 1), -240, 240) * (e.ctrlKey ? 0.012 : 0.0035), 0, 0); return; } this.user(true); const k = Math.exp(clamp(e.deltaY * (e.deltaMode ? 18 : 1), -240, 240) * (e.ctrlKey ? 0.006 : 0.0016)), nd = clamp(this.goal.dist * k, NEAREST, this.most), f = nd / this.goal.dist;
       if (!this.follow) { const g = this.rayGround(e.clientX, e.clientY); if (g && g.distanceTo(this.focus) < this.goal.dist * 1.5) { this.goal.x += (g.x - this.goal.x) * (1 - f); this.goal.z += (g.z - this.goal.z) * (1 - f); } } this.goal.dist = nd;
     }, { passive: false });
     addEventListener('keydown', (e) => { if ((e.target as HTMLElement).closest?.('input,textarea')) return; if (!e.metaKey && !e.ctrlKey) this.keys.add(e.key.toLowerCase()); }); addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase())); addEventListener('blur', () => this.keys.clear());
   }
   get wasDrag() { return this.moved > 6; }
+  get free() { return !!this.aim; }
+  /** The ground the view reaches to, for what is worth loading: far off when looking around, as the horizon is in the picture. */
+  get reach() { const e = this.eye; if (!e) return this.focus; const a = (e.az * Math.PI) / 180, far = clamp(this.over(e) * 20, 900, 3000); return this.far.set(e.x + Math.sin(a) * far, 0, e.z - Math.cos(a) * far); } private far = new THREE.Vector3();
+  /** metres from the eye within which names and symbols are shown; from a street, only that street's */
+  get sees() { return this.eye ? clamp(this.over(this.eye) * 14, 300, 4000) : Infinity; }
+  /** This view for an address. `plain` leaves the eye out. */
+  address(plain = false) { const g = this.goal, e = this.aim, s = [g.x, g.z, g.dist].map((v) => v.toFixed(0)).concat(String(turn(g.az)), g.tilt.toFixed(0)); if (e && !plain) s.push(e.x.toFixed(0), e.z.toFixed(0), this.over(e).toFixed(1), e.pitch.toFixed(0)); return s.join().replace(/-0(?=,|$)/g, '0'); }
+  /** Stand where an address says. The land may still be on its way, so the height is kept to it for the first seconds. */
+  stand(v: View) { this.snap(v.pose); if (!v.eye) return; this.look(true); const y = Math.max(0, this.h(v.eye.x, v.eye.z)) + v.eye.over, e = { x: v.eye.x, y, z: v.eye.z, az: v.pose.az, pitch: clamp(v.eye.pitch, -89, UP) }; this.keep(e); this.aim = e; this.eye = { ...e }; this.cam.fov = WIDE; }
+  private over(e: Eye) { return Math.max(EYE, e.y - Math.max(0, this.h(e.x, e.z))); }
+  /** Look around from where the camera is, or go back to circling what is in the middle of the picture, which keeps its size. */
+  look(on: boolean) {
+    if (on === this.free) return; this.fly = null; this.keys.clear(); this.vel.x = this.vel.z = 0;
+    if (on) {
+      this.user(); const p = this.pose, c = this.cam.position, f = this.focus, k = 1 / WIDER; this.eye = { x: c.x, y: c.y, z: c.z, az: p.az, pitch: -p.tilt };
+      this.aim = { x: f.x + (c.x - f.x) * k, y: f.y + (c.y - f.y) * k, z: f.z + (c.z - f.z) * k, az: p.az, pitch: -p.tilt };
+    } else { this.eye = this.aim = null; const p = this.pose, g = this.goal; Object.assign(g, p); g.dist = clamp(p.dist * WIDER, NEAREST, this.most); g.tilt = clamp(p.tilt, 12, 89); }
+    this.onFree?.(on);
+  }
+  /** Move the eye: along the view, to the right and up, by so many of its heights over the ground. */
+  private step(on: number, right: number, up: number, flat = false) {
+    const e = this.aim; if (!e) return; const s = this.over(e) + 6, a = (e.az * Math.PI) / 180, t = flat ? 0 : (e.pitch * Math.PI) / 180;
+    e.x += (Math.sin(a) * Math.cos(t) * on + Math.cos(a) * right) * s; e.z += (-Math.cos(a) * Math.cos(t) * on + Math.sin(a) * right) * s; e.y += (Math.sin(t) * on + up) * s; this.keep(e);
+  }
+  private keep(e: Eye) { e.x = clamp(e.x, PAN.x0, PAN.x1); e.z = clamp(e.z, PAN.z0, PAN.z1); const g = Math.max(0, this.h(e.x, e.z)); e.y = clamp(e.y, g + EYE, g + SKY); }
+  /** Go toward a spot on the ground, stopping short of it. */
+  near(x: number, z: number) { const e = this.aim; if (!e) return; e.x += (x - e.x) * 0.7; e.z += (z - e.z) * 0.7; e.y -= (this.over(e) - EYE) * 0.6; this.keep(e); }
+  private around(dt: number) {
+    const e = this.eye!, g = this.aim!, K = (...k: string[]) => (k.some((n) => this.keys.has(n)) ? 1 : 0);
+    if (this.keys.size) {
+      const s = dt * (K('shift') ? 3.2 : 0.8), on = K('w', 'arrowup') - K('s', 'arrowdown'), rt = K('d', 'arrowright') - K('a', 'arrowleft'), up = K(' ') - K('c'), zo = K('=', '+') - K('-', '_');
+      if (on || rt || up) { this.user(); this.step(on * s, rt * s, up * s, true); } if (zo) { this.user(); this.step(zo * s, 0, 0); }
+      const ro = K('q') - K('e'), ti = K('r') - K('f'); if (ro || ti) { this.user(); g.az += ro * 55 * dt; g.pitch = clamp(g.pitch - ti * 34 * dt, -89, UP); }
+    }
+    const k = 1 - Math.exp(-dt * 7), t = 1 - Math.exp(-dt * 16); e.x += (g.x - e.x) * k; e.y += (g.y - e.y) * k; e.z += (g.z - e.z) * k; e.az += (g.az - e.az) * t; e.pitch += (g.pitch - e.pitch) * t; this.keep(e);
+    // everything else goes by a point looked at and how far it is: the ground in the middle of the picture, or a spot ahead when that is sky
+    const p = this.pose, a = (e.az * Math.PI) / 180, q = (e.pitch * Math.PI) / 180; p.dist = clamp(this.over(e) / Math.max(0.12, Math.sin(-q)), 120, SKY); p.az = e.az; p.tilt = -e.pitch;
+    p.x = e.x + Math.sin(a) * Math.cos(q) * p.dist; p.z = e.z - Math.cos(a) * Math.cos(q) * p.dist; this.focusY = e.y + Math.sin(q) * p.dist; Object.assign(this.goal, p, { tilt: clamp(p.tilt, 12, 89), dist: clamp(p.dist * WIDER, NEAREST, 130000) });
+  }
   private user(keepFollow = false) { this.fly = null; this.drift = 0; if (!keepFollow && this.follow) { this.follow = null; this.onFollowLost?.(); } this.onUser?.(); }
   ray(cx: number, cy: number) { const r = this.el.getBoundingClientRect(), v = new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(v, this.cam); return rc.ray; }
   private rayGround(cx: number, cy: number) { return this.groundAt(this.ray(cx, cy), new THREE.Vector3()); }
   flyTo(p: Partial<Pose>, T?: number) {
-    const a = { ...this.pose }, b = { ...this.goal, ...p }; b.az = a.az + ((((b.az - a.az) % 360) + 540) % 360) - 180; const d = Math.hypot(b.x - a.x, b.z - a.z), hop = Math.max(0, d * 1.1 - Math.max(a.dist, b.dist)) * 0.8;
+    this.look(false); const a = { ...this.pose }, b = { ...this.goal, ...p }; b.az = a.az + ((((b.az - a.az) % 360) + 540) % 360) - 180; const d = Math.hypot(b.x - a.x, b.z - a.z), hop = Math.max(0, d * 1.1 - Math.max(a.dist, b.dist)) * 0.8;
     this.follow = null; this.fly = { a, b, t: 0, T: T ?? clamp(0.9 + Math.log10(1 + d / 400) * 0.9, 0.9, 4), hop }; this.goal = { ...b };
   }
-  startFollow(fn: () => THREE.Vector3 | null) { this.follow = fn; this.fly = null; this.followBlend = 0; }
-  snap(p: Partial<Pose>) { Object.assign(this.pose, p); Object.assign(this.goal, p); this.fly = null; }
+  startFollow(fn: () => THREE.Vector3 | null) { this.look(false); this.follow = fn; this.fly = null; this.followBlend = 0; }
+  snap(p: Partial<Pose>) { this.look(false); Object.assign(this.pose, p); Object.assign(this.goal, p); this.fly = null; }
   private place() {
     const p = this.pose, t = (p.tilt * Math.PI) / 180, a = (p.az * Math.PI) / 180; this.focus.set(p.x, this.focusY, p.z);
     this.cam.position.set(p.x - Math.sin(a) * Math.cos(t) * p.dist, this.focusY + Math.sin(t) * p.dist, p.z + Math.cos(a) * Math.cos(t) * p.dist); this.cam.up.set(0, 1, 0);
-    this.cam.lookAt(this.focus); this.cam.near = Math.max(1, p.dist * 0.12); this.cam.far = Math.max(16000, p.dist * (p.tilt < 25 ? 9 : 5) + 12000); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld(true);
+    this.cam.lookAt(this.focus); const e = this.eye; this.cam.near = e ? clamp(this.over(e) * 0.25, 0.4, 40) : Math.max(1, p.dist * 0.12); this.cam.far = e ? 40000 : Math.max(16000, p.dist * (p.tilt < 25 ? 9 : 5) + 12000); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld(true);
   }
   update(dt: number) {
+    const want = this.eye ? WIDE : LONG; this.cam.fov = Math.abs(want - this.cam.fov) < 0.02 ? want : this.cam.fov + (want - this.cam.fov) * (1 - Math.exp(-dt * 7));
+    if (this.eye) { this.around(dt); this.place(); return; }
     const g = this.goal, p = this.pose;
     if (this.keys.size) {
       const K = (k: string) => this.keys.has(k), s = g.dist * 0.42 * dt, a = (g.az * Math.PI) / 180, fw = (K('arrowup') || K('w') ? 1 : 0) - (K('arrowdown') || K('s') ? 1 : 0), rt = (K('arrowright') || K('d') ? 1 : 0) - (K('arrowleft') || K('a') ? 1 : 0);
       if (fw || rt) { this.user(); g.x += (Math.sin(a) * fw + Math.cos(a) * rt) * s; g.z += (-Math.cos(a) * fw + Math.sin(a) * rt) * s; }
       const ro = (K('q') ? 1 : 0) - (K('e') ? 1 : 0); if (ro) { this.user(true); g.az += ro * 55 * dt; } const ti = (K('r') ? 1 : 0) - (K('f') ? 1 : 0); if (ti) { this.user(true); g.tilt = clamp(g.tilt + ti * 34 * dt, 12, 89); }
-      const zo = (K('-') || K('_') ? 1 : 0) - (K('=') || K('+') ? 1 : 0); if (zo) { this.user(true); g.dist = clamp(g.dist * Math.exp(zo * dt * 1.4), 220, this.most); }
+      const zo = (K('-') || K('_') ? 1 : 0) - (K('=') || K('+') ? 1 : 0); if (zo) { this.user(true); g.dist = clamp(g.dist * Math.exp(zo * dt * 1.4), NEAREST, this.most); }
     }
     if (this.drift) g.az += this.drift * dt;
     if (this.fly) {

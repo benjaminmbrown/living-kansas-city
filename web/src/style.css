@@ -118,3 +118,4 @@ body:has(#radiobar:not([hidden])) .feedbox{bottom:150px}body:has(#radiobar:not([
 .d-about h3{margin:4px 0 0;font-size:14px}
 .card.guide{top:50%;bottom:auto;transform:translate(-50%,-50%);width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 40px);overflow-y:auto;padding:20px 24px 16px;z-index:6;animation:none}.guide h2{margin:0;font-size:19px}.guide .acts{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.guide label{display:flex;align-items:center;gap:7px;min-height:32px;cursor:pointer}
 body:has(.feat.bottom) .card.guide{bottom:auto}
+@media(max-width:760px){.toast{top:auto;bottom:38%;left:16px;right:16px;transform:none;width:auto;max-width:none;padding:10px 14px;border-radius:10px;background:var(--bg);z-index:9}}
