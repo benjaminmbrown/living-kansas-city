@@ -1,0 +1,26 @@
+[
+ {
+  "id": "kc-gardens",
+  "name": "Overland Park Arboretum, garden by garden (OpenStreetMap)",
+  "provider": "OpenStreetMap contributors; City of Overland Park for names, numbers and facts",
+  "category": "culture",
+  "docs": "https://arboretum.opkansas.gov/gardens",
+  "endpoint": "https://download.geofabrik.de/north-america/us.html",
+  "dataType": "OpenStreetMap ways and nodes, baked to a JSON file in the repo",
+  "coverage": "The Overland Park Arboretum & Botanical Gardens, Overland Park, Kansas",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none while serving",
+  "updateFrequency": "re-bake by hand with cities/kansas-city/bake/gardens.py",
+  "observedLatency": null,
+  "license": "ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/)",
+  "class": "static",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-27",
+   "result": "every numbered place of the city's garden map is there; trail lengths compared with the city's"
+  },
+  "limitations": "Gardens that OpenStreetMap does not have stand where the city's map shows them, within several metres, and say so. Hours and prices are not shown; each card links the city's page.",
+  "adapter": "cities/kansas-city/adapters/culture/gardens.ts"
+ }
+]

@@ -5,13 +5,13 @@
 Reads every cities/<id>/bake/listings/*.json and writes cities/<id>/static/listings/index.json. A file is one place, written by hand:
 
     { "name": "..", "town": "..", "updated": "2026-12-27", "from": "what it was drawn from, shown to the public",
-      "buildings": [ { "at": [lon, lat], "wall": "brick", "shade": 0.86 }, { "at": [lon, lat], "open": 2.9 } ],
+      "buildings": [ { "at": [lon, lat], "wall": "brick", "shade": 0.86, "high": 7 }, { "at": [lon, lat], "open": 2.9 } ],
       "trees": [ [lon, lat, height, crown] ], "paving": [ { "kind": "plaza", "ring": [[lon, lat], ..] } ],
       "card": { "id": "x-..", "kind": "Apartment complex", "outline": [[lon, lat], ..] } }
 
 `card` is for a place that has no name on the map yet, in a city with `labels.names`: run this again after whatever writes those files. Give `"id"` alone to add to the card there is.
 `at` is any point on the building; TILES says what stands there. `open` is a carport or a shelter: a roof of that height in metres on nothing to look through. `paving` is a plaza, parking, gravel,
-rubble, worked earth or a strip of a sod field ("kind": "sod", with a "state": ready, young, cut, bare, worked, or track for where a sprinkler's wheels go; "rows": degrees from east towards south) inside a "ring", or along a "line" of some "width" in metres; what comes later lies on top. `fields` turns the farm
+rubble, worked earth, a garden bed ("kind": "bed", with "plants": flowers, mixed, grasses or shrubs), water in a basin, or a strip of a sod field ("kind": "sod", with a "state": ready, young, cut, bare, worked, or track for where a sprinkler's wheels go; "rows": degrees from east towards south) inside a "ring", or along a "line" of some "width" in metres; what comes later lies on top. `fields` turns the farm
 fields around a point, each [lon, lat], into sod: [ { "ring": [[lon, lat], ..], "rows": 90, "state": "ready" } ]. A tree without a
 crown gets one that suits its height. Draw from what you may use, and write no more in `from` than is so. Pictures you looked at do not belong in the repository.
 """
@@ -22,7 +22,9 @@ import codec
 from geo import fwd
 from relight import load
 
-STYLE = {'wood': 0, 'brick': 1, 'brownstone': 2, 'stone': 3, 'concrete': 4, 'glass': 5, 'works': 6, 'civic': 7, 'structure': 8, 'modern': 9}; MAT = {'parking': (16, 64), 'plaza': (17, 64), 'gravel': (17, 13), 'rubble': (17, 21), 'earth': (15, 64)}
+STYLE = {'wood': 0, 'brick': 1, 'brownstone': 2, 'stone': 3, 'concrete': 4, 'glass': 5, 'works': 6, 'civic': 7, 'structure': 8, 'modern': 9}; MAT = {'parking': (16, 64), 'plaza': (17, 64), 'gravel': (17, 13), 'rubble': (17, 21), 'earth': (15, 64), 'bed': (41, 64), 'water': (37, 64)}
+# what grows in a bed: the share of clipped evergreens, upright ones, shrubs, grasses and flowers (KINDS in gardens.ts), and how many square metres each plant has
+PLANTS = {'flowers': ((.04, .02, .12, .16, .66), 1.5), 'mixed': ((.12, .06, .3, .2, .32), 2.4), 'grasses': ((.02, 0, .12, .7, .16), 1.8), 'shrubs': ((.2, .1, .55, .1, .05), 3.6)}; WIDE = (.55, .5, .7, .45, .3)
 SOD, STATE = 202, {'ready': 0, 'young': 1, 'cut': 2, 'bare': 3, 'worked': 4, 'track': 5} # 202: beside MEADOW and PASTURE in farms.py
 
 def runs(p, a):
@@ -44,6 +46,14 @@ def outline(tiles, x, n):
                 i = S['i'].reshape(-1, 3).astype(int); t = i[(i[:, 0] >= a) & (i[:, 0] < b)]; g = shapely.union_all([q for q in shapely.polygons(at[t]) if q.area > 1e-3], grid_size=1 / 16) # walls have no area from above
                 if g.distance(shapely.Point(x, n)) < 1 and (best is None or g.area < best.area): best = g
     return None if best is None else best.buffer(.4, join_style='mitre').simplify(.1)
+
+def plant(poly, what, seed):
+    """Plants scattered over a bed, the same on every run: rows of x, north, half the width, kind and a number of its own."""
+    share, room = PLANTS[what]; rng = np.random.default_rng(seed); x0, y0, x1, y1 = poly.bounds; step = room ** .5; xs, ys = np.meshgrid(np.arange(x0, x1, step), np.arange(y0, y1, step)); at = np.column_stack([xs.ravel(), ys.ravel()]) + rng.uniform(-.42, .42, (xs.size, 2)) * step
+    at = at[shapely.contains_xy(poly.buffer(-.3), at[:, 0], at[:, 1])]; drift = np.floor(at / 4.5) # kinds and colours keep together in drifts a few metres wide, as gardeners set them
+    def lot(k): return np.modf(np.abs(np.sin(drift[:, 0] * 12.9898 + drift[:, 1] * 78.233 + k) * 43758.5453))[0]
+    kind = np.minimum(np.searchsorted(np.cumsum(share), np.where(rng.random(len(at)) < .7, lot(seed), rng.random(len(at)))), 4); own = np.clip(np.where(rng.random(len(at)) < .75, lot(seed + 5.), rng.random(len(at))), 0, .999)
+    return np.column_stack([at, np.array(WIDE)[kind] * rng.uniform(.75, 1.25, len(at)), kind, own])
 
 def grid(poly, cell=8.):
     """Corners and triangles of an outline, with a corner at least every few metres so that it follows the ground."""
@@ -75,21 +85,23 @@ def main():
         fx, fy = np.clip((np.asarray(x) - meta['gx0']) / meta['cell'], 0, meta['gw'] - 1.001), np.clip((np.asarray(n) - meta['gn0']) / meta['cell'], 0, meta['gh'] - 1.001); i, j = fx.astype(int), fy.astype(int); u, v = fx - i, fy - j
         return (G[j, i] * (1 - u) + G[j, i + 1] * u) * (1 - v) + (G[j + 1, i] * (1 - u) + G[j + 1, i + 1] * u) * v
     for f in sorted(glob.glob(f'{city}/bake/listings/*.json')):
-        d = json.load(open(f, encoding='utf8')); looks, trees, paving, fields = [], [], [], []; turn = lambda deg: round(deg / 180 * 256) % 256
+        d = json.load(open(f, encoding='utf8')); looks, trees, paving, fields, plants = [], [], [], [], []; turn = lambda deg: round(deg / 180 * 256) % 256
         for b in d.get('buildings', []):
             x, n = map(float, fwd(*b['at'])); g = outline(tiles, x, n)
             if g is None: raise SystemExit(f"{d['name']}: no building at {b['at']}")
             c = shapely.get_coordinates(g.exterior)[:-1]; o = {'ring': np.round(np.column_stack([c[:, 0], -c[:, 1]]), 1).ravel().tolist()}
             if 'wall' in b: o['style'] = STYLE[b['wall']]
             if 'open' in b: o['open'] = b['open']; o.setdefault('style', STYLE['structure'])
+            if 'high' in b: o['high'] = b['high']
             if 'shade' in b: o['shade'] = round(b['shade'] * 255)
             looks.append(o)
         for lon, lat, h, *w in d.get('trees', []): x, n = map(float, fwd(lon, lat)); trees += [round(x, 1), round(float(ground(x, n)), 2), round(-n, 1), h, w[0] if w else round(h * .38, 1)]
         for q in d.get('paving', []):
-            c = np.array(q.get('ring') or q['line'], float); c = np.column_stack(fwd(c[:, 0], c[:, 1])); P, I = grid(shapely.Polygon(c) if 'ring' in q else shapely.LineString(c).buffer(q['width'] / 2, quad_segs=4), 24. if q['kind'] == 'sod' else 8.); sod = q['kind'] == 'sod'; mat, info = (3, STATE[q['state']]) if sod else MAT[q['kind']]; paving.append({'mat': mat, **({'info': info} if info != 64 else {}), **({'turn': turn(q['rows']), 'kind': SOD} if sod else {}), 'p': np.round(np.column_stack([P[:, 0], ground(P[:, 0], P[:, 1]), -P[:, 1]]), 2).ravel().tolist(), 'i': I})
+            c = np.array(q.get('ring') or q['line'], float); c = np.column_stack(fwd(c[:, 0], c[:, 1])); g = shapely.Polygon(c, [np.column_stack(fwd(*np.array(h, float).T)) for h in q.get('holes', [])]) if 'ring' in q else shapely.LineString(c).buffer(q['width'] / 2, quad_segs=4); P, I = grid(g, 24. if q['kind'] == 'sod' else 8.); sod = q['kind'] == 'sod'; mat, info = (3, STATE[q['state']]) if sod else MAT[q['kind']]; paving.append({'mat': mat, **({'info': info} if info != 64 else {}), **({'turn': turn(q['rows']), 'kind': SOD} if sod else {}), 'p': np.round(np.column_stack([P[:, 0], ground(P[:, 0], P[:, 1]), -P[:, 1]]), 2).ravel().tolist(), 'i': I})
+            if 'plants' in q: w = plant(g, q['plants'], len(paving)); w[:, 1] *= -1; plants += [v for r in w for v in (round(r[0], 1), round(r[1], 1), round(r[2], 2), int(r[3]), round(r[4], 2))]
         for q in d.get('fields', []): c = np.array(q['ring'], float); c = np.column_stack(fwd(c[:, 0], c[:, 1])); fields.append({'ring': np.round(np.column_stack([c[:, 0], -c[:, 1]]), 1).ravel().tolist(), 'turn': turn(q['rows']), 'kind': SOD, 'num': STATE[q['state']]})
         if 'card' in d: card(f'{city}/static/names', d, sum('wall' in b for b in d.get('buildings', [])))
-        out.append({k: d[k] for k in ('name', 'town', 'updated', 'from')} | {'looks': looks, 'trees': trees, 'paving': paving} | ({'fields': fields} if fields else {})); print(d['name'], len(looks), 'buildings,', len(trees) // 5, 'trees,', len(paving), 'pieces of paving')
+        out.append({k: d[k] for k in ('name', 'town', 'updated', 'from')} | {'looks': looks, 'trees': trees, 'paving': paving} | ({'fields': fields} if fields else {}) | ({'plants': plants} if plants else {})); print(d['name'], len(looks), 'buildings,', len(trees) // 5, 'trees,', len(paving), 'pieces of paving,', len(plants) // 5, 'plants')
     os.makedirs(f'{city}/static/listings', exist_ok=True); json.dump({'places': out}, open(f'{city}/static/listings/index.json', 'w', encoding='utf8'), separators=(',', ':'), ensure_ascii=False)
 
 if __name__ == '__main__': main()

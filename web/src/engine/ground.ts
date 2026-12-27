@@ -125,6 +125,7 @@ void main(){
   }
   if(m==35){ road=.3; float vis=smoothstep(1.4,.3,px); float tie=step(.55,fract(vAlong/1.6)); float ra=band(abs(vAcross*1.5),.72,.06,px*.6); alb=mix(mix(alb,vec3(.50,.46,.40),.5),mix(vec3(.52,.47,.41)*(.75+.35*tie),vec3(.40,.38,.37),ra),vis); }
   ${'' /* winter */}
+  if(m==37){ vec3 V=normalize(cameraPosition-vW); float f=pow(1.-max(V.y,0.),3.), rip=noise(vW.xz*1.7+vec2(noise(vW.xz*.6)*2.)); alb=mix(vec3(.040,.075,.082),vec3(.30,.38,.43),clamp(f*.7+.10*rip,0.,1.)); } // basins and channels of a listing
   float plow=road>.5?mix(.55,.12,smoothstep(28.5,31.5,float(m))):1.; float sn=uSnow*plow*smoothstep(.2,.75,N.y)*(.72+.28*smoothstep(.2,.7,rough)); if(m==26||m==37) sn*=.15;
   alb=mix(alb,vec3(.86,.88,.92),clamp(sn,0.,1.)); alb*=1.-.34*uWet*(1.-sn)*(road>.5||!veg?1.:.45);
   gGround=1.; vec3 c=lit(alb,N,vW,1.);

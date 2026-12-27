@@ -3,7 +3,7 @@
     CITY=<id> python tools/bake/works.py region.osm.pbf
 
 Reads what OpenStreetMap calls water=wastewater, a clarifier, or a settling, aeration or wastewater basin, and writes cities/<id>/static/works/index.json: { asOf, works: [[kind, x, z, x, z, ..], ..] },
-metres in the scene, the kind 0 for a basin, 1 for a round tank, 2 for a lagoon. The kind is told from the shape: nearly a circle is a tank, a large one is a lagoon. Needs cargo in PATH, as osm_cut.py does.
+metres in the scene, the kind 0 for a basin, 1 for a round tank, 2 for a lagoon. The kind is told from the shape: nearly a circle is a tank, a large one is a lagoon, unless it is a plain rectangle. Needs cargo in PATH, as osm_cut.py does.
 """
 import collections, datetime, json, math, os, sys
 import shapely
@@ -17,7 +17,8 @@ def kind(g, tags):
     if not g.is_valid or g.area < SMALL: return None
     roundness = 4 * math.pi * g.area / g.length ** 2; box = shapely.minimum_rotated_rectangle(g); c = [math.dist(a, b) for a, b in zip(box.exterior.coords, box.exterior.coords[1:])]
     if tags.get('man_made') == 'clarifier' and roundness > .8 or roundness > .87 and max(c[:2]) / min(c[:2]) < 1.12 and len(g.exterior.coords) > 7 and g.area < 4000: return 1
-    return 2 if g.area > LAGOON and tags.get('basin') != 'aeration' else 0
+    boxy = len(g.exterior.coords) < 7 and g.area > .97 * box.area and g.area < 6000 # concrete has square corners; earth banks are seldom so true
+    return 2 if g.area > LAGOON and not boxy and tags.get('basin') != 'aeration' else 0
 
 if __name__ == '__main__':
     from geo import fwd

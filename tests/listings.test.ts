@@ -15,6 +15,13 @@ describe('what is known of one place', () => {
     const s = { p: new Int16Array([...block(0), ...block(40)]), a: new Uint8Array(16 * 4), info: new Int16Array([0, -80, 80, 0, 1200, 1232, 0]) }; enrich(s, { looks: [{ ring, open: 3 }] });
     expect(s.p[5] / 16).toBeCloseTo(303 - 0, 1); expect(s.p[1] / 16).toBeGreaterThan(302.5); expect(s.info[5] / 4).toBe(303); expect(s.p[37] / 16).toBe(308);
   });
+  it('makes a building as high as it is said to be, over the same ground, and leaves the next one', () => {
+    const s = { p: new Int16Array([...block(0), ...block(40)]), a: new Uint8Array(16 * 4), info: new Int16Array([0, -80, 80, 0, 1200, 1232, 0]) }; enrich(s, { looks: [{ ring, high: 5 }] });
+    expect(s.p[5] / 16).toBe(305); expect(s.p[1]).toBe(296 * 16); expect(s.p[7]).toBe(40); expect(s.info[5] / 4).toBe(305); expect(s.p[37] / 16).toBe(308);
+  });
+  it('gives each plant of a garden bed to one square only, in its own metres', () => {
+    const l: Listing[] = [{ plants: [510, 20, 0.5, 4, 0.2, 499, 20, 0.7, 2, 0.6] }]; expect(near(l, 1000, 0)!.plants).toEqual([-490, 20, 0.5, 4, 0.2]); expect(near(l, 0, 0)!.plants).toEqual([499, 20, 0.7, 2, 0.6]); expect(near(l, 5000, 0)).toBeUndefined();
+  });
   it('puts its trees before the surveyed ones, as a slower machine draws only the first part of the list', () => {
     const s = { t: new Int16Array([16, 16, 16, 100]), c: new Uint8Array([30]) }; enrich(s, { trees: [5, 300, -6, 4.5, 1.6] }); expect([...s.t]).toEqual([80, 4800, -96, 45, 16, 16, 16, 100]); expect([...s.c]).toEqual([16, 30]);
   });

@@ -186,7 +186,7 @@ export class City {
       if (s.bp) add(yards(new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.base)), 0);
       if (s.wp) { add(new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.water), 4); (t as any).wet = this.atSea(t); }
       if (s.op) { const g = geom(s.op, s.oa, s.oi, R); if (s.road) g.setAttribute('road', once(new THREE.BufferAttribute(s.road, 1))); add(yards(new THREE.Mesh(g, this.mats.overlay)), 1); }
-      if (s.jp) add(new THREE.Mesh(geom(s.jp, s.ja, s.ji, R), this.mats.overlay), 1.5); if (s.jq) { let k = 0; const o = shrubMesh(s.jq as Float32Array, () => (s.jh as Float32Array)[k++] ?? s.jh[0]); if (o) { add(o, 8); o.scale.setScalar(1); o.updateMatrix(); o.updateMatrixWorld(true); } } // where streets meet, over the roads of the tiles beside too
+      if (s.jp) add(new THREE.Mesh(geom(s.jp, s.ja, s.ji, R), this.mats.overlay), 1.5); if (s.jq) { let k = 0; const o = shrubMesh(s.jq as Float32Array, () => (s.jh as Float32Array)[k++] ?? s.jh[0]); if (o) { add(o, 8); o.scale.setScalar(1); o.updateMatrix(); o.updateMatrixWorld(true); } } { const own = this.listed(t)?.plants, o = own?.length ? shrubMesh(new Float32Array(own), (x, z) => this.height(x + t.cx, z + t.cz)) : null; if (o) { add(o, 8); o.scale.setScalar(1); o.updateMatrix(); o.updateMatrixWorld(true); } } // where streets meet, over the roads of the tiles beside too
       if (s.fp) { const f = { p: s.fp, a: s.fa, i: s.fi, over: s.fo } as unknown as Fields; (t as any).fields = f; add(cropMesh(f, this.mats.crops, R / SC), 5); }
       if (s.sp) add(new THREE.Mesh(geom(s.sp, s.sa, s.si, R + 500), this.mats.structure), 6, true);
     } else if (t.kind === 'f') {
