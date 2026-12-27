@@ -12,6 +12,10 @@ describe('how hard it falls at the place in view', () => {
     expect(west.rain).toBeGreaterThan(25); expect(east.rain).toBe(0); expect(west.sight).toBeLessThan(3000); expect(falling({ wx: 'rain', precipMmH: 5 }, radarRate(p, 39.5, -94.2)).rain).toBeLessThan(1);
   });
   it('rains where radar shows rain though the station is dry, but not for a faint echo, which seldom reaches the ground', () => { expect(falling({ wx: 'cloudy', tempC: 15 }, radarRate(picture(GREEN), 39.5, -94.8)).rain).toBeGreaterThan(0.7); expect(falling({ wx: 'cloudy', tempC: 15 }, radarRate(picture(BLUE), 39.5, -94.8)).rain).toBe(0); });
+  it('is dry where a radar shows only the grey and tan haze round itself on a clear day, which once read as a cloudburst; pink and white still are one', () => {
+    for (const c of [[210, 212, 180], [192, 196, 180], [199, 202, 166], [189, 190, 148], [140, 149, 179]] as [number, number, number][]) { const f = falling({ wx: 'clear', tempC: 2 }, radarRate(picture(c), 39.5, -94.8)); expect(f.rain).toBe(0); expect(f.sight).toBe(16000); }
+    for (const c of [[255, 255, 255], [230, 60, 220]] as [number, number, number][]) expect(falling({ wx: 'thunder', precipMmH: 9, tempC: 20 }, radarRate(picture(c), 39.5, -94.8)).rain).toBeGreaterThan(50);
+  });
   it('keeps the drizzle and flurries a station reports though radar shows none', () => { const p = picture(RED); expect(falling({ wx: 'rain', precipMmH: 1.2 }, radarRate(p, 39.5, -94.2)).rain).toBeGreaterThan(0.3); expect(falling({ wx: 'snow', snowMmH: 3 }, radarRate(p, 39.5, -94.2)).snow).toBeGreaterThan(1); });
   it('is snow below freezing, never both', () => { const f = falling({ wx: 'cloudy', tempC: -4 }, 2); expect(f.snow).toBe(20); expect(f.rain).toBe(0); });
   it('says nothing outside the picture, or with none, and then the station decides', () => { expect(radarRate(picture(RED), 45, -94.8)).toBeNull(); expect(radarRate(null, 39.5, -94.8)).toBeNull(); expect(falling({ wx: 'rain', precipMmH: 5 }, null).rain).toBe(5); });

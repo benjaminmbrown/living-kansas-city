@@ -31,6 +31,8 @@ export function cover(rgba: ArrayLike<number>, w: number, h: number, grey: [numb
 /** How hard a radar pixel says it is raining, 0..1, from the usual colours: blue, green (deeper is heavier), yellow, red, then magenta and white. */
 export function echo(r: number, g: number, b: number, a: number): number {
   if (a < 128) return 0;
+  // Dull greys and tans are the bottom of the scale, about 10 dBZ and less: dust, insects and the ground round the radar on a clear day. White, at the very top, is brighter.
+  if (Math.max(r, g, b) - Math.min(r, g, b) < 80 && Math.max(r, g, b) < 225) return 0;
   if (r > 180 && b > 120) return 1;
   if (r > 150) return g > 190 ? 0.75 : g > 90 ? 0.85 : 0.95;
   if (g > b + 40) return 0.4 + 0.25 * Math.min(1, Math.max(0, (230 - g) / 130));
