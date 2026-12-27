@@ -72,6 +72,7 @@ const OPENING = isPhone() ? CITY.view.openPhone ?? CITY.view.open : CITY.view.op
 const hash = /^#([-\d.]+),([-\d.]+),([\d.]+),([-\d.]+),([\d.]+)/.exec(location.hash) ?? /^()([-\d.]+),([-\d.]+),([\d.]+),([-\d.]+),([\d.]+)$/.exec(new URLSearchParams(location.search).get('v') ?? '')?.slice(1) as RegExpExecArray | null; en.rig.snap(hash ? { x: +hash[1], z: +hash[2], dist: +hash[3], az: +hash[4], tilt: +hash[5] } : { ...OPENING, ...OPEN_FROM });
 { const m = pref('decorMoves', null); if (typeof m === 'boolean') setPlays(m); }
 if (SEASON) { en.city.decor = { share: SEASON.share, trees: SEASON.trees, all: (SEASON.all ?? []).map((p) => [toX(p.lon), toZ(p.lat), p.r]) }; paintBulbs(SEASON.sets, SEASON.all?.[0]?.colors); en.onFrame.push(() => { en.city.showDecor = layer('decor').on; }); }
+en.city.straight = !!hash && +hash[3] < 2500;
 try { await en.city.init((s) => prog(s === 'terrain' ? 'Raising the land' : s, 0.3)); } catch (e) { prog('The city files could not be loaded. Retrying shortly.', 0.06); setTimeout(() => location.reload(), 12000); throw e; }
 prog('Finding everyone', 0.5);
 const live = new Live(), fleet = new Fleet(en), world = new World(en, live, fleet), weather = new Weather(en), labels = new Labels(en), clock = new Clock(live, fleet, world); world.time = () => clock.now(); setPresence((id) => live.entities.has(id) || live.events.has(id));
@@ -106,10 +107,10 @@ setInterval(satellite, 1000);
 const hoodLine = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xe9c98c, transparent: true, opacity: 0.9, depthTest: false })); hoodLine.renderOrder = 46; hoodLine.frustumCulled = false; hoodLine.visible = false; en.scene.add(hoodLine);
 type Ring = [number, number][];
 const drawHood = (rings: Ring | Ring[] | null) => { hoodLine.visible = !!rings?.length; if (!rings?.length) return; const P: number[] = []; for (const r of typeof rings[0][0] === 'number' ? [rings as Ring] : rings as Ring[]) for (let i = 0; i + 1 < r.length; i++) { const n = Math.max(1, Math.ceil(Math.hypot(r[i + 1][0] - r[i][0], r[i + 1][1] - r[i][1]) / 40)); for (let k = 0; k < n; k++) for (const f of [k / n, (k + 1) / n]) { const x = r[i][0] + (r[i + 1][0] - r[i][0]) * f, z = -(r[i][1] + (r[i + 1][1] - r[i][1]) * f); P.push(x, en.city.height(x, z) + 3, z); } } hoodLine.geometry.dispose(); hoodLine.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); };
-const future = new Future(en.scene); void future.load().then((any) => { if (any && app.wantsFuture()) void future.show(true); });
-const tours = new Tours(en.scene, (x, z) => en.city.height(x, z)); void tours.load();
-const past = new PastMaps(en.scene, (x, z) => en.city.height(x, z), () => ({ x: en.rig.pose.x, z: en.rig.pose.z, mpp: en.mpp })); void past.load(); setInterval(() => { if (past.current) past.update(); }, 400);
-const overlays = new Overlays(en.scene, (x, z) => en.city.height(x, z)); void overlays.load().then((any) => { if (any) overlays.sync(); });
+const future = new Future(en.scene); void en.city.full.then(() => future.load()).then((any) => { if (any && app.wantsFuture()) void future.show(true); });
+const tours = new Tours(en.scene, (x, z) => en.city.height(x, z)); void en.city.full.then(() => tours.load());
+const past = new PastMaps(en.scene, (x, z) => en.city.height(x, z), () => ({ x: en.rig.pose.x, z: en.rig.pose.z, mpp: en.mpp })); void en.city.full.then(() => past.load()); setInterval(() => { if (past.current) past.update(); }, 400);
+const overlays = new Overlays(en.scene, (x, z) => en.city.height(x, z)); void en.city.full.then(() => overlays.load()).then((any) => { if (any) overlays.sync(); });
 // a deploy restarts the server, so a stream that comes back is the moment to ask whether this page is an old one
 const mine = script(document.documentElement.outerHTML); let met = false; live.onState.push(() => { if (!live.connected) return; if (met) void outdated(mine).then((old) => { if (old) app.renew(); }); met = true; });
 startAnalytics();
@@ -134,7 +135,7 @@ const names = CITY.labels?.names ? new Names(CITY.labels.names, (l) => labels.ad
 live.onEntity.push((e) => { if (clock.isLive) fleet.set(e); }); live.onDrop.push((id) => { if (clock.isLive) fleet.drop(id); }); live.onEnv.push((k) => { if (k === 'radar') radar(); });
 fleet.glow = (t) => !!layerOfEntity(t.e)?.hi;
 fleet.show = (t) => { const l = layerOfEntity(t.e); return !l || l.on || t.e.id === fleet.selected; };
-live.later = settled; live.start(); void fleet.load().catch(() => {});
+void en.city.full.then(() => world.settle()); live.later = settled; live.start(); void fleet.load().catch(() => {});
 
 // -------------------------------------------------------------- the world follows the data
 const S = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }; const cur = { snow: 0, wet: 0, cloud: 0.3, precip: 0, snowf: 0, vis: 16000 };
@@ -164,23 +165,23 @@ function openUp(flySeconds: number) {
 setTimeout(() => { if (!boot.classList.contains('out')) openUp(2.5); }, 15000);
 
 const waters = CITY.waters ? new Waters(CITY.waters, en.city, (l) => labels.add(l)) : null; app.waters = waters;
-if (waters) { en.scene.add(waters.group); void waters.load().catch(() => {}); en.onFrame.push((_dt, now) => { const p = en.rig.pose; waters.update(now, en.mpp, p.x, p.z, p.dist); }); }
+if (waters) { en.scene.add(waters.group); void waters.load().catch(() => {}); en.onFrame.push((_dt, now) => { if (!en.city.heightData) return; const p = en.rig.pose; waters.update(now, en.mpp, p.x, p.z, p.dist); }); }
 /** The river or creek under a point on the screen, and where on the ground that is. */
 const waterAt = (e: MouseEvent, px: number) => { if (!waters || en.mpp > 60) return null; const ray = en.rig.ray(e.clientX, e.clientY), p = en.city.ground(ray); if (!p) return null; const mpp = (ray.origin.distanceTo(p) / en.rig.pose.dist) * en.mpp, w = waters.pick(p.x, p.z, px * mpp, mpp); return w ? { w, x: p.x, z: p.z, dist: ray.origin.distanceTo(p) } : null; };
 const golf = CITY.golf ? new Golf(CITY.golf, en.city, (l) => labels.add(l), () => layer('golf')?.on !== false) : null; app.golf = golf;
-if (golf) { en.scene.add(golf.group); void golf.load().catch(() => {}); en.onFrame.push((_dt, now) => { const p = en.rig.pose; golf.update(now, en.mpp, p.x, p.z, p.dist); }); }
+if (golf) { en.scene.add(golf.group); void golf.load().catch(() => {}); en.onFrame.push((_dt, now) => { if (!en.city.heightData) return; const p = en.rig.pose; golf.update(now, en.mpp, p.x, p.z, p.dist); }); }
 const districts = CITY.districts ? new Districts(CITY.districts.file, en.city, () => layer('districts')?.on === true) : null; app.districts = districts;
-if (districts) { en.scene.add(districts.group); en.onFrame.push(() => districts.update(en.mpp)); }
+if (districts) { en.scene.add(districts.group); en.onFrame.push(() => { if (en.city.heightData) districts.update(en.mpp); }); }
 /** Course outlines: the one pointed at, or on the card, is drawn. */
 const links = CITY.golf ? new Districts(`${CITY.golf}/edges.json`, en.city, () => layer('golf')?.on !== false && en.mpp < 40, undefined, [0.98, 0.93, 0.55, 1]) : null; app.links = links;
-if (links) { en.scene.add(links.group); en.onFrame.push(() => links.update(en.mpp)); }
+if (links) { en.scene.add(links.group); en.onFrame.push(() => { if (en.city.heightData) links.update(en.mpp); }); }
 const linksAt = (e: MouseEvent) => { if (!links || en.mpp >= 40) return null; const p = en.city.ground(en.rig.ray(e.clientX, e.clientY)), d = p && links.at(p.x, p.z); return d ? { d, x: p.x, z: p.z } : null; };
 /** The district under a point on the screen, while they are shown. */
 const districtAt = (e: MouseEvent) => { if (!districts || !layer('districts')?.on) return null; const p = en.city.ground(en.rig.ray(e.clientX, e.clientY)), d = p && districts.at(p.x, p.z); return d ? { d, x: p.x, z: p.z } : null; };
 /** More outlines, such as school areas, and maps of kinds, such as zoning. */
 const rgb = (c: string): [number, number, number, number] => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255).concat(1) as [number, number, number, number];
 const outlines = (CITY.outlines ?? []).map((o) => ({ o, d: o.quiet ? new Districts(o.file, en.city, () => layer(o.id)?.on === true && (en.mpp < 30 || !!layer(o.id)?.hi), patiently, rgb(o.color), rgb(o.color), () => !!layer(o.id)?.hi) : new Districts(o.file, en.city, () => layer(o.id)?.on === true, undefined, null, rgb(o.color)) })); app.outlines = outlines;
-for (const { o, d } of outlines) { d.loaded = (l) => labels.add(l.flatMap((x) => (x.label ? [{ n: x.name, x: toX(x.label[1]), z: toZ(x.label[0]), rank: 30, cls: 'mark', lo: 0, hi: 7, pad: 16, off: () => layer(o.id)?.on === false }] : []))); en.scene.add(d.group); en.onFrame.push(() => d.update(en.mpp)); }
+for (const { o, d } of outlines) { d.loaded = (l) => labels.add(l.flatMap((x) => (x.label ? [{ n: x.name, x: toX(x.label[1]), z: toZ(x.label[0]), rank: 30, cls: 'mark', lo: 0, hi: 7, pad: 16, off: () => layer(o.id)?.on === false }] : []))); en.scene.add(d.group); en.onFrame.push(() => { if (en.city.heightData) d.update(en.mpp); }); }
 const areas = (CITY.areas ?? []).map((a) => ({ a, m: new Areas(a.id, a.file) })); let showing: Areas | null = null;
 if (areas.length) en.onFrame.push((dt) => {
   const on = areas.filter(({ a }) => layer(a.id).on).map(({ m }) => m), next = on.find((m) => m !== showing) ?? on[0] ?? null; // the one switched on last

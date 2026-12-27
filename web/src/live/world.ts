@@ -45,6 +45,7 @@ export class World {
     }); setInterval(() => (this.dirty = true), 30000);
   }
   invalidate() { this.dirty = true; }
+  /** the ground is known better now: everything is set on it again */ settle() { this.spot = new WeakMap(); this.dirty = true; }
   /** the atlas cell of a marker's own sign, `props.mark`: the name of an icon, or up to three letters or digits, drawn the first time they are asked for */
   private glyph(s: unknown): number | undefined {
     if (typeof s !== 'string' || !s) return undefined; const i = NAMES.indexOf(s); if (i >= 0) return i; if (s.length > 3) return undefined;

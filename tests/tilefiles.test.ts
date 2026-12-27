@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { early, heightFile, listFile, shoreFile, tileList, tilesVersion } from '../shared/tilefiles.ts';
+import { early, heightFile, listFile, roughFile, shoreFile, tileList, tilesVersion } from '../shared/tilefiles.ts';
 
 const page = '<html><head><script type="module" src="/a.js"></script></head><body></head-like></body></html>';
 const links = (html: string) => [...html.matchAll(/<link rel="preload" as="fetch" crossorigin href="([^"]+)">/g)].map((m) => m[1].replaceAll('&amp;', '&'));
@@ -10,6 +10,7 @@ describe('files announced in the page', () => {
       const v = tilesVersion(m)!; expect(links(early(page, v))).toEqual([listFile(v), heightFile(v), shoreFile(v)]);
     }
   });
+  it('name the rough ground in place of the full one where the server has it, never both', () => expect(links(early(page, 'x', true))).toEqual([listFile('x'), roughFile('x'), shoreFile('x')]));
   it('follow the tiles: new tiles, new addresses', () => expect(links(early(page, 'one'))).not.toEqual(links(early(page, 'two'))));
   it('come after the code in the head, so the code is asked for first', () => {
     const html = early(page, 'x'); expect(html.indexOf('/a.js')).toBeLessThan(html.indexOf('height.bin')); expect(html.indexOf('shore.bin')).toBeLessThan(html.indexOf('</head>'));

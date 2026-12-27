@@ -1,5 +1,6 @@
 import type { Lanes } from './roads.ts';
 import { heightFile, shoreFile, tileList, tilesVersion } from '../../../shared/tilefiles.ts';
+import { ready, unpackRough } from '../../../shared/heights.ts';
 import * as THREE from 'three';
 import { U } from './env.ts';
 import { groundMaterial, lawn } from './ground.ts';
@@ -91,6 +92,8 @@ export class CloseTrees {
     this.g.instanceCount = count; this.mesh.visible = count > 0; treeUniforms.uNearR.value = count ? ring : 0; treeUniforms.uEye.value.copy(e);
   }
 }
+/** the half float of every number of sixteenths: a grid has millions of points but only so many different heights */
+const halves = () => { const half = new Uint16Array(65536); for (let i = -32768; i < 32768; i++) half[i & 65535] = THREE.DataUtils.toHalfFloat(i / 16); return half; };
 export class City {
   group = new THREE.Group();
   heightData!: Float32Array; meta!: CityMeta; version = '';
@@ -105,27 +108,29 @@ export class City {
   /** bytes of decoded tiles kept on the GPU */
   budget = 260e6;
 
-  private workers: Worker[] = []; private jobs = new Map<number, { ok: (d: Decoded) => void; no: (e: unknown) => void }>(); private jid = 0;
+  private opened?: number; private workers: Worker[] = []; private jobs = new Map<number, { ok: (d: Decoded) => void; no: (e: unknown) => void }>(); private jid = 0;
   private decode(url: string, decor?: { share: number; trees?: { url: string; share: number }; all: number[][] }, clear?: Circle[]): Promise<Decoded> {
     if (!this.workers.length) for (let i = 0; i < Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 1)); i++) { const w = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = (e) => { const j = this.jobs.get(e.data.id); this.jobs.delete(e.data.id); if (e.data.error) j?.no(e.data.error); else j?.ok(e.data); }; this.workers.push(w); }
     return new Promise((ok, no) => { const id = ++this.jid; this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, url: new URL(url, location.href).href, decor, clear }); });
   }
+  /** Another job for one of the workers that fetch the tiles. */
+  private work<T>(job: object): Promise<T> { return new Promise((ok, no) => { const id = ++this.jid; this.jobs.set(id, { ok: ok as (d: any) => void, no }); this.workers[id % this.workers.length].postMessage({ id, ...job }); }); }
   /** Called when the heights have downloaded, before they are unpacked: a chance to look at the first view and ask for its tiles. */ ahead?: () => void;
   async init(onProgress: (s: string) => void) {
     this.meta = await tileList<CityMeta>(document.querySelector('link[rel=preload][href^="/city/meta.json"]')?.getAttribute('href'), (u, i) => fetch(u, i)); this.version = tilesVersion(this.meta)!; U.uLampKinds.value = this.meta.lamps ? 1 : 0;
     for (const [k, v] of Object.entries(this.meta.tiles)) this.have[k] = new Set(v.map(([x, y]) => `${x}_${y}`));
     onProgress('terrain');
-    const m = this.meta, packed = await (await fetch(heightFile(this.version))).arrayBuffer();
-    // Nothing can be drawn without the heights, so they get the connection to themselves: over HTTP/2 two dozen tiles beside them would
-    // take most of it. Unpacking them, and all else before the first frame, takes a phone a second or more, and the tiles download meanwhile.
-    this.ahead?.(); await new Promise((r) => setTimeout(r)); // let the requests out before the page is busy
-    const h = decodeHeight(packed, m.gw, m.gh);
-    this.heightData = new Float32Array(h.length); const tex = new Uint16Array(m.gw * m.gh);
-    // the grid has millions of points but only so many different heights: each is turned into a half float once
-    const half = new Uint16Array(65536); for (let i = -32768; i < 32768; i++) half[i & 65535] = THREE.DataUtils.toHalfFloat(i / 16);
-    for (let r = 0; r < m.gh; r++) for (let c = 0; c < m.gw; c++) { const v = h[r * m.gw + c]; this.heightData[r * m.gw + c] = v / 16; tex[(m.gh - 1 - r) * m.gw + c] = half[v & 65535]; }
-    const t = new THREE.DataTexture(tex, m.gw, m.gh, THREE.RedFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
-    U.uHeight.value = t; const z0 = -(m.gn0 + (m.gh - 1) * m.cell); U.uHeightBox.value.set(m.gx0 - m.cell / 2, z0 - m.cell / 2, m.gw * m.cell, m.gh * m.cell);
+    const m = this.meta, small = this.straight ? undefined : document.querySelector('link[rel=preload][href^="/city/rough.bin"]')?.getAttribute('href');
+    // Nothing can be drawn without the ground. The page opens on a rough one where the server has it, a fifteenth of the size, and takes the full one after the first view.
+    const first = small ? await fetch(small).then(async (r) => { if (!r.ok) throw new Error(String(r.status)); return unpackRough(await r.arrayBuffer(), m.gw, m.gh); }).catch(() => null) : null;
+    if (first) { this.rough = true; this.ahead?.(); const g = ready(first.at, first.w, first.h, halves()); this.ground0(g.data, g.tex, first.w, first.h, m.cell * first.every); }
+    else {
+      const packed = await (await fetch(heightFile(this.version))).arrayBuffer();
+      // They get the connection to themselves: over HTTP/2 two dozen tiles beside them would take most of it. Unpacking them, and all else before the first frame,
+      // takes a phone a second or more, and the tiles download meanwhile.
+      this.ahead?.(); await new Promise((r) => setTimeout(r)); // let the requests out before the page is busy
+      const g = ready(decodeHeight(packed, m.gw, m.gh), m.gw, m.gh, halves()); this.heightData = g.data; this.ground0(g.data, g.tex, m.gw, m.gh, m.cell); this.filled();
+    }
     try {
       const b = await (await fetch(shoreFile(this.version))).arrayBuffer(), dv = new Float32Array(b, 0, 6), [x, z, w, hh, nw, nh] = dv; this.shoreData = new Uint8Array(b, 24); this.tidal = hasSea(this.shoreData); this.shoreBox = [x, z, w, hh, nw, nh];
       const st = new THREE.DataTexture(new Uint8Array(b, 24), nw, nh, THREE.RedFormat); st.minFilter = st.magFilter = THREE.LinearFilter; st.wrapS = st.wrapT = THREE.ClampToEdgeWrapping; st.needsUpdate = true;
@@ -134,9 +139,23 @@ export class City {
     const sg = new THREE.PlaneGeometry(260000, 260000, 1, 1); sg.rotateX(-Math.PI / 2); { const a = sg.getAttribute('position'), q = new Float32Array(a.count * 4); for (let i = 0; i < a.count; i++) q.set([a.getX(i), a.getY(i), a.getZ(i), 0], i * 4); sg.setAttribute('pos4', new THREE.BufferAttribute(q, 4)); }
     this.sea = new THREE.Mesh(sg, this.mats.sea); this.sea.frustumCulled = false; this.sea.renderOrder = 9; /* after the land, so hidden water costs nothing */ this.sea.visible = this.tidal; /* inland, the sea level lies far under the ground and would show as an ocean past the edge of the map */ this.group.add(this.sea);
   }
+  /** Opened on rough heights, with the full ones still to come: `heightData` is empty until then, and what is set on the ground once waits for them. */ rough = false;
+  /** Opening right above a street: houses are the whole view and need the full heights, so they come first and the rough ones are not asked for. */ straight = false;
+  private filled!: () => void; /** the full heights are in */ full = new Promise<void>((ok) => (this.filled = ok)); private asked = 0;
+  private land: { at: Float32Array; w: number; h: number; cell: number } | null = null;
+  private ground0(at: Float32Array, tex: Uint16Array, w: number, h: number, cell: number) {
+    const m = this.meta, t = new THREE.DataTexture(tex, w, h, THREE.RedFormat, THREE.HalfFloatType), z0 = -(m.gn0 + (h - 1) * cell); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+    this.land = { at, w, h, cell }; (U.uHeight.value as THREE.Texture | null)?.dispose(); U.uHeight.value = t; U.uHeightBox.value.set(m.gx0 - cell / 2, z0 - cell / 2, w * cell, h * cell);
+  }
+  /** The full heights, unpacked beside the page so that it never stands still. */
+  private fill() {
+    if (this.asked) return; this.asked = performance.now(); const m = this.meta, half = halves();
+    this.work<{ data: Float32Array; tex: Uint16Array }>({ land: { url: new URL(heightFile(this.version), location.href).href, w: m.gw, h: m.gh, half } }).then((g) => { this.heightData = g.data; this.ground0(g.data, g.tex, m.gw, m.gh, m.cell); this.rough = false; for (const t of this.tiles.values()) if ('wet' in t) (t as any).wet = this.atSea(t); this.filled(); }, () => { setTimeout(() => (this.asked = 0), 5000); });
+  }
+  private atSea(t: Tile) { return Math.abs(this.height(t.cx, t.cz) - 2) < 6; }
   height(x: number, z: number): number {
-    const m = this.meta, fx = Math.min(Math.max((x - m.gx0) / m.cell, 0), m.gw - 1.001), fn = Math.min(Math.max((-z - m.gn0) / m.cell, 0), m.gh - 1.001), i = fx | 0, j = fn | 0, a = fx - i, b = fn - j, H = this.heightData, o = j * m.gw + i;
-    return (H[o] * (1 - a) + H[o + 1] * a) * (1 - b) + (H[o + m.gw] * (1 - a) + H[o + m.gw + 1] * a) * b;
+    const l = this.land; if (!l) return 5; const m = this.meta, fx = Math.min(Math.max((x - m.gx0) / l.cell, 0), l.w - 1.001), fn = Math.min(Math.max((-z - m.gn0) / l.cell, 0), l.h - 1.001), i = fx | 0, j = fn | 0, a = fx - i, b = fn - j, H = l.at, o = j * l.w + i;
+    return (H[o] * (1 - a) + H[o + 1] * a) * (1 - b) + (H[o + l.w] * (1 - a) + H[o + l.w + 1] * a) * b;
   }
   waterInView = true; private shoreData: Uint8Array | null = null; /** false for an inland city: past its edges lies more land, not sea */ private tidal = true; private shoreBox = [0, 0, 1, 1, 1, 1]; private ray = new THREE.Raycaster();
   /** Is open sea on screen? Tested at a few points against the shore raster. */
@@ -162,7 +181,7 @@ export class City {
       (t as any).streets = s.streets; (t as any).under = s.under; t.lanes = [...(s.lane ? [{ at: s.lane, ways: s.ways }] : []), ...(s.span ? [{ at: s.span, ways: s.spans }] : [])] as unknown as Lanes[];
       const yards = (o: THREE.Mesh) => { o.onBeforeRender = (_r, _s, _c, _g, mat: any) => { const u = mat.uniforms, l = (this.tiles.get(`b${t.tx}_${t.ty}`) as any)?.lots; if (!u?.uHasLots) return; u.uHasLots.value = l ? 1 : 0; if (l) { u.uLots.value = l[0]; u.uHomes.value = l[1]; } mat.uniformsNeedUpdate = true; }; return o; };
       if (s.bp) add(yards(new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.base)), 0);
-      if (s.wp) { add(new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.water), 4); (t as any).wet = Math.abs(this.height(t.cx, t.cz) - 2) < 6; }
+      if (s.wp) { add(new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.water), 4); (t as any).wet = this.atSea(t); }
       if (s.op) { const g = geom(s.op, s.oa, s.oi, R); if (s.road) g.setAttribute('road', once(new THREE.BufferAttribute(s.road, 1))); add(yards(new THREE.Mesh(g, this.mats.overlay)), 1); }
       if (s.fp) { const f = { p: s.fp, a: s.fa, i: s.fi, over: s.fo } as unknown as Fields; (t as any).fields = f; add(cropMesh(f, this.mats.crops, R / SC), 5); }
       if (s.sp) add(new THREE.Mesh(geom(s.sp, s.sa, s.si, R + 500), this.mats.structure), 6, true);
@@ -195,7 +214,7 @@ export class City {
     if (!t) { const S = kind === 'f' || kind === 'l' ? 4000 : 1000; t = { key, kind, tx, ty, cx: tx * S + S / 2, cz: -(ty * S + S / 2), state: 0, objs: [], used: 0, bytes: 0, wantT: 0, fails: 0 }; this.tiles.set(key, t); }
     return t;
   }
-  private want(t: Tile | null, pri: number) { if (!t) return; t.used = this.frame; t.wantT = pri; if (t.state === 0) { t.state = 1; this.queue.push(t); } }
+  private want(t: Tile | null, pri: number) { if (!t) return; if (this.rough && (t.kind === 'b' || t.kind === 't')) { /* these set lamps, plants and doors on the ground */ this.fill(); return; } t.used = this.frame; t.wantT = pri; if (t.state === 0) { t.state = 1; this.queue.push(t); } }
   private pump() {
     if (this.queue.length > 1) this.queue.sort((a, b) => a.wantT - b.wantT);
     // The opening view is some hundreds of tiles behind a loading screen, and each costs a round trip: ask for more at once. After
@@ -262,7 +281,7 @@ export class City {
     if (this.loadedOnce && q >= 0.7 && this.queue.length === 0 && this.inflight < 3) for (const kind of ['f', 'l'] as const) { const next: [number, Tile][] = []; for (const k of this.have[kind]) { const [tx, ty] = k.split('_').map(Number), t = this.get(kind, tx, ty)!, away = Math.hypot(t.cx - focus.x, t.cz - focus.z); if (t.state === 0) { if (away < AROUND) next.push([away, t]); } else t.used = this.frame; } next.sort((x, y) => x[0] - y[0]); for (const [away, t] of next.slice(0, 2)) this.want(t, 9e5 + away); }
     if (this.heightData) this.stand(cam, frustum, q); // not before the heights are in
     this.waterInView = water || this.seaInView(cam);
-    this.pending = miss + this.ready.length; if (this.frame > 5) { if (miss === specks) this.whole = true; if (miss === 0) this.loadedOnce = true; }
+    this.pending = miss + this.ready.length; if (this.frame > 5) { if (miss === specks) this.whole = true; if (miss === 0) this.loadedOnce = true; if (this.rough && (this.whole || (this.opened ??= performance.now()) < performance.now() - 15000)) this.fill(); }
     this.pump(); if (this.frame % 120 === 0) this.evict();
     this.sea?.position.set(0, U.uTide.value, 0); // not there yet when looking ahead
     treeUniforms.uMidR.value = MIDT; treeUniforms.uShadR.value = MIDT ? SHADE_TREE * q * this.more : 0; treeUniforms.uKeep.value = 1; if (!this.close.mesh.parent) this.group.add(this.close.mesh); this.close.pick(cam, frustum, wood, this.quality, this.built, this.reach);

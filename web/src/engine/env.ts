@@ -74,7 +74,7 @@ vec3 fog(vec3 c, vec3 wp, vec3 cam){
 vec3 terrainN(vec2 xz,float k){
   vec2 uv=(xz-uHeightBox.xy)/uHeightBox.zw, e=1./vec2(textureSize(uHeight,0));
   float l=texture(uHeight,uv-vec2(e.x,0.)).r,r=texture(uHeight,uv+vec2(e.x,0.)).r,d=texture(uHeight,uv-vec2(0.,e.y)).r,t=texture(uHeight,uv+vec2(0.,e.y)).r;
-  return normalize(vec3((l-r)*k,62.5,(d-t)*k));
+  return normalize(vec3((l-r)*k,2.*uHeightBox.z*e.x,(d-t)*k)); /* over two steps of whichever grid is in */
 }
 `;
 export const COMMON_VERT = /* glsl */ `precision highp float; uniform float uTime,uTide;`;

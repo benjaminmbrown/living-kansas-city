@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
+import { packRough } from '../shared/heights.ts';
 import { City, tooSmall } from '../web/src/engine/tiles.ts';
 
 const spread = (fov: number) => Math.tan((fov * Math.PI) / 360) * 2;
@@ -44,5 +45,25 @@ describe('the first view', () => {
   it('from nearer is not whole until its skyline is in', async () => {
     const { c, look, arrived } = await load(12e3); arrived('f0_0'); frames(look); expect(c.whole).toBe(false);
     arrived('l0_0'); frames(look); expect([c.whole, c.loadedOnce]).toEqual([true, true]);
+  });
+});
+
+describe('opening on rough heights', () => {
+  const open = async (dist: number, straight = false) => {
+    stub(); vi.stubGlobal('document', { querySelector: (q: string) => (q.includes('rough') ? { getAttribute: () => '/city/rough.bin?v=abc' } : null) }); vi.stubGlobal('location', { href: 'http://x/' }); const x = city(dist), got: string[] = [], jobs: any[] = [];
+    x.meta.tiles.b = [[2, 2]] as any; x.meta.tiles.g = [[2, 2]] as any; const low = packRough(new Int16Array(129 * 129).fill(3200), 129, 129);
+    vi.stubGlobal('fetch', (u: string) => { got.push(String(u).split('?')[0]); return Promise.resolve(new Response(String(u).includes('meta.json') ? JSON.stringify(x.meta) : String(u).includes('rough') ? (low as any) : new ArrayBuffer(8))); });
+    (x.c as any).work = (j: any) => { jobs.push(j); return new Promise((ok) => (j.ok = ok)); }; x.c.straight = straight; await x.c.init(() => {}).catch(() => {}); return { ...x, got, jobs };
+  };
+  const frames = (look: () => void) => { for (let i = 0; i < 10; i++) look(); };
+  it('knows the ground at once, and asks for the full heights only when the first view is there', async () => {
+    const { c, got, jobs, look, arrived } = await open(95e3); expect(got).not.toContain('/city/height.bin'); expect(c.height(100, -100)).toBeCloseTo(200); expect(c.heightData).toBeUndefined(); expect(c.rough).toBe(true);
+    frames(look); expect(jobs).toHaveLength(0); arrived('f0_0'); frames(look); expect(c.whole).toBe(true); expect(jobs).toHaveLength(1); expect(jobs[0].land.url).toBe('http://x/city/height.bin?v=abc');
+    let in_ = false; void c.full.then(() => (in_ = true)); jobs[0].ok({ data: new Float32Array(129 * 129).fill(210), tex: new Uint16Array(129 * 129) }); await vi.waitFor(() => expect(in_).toBe(true)); expect(c.height(100, -100)).toBeCloseTo(210); expect(c.rough).toBe(false); frames(look); expect(jobs).toHaveLength(1);
+  });
+  it('a link to a street takes the full heights at once, or its houses would come later than before', async () => { const { got } = await open(600, true); expect(got).toContain('/city/height.bin'); expect(got).not.toContain('/city/rough.bin'); });
+  it('close up asks for them straight away, and for houses only once they are in', async () => {
+    const { asked, jobs, look } = await open(600); frames(look); expect(jobs).toHaveLength(1); expect(asked).toContain('/city/g/2_2.bin'); expect(asked).not.toContain('/city/b/2_2.bin');
+    jobs[0].ok({ data: new Float32Array(129 * 129), tex: new Uint16Array(129 * 129) }); await new Promise((r) => setTimeout(r)); frames(look); expect(asked).toContain('/city/b/2_2.bin');
   });
 });

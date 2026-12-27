@@ -14,6 +14,7 @@ import { startWatchdog } from './core/watchdog.ts';
 import { Streams } from './core/stream.ts';
 import { Db } from './core/db.ts';
 import { loadEnv } from './core/env.ts';
+import { fullHeights, packRough } from '../../shared/heights.ts';
 import { cityHelper, loadAdapters, loadRegistry, loadRules, ROOT, tilesBuild, tilesCity, tilesDir } from './core/load.ts';
 import { early } from '../../shared/tilefiles.ts';
 import type { AdapterContext } from './core/adapter.ts';
@@ -105,8 +106,12 @@ function itemPreview(u: URL) {
   const img = typeof e.props?.image === 'string' && /^https:\/\//.test(e.props.image) ? `${PUBLIC_URL}/api/img?u=${encodeURIComponent(e.props.image)}` : undefined, credit = img && e.props?.attribution ? ' Photo: ' + String(e.props.attribution).replace(/^Typical photo of the species, not this sighting\. /, '').slice(0, 140) : '';
   return { image: img, alt: name, title: `${name} · ${CITY.title}`, text: [what, where].filter(Boolean).join(', ') + (where || what ? '. ' : '') + `On the live map of ${CITY.name}.` + credit, url: `${PUBLIC_URL}/?item=${encodeURIComponent(id)}${v ? '&v=' + v : ''}` };
 }
+/** The ground, rough and small, for the first view: made from the full heights when the server starts. Null when there are none, or packed as in older tiles. */
+const rough = ((): Buffer | null => {
+  try { const m = JSON.parse(readFileSync(join(PUB, 'city/meta.json'), 'utf8')), z = gunzipSync(readFileSync(join(PUB, 'city/height.bin.gz'))), full = fullHeights(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer, m.gw, m.gh); return full && gzipSync(packRough(full, m.gw, m.gh), { level: 9 }); } catch { return null; }
+})();
 function index(req: IncomingMessage, res: ServerResponse, u?: URL) {
-  indexHtml ??= Buffer.from(early(readFileSync(join(DIST, 'index.html'), 'utf8').replaceAll('%PUBLIC_URL%', PUBLIC_URL), tilesBuild()));
+  indexHtml ??= Buffer.from(early(readFileSync(join(DIST, 'index.html'), 'utf8').replaceAll('%PUBLIC_URL%', PUBLIC_URL), tilesBuild(), !!rough));
   const p = u ? itemPreview(u) : null, body = p ? Buffer.from(previewFor(indexHtml.toString('utf8'), p)) : indexHtml;
   res.writeHead(200, { ...SECURITY, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': CSP, 'content-length': String(body.length) }); res.end(req.method === 'HEAD' ? undefined : body);
 }
@@ -118,6 +123,7 @@ function file(req: IncomingMessage, res: ServerResponse, u: URL) {
   if (/^city\/past\/[^/]+\//.test(rel)) return past(res, rel);
   if (/^city\/tours\/(audio|img)\//.test(rel)) return tourMedia(res, rel);
   if (/^city\/wiki\//.test(rel)) return wiki(req, res, rel);
+  if (rel === 'city/rough.bin' && rough) { res.writeHead(200, { ...SECURITY, 'content-type': 'application/octet-stream', 'content-encoding': 'gzip', 'content-length': String(rough.length), 'cache-control': u.searchParams.get('v') === tilesBuild() ? 'public, max-age=31536000, immutable' : 'no-cache' }); res.end(req.method === 'HEAD' ? undefined : rough); return; }
   for (const root of city ? [PUB] : [DIST]) for (const enc of ['gzip', ''] as const) {
     const f = join(root, rel), p = enc ? f + '.gz' : f; if (!p.startsWith(root)) continue; const st = stat(p); if (!st) continue;
     const tag = `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"`, versioned = rel.startsWith('assets/') || (city && u.searchParams.has('v'));
