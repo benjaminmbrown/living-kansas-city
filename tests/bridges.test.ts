@@ -24,11 +24,11 @@ describe('leaving a bridge out of a tile', () => {
 });
 describe('a terminal newer than the survey', () => {
   /** walls 2 m high over ground at 300 m, of a block from (x, 0) to (x + 20, 20) */
-  const block = (x: number, high = 2) => [[x, 0], [x + 20, 0], [x + 20, 20], [x, 20]].flatMap(([a, b]) => [a * 16, 298 * 16, b * 16, -32, a * 16, (300 + high) * 16, b * 16, high * 16]);
+  const block = (x: number, high = 2) => [[x, 0], [x + 20, 0], [x + 20, 20], [x, 20]].flatMap(([a, b]) => [a * 16, 298 * 16, b * 16, -32, a * 16, (300 + high) * 16, b * 16, high * 8]);
   const ring = [-1, -1, 21, -1, 21, 21, -1, 21];
   it('gets its roof up to the height given, and the one beside it does not', () => {
     const s = { p: new Int16Array([...block(0), ...block(40)]), a: new Uint8Array(16 * 4), info: new Int16Array([0, -80, 80, 0, 1200, 1208, 0, 160, -80, 240, 0, 1200, 1208, 0]) }; heighten(s, [[ring, 9]]);
-    expect([s.p[1] / 16, s.p[5] / 16, s.p[7] / 16, s.p[8 * 4 + 5] / 16]).toEqual([298, 309, 9, 302]); expect([s.info[5] / 4, s.info[12] / 4]).toEqual([309, 302]);
+    expect([s.p[1] / 16, s.p[5] / 16, s.p[7] / 8, s.p[8 * 4 + 5] / 16]).toEqual([298, 309, 9, 302]); expect([s.info[5] / 4, s.info[12] / 4]).toEqual([309, 302]);
   });
   it('is left alone where it is taller already', () => { const p = new Int16Array(block(0, 14)), was = [...p]; heighten({ p }, [[ring, 9]]); expect([...p]).toEqual(was); });
 });

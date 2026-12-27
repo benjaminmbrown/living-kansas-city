@@ -6,8 +6,8 @@ interface Parts { /** corners, rows of 4 in 1/16 m */ p?: Int16Array; /** triang
 export function heighten(s: Parts & { a?: Uint8Array }, halls: [number[], number][]) {
   const inside = (x: number, z: number, r: number[]) => { let odd = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > z !== r[j + 1] > z && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) odd = !odd; return odd; }; if (!s.p) return; const p = s.p;
   for (const [ring, tall] of halls) {
-    const own: number[] = []; let top = -Infinity, base = 0; for (let v = 0; v < p.length / 4; v++) if (inside(p[v * 4] / 16, p[v * 4 + 2] / 16, ring)) { own.push(v); if (p[v * 4 + 1] > top) { top = p[v * 4 + 1]; base = top - p[v * 4 + 3]; } } // the fourth of a corner is its height over the building's own ground
-    const up = base + tall * 16 - top; if (!own.length || up <= 0) continue; for (const v of own) { if (p[v * 4 + 1] > top - 8) { p[v * 4 + 1] += up; p[v * 4 + 3] += up; } if (s.a) s.a[v * 4 + 2] = Math.min(255, Math.round(tall)); }
+    const own: number[] = []; let top = -Infinity, base = 0; for (let v = 0; v < p.length / 4; v++) if (inside(p[v * 4] / 16, p[v * 4 + 2] / 16, ring)) { own.push(v); if (p[v * 4 + 1] > top) { top = p[v * 4 + 1]; base = top - 2 * p[v * 4 + 3]; } } // the fourth of a corner is its height over the building's own ground, in 1/8 m
+    const up = base + tall * 16 - top; if (!own.length || up <= 0) continue; for (const v of own) { if (p[v * 4 + 1] > top - 8) { p[v * 4 + 1] += up; p[v * 4 + 3] += up / 2; } if (s.a) s.a[v * 4 + 2] = Math.min(255, Math.round(tall)); }
     if (s.info) for (let k = 0; k < s.info.length; k += 7) if (Math.abs(s.info[k + 5] * 4 - top) < 8 && ring.every((q, i) => (i % 2 ? -q >= s.info![k + 1] / 4 - 2 && -q <= s.info![k + 3] / 4 + 2 : q >= s.info![k] / 4 - 2 && q <= s.info![k + 2] / 4 + 2))) s.info[k + 5] = Math.round((base + tall * 16) / 4);
   }
 }

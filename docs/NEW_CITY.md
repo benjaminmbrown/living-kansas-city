@@ -71,6 +71,8 @@ Then check what it guessed:
   OpenStreetMap extracts. The same run writes a file for `outlines`, which gives each site a card with what is to be built and when the site was last edited.
   A site that is not on the map yet can be added by hand with `--more`, and
   `tools/bake/cleared.py` then takes its trees out of the tiles. The crews work at any hour. The layer and every card say that they are simulated.
+- **Pitched roofs on large buildings.** The bake gives pitched roofs to small, simple buildings. If your city has a laser survey, `tools/bake/pitch.py TILES OUT HEIGHTS` reads
+  surveyed heights (one file for each square kilometre, described at the top of the script) and gives hipped, gabled or conical roofs to the apartments, schools and churches that have them. A building the survey does not clearly show stays flat. Run it last.
 - **`farms`.** What grows in the fields around the city: up to eight crops, each with the weeks it is planted and cut, its height and its ripe color, from the
   farm service of your region. Fields then go through the year: tilled, first shoots, full rows, ripe, stubble; each has days of its own in those weeks. It
   needs tiles that `tools/bake/farms.py TILES OUT region.osm.pbf` has been over, which tells fields, meadows and pastures from plain grass. Run it after the
