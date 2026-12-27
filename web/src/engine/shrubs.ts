@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 
 /** The plants of front gardens (gardens.ts): one small shape for all, drawn out and coloured by kind and season. Evergreens stay green; the others bloom, turn and stand bare. */
-const SHAPE = (() => { const g = new THREE.IcosahedronGeometry(1, 1); g.translate(0, 0.72, 0); return g; })();
+let FINE = 0, PLAIN = 0;
+const SHAPE = (() => { const fine = new THREE.IcosahedronGeometry(1, 1), plain = new THREE.IcosahedronGeometry(1.06, 0), g = new THREE.BufferGeometry(), p = (q: THREE.BufferGeometry) => q.getAttribute('position').array; FINE = fine.getAttribute('position').count; PLAIN = plain.getAttribute('position').count; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([...p(fine), ...p(plain)]), 3)); g.translate(0, 0.72, 0); return g; })();
+/** Draws a mesh of plants with the full shape, or from further away with a quarter of the triangles. */
+export function plainer(o: THREE.Mesh, far: boolean): void { if (o.userData.plants) o.geometry.setDrawRange(far ? FINE : 0, far ? PLAIN : FINE); }
 export const shrubMaterial = new THREE.ShaderMaterial({
   uniforms: { ...U },
   vertexShader: COMMON_VERT + `uniform float uLeaf; attribute vec4 at; attribute vec2 kind; varying vec3 vW; varying vec3 vN; varying vec3 vK;
@@ -20,7 +23,7 @@ export const shrubMaterial = new THREE.ShaderMaterial({
 export function shrubMesh(rows: Float32Array, high: (x: number, z: number) => number): THREE.Mesh | null {
   const n = rows.length / 5; if (!n) return null; const at = new Float32Array(n * 4), kind = new Float32Array(n * 2); for (let k = 0; k < n; k++) { const [x, z, r, a, b] = rows.subarray(k * 5, k * 5 + 5); at.set([x, high(x, z) - 0.05, z, r], k * 4); kind.set([a, b], k * 2); }
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', SHAPE.getAttribute('position').clone()); g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('kind', new THREE.InstancedBufferAttribute(kind, 2)); g.instanceCount = n; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, high(0, 0), 0), 760);
-  const o = new THREE.Mesh(g, shrubMaterial); o.userData.shrub = true; return o;
+  const o = new THREE.Mesh(g, shrubMaterial); o.userData.shrub = o.userData.plants = true; plainer(o, true); return o;
 }
 
 /** Front doors with their frame and step: three boxes, `part` 0 the leaf, 1 the frame, 2 the step. Painted, without a light. */
