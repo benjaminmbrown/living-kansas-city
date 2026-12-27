@@ -1,0 +1,76 @@
+/**
+ * The painted stalls of car parks. The map knows the outline of a lot and mostly the aisles through it, not the stalls. Rows are set along both sides
+ * of each aisle where the lot has room for them; a lot without aisles gets rows of its own, squared to its longest sides. So the rows are a guess, the
+ * outline is not. Metres in the tile's own frame.
+ */
+import type { Line } from './joins.ts';
+import { place } from './joins.ts';
+
+export const LOT = 16, STALLS = 43; const SERVICE = 29, STREET = 30;
+const N = 2000, /** a square of the net, metres */ CELL = 0.5, /** a stall */ WIDE = 2.75, DEEP = 5.2, SHORT = 4.4, /** from the middle of an aisle to the stalls */ AISLE = 3.4, /** where a lot has no aisles: from one row to the next that faces the same way */ ROWS = 2 * DEEP + 2 * AISLE;
+/** One row: places along its open side and its far side, a pair for each line between stalls, and the number of the lot it is in. */
+export interface Row { near: [number, number, number][]; far: [number, number, number][]; lot: number; deep: number }
+export interface Lots { rows: Row[]; /** aisles inside a lot, to be drawn with its surface */ lanes: { left: [number, number, number][]; right: [number, number, number][]; lot: number }[] }
+
+const cell = (v: number) => Math.floor(v / CELL) + N / 2;
+/** Fills the squares whose middle is in a triangle. */
+function fill(p: Int16Array, a: number, b: number, c: number, put: (at: number) => void) {
+  const ax = p[a * 4] / 16, az = p[a * 4 + 2] / 16, bx = p[b * 4] / 16, bz = p[b * 4 + 2] / 16, cx = p[c * 4] / 16, cz = p[c * 4 + 2] / 16, area = (bx - ax) * (cz - az) - (bz - az) * (cx - ax); if (!area) return;
+  const z0 = Math.max(0, cell(Math.min(az, bz, cz))), z1 = Math.min(N - 1, cell(Math.max(az, bz, cz)));
+  for (let z = z0; z <= z1; z++) { // from side to side, one line of squares at a time
+    const y = (z + 0.5 - N / 2) * CELL; let lo = Infinity, hi = -Infinity; for (const [ux, uz, vx, vz] of [[ax, az, bx, bz], [bx, bz, cx, cz], [cx, cz, ax, az]]) if (uz <= y !== vz <= y) { const x = ux + ((y - uz) / (vz - uz)) * (vx - ux); lo = Math.min(lo, x); hi = Math.max(hi, x); }
+    for (let x = Math.max(0, Math.ceil(lo / CELL - 0.5) + N / 2), e = Math.min(N - 1, Math.ceil(hi / CELL - 0.5) - 1 + N / 2); x <= e; x++) put(z * N + x);
+  }
+}
+
+export function stalls(p: Int16Array, a: Uint8Array, i: ArrayLike<number>, /** service roads and streets */ lines: Line[]): Lots {
+  const out: Lots = { rows: [], lanes: [] }, tris: number[] = []; let first = -1; for (let t = 0; t < i.length; t += 3) if (a[i[t] * 4] === LOT) { if (first < 0) first = t; tris.push(t); } if (first < 0) return out;
+  // which triangles are one lot: those that share a corner
+  const up: number[] = tris.map((_, k) => k), top = (k: number): number => { while (up[k] !== k) k = up[k] = up[up[k]]; return k; }, corner = new Map<number, number>(); const key = (v: number) => (p[v * 4] + 32768) * 65536 + p[v * 4 + 2] + 32768;
+  tris.forEach((t, k) => { for (let q = 0; q < 3; q++) { const c = key(i[t + q]), o = corner.get(c); if (o === undefined) corner.set(c, k); else up[top(k)] = top(o); } });
+  // and pieces with the same number that touch, as the land under a lot cuts it up
+  const boxes = new Map<number, { k: number; b: number[] }>(); tris.forEach((t, k) => { const r = top(k); let o = boxes.get(r); if (!o) boxes.set(r, (o = { k: r, b: [Infinity, Infinity, -Infinity, -Infinity] })); for (let q = 0; q < 3; q++) { const x = p[i[t + q] * 4] / 16, z = p[i[t + q] * 4 + 2] / 16; o.b = [Math.min(o.b[0], x), Math.min(o.b[1], z), Math.max(o.b[2], x), Math.max(o.b[3], z)]; } });
+  const same = new Map<number, { k: number; b: number[] }[]>(); for (const o of boxes.values()) { const n = a[i[tris[o.k]] * 4 + 3], l = same.get(n); if (l) l.push(o); else same.set(n, [o]); }
+  for (const l of same.values()) for (let u = 0; u < l.length; u++) for (let v = u + 1; v < l.length; v++) { const [m, n] = [l[u].b, l[v].b]; if (m[0] < n[2] + 1 && n[0] < m[2] + 1 && m[1] < n[3] + 1 && n[1] < m[3] + 1) up[top(l[u].k)] = top(l[v].k); }
+  const lots = new Map<number, { id: number; info: number; tris: number[]; y: number; area: number; got: number }>(); tris.forEach((t, k) => { const r = top(k); let l = lots.get(r); if (!l) lots.set(r, (l = { id: lots.size + 1, info: a[i[t] * 4 + 3], tris: [], y: 0, area: 0, got: 0 })); l.tris.push(t); });
+  // the ground in squares: the number of the lot, or 0; HELD where a stall or an aisle is
+  const net = new Uint16Array(N * N), HELD = 65535, of = [...lots.values()], strips: number[] = [];
+  for (const l of of) for (const t of l.tris) { fill(p, i[t], i[t + 1], i[t + 2], (q) => { net[q] = l.id; }); const [u, v, w] = [i[t] * 4, i[t + 1] * 4, i[t + 2] * 4]; l.area += Math.abs((p[v] - p[u]) * (p[w + 2] - p[u + 2]) - (p[v + 2] - p[u + 2]) * (p[w] - p[u])) / 512; }
+  for (let t = first; t < i.length; t += 3) if (a[i[t] * 4] !== LOT) strips.push(t);
+  const ground = net.slice(); for (const t of strips) fill(p, i[t], i[t + 1], i[t + 2], (q) => { net[q] = 0; if (a[i[t] * 4] !== SERVICE) ground[q] = 0; });
+  const at = (from: Uint16Array, x: number, z: number) => { const u = cell(x), v = cell(z); return u >= 0 && v >= 0 && u < N && v < N ? from[v * N + u] : 0; };
+  /** whether a stall fits: its middle line starts at x, z and goes `deep` metres along dx, dz */
+  const fits = (x: number, z: number, dx: number, dz: number, deep: number): number => { const id = at(net, x + dx * deep / 2, z + dz * deep / 2); if (!id || id === HELD) return 0; for (let q = 0; q <= 4; q++) for (const o of [-1.1, -0.4, 0.4, 1.1]) { const d = 0.25 + ((deep - 0.5) * q) / 4; if (at(net, x + dx * d - dz * o, z + dz * d + dx * o) !== id) return 0; } return id; };
+  const hold = (x: number, z: number, dx: number, dz: number, deep: number) => { for (let d = 0.2; d < deep; d += 0.45) for (let o = -1; o <= 1.01; o += 0.4) /* short of its edge, or rounding would take squares of the next one */ { const u = cell(x + dx * d - dz * o), v = cell(z + dz * d + dx * o); if (u >= 0 && v >= 0 && u < N && v < N && net[v * N + u]) net[v * N + u] = HELD; } };
+
+  for (const l of lines) {
+    if (l.mat !== SERVICE && l.mat !== STREET) continue; const L = l.s[l.s.length - 1];
+    // the piece of it that lies in a lot takes the lot's surface
+    if (l.mat === SERVICE) { let run: Lots['lanes'][0] | null = null; for (let s = 0; ; s = Math.min(L, s + 3)) { const [x, y, z, dx, dz] = place(l, s), h = l.half + 0.15, a1 = at(ground, x - dz * (h + 0.6), z + dx * (h + 0.6)), a2 = at(ground, x + dz * (h + 0.6), z - dx * (h + 0.6)), id = a1 && a1 === a2 ? a1 : 0; if (run && run.lot !== id) { if (run.left.length > 1) out.lanes.push(run); run = null; } if (id) { run ??= { left: [], right: [], lot: id }; run.left.push([x - dz * h, y, z + dx * h]); run.right.push([x + dz * h, y, z - dx * h]); } if (s >= L) break; } if (run && run.left.length > 1) out.lanes.push(run); }
+    if (L < WIDE * 2) continue; const n = Math.floor(L / WIDE), pad = (L - n * WIDE) / 2;
+    for (const side of [1, -1]) {
+      let run: (Row & { off: number }) | null = null; const end = () => { if (run && run.near.length > 2) { out.rows.push(run); of[run.lot - 1].got += run.near.length - 1; } run = null; };
+      for (let k = 0; k < n; k++) {
+        const s = pad + (k + 0.5) * WIDE, [x, y, z, dx, dz] = place(l, s), ox = -dz * side, oz = dx * side, tries: [number, number][] = []; const least = l.half + 0.2; for (const deep of [DEEP, SHORT]) for (let o = Math.max(least, l.mat === SERVICE ? AISLE : least); o >= least - 1e-6 && tries.length < 9; o -= 0.7) tries.push([o, deep]); if (l.mat === STREET) for (const o of [1, 2, 3]) tries.push([least + o, DEEP], [least + o, SHORT]);
+        const r = run as (Row & { off: number }) | null; if (r) tries.unshift([r.off, r.deep]); let hit = 0, off = 0, deep = 0; for (const [o, d] of tries) { hit = fits(x + ox * o, z + oz * o, ox, oz, d); if (hit) { off = o; deep = d; break; } }
+        if (!hit) { end(); continue; } if (r && (r.off !== off || r.deep !== deep || r.lot !== hit)) end();
+        const line = (w: number): [[number, number, number], [number, number, number]] => { const [qx, qy, qz, ex, ez] = place(l, s + w), nx = -ez * side, nz = ex * side; return [[qx + nx * off, qy, qz + nz * off], [qx + nx * (off + deep), qy, qz + nz * (off + deep)]]; };
+        if (!run) { const [u, v] = line(-WIDE / 2); run = { near: [u], far: [v], lot: hit, deep, off }; } const [u, v] = line(WIDE / 2); run.near.push(u); run.far.push(v); hold(x + ox * off, z + oz * off, ox, oz, deep);
+      }
+      end();
+    }
+  }
+  // lots without aisles
+  for (const l of of) {
+    if (l.area < 90 || l.got * 60 > l.area) continue; const edge = new Map<string, [number, number]>(); for (const t of l.tris) for (let q = 0; q < 3; q++) { const u = i[t + q], v = i[t + ((q + 1) % 3)], ku = key(u), kv = key(v), k = ku < kv ? `${ku},${kv}` : `${kv},${ku}`; if (edge.has(k)) edge.delete(k); else edge.set(k, [u, v]); }
+    let c = 0, s = 0, y = 0, m = 0; const P: [number, number][] = []; for (const [u, v] of edge.values()) { const dx = (p[v * 4] - p[u * 4]) / 16, dz = (p[v * 4 + 2] - p[u * 4 + 2]) / 16, L = Math.hypot(dx, dz), t = Math.atan2(dz, dx) * 4; c += Math.cos(t) * L * L; s += Math.sin(t) * L * L; P.push([p[u * 4] / 16, p[u * 4 + 2] / 16]); y += p[u * 4 + 1] / 16; m++; } if (m < 3) continue; y /= m;
+    let turn = Math.atan2(s, c) / 4, ux = Math.cos(turn), uz = Math.sin(turn); const span = (x: number, z: number) => { let lo = Infinity, hi = -Infinity; for (const q of P) { const d = q[0] * x + q[1] * z; lo = Math.min(lo, d); hi = Math.max(hi, d); } return [lo, hi]; }; if (span(-uz, ux)[1] - span(-uz, ux)[0] > span(ux, uz)[1] - span(ux, uz)[0]) { turn += Math.PI / 2; ux = Math.cos(turn); uz = Math.sin(turn); }
+    const vx = -uz, vz = ux, [u0, u1] = span(ux, uz), [v0, v1] = span(vx, vz), count = Math.floor((u1 - u0) / WIDE), pad = (u1 - u0 - count * WIDE) / 2; if (v1 - v0 < SHORT + 0.3 || count > 400) continue;
+    for (let v = v0 + 0.3; v < v1 - SHORT; v += ROWS) for (const [from, dir] of [[v + DEEP, -1], [v + DEEP + 2 * AISLE, 1]]) {
+      let run: Row | null = null; const end = () => { if (run && run.near.length > 3) out.rows.push(run); run = null; }, spot = (u: number, d: number): [number, number, number] => [ux * u + vx * d, y, uz * u + vz * d];
+      for (let k = 0; k < count; k++) { const u = u0 + pad + (k + 0.5) * WIDE, [x, , z] = spot(u, from), hit = fits(x, z, vx * dir, vz * dir, DEEP); if (hit !== l.id) { end(); continue; } if (!run) run = { near: [spot(u - WIDE / 2, from)], far: [spot(u - WIDE / 2, from + dir * DEEP)], lot: hit, deep: DEEP }; run.near.push(spot(u + WIDE / 2, from)); run.far.push(spot(u + WIDE / 2, from + dir * DEEP)); hold(x, z, vx * dir, vz * dir, DEEP); }
+      end();
+    }
+  }
+  for (const r of out.rows) r.lot = of[r.lot - 1].info; for (const r of out.lanes) r.lot = of[r.lot - 1].info; return out;
+}

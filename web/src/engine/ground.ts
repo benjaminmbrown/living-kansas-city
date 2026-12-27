@@ -10,7 +10,7 @@ const PAL: [string, string][] = [
   ['land', '#cdc5b3'], ['park', '#a3b57c'], ['wood', '#869b68'], ['grass', '#adbb85'], ['pitch', '#93b070'], ['cemetery', '#a9b68c'], ['golf', '#a6ba7d'], ['beach', '#e6d8b4'], ['wetland', '#a5ad84'], ['rock', '#b3ada2'],
   ['residential', '#c9c4ae'], ['commercial', '#d4cabb'], ['industrial', '#c9c3b8'], ['campus', '#d2cfb4'], ['railyard', '#b8b0a3'], ['construction', '#cdb997'], ['parking', '#b9b4aa'], ['plaza', '#d9cbb3'], ['aerodrome', '#b9bd96'], ['apron', '#bdb9b0'],
   ['pier', '#b39f84'], ['seawall', '#a1988a'], ['track', '#b56a50'], ['playground', '#cdb58b'], ['scrub', '#9ba878'], ['reserve', '#9fb07c'], ['pool', '#6fb7c4'], ['sidewalk', '#c3bbac'], ['footpath', '#d6cbb4'], ['service', '#a19b90'],
-  ['street', '#86837f'], ['avenue', '#7a7774'], ['highway', '#6f6d6b'], ['runway', '#6e6f72'], ['taxiway', '#8a8987'], ['rail', '#8d8274'], ['breakwater', '#9c948a'], ['water', '#4f7f8e'], ['deckside', '#b2aca2'], ['busway', '#a0685a'], ['concourse', '#c8c0b0'], /* not in the bake: the beds of front gardens */ ['bed', '#5b5145'], /* nor these: pavers at roundabouts (circles.ts) */ ['pavers', '#8c6257'],
+  ['street', '#86837f'], ['avenue', '#7a7774'], ['highway', '#6f6d6b'], ['runway', '#6e6f72'], ['taxiway', '#8a8987'], ['rail', '#8d8274'], ['breakwater', '#9c948a'], ['water', '#4f7f8e'], ['deckside', '#b2aca2'], ['busway', '#a0685a'], ['concourse', '#c8c0b0'], /* not in the bake: the beds of front gardens */ ['bed', '#5b5145'], /* nor these: pavers at roundabouts (circles.ts) */ ['pavers', '#8c6257'], ['stalls', '#b9b4aa'],
 ];
 const col = PAL.map(([, c]) => { const k = new THREE.Color(c); return new THREE.Vector3(k.r, k.g, k.b); });
 /** The day of the year, from 1, where a city has lawns and they are switched on; 0 otherwise. */
@@ -26,7 +26,7 @@ void main(){ vRoad=road; vec4 A=floor(attr*255.+.5); vec4 w=modelMatrix*vec4(pos
 
 const FRAG = COMMON_FRAG + /* glsl */ `
 varying float vRoad; varying vec3 vW; varying float vAlong; varying float vMat; varying float vW8; varying float vInfo; varying float vAcross; varying vec2 vL;
-uniform float uGlow,uLampKinds; uniform vec3 uPal[43]; uniform float uArea; uniform sampler2D uAreaMap; uniform vec4 uAreaBox; uniform vec3 uAreaPal[24];
+uniform float uGlow,uLampKinds; uniform vec3 uPal[44]; uniform float uLotKinds; uniform float uArea; uniform sampler2D uAreaMap; uniform vec4 uAreaBox; uniform vec3 uAreaPal[24];
 // the kinds' colours, mixed over a soft edge where four cells meet; rgb is the colour times a, a how much of the spot has a kind
 vec4 areaAt(vec2 xz,float px){ vec2 g=(xz-uAreaBox.xy)/uAreaBox.z-.5, f=fract(g); ivec2 i=ivec2(floor(g)), n=textureSize(uAreaMap,0); f=clamp((f-.5)/clamp(px/uAreaBox.z,.18,1.)+.5,0.,1.); vec4 s=vec4(0.);
   for(int k=0;k<4;k++){ ivec2 o=ivec2(k&1,k>>1), p=i+o; if(p.x<0||p.y<0||p.x>=n.x||p.y>=n.y) continue; int c=int(texelFetch(uAreaMap,p,0).r*255.+.5); if(c>0&&c<24) s+=vec4(uAreaPal[c],1.)*(o.x==1?f.x:1.-f.x)*(o.y==1?f.y:1.-f.y); }
@@ -72,6 +72,11 @@ void main(){
     if(m==3&&vW8>.1&&uFarmDay>.5) alb=fieldAt(vW.xz,int(vW8*4.+.5),(vAcross+1.)*127.5,vInfo,rough,px);
   } else if(m==0||m==11||m==12||m==15||m==16) alb*=.93+.13*rough;
   if(m==20){ alb*=.9+.14*step(.5,fract(vW.x*.35+vW.z*.2))*smoothstep(1.5,.2,px); }
+  if((m==16||m==43)&&uLotKinds>.5){ // car parks (stalls.ts): each lot has a number of its own
+    float r=fract(floor(vInfo+.5)*.6180), worn=noise(vW.xz*.09)*.6+noise(vW.xz*.41)*.4; alb=r<.14?mix(vec3(.50,.46,.39),vec3(.58,.54,.46),worn):r<.44?mix(vec3(.105,.108,.125),vec3(.15,.15,.165),worn):mix(vec3(.23,.23,.225),vec3(.31,.305,.295),worn);
+    if(r<.14){ vec2 b=abs(fract(vW.xz/4.6)-.5); alb*=1.-.16*(1.-smoothstep(.1,.5,px))*step(.488,max(b.x,b.y)); } else alb*=1.-.10*step(.80,noise(vW.xz*.05+r*40.));
+    if(m==43){ float k=fract(vAlong), e=min(k,1.-k)*2.75, t=vAcross*.5+.5; alb*=1.-.16*(1.-smoothstep(.25,.95,abs(k-.5)*2.75))*smoothstep(.15,.5,t)*smoothstep(1.4,.3,px); alb=mix(alb,vec3(.80,.79,.74),(1.-smoothstep(.05,.05+px*.9,e))*min(1.,.1/max(px,.1))*.8*step(.02,t)); }
+  }
   if(m==42){ vec2 b=vec2(vW.x*2.4+.5*step(1.,mod(vW.z*4.8,2.)),vW.z*4.8), e=abs(fract(b)-.5); alb*=.86+.2*h21(floor(b))*(1.-smoothstep(.1,.5,px))+.1*rough; alb*=1.-.28*(1.-smoothstep(.04,.2,px))*max(step(.45,e.x),step(.42,e.y)); }
   if(m==7) alb*=.95+.1*rough;
   if(m>=28&&m<=34||m==39){
@@ -81,7 +86,7 @@ void main(){
     else if(m>=30&&m<=32){
       float vis=smoothstep(1.3,.25,px), dash=step(.6,fract(vAlong/12.)); vec3 wl=vec3(.93,.91,.86), yl=vec3(.86,.66,.2);
       float lw=(hw*2.-(m==32?2.4:m==31?1.6:2.))/max(n,1.);
-      if(n>1.5){ for(float k=1.;k<n;k++){ float c=-lw*n*.5+lw*k; bool ctr=one<.5&&abs(k-floor(n*.5))<.1; if(ctr) alb=mix(alb,yl,(band(d,c-.16,.05,aa)+band(d,c+.16,.05,aa))*.8*vis*step(30.5,float(m)+.6)); else alb=mix(alb,wl,band(d,c,.07,aa)*dash*.75*vis); } }
+      if(n>1.5){ for(float k=1.;k<n;k++){ float c=-lw*n*.5+lw*k; bool ctr=one<.5&&abs(k-floor(n*.5))<.1; if(ctr&&m==30&&uLotKinds>.5&&vRoad<127.5) continue; /* a street of homes has no line in its middle */ if(ctr) alb=mix(alb,yl,(band(d,c-.16,.05,aa)+band(d,c+.16,.05,aa))*.8*vis*step(30.5,float(m)+.6)); else alb=mix(alb,wl,band(d,c,.07,aa)*dash*.75*vis); } }
       if(m>=31) alb=mix(alb,wl,band(abs(d),hw-.55,.07,aa)*.5*vis);
     } else if(m==33){ float c=band(d,0.,.45,aa)*step(.45,fract(vAlong/60.)); alb=mix(alb,vec3(.95),max(c,band(abs(d),hw-1.2,.4,aa))*.8*smoothstep(6.,1.,px)); float el=step(.93,fract(vAlong/60.))*step(.96,ax); emit+=vec3(1.,.95,.7)*el*uLamps*6.; }
     else if(m==34){ alb=mix(alb,vec3(.8,.62,.15),band(d,0.,.18,aa)*.8*smoothstep(2.5,.5,px)); float el=step(.9,fract(vAlong/30.))*step(.93,ax); emit+=vec3(.15,.35,1.)*el*uLamps*3.; }
@@ -139,7 +144,7 @@ const LIFT = 0.8;
 export function groundMaterial(mode: 'base' | 'overlay' | 'structure' | 'far' | 'faroverlay') {
   const far = mode.startsWith('far'), ov = mode === 'overlay' || mode === 'faroverlay';
   const m = new THREE.ShaderMaterial({
-    uniforms: { ...U, uLift: { value: ov ? (far ? 2.5 : LIFT) : 0 }, uLampKinds: mode === 'overlay' ? U.uLampKinds : { value: 0 } /* the pools lie on the ground, so a bridge keeps its pattern, but for the light map, which falls on it too */, uPal: { value: col }, ...cropUniforms, uLawn: lawn, uLots: { value: null }, uHomes: { value: null }, uHasLots: { value: 0 }, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 }, uFarO: { value: new THREE.Vector2() } },
+    uniforms: { ...U, uLift: { value: ov ? (far ? 2.5 : LIFT) : 0 }, uLampKinds: mode === 'overlay' ? U.uLampKinds : { value: 0 } /* the pools lie on the ground, so a bridge keeps its pattern, but for the light map, which falls on it too */, uPal: { value: col }, uLotKinds: { value: CITY.stalls ? 1 : 0 }, ...cropUniforms, uLawn: lawn, uLots: { value: null }, uHomes: { value: null }, uHasLots: { value: 0 }, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 }, uFarO: { value: new THREE.Vector2() } },
     vertexShader: VERT, fragmentShader: FRAG, side: mode === 'structure' || mode === 'base' || mode === 'far' ? THREE.DoubleSide : THREE.FrontSide,
   });
   if (ov) { m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -1.5; m.polygonOffsetUnits = -6; }

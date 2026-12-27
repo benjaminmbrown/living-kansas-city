@@ -4,6 +4,7 @@
  * roads the same for the sidewalks. Nothing in the tile is moved, so whatever else reads the strips finds them as they were. Metres in the tile's own frame.
  */
 import { circles, layout } from './circles.ts';
+import { LOT, STALLS, stalls } from './stalls.ts';
 import { stripsOf, type Strip } from './roads.ts';
 
 const SIDEWALK = 27, SERVICE = 29, STREET = 30, HIGHWAY = 32, LINK = 32;
@@ -126,13 +127,16 @@ export function outline(j: Join, lines: Line[], wide: (l: Line) => number, round
 }
 
 /** The tile's ground with the sidewalks' shapes added, its first corners as they were, and the `n` shapes of road apart, to be drawn over it and over the tiles beside. */
-export function join(p: Int16Array, a: Uint8Array, i: Uint16Array | Uint32Array, /** roundabouts with pavers and plants, see circles.ts */ pavers = false): { p: Int16Array; a: Uint8Array; i: Uint16Array | Uint32Array; n: number; jp?: Int16Array; ja?: Uint8Array; ji?: Uint16Array | Uint32Array; /** at roundabouts, rows as gardens() gives them, and the height of each */ plants?: Float32Array; stand?: Float32Array } {
-  const lines = linesOf(p, a), joins = joinsOf(lines), from = lines.length, all = [...lines, ...linesOf(p, a, true)], ways = entrances(all, from); if (!joins.length && !ways.length) return { p, a, i, n: 0 }; const P: number[] = [], A: number[] = [], under: number[] = [], flare: number[] = [], jp: number[] = [], ja: number[] = [], over: number[] = [], base = a.length / 4;
+export function join(p: Int16Array, a: Uint8Array, i: Uint16Array | Uint32Array, /** roundabouts with pavers and plants, see circles.ts */ pavers = false, /** car parks with stalls, see stalls.ts */ marked = false): { p: Int16Array; a: Uint8Array; i: Uint16Array | Uint32Array; n: number; jp?: Int16Array; ja?: Uint8Array; ji?: Uint16Array | Uint32Array; /** at roundabouts, rows as gardens() gives them, and the height of each */ plants?: Float32Array; stand?: Float32Array } {
+  const lines = linesOf(p, a), joins = joinsOf(lines), from = lines.length, all = [...lines, ...linesOf(p, a, true)], ways = entrances(all, from); const cars = marked ? stalls(p, a, i, all) : null; if (!joins.length && !ways.length && !cars?.rows.length) return { p, a, i, n: 0 }; const P: number[] = [], A: number[] = [], under: number[] = [], flare: number[] = [], jp: number[] = [], ja: number[] = [], over: number[] = [], base = a.length / 4;
   const lay = (at: Point, ring: Point[], mat: number, lamps: number) => {
     const walk = mat < STREET, to = mat === SIDEWALK ? under : walk ? flare : over, first = walk ? base + P.length / 4 : jp.length / 4; for (const [x, y, z, own, light] of [at, ...ring]) { (walk ? P : jp).push(Math.max(-32767, Math.min(32767, Math.round(x * 16))), Math.round(y * 16), Math.max(-32767, Math.min(32767, Math.round(z * 16))), walk ? 6 : (lamps >> 6) * 4); (walk ? A : ja).push(mat, walk ? 128 : 60 + own * 140, walk ? 40 : JOIN, walk ? lamps : Math.round(light * 60)); }
     for (let k = 0; k < ring.length; k++) { const b = ring[k], c = ring[(k + 1) % ring.length], turn = (b[0] - at[0]) * (c[2] - at[2]) - (b[2] - at[2]) * (c[0] - at[0]); if (turn > 0.02) to.push(first, first + 1 + ((k + 1) % ring.length), first + 1 + k); }
   };
   /** the kind of lamps at a crossing, the largest road's first; and how lit its middle is */ const lampsOf = (j: Join, main: Arm) => [main, ...j.arms].map((b) => lines[b.l].lamps).find((v) => v !== 64) ?? 64, light = (j: Join, main: Arm) => (lit(lines[main.l]) ? 1 : j.arms.reduce((s, b) => s + lit(lines[b.l]), 0) / j.arms.length), mainOf = (j: Join) => j.arms.reduce((b, c) => (lines[c.l].mat * 100 + lines[c.l].half > lines[b.l].mat * 100 + lines[b.l].half ? c : b));
+  // stalls first, so that the crossings lie over them
+  const band = (one: [number, number, number][], two: [number, number, number][], mat: number, wide: number, info: number) => { const first = jp.length / 4; one.forEach((u, k) => { for (const [q, c] of [[u, 0], [two[k], 255]] as const) { jp.push(Math.max(-32767, Math.min(32767, Math.round(q[0] * 16))), Math.round(q[1] * 16), Math.max(-32767, Math.min(32767, Math.round(q[2] * 16))), (k % 4096) * 4); ja.push(mat, c, wide, info); } }); const [a0, b0, c0] = [one[0], one[1], two[0]], turn = (b0[0] - a0[0]) * (c0[2] - a0[2]) - (b0[2] - a0[2]) * (c0[0] - a0[0]); for (let k = 0; k + 1 < one.length; k++) { const v = first + k * 2; if (turn > 0) over.push(v, v + 1, v + 2, v + 2, v + 1, v + 3); else over.push(v, v + 2, v + 1, v + 2, v + 3, v + 1); } };
+  if (cars) { for (const r of cars.lanes) band(r.left, r.right, LOT, 0, r.lot); for (const r of cars.rows) band(r.near, r.far, STALLS, Math.round(r.deep * 4), r.lot); }
   for (const j of joins) {
     const y = place(lines[j.arms[0].l], j.arms[0].at)[1], main = mainOf(j), glow = light(j, main), mid: Point = [j.x, y, j.z, 1, glow], lamps = lampsOf(j, main), only = mouth(j, lines), mats = j.arms.map((b) => lines[b.l].mat), top = Math.max(...mats), r = ROUND[mats.filter((m) => m > STREET).length > 1 ? 1 : 0];
     const { ring, cut } = outline(j, lines, (l) => l.half, r, only);

@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+import { linesOf } from '../web/src/engine/joins.ts';
+import { stalls } from '../web/src/engine/stalls.ts';
+
+/** Ground of a tile: lots and other flat pieces as rectangles, then roads as strips. */
+function ground(flat: { m: number; info?: number; box: [number, number, number, number] }[], roads: { m: number; w: number; at: [number, number, number, number] }[] = []) {
+  const p: number[] = [], a: number[] = [], i: number[] = [];
+  for (const { m, info = 7, box: [x0, z0, x1, z1] } of flat) { const v = a.length / 4; for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { p.push(x * 16, 80, z * 16, 0); a.push(m, 128, 0, info); } i.push(v, v + 2, v + 1, v + 1, v + 2, v + 3); }
+  for (const { m, w, at: [x0, z0, x1, z1] } of roads) { const v = a.length / 4, L = Math.hypot(x1 - x0, z1 - z0), nx = (-(z1 - z0) / L) * w / 2, nz = ((x1 - x0) / L) * w / 2; [[x0, z0, 0], [x1, z1, L]].forEach(([x, z, s]) => { p.push((x + nx) * 16, 80, (z + nz) * 16, s * 4, (x - nx) * 16, 80, (z - nz) * 16, s * 4); a.push(m, 0, w * 4, 1, m, 255, w * 4, 1); }); i.push(v, v + 1, v + 2, v + 2, v + 1, v + 3); }
+  const P = Int16Array.from(p), A = Uint8Array.from(a); return stalls(P, A, i, [...linesOf(P, A), ...linesOf(P, A, true)]);
+}
+const count = (r: ReturnType<typeof ground>) => r.rows.reduce((s, w) => s + w.near.length - 1, 0);
+const corners = (r: ReturnType<typeof ground>) => r.rows.flatMap((w) => [...w.near, ...w.far]);
+
+describe('car parks', () => {
+  it('have a row on both sides of an aisle, with room to drive between them, all inside the lot', () => {
+    const r = ground([{ m: 16, box: [-40, -10, 40, 10] }], [{ m: 29, w: 3, at: [-40, 0, 40, 0] }]); expect(r.rows).toHaveLength(2); expect(count(r)).toBeGreaterThan(50);
+    for (const [x, , z] of corners(r)) { expect(Math.abs(z)).toBeGreaterThan(3); expect(Math.abs(z)).toBeLessThan(10); expect(Math.abs(x)).toBeLessThanOrEqual(40.1); }
+    expect(r.lanes).toHaveLength(1); expect(r.rows[0].lot).toBe(7); // the aisle takes the surface of its lot
+  });
+  it('have none where the lot has no room, on grass, or across a walk through the lot', () => {
+    expect(count(ground([{ m: 16, box: [-40, -4, 40, 4] }], [{ m: 29, w: 3, at: [-40, 0, 40, 0] }]))).toBe(0); expect(count(ground([{ m: 3, box: [-40, -10, 40, 10] }], [{ m: 29, w: 3, at: [-40, 0, 40, 0] }]))).toBe(0);
+    const r = ground([{ m: 16, box: [-40, -10, 40, 10] }, { m: 28, box: [-2, -10, 2, 10] }], [{ m: 29, w: 3, at: [-40, 0, 40, 0] }]); expect(r.rows).toHaveLength(4); for (const w of r.rows) for (let k = 0; k + 1 < w.near.length; k++) expect(Math.min(Math.abs(w.near[k][0]), Math.abs(w.near[k + 1][0]))).toBeGreaterThan(1.8);
+  });
+  it('without aisles on the map get rows of their own, none on top of another', () => {
+    const r = ground([{ m: 16, box: [-40, -18, 40, 18] }]); expect(count(r)).toBeGreaterThan(80);
+    const mid = r.rows.flatMap((w) => w.near.slice(1).map((q, k) => [(q[0] + w.near[k][0] + w.far[k][0] + w.far[k + 1][0]) / 4, (q[2] + w.near[k][2] + w.far[k][2] + w.far[k + 1][2]) / 4])); for (let u = 0; u < mid.length; u++) for (let v = u + 1; v < mid.length; v++) expect(Math.hypot(mid[u][0] - mid[v][0], mid[u][1] - mid[v][1])).toBeGreaterThan(2.7);
+  });
+  it('beside a street have their stalls start at the kerb, as where a lot runs along an apartment street', () => {
+    const r = ground([{ m: 16, box: [-30, 4, 30, 9.4] }], [{ m: 30, w: 8, at: [-60, 0, 60, 0] }]); expect(r.rows).toHaveLength(1); expect(count(r)).toBeGreaterThan(18);
+  });
+});
