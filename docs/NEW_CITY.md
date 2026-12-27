@@ -73,6 +73,8 @@ Then check what it guessed:
   OpenStreetMap extracts. The same run writes a file for `outlines`, which gives each site a card with what is to be built and when the site was last edited.
   A site that is not on the map yet can be added by hand with `--more`, and
   `tools/bake/cleared.py` then takes its trees out of the tiles. The crews work at any hour. The layer and every card say that they are simulated.
+- **`zoo`.** A zoo in detail: `CITY=<id> ZOO_TOWN="Your City, State" python tools/bake/zoo.py <way number of the zoo> region.osm.pbf cities/<id>/static/zoo/index.json cards.json` takes its fences,
+  walls, railway, chairlift and boat from OpenStreetMap, and puts made-up animals where the map says a kind is kept. The second file is for cards; `cities/kansas-city/adapters/culture/zoo.ts` shows how to use it.
 - **`works`.** The open tanks, basins and lagoons of water and sewage works, from OpenStreetMap: `CITY=<id> python tools/bake/works.py region.osm.pbf` makes the file. Their outlines are mapped; walls and
   water are drawn the usual way.
 - **`listings`.** What someone knows of a single place, such as an apartment complex, that the map data lacks: how its buildings look, open carports, young trees, a pool deck. One small file for each

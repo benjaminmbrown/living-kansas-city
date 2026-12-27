@@ -3,7 +3,7 @@ import { COMMON_FRAG, COMMON_VERT, U } from '../engine/env.ts';
 
 /** Procedural miniatures. Forward is -Z, origin on the ground at the centre, metres.
  *  Vertex colour alpha = how much the instance livery tints that part; `glow`: 0 none, 1 cabin windows, 2 headlamp, 3 tail, 4/5 red/green nav, 6 strobe, 7 deck lights, 8/9 red/blue flashers in turn */
-class B {
+export class B {
   p: number[] = []; n: number[] = []; c: number[] = []; g: number[] = [];
   private tri(a: number[], b: number[], c: number[], col: number[], tint: number, glow: number) {
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(n[0], n[1], n[2]) || 1;
@@ -154,7 +154,7 @@ function bisonhead() { const k = '#231f1b'; return new B().bar(0, [0.1, 0.2], [0
 /** An elk: tan, with a dark neck and a pale rump; a bull has antlers that sweep back. */
 function elk(k: string) { return new B().tube(0, [[-0.98, 0.06, 1.28], [-0.9, 0.24, 1.28, 1.25], [-0.5, 0.33, 1.22, 1.2], [0, 0.34, 1.18, 1.1], [0.5, 0.32, 1.2, 1.1], [0.84, 0.25, 1.25, 1.1], [0.96, 0.05, 1.28]], 8, (i) => (i > 4 ? '#b8a07c' : k)).bar(0, [1.34, 0.93], [1.16, 1.0], 0.07, 0.08, '#b8a07c'); }
 function elkhead(bull: boolean) { const k = '#463b31', b = new B().bar(0, [-0.02, 0.14], [0.03, -0.7], 0.24, 0.42, k).bar(0, [0.12, -0.62], [-0.2, -1.04], 0.18, 0.22, '#574b3f').bar(0, [-0.2, -1.02], [-0.25, -1.1], 0.13, 0.14, '#231b17').box(-0.13, 0.14, -0.64, 0.14, 0.1, 0.05, k).box(0.13, 0.14, -0.64, 0.14, 0.1, 0.05, k); if (bull) for (const s of [-1, 1]) b.bar(s * 0.16, [0.2, -0.68], [0.62, -0.42], 0.045, 0.05, '#8a7556').bar(s * 0.3, [0.6, -0.45], [1.16, 0.08], 0.045, 0.05, '#8a7556').bar(s * 0.2, [0.24, -0.68], [0.34, -1.06], 0.035, 0.04, '#a08b6b').bar(s * 0.27, [0.6, -0.44], [0.86, -0.72], 0.035, 0.04, '#a08b6b').bar(s * 0.31, [0.9, -0.16], [1.2, -0.38], 0.035, 0.04, '#a08b6b'); return b; }
-function leg(h: number, w: number, k: string, low: string) { return new B().box(0, -h * 0.45, 0, w * 1.35, h * 0.55, w * 1.7, k).box(0, -h, 0, w, h * 0.56, w * 1.05, low); }
+export function leg(h: number, w: number, k: string, low: string) { return new B().box(0, -h * 0.45, 0, w * 1.35, h * 0.55, w * 1.7, k).box(0, -h, 0, w, h * 0.56, w * 1.05, low); }
 function worker() { const b = new B(); for (const s of [-0.11, 0.11]) b.box(s, 0, 0, 0.17, 0.85, 0.2, '#343c48'); for (const s of [-0.29, 0.29]) b.box(s, 0.85, 0, 0.12, 0.58, 0.16, '#5a5f66'); return b.box(0, 0.85, 0, 0.44, 0.6, 0.26, W, { tint: 1, tx: 0.03 }).box(0, 1.05, 0, 0.46, 0.07, 0.28, '#d8d8cc').box(0, 1.47, 0, 0.2, 0.22, 0.22, '#a97e60').box(0, 1.64, 0, 0.27, 0.14, 0.31, '#ece8da', { tx: 0.05, tz: 0.05 }); }
 /* on the ramp of an airport: plain vehicles without a name or mark */
 function bagtug() { const b = wheels(new B(), 0.62, [-0.85, 0.85], 0.3); return b.box(0, 0.25, 0, 1.45, 0.55, 2.9, W, { tint: 1, tz: 0.1 }).box(0, 0.8, 0.55, 1.35, 0.35, 0.9, '#2b2d30').box(0, 0.8, -0.2, 0.5, 0.5, 0.12, '#1d1e20').box(0, 1.15, 0.45, 0.42, 0.62, 0.28, '#a9b83e').box(0, 1.78, 0.45, 0.22, 0.25, 0.24, '#8a6a55'); }

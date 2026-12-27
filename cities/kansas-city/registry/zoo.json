@@ -1,0 +1,26 @@
+[
+ {
+  "id": "kc-zoo",
+  "name": "Kansas City Zoo, exhibit by exhibit (OpenStreetMap)",
+  "provider": "OpenStreetMap contributors",
+  "category": "culture",
+  "docs": "https://wiki.openstreetmap.org/wiki/Key:zoo",
+  "endpoint": "https://download.geofabrik.de/north-america/us.html",
+  "dataType": "OpenStreetMap ways and nodes, baked to a JSON file in the repo",
+  "coverage": "The zoo in Swope Park, Kansas City, Missouri",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none while serving",
+  "updateFrequency": "re-bake by hand with tools/bake/zoo.py",
+  "observedLatency": null,
+  "license": "ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/)",
+  "class": "static",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-27",
+   "result": "looked at on the map; the zoo's own site is not used"
+  },
+  "limitations": "Which animals are kept where is what mappers wrote down, some of it years ago; each card has the day. Hours, prices and which animals are out are not known. The animals and rides drawn are simulated.",
+  "adapter": "cities/kansas-city/adapters/culture/zoo.ts"
+ }
+]

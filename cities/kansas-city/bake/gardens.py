@@ -21,11 +21,11 @@ PATHS = {
     'International Sculpture Garden Trail': ('Sculpture Garden Trail', [], .5, 'Asphalt', FOOT, 'An easy loop past many of the sculptures.'),
     'Cottonwood Trail': ('Cottonwood Trail', [], .3, 'Mulch', DOGS, 'A gentle slope down to the creek; a bird blind stands just off its west end.'),
     'West Trail': ('West Trail', [], 1.3, 'Gravel, mulch, rock and dirt', DOGS, 'Follows the north bank of Wolf Creek.'),
-    'Bluff Loop': ('Bluff Loop', [], 1.2, 'Dirt and rock', DOGS, 'Limestone bluffs. The south side is narrow and crosses rocks; the north side is easier and follows Wolf Creek.'),
-    'Rocky Ridge Trail': ('Rocky Ridge', [], 1, 'Rock and dirt', DOGS, 'Uneven, with several steep parts, and two footbridges before the prairie.'),
-    'Whitetail Pass': ('Whitetail Pass', [], 1.3, 'Dirt, with rock crossings', DOGS, 'Out and back through narrow woods above Wolf Creek.'),
-    "Karen's Path": ("Karen's Path", [], .3, 'Dirt', DOGS, 'Flat, through a meadow and a grove of sycamores.'),
-    'Prairie Loop': (None, [(157744101, (38.792237, -94.692682), (38.792457, -94.687820)), (157744098, (38.792237, -94.692682), (38.792283, -94.692736)), 887068492, (887068493, (38.79336, -94.69867), (38.79252, -94.69538)), 887068494, (887068495, (38.79377, -94.70064), (38.79401, -94.70035)), 898525823, 887068489, 1073937311, (887068488, (38.78907, -94.69061), (38.78907, -94.68839)), 1224885927], 2.5, 'Dirt, gravel and mown grass', DOGS, 'Rolling, open prairie with no shade; take water.'),
+    'Bluff Loop': ('Bluff Loop', [], 1.2, 'Natural path, with rock crossings', DOGS, 'Limestone bluffs. The south side is narrow and crosses rocks; the north side is less steep.'),
+    'Rocky Ridge Trail': ('Rocky Ridge', [], 1, 'Natural path', DOGS, 'Several steep parts, and footbridges before the prairie.'),
+    'Whitetail Pass': ('Whitetail Pass', [], 1.3, 'Natural path, with rock crossings', DOGS, 'Out and back through narrow woods above Wolf Creek.'),
+    "Karen's Path": ("Karen's Path", [], .3, 'Natural path', DOGS, 'Flat, through a meadow and a grove of sycamores.'),
+    'Prairie Loop': (None, [(157744101, (38.792237, -94.692682), (38.792457, -94.687820)), (157744098, (38.792237, -94.692682), (38.792283, -94.692736)), 887068492, (887068493, (38.79336, -94.69867), (38.79252, -94.69538)), 887068494, (887068495, (38.79377, -94.70064), (38.79401, -94.70035)), 898525823, 887068489, 1073937311, (887068488, (38.78907, -94.69061), (38.78907, -94.68839)), 1224885927], 2.5, 'Natural path, gravel and mown grass', DOGS, 'Rolling hills and flat stretches; prickly pear cactus grows here.'),
 }
 # number on the city's map, name, kind, what is there, page, and where: an OpenStreetMap way or node, or a place read off that map
 PLACES = [
@@ -34,7 +34,7 @@ PLACES = [
     (3, 'Hilltop Terrace', 'Terrace', None, GARDENS, 'w1224891283'),
     (4, 'Great Lawn', 'Lawn', None, GARDENS, 'w1224891277'),
     (5, 'Train Garden', 'Garden', 'Model trains among small hills and a model of downtown Overland Park, with a real caboose and crossing gate', GARDENS, 'w887068525'),
-    (6, 'Leatherwood Depot', 'Shelter', 'Picnic tables under a roof', GARDENS, 'w887068519'),
+    (6, 'Leatherwood Depot', 'Shelter', None, GARDENS, 'w887068519'),
     (7, 'Erickson Water Garden', 'Garden', 'Plants for birds and butterflies, wildflowers and grasses around the water', GARDENS, 'w254365288'),
     (8, 'Cohen Iris Garden', 'Garden', 'More than 300 kinds of iris', GARDENS, (38.800456, -94.691340)),
     (9, "Margie's Serenity Point", 'Overlook', 'Looks out over the west side of the grounds and its woods', GARDENS, 'n13860628625'),
@@ -57,7 +57,7 @@ PLACES = [
     (26, 'Legacy Ritter Retreat', 'Garden', 'Part of the Legacy Garden', GARDENS, (38.801022, -94.690029)),
     (27, 'Legacy Garden', 'Garden', 'Plants that Kansas homesteads may have had, and four time capsules, opened every 25 years', GARDENS, (38.801164, -94.689788)),
     (28, 'Bird Watch', 'Bird blind', None, TRAILS, 'n1711716989'),
-    (29, 'Environmental Education Center', 'Building', 'Restrooms and drinking water', GARDENS, 'w153997506'),
+    (29, 'Environmental Education Center', 'Building', 'Where a visit through the east gate starts, with seasonal plantings', GARDENS, 'w153997506'),
     (30, 'East Pavilion', 'Shelter', None, GARDENS, 'w984469579'),
     (31, 'East Kiosk Entrance', 'Entrance', 'The way in to the trails and prairie with a dog on a leash', TRAILS, 'w984469580'),
     (None, 'Upper Great Lawn', 'Lawn', None, GARDENS, 'w1224891278'),
@@ -84,9 +84,9 @@ def main():
         if len(more) and len(join(L)) > 1: sys.exit(f'{name}: its pieces do not meet: ' + str([(p[0], p[-1]) for p in join(L)]))
         add(name, L, who=who, surface=surface, note=note, stated=f'{city} miles' if abs(miles - city) > .1 else None)
     rest = {k: mid(W[k]) for k, t in T.items() if t.get('highway') in ('footway', 'path') and 'name' not in t and t.get('footway') != 'sidewalk' and k not in used}; pick = lambda s, w, n, e: [W[k] for k, (a, b) in rest.items() if s < a < n and w < b < e]
-    wood = pick(38.7985, -94.6911, 38.8008, -94.6896); add('Marder woodland walks', wood, who=FOOT, surface='Mostly unpaved', note='Shaded paths along a brook.')
-    walks = [p for p in pick(38.7988, -94.6950, 38.8032, -94.6868) if p not in wood]; add('Garden walks', walks, who=FOOT, surface='Mostly paved', note='The paths between the gardens. You need a ticket.', url=GARDENS)
-    add('Prairie and creek paths', pick(38.7880, -94.7050, 38.7970, -94.6860) + left, who=DOGS, surface='Unpaved', note='Paths without names that join the trails to the prairie.')
+    wood = pick(38.7985, -94.6911, 38.8008, -94.6896); add('Marder woodland walks', wood, who=FOOT, note='Shaded paths along a brook.')
+    walks = [p for p in pick(38.7988, -94.6950, 38.8032, -94.6868) if p not in wood]; add('Garden walks', walks, who=FOOT, note='The paths between the gardens. You need a ticket.', url=GARDENS)
+    add('Prairie and creek paths', pick(38.7880, -94.7050, 38.7970, -94.6860) + left, who=DOGS, note='Paths without names that join the trails to the prairie.')
     places = []
     def put(name, kind, about, url, at, **more): places.append({'id': more.pop('id', slug(name)), 'name': name, 'type': kind, **({'about': about} if about else {}), 'url': url, 'lat': round(at[0], 6), 'lon': round(at[1], 6), **more})
     for number, name, kind, about, url, where in PLACES:

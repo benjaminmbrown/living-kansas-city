@@ -32,7 +32,7 @@ export const walks = () => JSON.parse(readFileSync(GARDENS, 'utf8')) as File;
 
 export default defineAdapter({
   id: 'kc-trails',
-  version: 7,
+  version: 8,
   intervalMs: 86400e3,
   async poll(ctx) {
     const out = [load(), walks()].flatMap((d) => d.trails.map((t) => toEntity(t, d.asOf))).filter(Boolean) as Entity[];

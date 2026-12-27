@@ -18,7 +18,7 @@ export const load = () => JSON.parse(readFileSync(new URL('../../play/gardens.js
 
 export default defineAdapter({
   id: 'kc-gardens',
-  version: 1,
+  version: 2,
   intervalMs: 86400e3,
   async poll(ctx) {
     const d = load(), out = d.places.map((r) => toEntity(r, d.asOf)).filter(Boolean) as Entity[];

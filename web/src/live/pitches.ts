@@ -31,7 +31,7 @@ export function fouls(l: Lay, ring?: number[]): [number, number] {
   return [1, -1].map((e) => { const a = l.head + (e * Math.PI) / 4, dx = Math.sin(a), dz = -Math.cos(a); let far = l.long; if (ring) for (let i = 0; i < ring.length; i += 2) { const j = (i + 2) % ring.length, ax = ring[i], az = ring[i + 1], bx = ring[j] - ax, bz = ring[j + 1] - az, det = bx * dz - bz * dx; if (Math.abs(det) < 1e-9) continue; const t = (bx * az - bz * ax) / det, s = (dx * az - dz * ax) / det; if (s >= 0 && s <= 1 && t > l.base * 1.2 && t < far) far = t; } return far; }) as [number, number];
 }
 
-type RGB = [number, number, number]; type P3 = [number, number, number];
+export type RGB = [number, number, number]; export type P3 = [number, number, number];
 const STEEL: RGB = [0.42, 0.43, 0.44], WHITE: RGB = [0.8, 0.8, 0.78], YELLOW: RGB = [0.78, 0.6, 0.07], RIM: RGB = [0.7, 0.17, 0.05];
 /** Posts, bars and boards, and the netting between them, of one square of the map. */
 export class Kit {
@@ -169,6 +169,8 @@ export function sheet(l: Lay, up: (x: number, z: number) => number, r: PitchRow,
 }
 
 const /** side of a square of the map whose fields are put together, metres */ SQUARE = 500, /** how far off the camera still sees the lines, and the equipment */ LINES = 2600, GEAR = 800, KEPT = 90;
+/** What a Kit is drawn with: its solid parts, and its netting. */
+export const gear = () => [new THREE.ShaderMaterial({ uniforms: { ...U }, vertexShader: KIT_VERT, fragmentShader: KIT_FRAG, side: THREE.DoubleSide }), new THREE.ShaderMaterial({ uniforms: { ...U }, vertexShader: NET_VERT, fragmentShader: NET_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide })];
 interface Built { paint: THREE.Mesh; solid: THREE.Mesh | null; net: THREE.Mesh | null; used: number }
 export class Pitches {
   group = new THREE.Group(); private squares = new Map<string, PitchRow[]>(); private built = new Map<string, Built>(); private frame = 0; private mats: THREE.ShaderMaterial[] | null = null;
@@ -178,7 +180,7 @@ export class Pitches {
   at(x: number, z: number) { if (!this.group.visible) return null; let best: PitchRow | null = null, size = Infinity; const i = Math.floor(x / SQUARE), j = Math.floor(z / SQUARE); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const r of this.squares.get(`${i + a},${j + b}`) ?? []) { const s = r[4] * (r[0] < 2 ? r[4] : r[5]); if (s < size && covers(r, x, z)) { best = r; size = s; } } return best; }
   load(f: PitchFile) { this.file = f; this.like = alike(f.pitches); for (const r of f.pitches) { const k = `${Math.floor(r[1] / SQUARE)},${Math.floor(r[2] / SQUARE)}`; const l = this.squares.get(k); if (l) l.push(r); else this.squares.set(k, [r]); } }
   private make(rows: PitchRow[]): Built {
-    this.mats ??= [new THREE.ShaderMaterial({ uniforms: { ...U, uDigits: { value: digits() } }, vertexShader: VERT, fragmentShader: PAINT, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -14 }), new THREE.ShaderMaterial({ uniforms: { ...U }, vertexShader: KIT_VERT, fragmentShader: KIT_FRAG, side: THREE.DoubleSide }), new THREE.ShaderMaterial({ uniforms: { ...U }, vertexShader: NET_VERT, fragmentShader: NET_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide })];
+    this.mats ??= [new THREE.ShaderMaterial({ uniforms: { ...U, uDigits: { value: digits() } }, vertexShader: VERT, fragmentShader: PAINT, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -14 }), ...gear()];
     const up = (x: number, z: number) => this.en.city.height(x, z), s = { pos: [] as number[], local: [] as number[], lay: [] as number[], more: [] as number[], idx: [] as number[] }, kit = new Kit(); // big fields first, so that a court on one lies over it
     for (const r of [...rows].sort((a, b) => b[4] * (b[0] < 2 ? b[4] : b[5]) - a[4] * (a[0] < 2 ? a[4] : a[5]))) { const l = layout(r, this.like.get(r)); sheet(l, up, r, s); equip(kit, l, up, r[10], r[0] < 2 && r[5] === 1); }
     const mesh = (m: THREE.Material, idx: number[], order: number, a: Record<string, [number[], number]>) => { const g = new THREE.BufferGeometry(); for (const [k, [v, n]] of Object.entries(a)) g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); g.setIndex(idx); g.computeBoundingSphere(); const o = new THREE.Mesh(g, m); o.renderOrder = order; o.matrixAutoUpdate = false; o.visible = false; this.group.add(o); return o; };
