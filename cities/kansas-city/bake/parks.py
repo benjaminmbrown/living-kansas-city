@@ -15,15 +15,15 @@ CITY = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(CITY.parent.parent / 'tools' / 'bake'), str(CITY / 'bake')]
 from golf import pack
 
-KEYS = ['tourism=zoo', 'leisure=park', 'leisure=nature_reserve', 'leisure=recreation_ground', 'landuse=recreation_ground', 'leisure=dog_park', 'leisure=garden', 'boundary=protected_area']
-WORD = {'park': 'Park', 'nature_reserve': 'Nature reserve', 'recreation_ground': 'Recreation ground', 'dog_park': 'Dog park', 'garden': 'Garden', 'protected_area': 'Protected area', 'zoo': 'Zoo'}
+KEYS = ['tourism=zoo', 'tourism=theme_park', 'leisure=water_park', 'leisure=park', 'leisure=nature_reserve', 'leisure=recreation_ground', 'landuse=recreation_ground', 'leisure=dog_park', 'leisure=garden', 'boundary=protected_area']
+WORD = {'park': 'Park', 'nature_reserve': 'Nature reserve', 'recreation_ground': 'Recreation ground', 'dog_park': 'Dog park', 'garden': 'Garden', 'protected_area': 'Protected area', 'zoo': 'Zoo', 'theme_park': 'Theme park', 'water_park': 'Water park'}
 NOT = re.compile(r'\b(Pool|Clubhouse|Cemetery)\b|under development', re.I)
 ACCESS = {'private': 'Marked private', 'no': 'Marked closed to the public', 'residents': 'Residents only', 'customers': 'Customers only', 'permissive': 'Open to visitors', 'yes': 'Open to the public'}
 acres = lambda g: g.area * 86505 * 111017 / 4046.86
 METRES = 1 / 100_000  # of a degree, near enough for asking how far apart two shapes are
 
 
-def kind(t): return 'zoo' if t.get('tourism') == 'zoo' else t['leisure'] if t.get('leisure') in WORD else 'recreation_ground' if t.get('landuse') == 'recreation_ground' else 'protected_area'
+def kind(t): return t['tourism'] if t.get('tourism') in ('zoo', 'theme_park') else t['leisure'] if t.get('leisure') in WORD else 'recreation_ground' if t.get('landuse') == 'recreation_ground' else 'protected_area'
 
 
 def size(g):
@@ -55,7 +55,9 @@ def main():
     import shapely
     from osm_cut import areas
     b = json.loads((CITY / 'city.json').read_text(encoding='utf-8'))['bounds']; box = tuple(b[k] for k in ('south', 'west', 'north', 'east'))
-    drawn = [(i, t, shapely.make_valid(g)) for i, t, g in areas([a.osm], box, KEYS)[1] if not (t.get('military') or t.get('landuse') == 'military' or t.get('building') or t.get('leisure') not in (None, *WORD) or t.get('amenity') == 'grave_yard' or t.get('landuse') == 'cemetery')]
+    slips = {'Spalsh': 'Splash', ':ees Summit': "Lee's Summit"}  # of the mappers
+    right = lambda t: {k: next((v.replace(a, b) for a, b in slips.items() if a in v), v) if k in ('name', 'operator') else v for k, v in t.items()}
+    drawn = [(i, right(t), shapely.make_valid(g)) for i, t, g in areas([a.osm], box, KEYS)[1] if not (t.get('military') or t.get('landuse') == 'military' or t.get('building') or t.get('leisure') not in (None, *WORD) or t.get('amenity') == 'grave_yard' or t.get('landuse') == 'cemetery')]
     towns = [(t['name'], g) for _, t, g in areas([a.osm], box, ['admin_level=8'])[1] if t.get('name') and t.get('boundary') == 'administrative']; states = [(t['name'], g) for _, t, g in areas([a.osm], box, ['admin_level=4'])[1] if t.get('name')]
     read = lambda f: json.loads((CITY / 'play' / f).read_text(encoding='utf-8')); day = read('disc_golf.json')['asOf']
     fields = [p for f in ('schools.json', 'fields.json', 'complexes.json') for p in read(f)['places'] if p['type'] not in ('Parking', 'Restrooms', 'Concessions', 'Disc golf hole')]

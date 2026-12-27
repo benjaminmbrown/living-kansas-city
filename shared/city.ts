@@ -166,6 +166,8 @@ export interface City {
   herds?: string;
   /** A file among the static files with the fences of a zoo and its made-up animals and rides (see web/src/live/zoo.ts), made by tools/bake/zoo.py. */
   zoo?: string;
+  /** A file among the static files with a theme park's coasters, railway, slides and rides (see web/src/live/rides.ts), made by tools/bake/rides.py. */
+  rides?: string;
   /** The color of lakes, ponds, creeks and rivers seen from above, such as "#36402f". Left out, they are a clear blue-green. */
   lakeColor?: string;
   /** A file among the static files with the fences, docks, open shelters and playgrounds of the parks (see web/src/live/parkland.ts), made by tools/bake/parkland.py. */

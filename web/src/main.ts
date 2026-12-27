@@ -39,6 +39,7 @@ import { Herds, type HerdFile } from './live/herds.ts';
 import { Parkland, type ParklandFile } from './live/parkland.ts';
 import { Pitches, type PitchFile } from './live/pitches.ts';
 import { Bridges } from './live/bridges.ts';
+import { Rides, type RidesFile } from './live/rides.ts';
 import { Zoo, type ZooFile } from './live/zoo.ts';
 import { cover as footprint, Works, type WorksFile } from './live/works.ts';
 import { Bare } from './live/bare.ts';
@@ -237,6 +238,7 @@ if (boats) { en.onFrame.push(() => boats.update()); void patiently<BoatFile>(CIT
 const herds = CITY.herds || CITY.zoo ? new Herds(en, () => layer('herds')?.on === true, () => layer('zoolife')?.on === true, () => clock.now()) : null; app.herds = herds;
 if (herds) { en.onFrame.push(() => herds.update()); if (CITY.herds) void patiently<HerdFile>(CITY.herds).then((d) => herds.load(d)).catch(() => {}); }
 if (CITY.zoo) { const zoo = new Zoo(en, () => layer('zoolife')?.on === true, () => clock.now()); en.onFrame.push(() => zoo.update()); void patiently<ZooFile>(CITY.zoo).then((d) => { zoo.load(d); herds!.load(d); }).catch(() => {}); }
+if (CITY.rides) { const rides = new Rides(en, () => layer('rides')?.on === true, () => clock.now()); en.onFrame.push(() => rides.update()); void patiently<RidesFile>(CITY.rides).then((d) => { en.city.clearAt(rides.load(d)); if (d.looks?.length) en.city.known([{ looks: d.looks }]); layer('rides')!.asOf = d.asOf; }).catch(() => {}); }
 if (CITY.lots && CITY.lotLines) { const l = new LotLines(en, CITY.lots, () => layer('lotlines')?.on === true, (d) => { layer('lotlines')!.asOf = d; }); en.onFrame.push(() => l.update()); }
 const parkland = CITY.parkland ? new Parkland(en, () => layer('parkland')?.on === true) : null;
 if (parkland) { en.onFrame.push(() => parkland.update()); void patiently<ParklandFile>(CITY.parkland!).then((d) => { parkland.load(d); en.city.known([{ looks: d.looks }]); }).catch(() => {}); }

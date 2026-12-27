@@ -1,0 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { load, PARK, toEntity } from '../adapters/culture/rides.ts';
+
+const json = (f: string) => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8')), d = load(), out = d.places.map((r) => toEntity(r, d)!), baked = json('../static/rides/index.json'), by = (n: string) => out.find((e) => e.label === n)!;
+describe('the theme park', () => {
+  it('makes a card of every place, each once, with the day of its own mapping', () => { expect(out.every(Boolean)).toBe(true); expect(out.length).toBeGreaterThan(90); expect(new Set(out.map((e) => e.id)).size).toBe(out.length); for (const e of out) { expect(e.props.lastUpdated).toBeTruthy(); expect(e.props.at).toBe('Worlds of Fun, Kansas City, Missouri'); expect(e.props.from).toBe('OpenStreetMap'); } });
+  it('says what was measured and what is made up', () => { expect(by('Mamba').props.highestPoint).toMatch(/^About 19\d ft .*2020 laser survey$/); const z = by('Zambezi Zinger').props; expect(z.highestPoint).toBeUndefined(); expect(z.note).toMatch(/assumed/); expect(by('Patriot').props.note).toMatch(/loops are drawn as hills/i); for (const n of ['Mamba', 'Prowler', 'Union Depot', 'Skyliner']) expect(by(n).props.note).toMatch(/simulated/); });
+  it('lights the grounds and the whole track', () => { const g = json('../static/parks/grounds.json').districts as { id: string; name: string }[]; expect(g.find((q) => q.id === PARK)?.name).toBe('Worlds of Fun'); for (const e of out) expect(g.some((q) => q.id === e.props.ground), e.label).toBe(true); expect((by('Mamba').props.path as unknown[]).length).toBeGreaterThan(100); });
+  it('holds nothing but what a card needs', () => { for (const r of d.places) for (const k of Object.keys(r)) expect(['id', 'name', 'type', 'lat', 'lon', 'edited', 'rider', 'length', 'height', 'share', 'made', 'path']).toContain(k); expect(JSON.stringify(d)).not.toMatch(/@|phone|charge|opening/i); });
+  it('has seven tracks without a jump, six of them closed, and none under the ground', () => { expect(baked.coasters).toHaveLength(7); expect(baked.coasters.filter((c: { ring: number }) => !c.ring).map((c: { n: string }) => c.n)).toEqual(['Boomerang']); for (const c of baked.coasters) { const p = c.p as number[]; for (let i = 3; i < p.length; i += 3) { expect(Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2]), c.n).toBeLessThan(15); expect(Math.abs(p[i + 2] - p[i - 1]), c.n).toBeLessThan(25); } for (let i = 2; i < p.length; i += 3) expect(p[i]).toBeGreaterThan(0); } });
+});
