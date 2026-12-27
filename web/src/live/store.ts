@@ -1,4 +1,4 @@
-import { MOVING } from '../../../shared/model.ts';
+import { AT_REST, MOVING } from '../../../shared/model.ts';
 import type { CityEvent, Delta, Entity, EnvReading, Observation, SourceHealth } from '../../../shared/model.ts';
 
 type Fn = () => void;
@@ -7,6 +7,8 @@ export class Live {
   entities = new Map<string, Entity>(); events = new Map<string, CityEvent>(); env = new Map<string, EnvReading>(); obs = new Map<string, Observation>(); health = new Map<string, SourceHealth>();
   skew = 0; connected = false; lastMsg = 0; private es: EventSource | null = null; private wait = 1000;
   /** the last change this page has, as the server names it */ private at = ''; private turn = 0;
+  /** When to ask for what is at rest, which is most of everything and seldom wanted in the first seconds. */ later: Promise<unknown> = Promise.resolve();
+  /** the changes heard while that is still to come, and which asking they are for */ private held: { at: string; d: Delta }[] | null = null; private asking = 0;
   onEntity: ((e: Entity, fresh: boolean) => void)[] = []; onDrop: ((id: string) => void)[] = []; onStatic: Fn[] = []; onEvents: ((added: CityEvent[], snapshot: boolean) => void)[] = []; onEnv: ((k: string) => void)[] = []; onObs: Fn[] = []; onState: Fn[] = []; onReset: Fn[] = [];
   now() { return Date.now() + this.skew; }
   get<T = any>(k: string): T | undefined { return this.env.get(k)?.value as T; }
@@ -17,13 +19,13 @@ export class Live {
     if (this.at && Date.now() - this.lastMsg < 100e3) return this.join(turn);
     // Everything at once is megabytes. As one message of a stream it holds up a phone several times longer than as a plain file, so it
     // comes as a file, and the stream then starts from the change that file is up to. If the file fails, the stream brings it all.
-    this.at = ''; void fetch('/api/snapshot', { signal: AbortSignal.timeout(45000) }).then(async (r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+    this.at = ''; void fetch('/api/snapshot?part=now', { signal: AbortSignal.timeout(45000) }).then(async (r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then((d: Delta) => { if (turn === this.turn) { this.snapshot(d); this.at = d.at ?? ''; } }).catch(() => {}).then(() => { if (turn === this.turn) this.join(turn); });
   }
   private join(turn: number) {
     const es = (this.es = new EventSource('/api/stream' + (this.at ? '?after=' + this.at : ''))); this.lastMsg = Date.now();
-    const on = (k: string, f: (data: string) => void) => es.addEventListener(k, (e) => { if (turn !== this.turn) return; const m = e as MessageEvent; this.lastMsg = Date.now(); f(m.data); if (m.lastEventId) this.at = m.lastEventId; });
-    on('s', (x) => { this.snapshot(JSON.parse(x)); }); on('d', (x) => this.delta(JSON.parse(x), false)); on('t', (x) => { this.wait = 1000; this.clock(+x); this.state(true); });
+    const on = (k: string, f: (data: string) => void) => es.addEventListener(k, (e) => { if (turn !== this.turn) return; const m = e as MessageEvent; this.lastMsg = Date.now(); if (m.lastEventId) this.at = m.lastEventId; f(m.data); });
+    on('s', (x) => { this.snapshot(JSON.parse(x)); }); on('d', (x) => { const d: Delta = JSON.parse(x); this.held?.push({ at: this.at, d }); this.delta(d, false); }); on('t', (x) => { this.wait = 1000; this.clock(+x); this.state(true); });
     es.onerror = () => { this.state(false); es.close(); if (this.es !== es) return; this.es = null; setTimeout(() => this.start(), this.wait * (0.8 + Math.random() * 0.4)); this.wait = Math.min(30000, this.wait * 1.8); };
   }
   private dog: any = 0;
@@ -31,8 +33,21 @@ export class Live {
   private heard = 0; private sure = false;
   /** The server's time. A snapshot's is as old as its download, so it only serves until the stream says. */
   private clock(t: number, sure = true) { if (this.sure && !sure) return; this.heard = t; const s = t - Date.now(); this.skew = this.sure ? this.skew * 0.9 + s * 0.1 : s; this.sure = sure; }
+  /** What is at rest, once it is wanted. It is up to some change, as the first part was, and that may be before or after where this page is by then: so it is taken as it is, and what was heard after it is done again. */
+  private async others(ask: number) {
+    await this.later; for (let wait = 3000; ask === this.asking; wait = Math.min(60000, wait * 2)) {
+      const d: Delta | null = await fetch('/api/snapshot?part=rest', { priority: 'low', signal: AbortSignal.timeout(60000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null); if (ask !== this.asking) return;
+      if (!d) { await new Promise((r) => setTimeout(r, wait)); continue; }
+      const held = this.held ?? [], [run, n] = (d.at ?? '').split('.'), after = held.filter((h) => { const [r, m] = h.at.split('.'); return r === run && +m > +n; }); this.held = null;
+      if (this.at.split('.')[0] !== run) { this.at = ''; this.start(); return; } // the server has started again meanwhile
+      const rests = (e?: Entity) => !!e && AT_REST.has(e.kind), have = new Set((d.up ?? []).map((e) => e.id)), del = [...this.entities.values()].filter((e) => rests(e) && !have.has(e.id)).map((e) => e.id);
+      this.delta({ now: 0, up: d.up, del }, false); for (const h of after) this.delta({ now: 0, up: h.d.up?.filter(rests), patch: h.d.patch?.filter((p) => rests(this.entities.get(p.id))), del: h.d.del?.filter((id) => rests(this.entities.get(id))) }, false);
+      this.onEvents.forEach((f) => f([], true)); return;
+    }
+  }
   private snapshot(d: Delta) {
-    const keep = new Set((d.up ?? []).map((e) => e.id)); for (const id of [...this.entities.keys()]) if (!keep.has(id)) { this.entities.delete(id); this.onDrop.forEach((f) => f(id)); }
+    const ask = ++this.asking; this.held = d.rest ? [] : null; if (d.rest) void this.others(ask);
+    const keep = new Set((d.up ?? []).map((e) => e.id)); for (const [id, e] of [...this.entities]) if (!keep.has(id) && !(d.rest && AT_REST.has(e.kind))) { this.entities.delete(id); this.onDrop.forEach((f) => f(id)); }
     this.events.clear(); this.obs.clear(); this.env.clear(); this.lastMsg = Date.now(); this.delta(d, true);
   }
   private delta(d: Delta, snap: boolean) {

@@ -1,5 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { constants, deflateRawSync } from 'node:zlib';
+import { AT_REST } from '../../../shared/model.ts';
+import type { Entity } from '../../../shared/model.ts';
 import type { Store } from './store.ts';
 
 // A gzip stream is a header plus raw deflate blocks. Ending each block with a full flush makes blocks independent, so every
@@ -8,7 +10,9 @@ const GZIP_HEADER = Buffer.from([0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff]);
 const pack = (s: string) => deflateRawSync(s, { level: 6, finishFlush: constants.Z_FULL_FLUSH });
 interface Client { res: ServerResponse; gz: boolean; key: string }
 /** Everything the city knows at one moment, `n` changes into this server's run. */
-interface Snap { n: number; t: number; raw: string; sse?: string; gz?: Buffer; body?: Promise<Buffer> }
+interface Snap { n: number; t: number; raw: string; sse?: string; gz?: Buffer; body: Partial<Record<Part, Promise<Buffer>>> }
+/** All of it, or in two: what is wanted at once, and what is at rest. */
+export type Part = 'all' | 'now' | 'rest';
 /** How long a snapshot is handed out before a new one is made, and how far back changes are kept for viewers who join from one or come back. */
 const SNAP_MS = 2000, KEEP_MS = 120e3, KEEP_CHARS = 4e6;
 
@@ -31,10 +35,14 @@ export class Streams {
   /** Shared by the stream and /api/snapshot. It says which change it is up to (`at`); whoever reads it asks the stream for what came after. */
   private latest(): Snap {
     const s = this.snap; if (s && (s.n === this.n || (Date.now() - s.t < SNAP_MS && this.since(s.n) !== null))) return s;
-    this.store.flush(); return (this.snap = { n: this.n, t: Date.now(), raw: JSON.stringify({ at: `${this.run}.${this.n}`, ...this.store.snapshot() }) });
+    this.store.flush(); return (this.snap = { n: this.n, t: Date.now(), raw: JSON.stringify({ at: `${this.run}.${this.n}`, ...this.store.snapshot() }), body: {} });
   }
-  /** The snapshot as a compressed body, packed once however many ask. */
-  snapshot(gz: (s: string) => Promise<Buffer>): Promise<Buffer> { const s = this.latest(); if (!s.body) { s.body = gz(s.raw); s.body.catch(() => { s.body = undefined; }); } return s.body; }
+  /** The snapshot, or a part of it, as a compressed body, packed once however many ask. */
+  snapshot(gz: (s: string) => Promise<Buffer>, part: Part = 'all'): Promise<Buffer> {
+    const s = this.latest(); let b = s.body[part]; if (b) return b; let raw = s.raw;
+    if (part !== 'all') { const d = JSON.parse(raw), up = (d.up as Entity[]).filter((e) => AT_REST.has(e.kind) === (part === 'rest')); raw = JSON.stringify(part === 'now' ? { ...d, up, rest: true } : { at: d.at, now: d.now, up }); }
+    b = s.body[part] = gz(raw); b.catch(() => { delete s.body[part]; }); return b;
+  }
   private broadcast(msg: string) { let z: Buffer | null = null; for (const c of this.clients) this.write(c, c.gz ? (z ??= pack(msg)) : msg); }
   private write(c: Client, b: Buffer | string) {
     // a viewer that cannot keep up is dropped; it reconnects to a fresh snapshot

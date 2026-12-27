@@ -113,6 +113,10 @@ const overlays = new Overlays(en.scene, (x, z) => en.city.height(x, z)); void ov
 // a deploy restarts the server, so a stream that comes back is the moment to ask whether this page is an old one
 const mine = script(document.documentElement.outerHTML); let met = false; live.onState.push(() => { if (!live.connected) return; if (met) void outdated(mine).then((old) => { if (old) app.renew(); }); met = true; });
 startAnalytics();
+/** What nobody misses in the first seconds waits until the first view is whole, so that on a slow line it does not hold the city up: or until the visitor does something, opens a link to one item, or has waited long enough. */
+const settled = new Promise<void>((go) => { if (new URLSearchParams(location.search).has('item')) go(); setTimeout(go, 25000); for (const k of ['pointerdown', 'keydown']) addEventListener(k, () => go(), { once: true, capture: true }); en.onFrame.push(() => { if (en.city.whole) go(); }); });
+const fetched = <T>(url: string): Promise<T> => fetch(url, { priority: 'low' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
+const patiently = <T>(url: string): Promise<T> => settled.then(() => fetched<T>(url));
 const pins = new Pins(en, document.getElementById('ui')!); en.onFrame.push(() => pins.update());
 const app = new App(en, live, fleet, world, clock, { radar, drawHood, plain: (v) => (U.uPlain.value = v ? 1 : 0), overlays: () => overlays.sync(), past, future, tours }); app.pins = pins; app.learnYears(); app.hoods = en.city.meta.hoods; app.communities = CITY.labels?.names ? new Communities(CITY.labels.names) : null; app.labelsOn = () => labels.on; app.setLabels = (v) => { labels.on = v; try { localStorage.setItem('lb.labels', JSON.stringify(v)); } catch { /* ignore */ } };
 fetch('/api/sources', { priority: 'low' }).then((r) => r.json()).then((l) => app.setNames(l)).catch(() => {});
@@ -130,7 +134,7 @@ const names = CITY.labels?.names ? new Names(CITY.labels.names, (l) => labels.ad
 live.onEntity.push((e) => { if (clock.isLive) fleet.set(e); }); live.onDrop.push((id) => { if (clock.isLive) fleet.drop(id); }); live.onEnv.push((k) => { if (k === 'radar') radar(); });
 fleet.glow = (t) => !!layerOfEntity(t.e)?.hi;
 fleet.show = (t) => { const l = layerOfEntity(t.e); return !l || l.on || t.e.id === fleet.selected; };
-live.start(); void fleet.load().catch(() => {});
+live.later = settled; live.start(); void fleet.load().catch(() => {});
 
 // -------------------------------------------------------------- the world follows the data
 const S = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }; const cur = { snow: 0, wet: 0, cloud: 0.3, precip: 0, snowf: 0, vis: 16000 };
@@ -175,7 +179,7 @@ const linksAt = (e: MouseEvent) => { if (!links || en.mpp >= 40) return null; co
 const districtAt = (e: MouseEvent) => { if (!districts || !layer('districts')?.on) return null; const p = en.city.ground(en.rig.ray(e.clientX, e.clientY)), d = p && districts.at(p.x, p.z); return d ? { d, x: p.x, z: p.z } : null; };
 /** More outlines, such as school areas, and maps of kinds, such as zoning. */
 const rgb = (c: string): [number, number, number, number] => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255).concat(1) as [number, number, number, number];
-const outlines = (CITY.outlines ?? []).map((o) => ({ o, d: o.quiet ? new Districts(o.file, en.city, () => layer(o.id)?.on === true && (en.mpp < 30 || !!layer(o.id)?.hi), undefined, rgb(o.color), rgb(o.color), () => !!layer(o.id)?.hi) : new Districts(o.file, en.city, () => layer(o.id)?.on === true, undefined, null, rgb(o.color)) })); app.outlines = outlines;
+const outlines = (CITY.outlines ?? []).map((o) => ({ o, d: o.quiet ? new Districts(o.file, en.city, () => layer(o.id)?.on === true && (en.mpp < 30 || !!layer(o.id)?.hi), patiently, rgb(o.color), rgb(o.color), () => !!layer(o.id)?.hi) : new Districts(o.file, en.city, () => layer(o.id)?.on === true, undefined, null, rgb(o.color)) })); app.outlines = outlines;
 for (const { o, d } of outlines) { d.loaded = (l) => labels.add(l.flatMap((x) => (x.label ? [{ n: x.name, x: toX(x.label[1]), z: toZ(x.label[0]), rank: 30, cls: 'mark', lo: 0, hi: 7, pad: 16, off: () => layer(o.id)?.on === false }] : []))); en.scene.add(d.group); en.onFrame.push(() => d.update(en.mpp)); }
 const areas = (CITY.areas ?? []).map((a) => ({ a, m: new Areas(a.id, a.file) })); let showing: Areas | null = null;
 if (areas.length) en.onFrame.push((dt) => {
@@ -205,7 +209,6 @@ if (towers) {
 const tanks = CITY.tanks ? new Tanks(en, () => layer('tanks')?.on !== false) : null; app.tanks = tanks;
 if (tanks) { en.onFrame.push(() => tanks.update()); void fetch(CITY.tanks!, { priority: 'low' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((d: { tanks: Tank[] }) => { tanks.add(d.tanks); en.city.clearAt(d.tanks.map((t) => [toX(t.lon), toZ(t.lat), t.over ?? t.r * 1.12])); labels.add(d.tanks.filter((t) => t.name !== t.kind).map((t) => ({ n: t.name, x: toX(t.lon), z: toZ(t.lat), rank: 41, cls: 'mark', lo: 0, hi: 1.6, pad: 14, open: { kind: t.kind, tank: t.id }, off: () => layer('tanks')?.on === false }))); }).catch(() => {}); }
 const signs = CITY.signs ? new Signs(en, () => layer('signs')?.on !== false, CITY.signs) : null; app.signs = signs; if (signs) en.onFrame.push(() => signs.update()); const signAt = (x: number, y: number) => signs?.pick(x, y, canvas.clientWidth, canvas.clientHeight) ?? -1;
-const fetched = <T>(url: string): Promise<T> => fetch(url, { priority: 'low' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
 /** Tracks and highlighted power lines, at every zoom. */
 let railFile: RailFile | null = null; const rails = CITY.rails ? new Network(en, () => layer('rails').on, () => !!layer('rails').hi, () => fetched<RailFile>(CITY.rails!).then((f) => { railFile = f; return { lines: railNet(f, toX, toZ), asOf: f.asOf }; })) : null; if (rails) app.rails = { net: rails, file: () => railFile };
 const grid = CITY.power ? new Network(en, () => layer('power').on && !!layer('power').hi, () => true, () => power!.whole().then((f) => ({ lines: powerNet(f), asOf: f.asOf ?? '' }))) : null; app.powerNet = grid; for (const n of [rails, grid]) if (n) en.onFrame.push(() => n.update());
@@ -216,13 +219,13 @@ if (CITY.treeLayer) en.onFrame.push(() => { en.city.showTrees = layer('trees').o
 const raceway = CITY.raceway ? new Raceway(en, CITY.raceway, () => layer('race')?.on !== false) : null; app.raceway = raceway; if (raceway) en.onFrame.push((dt) => raceway.update(dt));
 const cars = new Cars(en, () => layer('traffic')?.on === true); en.onFrame.push(() => cars.update());
 const trains = CITY.trains ? new Trains(en, () => layer('trains')?.on !== false, () => clock.now()) : null; app.trains = trains;
-if (trains) { en.onFrame.push(() => trains.update()); void fetch(CITY.trains!, { priority: 'low' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((d: TrainFile) => trains.load(d)).catch(() => {}); }
+if (trains) { en.onFrame.push(() => trains.update()); void patiently<TrainFile>(CITY.trains!).then((d) => trains.load(d)).catch(() => {}); }
 const boats = CITY.boats ? new Boats(en, () => layer('boats')?.on === true, () => clock.now()) : null;
-if (boats) { en.onFrame.push(() => boats.update()); void fetch(CITY.boats!, { priority: 'low' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((d: BoatFile) => boats.load(d)).catch(() => {}); }
+if (boats) { en.onFrame.push(() => boats.update()); void patiently<BoatFile>(CITY.boats!).then((d) => boats.load(d)).catch(() => {}); }
 const herds = CITY.herds ? new Herds(en, () => layer('herds')?.on === true, () => clock.now()) : null; app.herds = herds;
-if (herds) { en.onFrame.push(() => herds.update()); void fetch(CITY.herds!, { priority: 'low' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((d: HerdFile) => herds.load(d)).catch(() => {}); }
+if (herds) { en.onFrame.push(() => herds.update()); void patiently<HerdFile>(CITY.herds!).then((d) => herds.load(d)).catch(() => {}); }
 const pitches = CITY.pitches ? new Pitches(en, () => layer('pitches')?.on === true) : null;
-if (pitches) { en.onFrame.push(() => pitches.update()); void fetch(CITY.pitches!, { priority: 'low' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((d: PitchFile) => pitches.load(d)).catch(() => {}); }
+if (pitches) { en.onFrame.push(() => pitches.update()); void patiently<PitchFile>(CITY.pitches!).then((d) => pitches.load(d)).catch(() => {}); }
 const herdAt = (x: number, y: number) => herds?.pick(x, y, canvas.clientWidth, canvas.clientHeight) ?? -1;
 const trainAt = (x: number, y: number) => trains?.pick(x, y, canvas.clientWidth, canvas.clientHeight) ?? null;
 const racerAt = (x: number, y: number) => raceway?.pick(x, y, canvas.clientWidth, canvas.clientHeight) ?? null;
@@ -235,9 +238,9 @@ canvas.addEventListener('click', (e) => { if (en.rig.wasDrag) return; const [x, 
 canvas.addEventListener('dblclick', (e) => { const p = en.city.ground(en.rig.ray(e.clientX, e.clientY)); const [x, y] = at(e), t = fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); if (t) { app.select({ t: 'entity', id: t.e.id }); app.follow(); } else if (p) en.rig.flyTo({ x: p.x, z: p.z, dist: Math.max(400, en.rig.goal.dist * 0.5) }); });
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); try { sessionStorage.setItem('lb.lost', String(+(sess('lost') ?? 0) + 1)); sessionStorage.removeItem('lb.force'); } catch { /* ignore */ } setTimeout(() => location.reload(), 1200); });
 const sites = CITY.sites ? new Sites(en, () => layer('sites')?.on === true, () => clock.now()) : null;
-if (sites) { en.onFrame.push(() => sites.update()); void fetch(CITY.sites!, { priority: 'low' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((d: SiteFile) => { sites.load(d); layer('sites')!.asOf = d.asOf; }).catch(() => {}); }
+if (sites) { en.onFrame.push(() => sites.update()); void patiently<SiteFile>(CITY.sites!).then((d) => { sites.load(d); layer('sites')!.asOf = d.asOf; }).catch(() => {}); }
 const ramps = CITY.airports ? new Sites(en, () => layer('airports')?.on === true, () => clock.now(), (x, z, r) => fleet.grounded(x, z, r)) : null;
-if (ramps) { en.onFrame.push(() => ramps.update()); void fetch(CITY.airports!, { priority: 'low' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((d: SiteFile) => { ramps.load(d); layer('airports')!.asOf = d.asOf; }).catch(() => {}); }
+if (ramps) { en.onFrame.push(() => ramps.update()); void patiently<SiteFile>(CITY.airports!).then((d) => { ramps.load(d); layer('airports')!.asOf = d.asOf; }).catch(() => {}); }
 const fleets = CITY.fleets ? new Sites(en, () => layer('fleets')?.on === true, () => clock.now()) : null;
-if (fleets) { en.onFrame.push(() => fleets.update()); void fetch(CITY.fleets!, { priority: 'low' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((d: SiteFile) => { fleets.load(d); layer('fleets')!.asOf = d.asOf; }).catch(() => {}); }
+if (fleets) { en.onFrame.push(() => fleets.update()); void patiently<SiteFile>(CITY.fleets!).then((d) => { fleets.load(d); layer('fleets')!.asOf = d.asOf; }).catch(() => {}); }
 en.warm(); en.start(); (window as any).lb = { fleets, sites, ramps, herds, e: en, U, live, fleet, cars, boats, world, app, clock, labels, weather };

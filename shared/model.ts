@@ -26,6 +26,9 @@ export const MOVING: ReadonlySet<EntityKind> = new Set<EntityKind>([
   'subway', 'lightrail', 'commuter', 'bus', 'silverline', 'ferry', 'amtrak', 'shuttle', 'aircraft', 'helicopter', 'vessel',
 ]);
 
+/** What stays where it is and comes by the thousand: the page asks for these after everything else (web/src/live/store.ts). */
+export const AT_REST: ReadonlySet<EntityKind> = new Set<EntityKind>(['place', 'wildlife', 'camera', 'art']);
+
 export interface Entity {
   /** Globally unique and stable between polls: `${sourceId}:${nativeId}` */
   id: string;
@@ -159,6 +162,8 @@ export interface Delta {
   now: number;
   /** in a snapshot: the change it is up to, for joining the stream from there */
   at?: string;
+  /** in a snapshot: what is at rest was left out, and is to be asked for */
+  rest?: boolean;
   up?: Entity[];
   patch?: EntityPatch[];
   del?: string[];

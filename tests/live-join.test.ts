@@ -62,4 +62,23 @@ describe('joining the live stream from a snapshot', () => {
     const store = new Store(); server = new Streams(store, 9, 9); store.setEntities('x', 'a', [bus(1, 39), bus(2, 39, 'venue')]); const live = page(() => raw(server)); let n = 0; live.start(); await settle(); live.onStatic.push(() => n++); const go = () => { store.flush(); Source.all[0].pump(); return n; };
     store.putEntity(bus(1, 39.4)); expect(go()).toBe(0); store.putEntity(bus(2, 39.4, 'venue')); expect(go()).toBe(1); store.putEntity(bus(3, 39)); expect(go()).toBe(1); store.dropEntity('x:1'); expect(go()).toBe(1); store.dropEntity('x:2'); expect(go()).toBe(2);
   });
+  it('gets what is at rest later, and misses none of what happened to it before, between or after', async () => {
+    vi.useFakeTimers(); const store = new Store(); server = new Streams(store, 9, 9); const park = (n: number, lat: number) => bus(n, lat, 'place'); let go = () => {}; const asked: string[] = [];
+    store.setEntities('x', 'a', [bus(1, 39), park(2, 39), park(3, 39), park(4, 39), park(5, 39)]);
+    const live = page(async () => null); live.later = new Promise<void>((r) => (go = r)); let slow: (() => void) | null = null;
+    vi.stubGlobal('fetch', async (u: string) => { asked.push(u); const part = u.endsWith('now') ? 'now' : 'rest', d = JSON.parse((await server.snapshot(async (x) => Buffer.from(x), part)).toString()); return { ok: true, json: async () => { slow?.(); return d; } }; });
+    live.start(); await settle(); Source.all[0].pump(); expect([...live.entities.keys()]).toEqual(['x:1']); expect(live.connected).toBe(true);
+    // while it is not even asked for: one moves, one goes, one is new
+    store.putEntity(park(2, 39.1)); store.dropEntity('x:3'); store.putEntity(park(6, 39)); store.putEntity(bus(1, 39.3)); store.flush(); Source.all[0].pump(); await vi.advanceTimersByTimeAsync(3000);
+    // while it is on its way: the file is older than these
+    slow = () => { slow = null; store.putEntity(park(2, 39.2)); store.dropEntity('x:4'); store.dropEntity('x:6'); store.putEntity(park(7, 39)); store.flush(); Source.all[0].pump(); };
+    let told = 0; live.onEvents.push((_, all) => (told += +all)); go(); await vi.advanceTimersByTimeAsync(10); await settle(); same(live, store); expect(told).toBe(1); expect(asked).toHaveLength(2);
+    store.putEntity(park(5, 39.9)); store.flush(); Source.all[0].pump(); same(live, store);
+  });
+  it('keeps the places it has when the stream breaks for long, and asks again for them', async () => {
+    vi.useFakeTimers(); const store = new Store(); server = new Streams(store, 9, 9); store.setEntities('x', 'a', [bus(1, 39), bus(2, 39, 'place'), bus(3, 39, 'place')]); const live = page(async () => null);
+    vi.stubGlobal('fetch', async (u: string) => ({ ok: true, json: async () => JSON.parse((await server.snapshot(async (x) => Buffer.from(x), u.endsWith('now') ? 'now' : 'rest')).toString()) }));
+    live.start(); await settle(); await vi.advanceTimersByTimeAsync(10); Source.all[0].pump(); same(live, store); const lost: string[] = []; live.onDrop.push((id) => lost.push(id));
+    store.dropEntity('x:3'); store.flush(); server.closeAll(); vi.setSystemTime(Date.now() + 300e3); live.start(); await settle(); await vi.advanceTimersByTimeAsync(10); Source.all[1].pump(); same(live, store); expect(lost).toEqual(['x:3']);
+  });
 });
