@@ -9,6 +9,8 @@ class B {
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(n[0], n[1], n[2]) || 1;
     for (const q of [a, b, c]) { this.p.push(...q); this.n.push(n[0] / l, n[1] / l, n[2] / l); this.c.push(...col, tint); this.g.push(glow); }
   }
+  /** takes out every light but, if asked, the cabin windows */
+  dim(windows: boolean) { this.g = this.g.map((v) => (windows && v === 1 ? 1 : 0)); return this; }
   quad(a: number[], b: number[], c: number[], d: number[], col: number[], tint = 0, glow = 0) { this.tri(a, b, c, col, tint, glow); this.tri(a, c, d, col, tint, glow); return this; }
   /** box with optional taper of the top: tx,tz shrink the top face, dz shifts it */
   box(x: number, y: number, z: number, w: number, h: number, l: number, hex: string, o: { tint?: number; glow?: number; tx?: number; tz?: number; dz?: number } = {}) {
@@ -133,6 +135,15 @@ function horse(k: string, tail: string) { return new B().tube(0, [[-0.94, 0.05, 
 function horsehead(k: string, mane: string) { return new B().bar(0, [-0.02, 0.14], [0.03, -0.72], 0.2, 0.4, k).bar(0, [0.2, 0.05], [0.18, -0.72], 0.06, 0.12, mane).bar(0, [0.13, -0.66], [-0.33, -1.02], 0.19, 0.23, k).bar(0, [-0.31, -0.99], [-0.4, -1.08], 0.16, 0.17, '#3b332f').box(-0.07, 0.17, -0.72, 0.05, 0.14, 0.05, k).box(0.07, 0.17, -0.72, 0.05, 0.14, 0.05, k); }
 function leg(h: number, w: number, k: string, low: string) { return new B().box(0, -h * 0.45, 0, w * 1.35, h * 0.55, w * 1.7, k).box(0, -h, 0, w, h * 0.56, w * 1.05, low); }
 function worker() { const b = new B(); for (const s of [-0.11, 0.11]) b.box(s, 0, 0, 0.17, 0.85, 0.2, '#343c48'); for (const s of [-0.29, 0.29]) b.box(s, 0.85, 0, 0.12, 0.58, 0.16, '#5a5f66'); return b.box(0, 0.85, 0, 0.44, 0.6, 0.26, W, { tint: 1, tx: 0.03 }).box(0, 1.05, 0, 0.46, 0.07, 0.28, '#d8d8cc').box(0, 1.47, 0, 0.2, 0.22, 0.22, '#a97e60').box(0, 1.64, 0, 0.27, 0.14, 0.31, '#ece8da', { tx: 0.05, tz: 0.05 }); }
+/* on the ramp of an airport: plain vehicles without a name or mark */
+function bagtug() { const b = wheels(new B(), 0.62, [-0.85, 0.85], 0.3); return b.box(0, 0.25, 0, 1.45, 0.55, 2.9, W, { tint: 1, tz: 0.1 }).box(0, 0.8, 0.55, 1.35, 0.35, 0.9, '#2b2d30').box(0, 0.8, -0.2, 0.5, 0.5, 0.12, '#1d1e20').box(0, 1.15, 0.45, 0.42, 0.62, 0.28, '#a9b83e').box(0, 1.78, 0.45, 0.22, 0.25, 0.24, '#8a6a55'); }
+function bagcart() { const b = wheels(new B(), 0.62, [-0.95, 0.95], 0.24); b.box(0, 0.42, 0, 1.55, 0.12, 2.9, '#55585c').box(0, 0.36, -1.75, 0.1, 0.08, 0.8, '#3a3c40'); for (const [x, z, w, h, l, k] of [[-0.35, -0.9, 0.6, 0.45, 0.8, '#2d3440'], [0.35, -0.7, 0.55, 0.6, 0.7, '#6a2f2c'], [0, 0.1, 1.1, 0.5, 0.7, '#3b3b3d'], [-0.3, 0.95, 0.65, 0.65, 0.8, '#47566a'], [0.4, 0.95, 0.5, 0.4, 0.9, '#7a6a4c']] as const) b.box(x, 0.54, z, w, h, l, k); for (const x of [-0.72, 0.72]) for (const z of [-1.38, 1.38]) b.box(x, 0.54, z, 0.06, 1.25, 0.06, '#8d9094'); return b.box(0, 1.79, 0, 1.6, 0.07, 3, '#c9cbc8'); }
+/** its belt runs up ahead to the hold */
+function belt() { const b = wheels(new B(), 0.8, [-1.9, 1.6], 0.36); return b.box(0, 0.35, 0, 1.8, 0.45, 5.6, W, { tint: 1 }).box(0.62, 0.8, 1.4, 0.55, 0.75, 0.8, '#2b2d30').bar(-0.25, [0.95, 3.1], [2.25, -3.9], 0.85, 0.22, '#33363a').bar(-0.7, [1.12, 3.1], [2.42, -3.9], 0.06, 0.12, '#b9a13c').bar(0.2, [1.12, 3.1], [2.42, -3.9], 0.06, 0.12, '#b9a13c'); }
+function pushback() { const b = wheels(new B(), 1.05, [-1.5, 1.5], 0.5); return b.box(0, 0.4, 0, 2.35, 0.75, 5, W, { tint: 1, tz: 0.06 }).box(0, 1.15, 1.3, 1.9, 0.85, 1.5, glass, { tx: 0.08, tz: 0.08 }).box(0, 2, 1.3, 1.85, 0.08, 1.5, W, { tint: 1 }).box(0, 0.45, -3.6, 0.16, 0.14, 2.4, '#c9b04a'); }
+function fueler() { const b = wheels(new B(), 1.02, [-2.8, 1.3, 2.5], 0.46); b.box(0, 0.5, -3, 2.2, 0.95, 1.9, W, { tint: 1, tz: 0.08 }).box(0, 1.45, -2.85, 2.1, 0.8, 1.5, glass, { tx: 0.1, tz: 0.14 }).box(0, 2.25, -2.8, 1.8, 0.07, 1.2, W, { tint: 1 }).box(0, 0.55, 0.9, 1.1, 0.35, 5.8, '#26282a'); b.tube(0, [[-1.7, 0.2, 1.75], [-1.5, 0.95, 1.75, 0.8], [3.4, 0.95, 1.75, 0.8], [3.6, 0.2, 1.75]], 12, '#d5d7d6'); return b; }
+/** The same plane standing: only the cabin windows of an airliner are lit. */
+const quiet = (b: B, windows = true) => b.dim(windows);
 /** a heap of soil as a machine tips it: uneven, with a rounded top */
 function soil() {
   const b = new B(), n = 14, rings: [number, number][] = [[4.9, -0.5], [4.1, 0.45], [2.9, 1.35], [1.5, 2], [0.02, 2.2]], P = (r: number, k: number) => { const a = ((k % n) / n) * Math.PI * 2, w = 1 + 0.13 * Math.sin((k % n) * 2.3 + r) + 0.09 * Math.sin((k % n) * 5.1 + r * 2); return [Math.sin(a) * rings[r][0] * w * 1.15, rings[r][1] * (0.9 + 0.12 * Math.sin((k % n) * 1.7 + r * 3)), Math.cos(a) * rings[r][0] * w]; };
@@ -163,6 +174,8 @@ export const MODELS: Record<string, { geo: THREE.BufferGeometry; len: number }> 
   bay: [horse('#583726', '#221c1a'), 2.3], bayhead: [horsehead('#583726', '#221c1a'), 1], bayleg: [leg(0.88, 0.1, '#583726', '#2a211d'), 0.9], chestnut: [horse('#5e3b29', '#523324'), 2.3], chestnuthead: [horsehead('#5e3b29', '#523324'), 1], chestnutleg: [leg(0.88, 0.1, '#5e3b29', '#553526'), 0.9],
   gray: [horse('#a8a49c', '#77736d'), 2.3], grayhead: [horsehead('#a8a49c', '#77736d'), 1], grayleg: [leg(0.88, 0.1, '#a8a49c', '#6e6a65'), 0.9],
   digger: [digger(), 4.6], digarm: [digarm(), 9], dozer: [dozer(), 5.6], loader: [loader(), 7.2], hauler: [hauler(), 9.6], worker: [worker(), 0.5], soil: [soil(), 9], office: [office(), 10], toilet: [toilet(), 1.2], framed: [framed(), 9.8],
+  bagtug: [bagtug(), 2.9], bagcart: [bagcart(), 3.4], belt: [belt(), 7], pushback: [pushback(), 7.4], fueler: [fueler(), 7.6],
+  gaparked: [quiet(ga(), false), 9], bizparked: [quiet(airliner(20, 19, 1.05, 2, { tTail: true }), false), 20], regionalparked: [quiet(airliner(32, 27, 1.4, 2, { tTail: true })), 32], narrowparked: [quiet(airliner(39, 35, 1.95, 2)), 39], wideparked: [quiet(airliner(64, 60, 3, 2), false), 64],
   container: [container(), 100], tanker: [tanker(), 100], cruise: [cruise(), 100], tug: [tug(), 28], sail: [sail(), 14], boat: [boat(), 20], fishing: [fishing(), 24],
 } as Record<string, [B, number]>).map(([k, [b, l]]) => [k, { geo: b.build(), len: l }]));
 

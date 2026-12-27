@@ -79,6 +79,8 @@ export class Fleet {
       case 'vessel': t.model = ({ cargo: 'container', container: 'container', tanker: 'tanker', tug: 'tug', pilot: 'boat', passenger: 'ferry', ferry: 'ferry', cruise: 'cruise', sailing: 'sail', fishing: 'fishing', research: 'fishing' } as any)[String(p.class)] ?? 'boat'; c ||= ({ cargo: '#3a5a7a', container: '#3a5a7a', tanker: '#9a4a38', tug: '#c98a2b', cruise: '#2f6da8', sailing: '#e8dcc0', fishing: '#3d7d78' } as any)[String(p.class)] ?? '#56707f'; break; }
     if (c) t.color.set(c);
   }
+  /** Is a live plane on the ground within r metres of a place? */
+  grounded(x: number, z: number, r: number): boolean { for (const t of this.tracks.values()) if ((t.kind === 'aircraft' || t.kind === 'helicopter') && Math.abs(t.x - x) < r && Math.abs(t.z - z) < r && t.y - this.en.city.height(t.x, t.z) < 15) return true; return false; }
   drop(id: string) { this.tracks.delete(id); if (this.selected === id) this.selected = null; }
   clear() { this.tracks.clear(); }
   pos(id: string): THREE.Vector3 | null { const t = this.tracks.get(id); return t ? new THREE.Vector3(t.x, t.y, t.z) : null; }

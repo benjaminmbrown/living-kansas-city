@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CITY } from '../shared/city.ts';
 import { toX, toZ } from '../shared/geo.ts';
 import { MODELS } from '../web/src/live/models.ts';
-import { shuttle, swing, WHAT, type SiteFile } from '../web/src/live/sites.ts';
+import { lap, shuttle, swing, WHAT, type SiteFile } from '../web/src/live/sites.ts';
 
 const read = (p: string) => { const u = new URL(`../cities/${CITY.id}/static${p}`, import.meta.url); return existsSync(u) ? JSON.parse(readFileSync(u, 'utf8')) : null; };
 const file: SiteFile | null = CITY.sites ? read(CITY.sites) : null, outline = CITY.outlines?.find((o) => o.id === 'building-sites'), cards = outline ? read(outline.file) : null;
@@ -15,8 +15,12 @@ describe('crews and machines at building sites', () => {
   it('swings a digger round to tip and back without a jump', () => {
     let last = swing(0, 0.4), hi = 0; for (let t = 0.1; t < 90; t += 0.1) { const s = swing(t, 0.4); expect(Math.abs(s - last)).toBeLessThan(0.12); last = s; hi = Math.max(hi, s); } expect(hi).toBeGreaterThan(1.5);
   });
+  it('drives a round without a jump, the cart behind where the tug was', () => {
+    const [L, r] = [60, 4.5]; let [a, b, h] = lap(0, L, r); const start = [a, b]; for (let s = 0.1; s < 2 * (L + Math.PI * r); s += 0.1) { const [x, y, t] = lap(s, L, r); expect(Math.hypot(x - a, y - b)).toBeLessThan(0.11); expect(Math.hypot(x - a - Math.cos(t) * 0.1, y - b - Math.sin(t) * 0.1)).toBeLessThan(0.01); expect(Math.abs(Math.sin((t - h) / 2))).toBeLessThan(0.02); [a, b, h] = [x, y, t]; }
+    expect(Math.hypot(a - start[0], b - start[1])).toBeLessThan(0.2);
+  });
   it('gives no machine, person or hut a light of its own', () => {
-    for (const k of [...WHAT.filter((k) => k !== 'pickup'), 'digarm']) expect(Math.max(...(MODELS[k].geo.getAttribute('glow').array as Float32Array)), k).toBe(0);
+    for (const k of [...WHAT.filter((k) => !['pickup', 'van', 'regionalparked', 'narrowparked'].includes(k)), 'digarm']) expect(Math.max(...(MODELS[k].geo.getAttribute('glow').array as Float32Array)), k).toBe(0);
   });
   it('is off unless a city asks for it', () => { if (CITY.id !== 'kansas-city') expect(CITY.sites).toBeUndefined(); });
 });
@@ -32,5 +36,14 @@ describe.runIf(file && cards)('the building sites of this city', () => {
   it('says on every card when the site was last edited, and that what is on it is simulated', () => {
     for (const d of cards.districts) { const rows = Object.fromEntries(d.rows); expect(rows['Site last edited on the map'] ?? rows['Last updated'], d.name).toMatch(/^[A-Z][a-z]+ \d{1,2}, 20\d\d$/); if (rows['Last updated']) expect(rows.From, d.name).toBeTruthy(); expect(rows['To be built']).toBeTruthy(); }
     expect(cards.districts.filter((d: any) => /^Simulated/.test(Object.fromEntries(d.rows)['Crews and machines'] ?? '')).length).toBe(file!.sites.length);
+  });
+});
+
+const ramps: SiteFile | null = CITY.airports ? read(CITY.airports) : null;
+describe.runIf(ramps)('the airports of this city', () => {
+  it('keep parked planes clear of one another, and say on the card that they are simulated', () => {
+    const wide: Record<string, number> = { gaparked: 8, bizparked: 17, regionalparked: 24, narrowparked: 30, wideparked: 50 }, all = ramps!.sites.flatMap(([x, z, , l]) => { const out: [string, number, number][] = []; for (let i = 0; i < l.length; i += 5) out.push([WHAT[l[i]], x + l[i + 1] / 10, z + l[i + 2] / 10]); return out; }).filter(([k]) => k in wide);
+    expect(all.length).toBeGreaterThan(100); for (const [i, [k, x, z]] of all.entries()) for (const [q, a, b] of all.slice(i + 1)) if (Math.min(wide[k], wide[q]) > 20) expect(Math.hypot(x - a, z - b)).toBeGreaterThan(20); else expect(Math.hypot(x - a, z - b)).toBeGreaterThan(7);
+    const cards = read(CITY.outlines!.find((o) => o.id === 'airfields')!.file); for (const d of cards.districts) { const rows = Object.fromEntries(d.rows); expect(rows['Last updated'], d.name).toMatch(/20\d\d$/); } expect(cards.districts.some((d: any) => /^Simulated/.test(Object.fromEntries(d.rows)['Parked planes and crews'] ?? ''))).toBe(true);
   });
 });

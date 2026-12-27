@@ -61,6 +61,7 @@ Then check what it guessed:
 - **`lakeColor`.** The color of lakes, ponds, creeks and rivers seen from above, such as `"#3a4536"` for silty green water. Left out, they are a clear blue-green.
 - **`herds`.** Made-up cattle and horses on the pastures around the city: the path of a file among the static files, made by `tools/bake/herds.py` from
   OpenStreetMap extracts. The layer and each herd's card say that they are simulated, and whether the pasture is mapped or assumed.
+- **`airports`.** Made-up parked planes, ramp vehicles and crews on the city's real aprons and at its mapped gates: the path of a file among the static files, made by `tools/bake/airports.py` from OpenStreetMap extracts, together with a file for `outlines` that gives each airport a card. A parked plane steps aside where a live one stands.
 - **`sites`.** Made-up machines and crews on the city's real building sites: the path of a file among the static files, made by `tools/bake/sites.py` from
   OpenStreetMap extracts. The same run writes a file for `outlines`, which gives each site a card with what is to be built and when the site was last edited.
   A site that is not on the map yet can be added by hand with `--more`, and

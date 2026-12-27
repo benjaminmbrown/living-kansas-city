@@ -236,4 +236,6 @@ canvas.addEventListener('dblclick', (e) => { const p = en.city.ground(en.rig.ray
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); try { sessionStorage.setItem('lb.lost', String(+(sess('lost') ?? 0) + 1)); sessionStorage.removeItem('lb.force'); } catch { /* ignore */ } setTimeout(() => location.reload(), 1200); });
 const sites = CITY.sites ? new Sites(en, () => layer('sites')?.on === true, () => clock.now()) : null;
 if (sites) { en.onFrame.push(() => sites.update()); void fetch(CITY.sites!, { priority: 'low' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((d: SiteFile) => sites.load(d)).catch(() => {}); }
-en.warm(); en.start(); (window as any).lb = { sites, herds, e: en, U, live, fleet, cars, boats, world, app, clock, labels, weather };
+const ramps = CITY.airports ? new Sites(en, () => layer('airports')?.on === true, () => clock.now(), (x, z, r) => fleet.grounded(x, z, r)) : null;
+if (ramps) { en.onFrame.push(() => ramps.update()); void fetch(CITY.airports!, { priority: 'low' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((d: SiteFile) => ramps.load(d)).catch(() => {}); }
+en.warm(); en.start(); (window as any).lb = { sites, ramps, herds, e: en, U, live, fleet, cars, boats, world, app, clock, labels, weather };
