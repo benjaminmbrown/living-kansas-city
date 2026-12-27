@@ -73,6 +73,8 @@ Then check what it guessed:
   OpenStreetMap extracts. The same run writes a file for `outlines`, which gives each site a card with what is to be built and when the site was last edited.
   A site that is not on the map yet can be added by hand with `--more`, and
   `tools/bake/cleared.py` then takes its trees out of the tiles. The crews work at any hour. The layer and every card say that they are simulated.
+- **`works`.** The open tanks, basins and lagoons of water and sewage works, from OpenStreetMap: `CITY=<id> python tools/bake/works.py region.osm.pbf` makes the file. Their outlines are mapped; walls and
+  water are drawn the usual way.
 - **`listings`.** What someone knows of a single place, such as an apartment complex, that the map data lacks: how its buildings look, open carports, young trees, a pool deck. One small file for each
   place in `cities/<id>/bake/listings/`, as described at the top of `tools/bake/listings.py`, which makes the file named here. The map puts it into the tiles as they load, so it needs no new bake.
 - **Pitched roofs on large buildings.** The bake gives pitched roofs to small, simple buildings. If your city has a laser survey, `tools/bake/pitch.py TILES OUT HEIGHTS` reads

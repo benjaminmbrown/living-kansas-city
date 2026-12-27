@@ -85,6 +85,7 @@ void main(){
     vec3 dorm=mix(vec3(.47,.45,.29),vec3(.40,.41,.27),s); alb=mix(alb,dorm,(1.-uGrass)*.5*g);
     if(uLawn>.5&&veg&&m!=0&&m!=12) alb*=mix(vec3(1.),vec3(.60,.63,.50)*(.94+.12*noise(vW.xz*.9)),uGrass); // where yards have the green of real turf, parks, golf and meadows do too
     if(m==2||m==24||m==25) alb=mix(alb,mix(vec3(.44,.25,.09),vec3(.50,.36,.12),s),uAutumn*uLeaf*.4);
+    if(m==6&&uLawn>.5) alb*=mix(vec3(1.),vec3(.74,.80,.70)*(.86+.28*noise(vW.xz*.035))*(1.+.22*(noise(vW.xz*.8)-.5)*smoothstep(3.,.6,px)),.35+.65*uGrass); // the rough of a golf course, long and dark beside its fairways
     alb*=.86+.26*rough; if(m==4&&px<2.) alb*=.97+.06*step(.5,fract(dot(vW.xz,vec2(.7,.7))*.1));
     if(m==3&&vW8>.1&&uFarmDay>.5) alb=fieldAt(vW.xz,int(vW8*4.+.5),(vAcross+1.)*127.5,vInfo,rough,px);
   } else if(m==0||m==11||m==12||m==15||m==16) alb*=.93+.13*rough;

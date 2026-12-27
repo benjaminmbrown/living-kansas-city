@@ -45,7 +45,14 @@ export function tiles(q: P2[], max: number): P2[][] {
   return out;
 }
 
-const FAIRWAY = [0.24, 0.37, 0.09, 0.8], GREEN = [0.3, 0.47, 0.115, 1], TEE = [0.23, 0.4, 0.1, 1], CART = [0.56, 0.52, 0.45, 1];
+/** An outline with its corners cut twice, as mowers leave it; small steps in the mapped line go too. */
+export function round(q: P2[], times = 2): P2[] {
+  let p = q.length > 1 && q[0][0] === q[q.length - 1][0] && q[0][1] === q[q.length - 1][1] ? q.slice(0, -1) : q; if (p.length < 4) return p;
+  for (; times > 0 && p.length < 400; times--) p = p.flatMap((a, i): P2[] => { const b = p[(i + 1) % p.length]; return [[a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]]; }); return p;
+}
+/** The same outline, so many metres farther out from its middle. */
+export function wider(q: P2[], by: number): P2[] { const x = q.reduce((s, p) => s + p[0], 0) / q.length, z = q.reduce((s, p) => s + p[1], 0) / q.length; return q.map(([a, b]) => { const r = Math.hypot(a - x, b - z) || 1; return [a + ((a - x) / r) * by, b + ((b - z) / r) * by]; }); }
+const FAIRWAY = [0.225, 0.315, 0.105, 0.94], GREEN = [0.255, 0.365, 0.145, 1], COLLAR = [0.17, 0.26, 0.085, 1], TEE = [0.21, 0.31, 0.105, 1], CART = [0.56, 0.52, 0.45, 1];
 /** metres per pixel up to which the holes are numbered */
 const NAMED = 2.6;
 interface Ground { height(x: number, z: number): number }
@@ -75,10 +82,10 @@ export class Golf {
     } catch { this.wait = now + 30000; } finally { this.busy = false; }
   }
   private build(c: Course, d: CourseFile) {
-    const P: number[] = [], C: number[] = [], O: number[] = [];
-    const area = (l: number[][], col: number[], max: number, up: number) => { for (const s of l) for (const t of tiles(unpack(s), max)) for (const [x, z] of t) { P.push(x, this.ground.height(x, z) + up, z); C.push(...col); O.push(0, 0, 0); } };
-    area(d.fairways, FAIRWAY, 30, 1); for (const s of d.carts) strip(this.laid(unpack(s), 1.2), CART as [number, number, number, number], 2.6, P, C, O); area(d.tees, TEE, 30, 1.3); area(d.greens, GREEN, 30, 1.3);
-    const g = new THREE.BufferGeometry(); for (const [n, a, k] of [['position', P, 3], ['col', C, 4], ['off', O, 3]] as const) g.setAttribute(n, new THREE.Float32BufferAttribute(a, k)); c.group = new THREE.Group(); this.group.add(c.group); if (!P.length) return;
+    const P: number[] = [], C: number[] = [], O: number[] = [], M: number[] = [];
+    const area = (l: number[][], col: number[], max: number, up: number, mown: number, by = 0) => { for (const s of l) { const q = round(unpack(s)); for (const t of tiles(by ? wider(q, by) : q, max)) for (const [x, z] of t) { P.push(x, this.ground.height(x, z) + up, z); C.push(...col); O.push(0, 0, 0); M.push(mown); } } };
+    area(d.fairways, FAIRWAY, 30, 1, 1); for (const s of d.carts) strip(this.laid(unpack(s), 1.2), CART as [number, number, number, number], 2.6, P, C, O); while (M.length < P.length / 3) M.push(0); area(d.tees, TEE, 30, 1.3, 3); area(d.greens, COLLAR, 30, 1.25, 2.5, 1.6); area(d.greens, GREEN, 30, 1.3, 2);
+    const g = new THREE.BufferGeometry(); for (const [n, a, k] of [['position', P, 3], ['col', C, 4], ['off', O, 3], ['mown', M, 1]] as const) g.setAttribute(n, new THREE.Float32BufferAttribute(a, k)); c.group = new THREE.Group(); this.group.add(c.group); if (!P.length) return;
     g.computeBoundingSphere(); const m = new THREE.Mesh(g, this.mat); m.renderOrder = 1.4; c.group.add(m);
   }
   /** On the ground, with a point at least every 25 m so that it follows the slope. */
@@ -86,7 +93,7 @@ export class Golf {
     const out: [number, number, number][] = []; q.forEach(([x, z], i) => { if (i) { const [a, b] = q[i - 1], n = Math.min(40, Math.ceil(Math.hypot(x - a, z - b) / 25)); for (let k = 1; k < n; k++) { const u = a + ((x - a) * k) / n, v = b + ((z - b) * k) / n; out.push([u, this.ground.height(u, v) + up, v]); } } out.push([x, this.ground.height(x, z) + up, z]); }); return out;
   }
   /** A faint line down each hole, from tee to green. */
-  private lines(cs: Course[]) { const P: number[] = [], C: number[] = [], O: number[] = []; for (const c of cs) for (const i of c.items ?? []) if (i.kind === 'Golf hole') strip(this.laid(i.lines[0].q, 2.6), [1, 1, 0.94, 0.5], 1.2, P, C, O); fillWay(this.guide, P, C, O); }
+  private lines(cs: Course[]) { const P: number[] = [], C: number[] = [], O: number[] = []; for (const c of cs) for (const i of c.items ?? []) if (i.kind === 'Golf hole') strip(this.laid(i.lines[0].q, 2.6), [1, 1, 0.94, 0.3], 1.2, P, C, O); fillWay(this.guide, P, C, O); }
   /** The hole or cart path at a point on the ground, within `reach` metres; the nearer line wins, and a cart path only when it is under the pointer. */
   pick(x: number, z: number, reach: number): Links | null {
     if (!this.group.visible) return null; let best: Links | null = null, near = Infinity;

@@ -152,6 +152,8 @@ export interface City {
   earthworks?: boolean;
   /** Sets sidewalks back from the road, but not within `flush`: rows of longitude, latitude and radius in metres; see docs/NEW_CITY.md */
   sidewalks?: { flush?: [number, number, number][] };
+  /** A file among the static files with the open tanks and basins of water and sewage works, made by tools/bake/works.py; see docs/NEW_CITY.md */
+  works?: string;
   /** A folder among the static files with the crossings for people on foot, made by tools/bake/crossings.py; see docs/NEW_CITY.md */
   crossings?: string;
   /** "pavers" lays red pavers and a planted bed at roundabouts; see docs/NEW_CITY.md */
