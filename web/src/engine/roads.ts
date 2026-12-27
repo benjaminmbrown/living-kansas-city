@@ -42,3 +42,20 @@ export function lanesOf(p: Int16Array, a: Uint8Array, ids: Uint8Array): Lanes {
   }
   return { at: new Float32Array(at), ways: new Int32Array(ways) };
 }
+
+/** The bake rounds off a street wherever it ends, and so also where a tile does and the street goes on in the next one: the round end then lies across that street. This leaves those out, and has the sidewalk stop on the very edge and the street a hand's breadth past it, so that no sidewalk shows between the two halves of a street. `half` is half the side of a tile, in metres; 16 steps to a metre. */
+export function uncap<T extends Uint16Array | Uint32Array>(op: Int16Array, oa: Uint8Array, oi: T, half = 500): T {
+  const edge = (v: number) => Math.abs(Math.abs(v) - half) < 0.2, out: number[] = []; let cut = 0;
+  for (let k = 0; k < oi.length; k += 3) {
+    const a = oi[k], m = oa[a * 4];
+    if ((m === 27 || (m >= 30 && m <= 32)) && k + 8 < oi.length && [a + 1, a + 2, a, a + 2, a + 3, a, a + 3, a + 4].every((v, i) => oi[k + 1 + i] === v)) { // the five points of a round end: its first and last lie either side of where the street stops
+      const x = (op[a * 4] + op[(a + 4) * 4]) / 32, z = (op[a * 4 + 2] + op[(a + 4) * 4 + 2]) / 32; if (edge(x) || edge(z)) {
+        const c = edge(x) ? 0 : 2, by = Math.round((Math.sign(c ? z : x) * (half + (m === 27 ? 0 : 0.1875)) - (c ? z : x)) * 16), same = (v: number, w: number) => oa[v * 4] === m && Math.abs(op[v * 4] - op[w * 4]) < 3 && Math.abs(op[v * 4 + 2] - op[w * 4 + 2]) < 3;
+        if (by) for (let v = a - 1, n = 0; v >= 0 && n < 2 && oa[v * 4] === m; v--) if (same(v, a) || same(v, a + 4)) { op[v * 4 + c] += by; n++; } // the end of the strip this rounded off
+        k += 6; cut++; continue;
+      }
+    }
+    out.push(oi[k], oi[k + 1], oi[k + 2]);
+  }
+  return cut ? (oi.constructor as unknown as { from(a: number[]): T }).from(out) : oi;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { roadIds, THROUGH } from '../web/src/engine/roads.ts';
+import { roadIds, THROUGH, uncap } from '../web/src/engine/roads.ts';
 
 /** strips laid the way the bake does: all sidewalks first, then the streets, each with its two rounded ends */
 function tile(roads: { x: number; z: number; long: number; mat: number; wide: number; walk?: number }[]) {
@@ -25,4 +25,14 @@ describe('what the traffic knows of each road', () => {
     const { ids, at, walks } = tile([{ x: 0, z: 0, long: 200, mat: 30, wide: 31, walk: 46 }, { x: 0, z: 0, long: 120, mat: 30, wide: 31, walk: 42 }, { x: 0, z: 200, long: 90, mat: 30, wide: 31 }]);
     expect(at.map(([f]) => (ids[f] & THROUGH) > 0)).toEqual([true, false, false]); expect(ids[walks[0][0]]).toBe(0);
   });
+});
+
+describe('the round ends of streets', () => {
+  // a street from the middle of the tile to its east edge at 500 m: two triangles, then a round end at each
+  const at = [[0, -4], [0, 4], [500, -4], [500, 4], [0, 4], [-3, 3], [-4, 0], [-3, -3], [0, -4], [500, -4], [503, -3], [504, 0], [503, 3], [500, 4]];
+  const op = Int16Array.from(at.flatMap(([x, z]) => [x * 16, 0, z * 16, 0])), fan = (n: number) => [n, n + 1, n + 2, n, n + 2, n + 3, n, n + 3, n + 4], strip = [1, 3, 0, 0, 3, 2];
+  const of = (mat: number) => Uint8Array.from(at.flatMap(() => [mat, 0, 32, 2]));
+  it('go where the tile stops, since the street goes on in the next, and stay where the street does', () => { expect([...uncap(op.slice(), of(30), Uint16Array.from([...strip, ...fan(4), ...fan(9)]))]).toEqual([...strip, ...fan(4)]); });
+  it('leave a sidewalk ending right on the edge and a street just past it', () => { for (const [mat, end] of [[27, 8000], [30, 8003]]) { const q = op.slice(); for (const v of [2, 3, 9, 10, 11, 12, 13]) q[v * 4] += 1; uncap(q, of(mat), Uint16Array.from([...strip, ...fan(4), ...fan(9)])); expect([q[8], q[12], q[0]]).toEqual([end, end, 0]); } });
+  it('are left alone on anything that is not a street or its sidewalk', () => { const oi = Uint16Array.from([...strip, ...fan(4), ...fan(9)]); expect(uncap(op, of(3), oi)).toBe(oi); });
 });
