@@ -8,7 +8,7 @@ import { facing } from './porches.ts';
 
 /** Squares of the ground map along a tile's side, and their size in metres. */
 export const CELLS = 250, CELL = 4;
-const PARKING = 16, SIDEWALK = 27, SERVICE = 29, /** water, pitches, courts, car parks, pools and rails: nobody drives over them to a garage */ BARRED = new Set([4, 5, 6, 7, 8, 14, 16, 18, 19, 20, 21, 22, 23, 26, 33, 34, 35]);
+const PARKING = 16, SIDEWALK = 27, SERVICE = 29, /** land that may be a lawn */ OPEN = new Set([0, 10, 13]), /** what a mower goes round or over on its way: shops' and works' land, car parks, walks and drives */ PASS = new Set([0, 10, 11, 12, 13, 16, 27, 28, 29]), /** water, pitches, courts, car parks, pools and rails: nobody drives over them to a garage */ BARRED = new Set([4, 5, 6, 7, 8, 14, 16, 18, 19, 20, 21, 22, 23, 26, 33, 34, 35]);
 /** What the ground is made of, a byte to each square of a tile, the last drawn on top. Rows run north to south. Arguments are as in the tile: `p` rows of 4 in 1/16 m, `a` rows of 4 with the material first. */
 export function groundMap(p: Int16Array, a: Uint8Array, i: ArrayLike<number>): Uint8Array {
   const out = new Uint8Array(CELLS * CELLS), at = (v: number) => v / 16 / CELL + CELLS / 2;
@@ -24,7 +24,18 @@ const lot = (x: number, z: number, k: number) => { const s = Math.sin(x * 12.989
 
 export interface Drive { /** the garage door */ x: number; z: number; /** where it meets the street */ sx: number; sz: number; wide: number; paved: 'concrete' | 'asphalt' }
 /** A house and its yard: the middle, the way to the street as an angle from east towards south, and half its width and depth. */
-export interface Home { x: number; z: number; turn: number; w: number; d: number; /** a number of its own, the same seen from any tile */ own: number; /** no street is near, so nobody knows its front */ lost?: true }
+export interface Home { x: number; z: number; turn: number; w: number; d: number; /** a number of its own, the same seen from any tile */ own: number; /** no street is near, so nobody knows its front */ lost?: true; /** no house, see halls() */ hall?: true }
+/** Buildings too big for one family, with grass of their own to keep: mansions, churches, schools, flats, offices. They get no driveway or garden. */
+export function halls(info: Int16Array, streets: Float32Array, ground: Uint8Array): Home[] {
+  const out: Home[] = [];
+  for (let k = 0; k + 6 < info.length; k += 7) {
+    const w = Math.abs(info[k + 2] - info[k]) / 4, d = Math.abs(info[k + 3] - info[k + 1]) / 4, x = (info[k] + info[k + 2]) / 8, z = -(info[k + 1] + info[k + 3]) / 8; if (w < 7.5 || d < 7.5 || w * d < 80 || Math.max(w, d) > 220 || (w <= 36 && d <= 36 && info[k + 5] / 4 - info[k + 4] / 4 <= 13)) continue;
+    if (!OPEN.has(ground[Math.floor(z / CELL + CELLS / 2) * CELLS + Math.floor(x / CELL + CELLS / 2)] ?? 255)) continue;
+    const near: number[] = []; for (let q = 0; q + 3 < streets.length; q += 4) if (Math.abs(streets[q] - x) < 90 && Math.abs(streets[q + 1] - z) < 90) near.push(streets[q], streets[q + 1], streets[q + 2], streets[q + 3]);
+    const f = near.length ? facing(x, z, Float32Array.from(near)) : null; out.push({ x, z, turn: f ? Math.atan2(f[1], f[0]) : Math.PI / 2, w: w / 2, d: d / 2, own: lot(x, z, 7), hall: true });
+  }
+  return out;
+}
 /** What became of the houses of a tile. */
 export interface Tally { homes: number; built: number; mapped: number; far: number; blocked: number }
 const /** metres from the door to the street at most and at least */ LONG = 38, SHORT = 3, G = 32;
@@ -67,11 +78,11 @@ export interface YardJob { info: Int16Array; walls: Float32Array; streets: Float
 export interface Plat { l: number[][]; s: number[][] }
 export interface Yards { garden: Garden; drives: Drive[]; tally: Tally; homes: Home[]; lots: Lots | null }
 /** Whose land is whose, once the houses over the edges of the tile are known too: `homes` holds both, and `url` is as above. */
-export interface EdgeJob { homes: Home[]; url?: string }
-export const divide = (homes: Home[], plat?: Plat | null): Lots | null => (!homes.length ? null : plat ? platted(lots(homes), homes, plat) : lots(homes));
+export interface EdgeJob { homes: Home[]; url?: string; /** as groundMap() */ ground?: Uint8Array }
+export const divide = (homes: Home[], plat?: Plat | null, ground?: Uint8Array): Lots | null => { if (!homes.length) return null; const l = ground ? spread(lots(homes), homes, ground) : lots(homes); return plat ? platted(l, homes, plat) : l; };
 /** The houses of a tile next door that matter to this one, `dx` and `dz` metres from its middle: those whose yard may reach over the edge. */
-export const nextDoor = (homes: Home[], dx: number, dz: number): Home[] => homes.filter((h) => Math.abs(h.x + dx) < 500 + YARD && Math.abs(h.z + dz) < 500 + YARD).map((h) => ({ ...h, x: h.x + dx, z: h.z + dz }));
-export function yards(j: YardJob, plat?: Plat | null): Yards { const r = drives(j.info, j.walls, j.streets, j.ground); return { drives: r.drives, tally: r.tally, homes: r.homes, lots: divide(r.homes, plat), garden: gardens(r.homes, j.walls, r.drives, j.ground, j.streets) }; }
+export const nextDoor = (homes: Home[], dx: number, dz: number): Home[] => homes.filter((h) => Math.abs(h.x + dx) < 500 + REACH && Math.abs(h.z + dz) < 500 + REACH).map((h) => ({ ...h, x: h.x + dx, z: h.z + dz }));
+export function yards(j: YardJob, plat?: Plat | null): Yards { const r = drives(j.info, j.walls, j.streets, j.ground), all = [...r.homes, ...halls(j.info, j.streets, j.ground)]; return { drives: r.drives, tally: r.tally, homes: all, lots: divide(all, plat, j.ground), garden: gardens(r.homes, j.walls, r.drives, j.ground, j.streets) }; }
 /** The driveways, and the beds and walks of gardens, as ground of the tile's own kind: corners and triangles for the material that draws streets. `high` gives the height of the ground at a place in the tile. */
 export function paving(list: Drive[], high: (x: number, z: number) => number, strips: Strip[] = []): { p: Int16Array; a: Uint8Array; i: Uint32Array } | null {
   if (!list.length && !strips.length) return null; const p: number[] = [], a: number[] = [], i: number[] = [];
@@ -93,7 +104,9 @@ export function paving(list: Drive[], high: (x: number, z: number) => number, st
   return { p: Int16Array.from(p), a: Uint8Array.from(a), i: Uint32Array.from(i) };
 }
 /** How far from a house its yard is looked for, how far the yard goes past the side walls and past the front and back, and houses in a row of the table. */
-const YARD = 60, SIDE = 20, DEEP = 34, ROW = 64, NEAREST = 6;
+const YARD = 60, SIDE = 20, DEEP = 34, ROW = 64, NEAREST = 6, /** how far from the building the grass is mown where nothing ends it sooner */ REACH = 150;
+/** Some who live on their own out in the country mow round the house and leave the rest for hay; nobody knows which, so one in five is drawn by lot. */
+const hay = (h: Home, homes: Home[]) => !h.hall && lot(h.own * 91.7, h.own * 13.1, 11) < 0.2 && homes.reduce((n, q) => n + (Math.abs(q.x - h.x) < 80 && Math.abs(q.z - h.z) < 80 ? 1 : 0), 0) <= 2;
 /** The line between two yards, as plats draw it: midway between the walls of houses in a row, square to their street; midway between the backs of houses on two
  * streets; and square to the way from one to the other where the houses stand at an angle, as round a turning circle. Above 0 a place is on b's side, in metres. */
 export function beyond(x: number, z: number, a: Home, b: Home): number {
@@ -124,6 +137,24 @@ export function lots(homes: Home[]): Lots {
   }
   return { map, table, rows };
 }
+/** Whoever has open grass beyond the near yard mows that too: from each building outwards, until a street, trees, water or a field, or REACH. The nearest building has a square. */
+export function spread(l: Lots, homes: Home[], ground: Uint8Array): Lots {
+  const N = CELLS * CELLS, who = new Uint16Array(N), rings: number[][] = Array.from({ length: REACH + 1 }, () => []), middle = (c: number) => (c + 0.5 - CELLS / 2) * CELL, cell = (v: number) => Math.min(CELLS - 1, Math.max(0, Math.floor(v / CELL + CELLS / 2))), { map, table } = l;
+  const go = (c: number, k: number) => { const h = homes[k - 1], d = Math.hypot(middle(c % CELLS) - h.x, middle(Math.floor(c / CELLS)) - h.z); return d < REACH ? Math.floor(d) : -1; };
+  homes.forEach((h, k) => { const c = cell(h.z) * CELLS + cell(h.x), r = go(c, k + 1); if (r >= 0) rings[r].push(c, k + 1); });
+  for (let r = 0; r <= REACH; r++) for (let q = 0; q < rings[r].length; q += 2) {
+    const c = rings[r][q], k = rings[r][q + 1]; if (who[c]) continue; const h = homes[k - 1], x = c % CELLS; if (!PASS.has(ground[c]) && r > Math.max(h.w, h.d)) continue; who[c] = k;
+    for (const n of [x ? c - 1 : -1, x < CELLS - 1 ? c + 1 : -1, c - CELLS, c + CELLS < N ? c + CELLS : -1]) if (n >= 0 && !who[n]) { const d = go(n, k); if (d >= 0) rings[Math.max(d, r)].push(n, k); }
+  }
+  const near = (c: number, k: number) => { const h = homes[k - 1], dx = middle(c % CELLS) - h.x, dz = middle(Math.floor(c / CELLS)) - h.z, fx = Math.cos(h.turn), fz = Math.sin(h.turn); return Math.abs(dz * fx - dx * fz) <= h.w + SIDE + CELL && Math.abs(dx * fx + dz * fz) <= h.d + DEEP + CELL; };
+  for (let c = 0; c < N; c++) {
+    const a = map[c * 4] + map[c * 4 + 1] * 256; if (a) { if (!who[c] && !near(c, a)) map.fill(0, c * 4, c * 4 + 4); continue; } // over the street from its house
+    const k = who[c]; if (!k || !OPEN.has(ground[c])) continue; let b = 0; for (const n of [c - 1, c + 1, c - CELLS, c + CELLS, c - 2, c + 2, c - 2 * CELLS, c + 2 * CELLS]) if (who[n] && who[n] !== k) { b = who[n]; break; }
+    map[c * 4] = k & 255; map[c * 4 + 1] = k >> 8; map[c * 4 + 2] = b & 255; map[c * 4 + 3] = b >> 8;
+  }
+  homes.forEach((h, k) => { if (!hay(h, homes)) table.set([REACH, REACH], k * 8 + 6); });
+  return l;
+}
 const /** land that is somebody's lot, but has no house */ NOBODY = 65535, /** squares past a lot's front that are still mown with it, out to the street */ VERGE = 3;
 /** The same with the real lots of a city that has them. The map gets a second half, a square's nearest line as the way it faces and how far it lies from the square's middle, two bytes each;
  * all noughts where there is none, and the line between the two houses is worked out as before. Houses on one lot share one lawn. */
@@ -138,7 +169,7 @@ export function platted(rough: Lots, homes: Home[], plat: Plat): Lots {
   });
   homes.forEach((h, k) => { const n = boxes.findIndex((_, n) => holds(n, h.x, h.z)); if (n < 0) return; inLot[k] = n; const was = keeper[n] ? homes[keeper[n] - 1] : null; if (!was || h.w * h.d > was.w * was.d) keeper[n] = k + 1; });
   const shares = new Map<number, number>(); for (const n of inLot) if (n >= 0) shares.set(n, (shares.get(n) ?? 0) + 1);
-  homes.forEach((_, k) => { if (inLot[k] >= 0) table.set((shares.get(inLot[k]) ?? 1) > 2 ? [500, 500] : [45, 70], k * 8 + 6); });
+  homes.forEach((_, k) => { if (inLot[k] >= 0) table.set((shares.get(inLot[k]) ?? 1) > 2 ? [500, 500] : table[k * 8 + 6] === REACH ? [REACH, REACH] : [45, 70], k * 8 + 6); });
   // the strip between a lot and its street is mown with the lot
   for (let round = 0; round < VERGE; round++) { const was = of.slice(); for (let c = 0; c < N; c++) if (was[c] < 0) { const x = c % CELLS, near = [x ? was[c - 1] : -1, x < CELLS - 1 ? was[c + 1] : -1, was[c - CELLS] ?? -1, was[c + CELLS] ?? -1]; of[c] = Math.max(...near); } }
   const lines: number[][] = plat.l.map(() => []); plat.s.forEach((s, k) => { lines[s[0]]?.push(k); lines[s[1]]?.push(k); });
@@ -168,16 +199,17 @@ vec3 yard(vec3 g,vec2 p,float px,float day){
   ivec2 c=ivec2(floor(p/4.+125.)); if(c.x<0||c.y<0||c.x>249||c.y>249) return g; vec4 id=floor(texelFetch(uLots,c,0)*255.+.5); int a=int(id.x+id.y*256.+.5), b=int(id.z+id.w*256.+.5); if(a==0) return g;
   float edge=9.; vec4 l=textureSize(uLots,0).y>250?floor(texelFetch(uLots,c+ivec2(0,250),0)*255.+.5):vec4(0.); bool plat=l.z+l.w>0.;
   if(plat&&b>0){ float w=(l.x+l.y*256.)/65535.*6.2831853-3.1415927; edge=dot(p-(vec2(c)-124.5)*4.,vec2(cos(w),sin(w)))+(l.z+l.w*256.)/2047.-16.; if(edge>0.){ a=b; } edge=abs(edge); } if(a==65535) return g;
-  int k=a-1, row=k/64; vec4 A=texelFetch(uHomes,ivec2((k-row*64)*2,row),0), S=texelFetch(uHomes,ivec2((k-row*64)*2+1,row),0); vec2 size=S.xy; if(!plat&&b>0){ int j=b-1, r=j/64; vec4 B=texelFetch(uHomes,ivec2((j-r*64)*2,r),0); vec2 sb=texelFetch(uHomes,ivec2((j-r*64)*2+1,r),0).xy; edge=beyond(p,A,size,B,sb); if(edge>0.){ A=B; size=sb; } edge=abs(edge); }
-  vec2 d=p-A.xy, f=vec2(cos(A.z),sin(A.z)), q=vec2(dot(d,vec2(-f.y,f.x)),dot(d,f)); if(abs(q.x)>size.x+S.z||abs(q.y)>size.y+S.w) return g;
+  int k=a-1, row=k/64; vec4 A=texelFetch(uHomes,ivec2((k-row*64)*2,row),0), S=texelFetch(uHomes,ivec2((k-row*64)*2+1,row),0); vec2 size=S.xy; if(!plat&&b>0){ int j=b-1, r=j/64; vec4 B=texelFetch(uHomes,ivec2((j-r*64)*2,r),0); vec4 sb=texelFetch(uHomes,ivec2((j-r*64)*2+1,r),0); edge=beyond(p,A,size,B,sb.xy); if(edge>0.){ A=B; S=sb; size=sb.xy; } edge=abs(edge); }
+  vec2 d=p-A.xy, f=vec2(cos(A.z),sin(A.z)), q=vec2(dot(d,vec2(-f.y,f.x)),dot(d,f)); if(abs(q.x)>size.x+S.z||abs(q.y)>size.y+S.w){ if(plat||S.z>99.) return g; float hay=noise(p*.6)*.6+noise(p*.13)*.4; return mix(g,mix(vec3(.30,.31,.13),vec3(.43,.40,.21),hay),.55*(.35+.65*uGrass)); } // left for hay
+  vec3 plain=g; float kept=S.z>99.&&S.z<400.?1.-smoothstep(.75,1.,length(d)/S.z):1.; // the mowing thins out where nobody knows its end
   float r1=own11(A.w*913.7), r2=own11(A.w*517.3+3.), r3=own11(A.w*331.9+9.), r4=own11(A.w*771.1+5.), every=r1<.75?7.:12.+3.*r1, since=mod(day+floor(r2*every),every); bool left=r3>.94, half1=r3<.035;
   if(left) since=30.; if(half1) since=q.x>(r4-.5)*size.x*2.?0.:11.;
   float t=r4<.30?mowed(q.x):r4<.48?mowed(q.y):r4<.68?mowed((q.x+q.y*(r1<.4?1.:-1.))*.7071):r4<.82?.5*(mowed(q.x)+mowed(q.y)):r4<.93?mowed(max(abs(d.x)-size.x,abs(d.y)-size.y)):0.;
   float grown=smoothstep(2.,14.,since), clump=noise(p*.9)*.6+noise(p*.23)*.4, near=smoothstep(1.3,.4,px);
   g*=mix(vec3(1.09,1.0,.98),vec3(.86,.97,.84),own11(A.w*127.1)); // well watered or thin
   g*=1.+t*near*.30*(1.-smoothstep(0.,6.,since))*(.35+.65*uGrass);
-  g=mix(g,g*vec3(.80,.86,.70)*(.8+.45*clump),grown*.85); if(left) g=mix(g,vec3(.42,.42,.22),.30*smoothstep(.45,.75,clump)); // seed heads
-  if(r2>.86) g=mix(g,vec3(.47,.42,.25),.55*smoothstep(.56,.74,noise(p*.17+r1*90.))); // dry patches
+  g=mix(g,g*vec3(.80,.86,.70)*(.8+.45*clump),grown*.85); if(left) g=mix(g,vec3(.42,.42,.22),.30*smoothstep(.45,.75,clump)*(1.-smoothstep(22.,45.,length(d)-max(size.x,size.y)))); // seed heads, near the house
+  if(r2>.86) g=mix(g,vec3(.47,.42,.25),.45*smoothstep(.50,.80,noise(p*.037+r1*9.)*.6+noise(p*.0113+r2*5.)*.25+noise(p*.31)*.15)); // dry patches, of no one size, as large lawns would show a pattern
   if((left||r1>.8)&&day>95.&&day<150.) g=mix(g,vec3(.80,.68,.08),smoothstep(.35,.1,px)*step(.965,h21(floor(p*5.)))); // dandelions
   g*=1.-.16*(1.-smoothstep(.10,.10+max(.22,px),edge))*smoothstep(1.2,.3,px); // two mowers never quite meet
-  return g; }`;
+  return mix(plain,g,kept); }`;

@@ -61,7 +61,7 @@ void main(){
   if(m==27&&vInfo>64.5&&vInfo<65.5){ float own=h21(floor(vW.xz*.05)); alb=mix(vec3(.60,.59,.56),vec3(.70,.69,.65),own); float j=min(abs(fract(vAlong/3.)-.5)*3.,vW8>4.?abs(vAcross)*vW8*.5:9.); alb*=1.-.22*smoothstep(.09,.03,j)*smoothstep(.12,.03,px); alb*=.95+.1*noise(vW.xz*1.7); } // a concrete driveway, cast in slabs
   if(uLawn>.5&&(m==0||m==10||m==11||m==12||m==13)){ // yards and verges: mown grass, a little different from one plot to the next
     vec2 plot=floor(vW.xz/vec2(23.,31.)+noise(vW.xz*.004)*1.5); float own=h21(plot), fine=smoothstep(2.,.35,px), s=noise(vW.xz*.021); vec3 g=mix(vec3(.150,.205,.075),vec3(.215,.262,.108),s*.6+own*.4*fine); g*=.92+.16*mix(.5,own,fine)+.16*(noise(vW.xz*.37)-.5)*fine; float turf=noise(vW.xz*2.3)*.6+noise(vW.xz*6.1)*.4; g*=1.+.30*(turf-.5)*smoothstep(.9,.2,px); g=mix(g,vec3(.27,.25,.13),.22*smoothstep(.5,.8,noise(vW.xz*.11+7.))*fine); /* thin places, where soil and old blades show */
-    g=mix(mix(vec3(.47,.43,.28),vec3(.41,.39,.25),s),g,.22+.78*uGrass); if(uHasLots>.5&&px<4.&&(m==0||m==10)) g=yard(g,vL,px,uLawn); alb=mix(alb,g,m==11?.45:m==12?.35:1.); veg=m!=11&&m!=12; }
+    g=mix(mix(vec3(.47,.43,.28),vec3(.41,.39,.25),s),g,.22+.78*uGrass); if(uHasLots>.5&&px<4.&&(m==0||m==10||m==13)) g=yard(g,vL,px,uLawn); alb=mix(alb,g,m==11?.45:m==12?.35:1.); veg=m!=11&&m!=12; }
   if(m==21||m==38||m==20&&abs(normalize(cross(dFdx(vW),dFdy(vW))).y)<.4){ N=normalize(cross(dFdx(vW),dFdy(vW))); if(m==21) alb*=.82+.18*step(.12,fract(vW.y*.8)); }
   if(veg||m==10||m==13){
     float g=veg?1.:.35; float s=noise(vW.xz*.05);

@@ -1,6 +1,6 @@
 import { BED, gardens, WALK } from '../web/src/engine/gardens.ts';
 import { describe, expect, it } from 'vitest';
-import { beyond, CELLS, drives, groundMap, lots, nextDoor, paving, platted } from '../web/src/engine/yards.ts';
+import { beyond, CELLS, drives, groundMap, halls, lots, nextDoor, paving, platted, spread } from '../web/src/engine/yards.ts';
 
 // a house 14 by 10 m with its front to a street 20 m south of it; walls as wallsOf() gives them, x0 z0 x1 z1 foot and the way out
 const house = (x: number, z: number) => ({ info: [(x - 7) * 4, -(z + 5) * 4, (x + 7) * 4, -(z - 5) * 4, 400, 428, 0], walls: [[x - 7, z + 5, x + 7, z + 5, 100, 0, 1], [x - 7, z - 5, x + 7, z - 5, 100, 0, -1], [x - 7, z - 5, x - 7, z + 5, 100, -1, 0], [x + 7, z - 5, x + 7, z + 5, 100, 1, 0]] });
@@ -22,6 +22,17 @@ describe('driveways', () => {
     // a house 6 m inside the west tile's east edge, and one in the east tile; the west tile is 1000 m to the west
     const west = run([house(490, 0)], [400, 25, 499, 25]).homes, east = run([house(-450, 0)], [-499, 25, -300, 25]).homes, near = nextDoor(west, -1000, 0); expect(near).toEqual([{ ...west[0], x: -510 }]); expect(near[0].own).toBe(west[0].own); expect(nextDoor(run([house(0, 0)], STREET).homes, -1000, 0)).toEqual([]);
     const l = lots([...east, ...near]), who = (x: number) => { const o = (125 * CELLS + Math.floor(x / 4 + 125)) * 4; return l.map[o] + l.map[o + 1] * 256; }; expect(who(-498)).toBe(2); expect(who(-460)).toBe(1); // the strip along the edge is the neighbour's yard
+  });
+  it('take in all the open grass of a large property, as far as a street, trees or 150 m', () => {
+    // a house alone, a street 8 m wide 40 m south of it and woods from 80 m to the west; before, the mowing stopped 20 m past its side walls
+    const g = new Uint8Array(CELLS * CELLS); for (let z = 0; z < CELLS; z++) for (let x = 0; x < CELLS; x++) if (z === 135 || z === 136) g[z * CELLS + x] = 30; else if (x < 105) g[z * CELLS + x] = 2;
+    const h = run([house(0, 0)], STREET, g).homes, l = spread(lots(h), h, g), who = (x: number, z: number) => { const o = (Math.floor(z / 4 + 125) * CELLS + Math.floor(x / 4 + 125)) * 4; return l.map[o] + l.map[o + 1] * 256; };
+    expect(who(100, 0)).toBe(1); expect(who(0, -140)).toBe(1); expect(who(-70, 0)).toBe(1); // open grass
+    expect(who(-90, 0)).toBe(0); expect(who(0, 100)).toBe(0); expect(who(0, 52)).toBe(0); expect(who(170, 0)).toBe(0); // woods, over the street, too far
+  });
+  it('are kept by big buildings too, but not on fields or in car parks', () => {
+    const info = Int16Array.from([-120, -80, 120, 80, 400, 440, 0]), on = (m: number) => halls(info, Float32Array.from(STREET), new Uint8Array(CELLS * CELLS).fill(m)); // 60 by 40 m
+    expect(on(10)).toMatchObject([{ x: 0, w: 30, d: 20, hall: true }]); expect(on(3)).toEqual([]); expect(on(16)).toEqual([]); expect(halls(Int16Array.from(house(0, 0).info), Float32Array.from(STREET), new Uint8Array(CELLS * CELLS))).toEqual([]);
   });
   it('follow the real lots where a city has them', () => {
     // two houses; the lot line between them runs at x = 4, far from the middle, and a lot without a house lies east of x = 30

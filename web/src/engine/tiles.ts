@@ -312,10 +312,10 @@ export class City {
   private edging = false;
   /** A yard goes on over the edge of a tile: divide the land again with the houses next door, when those have come. One tile at a time. */
   private edgesOf(t: Tile) {
-    if (this.edging || !this.workers.length) return; const own = (t as any).homes as Home[], near: Home[] = []; (t as any).edges = false;
+    const ground = (this.tiles.get(`g${t.tx}_${t.ty}`) as any)?.under as Uint8Array | undefined; if (this.edging || !this.workers.length || !ground) return; const own = (t as any).homes as Home[], near: Home[] = []; (t as any).edges = false;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const n = a || b ? this.tiles.get(`b${t.tx + a}_${t.ty + b}`) : undefined, h = (n as any)?.homes as Home[] | undefined; if (n && h) near.push(...nextDoor(h, n.cx - t.cx, n.cz - t.cz)); }
     if (!near.length || near.length === (t as any).beside) return; (t as any).beside = near.length; this.edging = true;
-    const id = ++this.jid; new Promise<any>((ok, no) => { this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, edges: { homes: [...own, ...near], url: this.platOf(t) } }); }).then((d) => this.ready.push(() => { this.edging = false; if (t.state === 2 && (t as any).homes === own) this.lotsOf(t, d.l); })).catch(() => { this.edging = false; });
+    const id = ++this.jid; new Promise<any>((ok, no) => { this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, edges: { homes: [...own, ...near], url: this.platOf(t), ground } }); }).then((d) => this.ready.push(() => { this.edging = false; if (t.state === 2 && (t as any).homes === own) this.lotsOf(t, d.l); })).catch(() => { this.edging = false; });
   }
   /** The driveways of a tile's houses: once, one tile at a time, when both its houses and its streets are there. */
   private drivesOf(t: Tile, g: Tile) {
