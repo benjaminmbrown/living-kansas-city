@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CITY } from '../shared/city.ts';
 import { toX, toZ } from '../shared/geo.ts';
 import { MODELS } from '../web/src/live/models.ts';
-import { lap, shuttle, swing, WHAT, type SiteFile } from '../web/src/live/sites.ts';
+import { lap, schoolRun, shuttle, swing, WHAT, type SiteFile } from '../web/src/live/sites.ts';
 
 const read = (p: string) => { const u = new URL(`../cities/${CITY.id}/static${p}`, import.meta.url); return existsSync(u) ? JSON.parse(readFileSync(u, 'utf8')) : null; };
 const file: SiteFile | null = CITY.sites ? read(CITY.sites) : null, outline = CITY.outlines?.find((o) => o.id === 'building-sites'), cards = outline ? read(outline.file) : null;
@@ -18,6 +18,10 @@ describe('crews and machines at building sites', () => {
   it('drives a round without a jump, the cart behind where the tug was', () => {
     const [L, r] = [60, 4.5]; let [a, b, h] = lap(0, L, r); const start = [a, b]; for (let s = 0.1; s < 2 * (L + Math.PI * r); s += 0.1) { const [x, y, t] = lap(s, L, r); expect(Math.hypot(x - a, y - b)).toBeLessThan(0.11); expect(Math.hypot(x - a - Math.cos(t) * 0.1, y - b - Math.sin(t) * 0.1)).toBeLessThan(0.01); expect(Math.abs(Math.sin((t - h) / 2))).toBeLessThan(0.02); [a, b, h] = [x, y, t]; }
     expect(Math.hypot(a - start[0], b - start[1])).toBeLessThan(0.2);
+  });
+  it.runIf(CITY.tz === 'America/Chicago')('brings the school buses on school mornings and afternoons only', () => {
+    const at = (s: string) => schoolRun(Date.parse(s)); expect(at('2026-10-14T07:30:00-05:00')).toBe(true); expect(at('2026-10-14T15:00:00-05:00')).toBe(true); expect(at('2026-12-02T07:30:00-06:00')).toBe(true);
+    for (const s of ['2026-10-14T11:00:00-05:00', '2026-10-14T03:00:00-05:00', '2026-10-17T07:30:00-05:00', '2026-07-15T07:30:00-05:00']) expect(at(s), s).toBe(false);
   });
   it('gives no machine, person or hut a light of its own', () => {
     for (const k of [...WHAT.filter((k) => !['pickup', 'van', 'regionalparked', 'narrowparked'].includes(k)), 'digarm']) expect(Math.max(...(MODELS[k].geo.getAttribute('glow').array as Float32Array)), k).toBe(0);
@@ -39,6 +43,14 @@ describe.runIf(file && cards)('the building sites of this city', () => {
   });
 });
 
+const fleet: SiteFile | null = CITY.fleets ? read(CITY.fleets) : null;
+describe.runIf(fleet)('the service vehicles of this city', () => {
+  it('stand clear of one another, with some of every kind', () => {
+    const seen = new Set<string>(), at = new Map<string, [number, number][]>(); let close = 0;
+    for (const [x, z, , l] of fleet!.sites) for (let i = 0; i < l.length; i += 5) { const k = WHAT[l[i]]; expect(k).toBeTruthy(); seen.add(k); if (k === 'worker') continue; const a = x + l[i + 1] / 10, b = z + l[i + 2] / 10, q = `${Math.floor(a / 40)},${Math.floor(b / 40)}`, o = at.get(q) ?? []; for (const [c, d] of o) if (Math.hypot(a - c, b - d) < 1.4) close++; o.push([a, b]); at.set(q, o); }
+    expect(close).toBe(0); for (const k of ['policecar', 'engineparked', 'ladder', 'ambulanceparked', 'bucket', 'watertruck', 'plow', 'sweeper', 'rubbish', 'schoolbus', 'mower', 'golfcart']) expect(seen.has(k), k).toBe(true);
+  });
+});
 const ramps: SiteFile | null = CITY.airports ? read(CITY.airports) : null;
 describe.runIf(ramps)('the airports of this city', () => {
   it('keep parked planes clear of one another, and say on the card that they are simulated', () => {

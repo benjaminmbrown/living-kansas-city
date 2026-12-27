@@ -140,6 +140,8 @@ export interface City {
   sites?: string;
   /** The same for made-up parked planes, ramp vehicles and crews on the city's airports, made by tools/bake/airports.py. */
   airports?: string;
+  /** The same for the vehicles of police, fire and other services at their real stations and yards, made by tools/bake/fleets.py. */
+  fleets?: string;
   /** Land without a use on the map, and land with homes on it, is mown grass that follows the seasons, as it is where it rains enough. Without it, that land is drawn plain. */
   lawns?: boolean;
   /** With "lawns": a folder among the static files with the real outlines of lots; see docs/NEW_CITY.md */

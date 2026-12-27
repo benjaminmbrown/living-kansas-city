@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import type { Engine } from '../engine/engine.ts';
+import { CITY } from '../../../shared/city.ts';
 import { h21 } from './cars.ts';
 import { Batch, MODELS } from './models.ts';
 
@@ -12,13 +13,18 @@ import { Batch, MODELS } from './models.ts';
 export type SiteRow = [number, number, number, number[]];
 export interface SiteFile { asOf: string; sites: SiteRow[] }
 /** in the order of tools/bake/sites.py */
-export const WHAT = ['digger', 'dozer', 'loader', 'hauler', 'pickup', 'soil', 'worker', 'office', 'framed', 'toilet', /* and on airports: tools/bake/airports.py */ 'gaparked', 'bizparked', 'regionalparked', 'narrowparked', 'wideparked', 'bagtug', 'belt', 'pushback', 'fueler', 'van'] as const;
+export const WHAT = ['digger', 'dozer', 'loader', 'hauler', 'pickup', 'soil', 'worker', 'office', 'framed', 'toilet', /* and on airports: tools/bake/airports.py */ 'gaparked', 'bizparked', 'regionalparked', 'narrowparked', 'wideparked', 'bagtug', 'belt', 'pushback', 'fueler', 'van', /* and where a city's services are: tools/bake/fleets.py */ 'policecar', 'patrol', 'engineparked', 'ladder', 'ambulanceparked', 'bucket', 'watertruck', 'plow', 'sweeper', 'rubbish', 'schoolbus', 'mower', 'golfcart'] as const;
 const TINT: Partial<Record<(typeof WHAT)[number], string[]>> = { pickup: ['#e4e3dd', '#9b2f28', '#2e3f57', '#54585c', '#c8c9c6'], worker: ['#c8682c', '#a9b83e'], toilet: ['#3f6f92', '#4d7a5c'],
-  gaparked: ['#8f2f2b', '#2f4a73', '#3c5f4a', '#b08a3a', '#6d6f73', '#e6e4de'], bizparked: ['#3a4354', '#7a7c80', '#8f8468', '#e6e4de'], regionalparked: ['#55657a', '#8a8d91', '#6f4a48'], narrowparked: ['#4a5d78', '#7d4442', '#8a8d91', '#4f6b62'], wideparked: ['#5f6670', '#7a7468'], bagtug: ['#d8d6cd', '#b9a13c'], belt: ['#d8d6cd', '#c3b27a'], pushback: ['#d8d6cd', '#b9a13c'], fueler: ['#e0dfd9'], van: ['#e0dfd9', '#c8c9c6'] };
+  gaparked: ['#8f2f2b', '#2f4a73', '#3c5f4a', '#b08a3a', '#6d6f73', '#e6e4de'], bizparked: ['#3a4354', '#7a7c80', '#8f8468', '#e6e4de'], regionalparked: ['#55657a', '#8a8d91', '#6f4a48'], narrowparked: ['#4a5d78', '#7d4442', '#8a8d91', '#4f6b62'], wideparked: ['#5f6670', '#7a7468'], bagtug: ['#d8d6cd', '#b9a13c'], belt: ['#d8d6cd', '#c3b27a'], pushback: ['#d8d6cd', '#b9a13c'], fueler: ['#e0dfd9'], van: ['#e0dfd9', '#c8c9c6'],
+  policecar: ['#1f2124', '#22262d'], patrol: ['#1f2124', '#22262d'], engineparked: ['#d3c8c6'], ambulanceparked: ['#e9e7e0'], bucket: ['#e4e3dd', '#d9d8d0'], watertruck: ['#e4e3dd', '#b9c4cc'], plow: ['#b8762c', '#d8d6cd', '#a9552c'], sweeper: ['#e4e3dd', '#c9ccc9'], rubbish: ['#4d6b52', '#e0dfd9', '#4a5f78'], mower: ['#7d3b32', '#4f6b3f', '#b8762c'], golfcart: ['#e9e7df', '#4f6b52', '#6f7f8c'] };
 /** Planes: how long one is, in metres, which says from how far it can still be seen, and how close a live one has to be for this one not to be there. */
 const PLANES: Record<string, number> = { gaparked: 9, bizparked: 20, regionalparked: 32, narrowparked: 39, wideparked: 64 };
 /** What drives round and round, in metres per second, and what it pulls. */
-const LAPS: Record<string, [number, string[]]> = { bagtug: [3.4, ['bagcart', 'bagcart', 'bagcart']], fueler: [3.6, []], van: [5, []] };
+const LAPS: Record<string, [number, string[]]> = { bagtug: [3.4, ['bagcart', 'bagcart', 'bagcart']], fueler: [3.6, []], van: [5, []], mower: [1.7, []] };
+/** When children are taken to school and home again, by the city's own clock: then all the school buses are there, and else only those that wait for the next day. */
+const CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: CITY.tz, weekday: 'short', month: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
+export function schoolRun(ms: number): boolean { const p = Object.fromEntries(CLOCK.formatToParts(ms).map((q) => [q.type, q.value])), h = Number(p.hour) + Number(p.minute) / 60, m = Number(p.month); return !/^S/.test(p.weekday) && m !== 6 && m !== 7 && ((h >= 7 && h < 8.75) || (h >= 14.25 && h < 16)); }
+const WAITING = 0.35;
 /** A long round with half circles at its ends: how far ahead and to the right of its middle a thing is after s metres, and which way it points from there. L between the middles of the ends, r the half width. */
 export function lap(s: number, L: number, r: number): [number, number, number] {
   const half = L + Math.PI * r, u = ((s % (2 * half)) + 2 * half) % (2 * half), back = u >= half, v = back ? u - half : u, k = back ? -1 : 1; if (v < L) return [(v - L / 2) * k, -r * k, back ? Math.PI : 0];
@@ -53,11 +59,12 @@ export class Sites {
   }
   update() {
     const en = this.en, p = en.rig.pose, more = en.city.more, show = !!this.file && this.on() && !!en.city.heightData && en.mpp < FAR * more * (this.planes ? 4 : 1), near = en.mpp < FAR * more; this.group.visible = show; this.count = 0; if (!show) { for (const b of this.batch.values()) b.flush(); return; }
-    const t = this.clock() / 1000, reach = Math.min((this.planes ? 9000 : 4000) * more, p.dist * 1.6 + 300), people = en.mpp < SMALL * more;
+    const t = this.clock() / 1000, reach = Math.min((this.planes ? 9000 : 4000) * more, p.dist * 1.6 + 300), people = en.mpp < SMALL * more, run = schoolRun(t * 1000);
     for (const [sx, sz, id, l] of this.file!.sites) {
       if (Math.abs(sx - p.x) > reach + 1500 || Math.abs(sz - p.z) > reach + 1500) continue;
       for (let i = 0; i < l.length; i += 5) {
         let x = sx + l[i + 1] / 10, z = sz + l[i + 2] / 10; if (Math.abs(x - p.x) > reach || Math.abs(z - p.z) > reach) continue; const k = WHAT[l[i]], own = h21(id, i + 1), tints = TINT[k], tint = tints ? tints[Math.floor(own * tints.length)] : '#ffffff'; let head = (l[i + 3] * Math.PI) / 180; const L = l[i + 4] / 10;
+        if (k === 'schoolbus' && !run && own > WAITING) continue; if ((k === 'mower' || k === 'golfcart') && en.mpp > 0.9 * more) continue;
         const plane = PLANES[k]; if (plane) { if (en.mpp < (plane / 6) * more && !this.live(x, z, plane)) this.put(k, x, z, head, own, tint, plane * 0.2); continue; } if (!near) continue;
         const round = L ? LAPS[k] : undefined; if (round) { const s = Math.sin(head), n = Math.cos(head), way = (t + own * 700) * round[0]; [k, ...round[1]].forEach((q, j) => { const [a, r, turn] = lap(way - (j ? 0.2 + j * 3.5 : 0), L, 4.5); this.put(q, x + s * a + n * r, z - n * a + s * r, head + turn, own, tint, 1.2); }); continue; }
         if (k === 'worker') { if (!people) continue; if (own < 0.45) { const w = shuttle(t + own * 900, 7, [1.1, 1.1]), at = (t + own * 900) % (14 / 1.1 + 10); x += Math.sin(head) * w * 7; z -= Math.cos(head) * w * 7; if (at > 7 / 1.1 + 5) head += Math.PI; } else head += Math.sin(t / 9 + own * 40) * 0.5; this.put(k, x, z, head, own, tint, 0); continue; }

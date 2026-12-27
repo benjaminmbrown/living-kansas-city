@@ -162,6 +162,7 @@
   "boats": "/boats/index.json",
   "sites": "/sites/index.json",
   "airports": "/airports/index.json",
+  "fleets": "/fleets/index.json",
   "herds": "/herds/index.json",
   "lakeColor": "#364649",
   "pitches": "/pitches/index.json",
