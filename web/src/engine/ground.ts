@@ -131,7 +131,7 @@ void main(){
   gl_FragColor=vec4(fog(c,vW,cameraPosition),1.);
 }`;
 
-/** metres: the ground stands less than this above what lies on it at 998 of 1000 places on the streets (measured over twelve tiles of Kansas City) */
+/** metres: the ground stands less than this above what lies on it at 998 of 1000 places on the streets (measured over twelve tiles of one hilly city) */
 const LIFT = 0.8;
 export function groundMaterial(mode: 'base' | 'overlay' | 'structure' | 'far' | 'faroverlay') {
   const far = mode.startsWith('far'), ov = mode === 'overlay' || mode === 'faroverlay';

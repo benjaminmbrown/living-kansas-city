@@ -62,7 +62,7 @@ Then check what it guessed:
 - **`herds`.** Made-up cattle and horses on the pastures around the city: the path of a file among the static files, made by `tools/bake/herds.py` from
   OpenStreetMap extracts. The layer and each herd's card say that they are simulated, and whether the pasture is mapped or assumed.
 - **`airports`.** Made-up parked planes, ramp vehicles and crews on the city's real aprons and at its mapped gates: the path of a file among the static files, made by `tools/bake/airports.py` from OpenStreetMap extracts, together with a file for `outlines` that gives each airport a card. A parked plane steps aside where a live one stands.
-- **`fleets`.** Made-up vehicles at the real stations and yards of the city's services (police, fire, ambulances, city works, power, water, waste, schools, rail yards, golf courses): the path of a file among the static files, made by `tools/bake/fleets.py` from OpenStreetMap extracts. They carry no name or badge.
+- **`fleets`.** Made-up vehicles at the real stations and yards of the city's services (police, fire, ambulances, city works, bus yards, power, water, waste, schools, rail yards, golf courses): the path of a file among the static files, made by `tools/bake/fleets.py` from OpenStreetMap extracts. They carry no name or badge.
 - **`sites`.** Made-up machines and crews on the city's real building sites: the path of a file among the static files, made by `tools/bake/sites.py` from
   OpenStreetMap extracts. The same run writes a file for `outlines`, which gives each site a card with what is to be built and when the site was last edited.
   A site that is not on the map yet can be added by hand with `--more`, and
