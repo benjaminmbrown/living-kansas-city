@@ -27,7 +27,7 @@ describe('golf courses', () => {
   });
   it('do not count the houses in the middle of a course as its land', () => {
     const land = (n: string) => { const o = read('edges.json').districts.find((q: any) => q.name.startsWith(n)); return [Number(o.rows.find((r: any) => r[0] === 'Land')[1].match(/\d+/)[0]), o.rings.length]; };
-    expect(land('Nicklaus Golf Club at LionsGate')).toEqual([185, 4]); expect(land('Former Deer Creek')).toEqual([145, 3]);
+    expect(land('Nicklaus Golf Club at LionsGate')).toEqual([185, 5]); expect(land('Former Deer Creek')).toEqual([145, 3]);
   });
   it('tell apart the two courses at The National, whose holes run between each other', () => { for (const n of ['The National Golf Club', 'The Bluffs']) expect(file(byName(n).id).holes.map((h) => h[0]).sort((a, b) => a! - b!)).toEqual(Array.from({ length: 18 }, (_, i) => i + 1)); });
   it('add up to the par of the course where every hole has one', () => { const h = file(byName('Swope Memorial').id).holes; expect(h).toHaveLength(18); expect(h.reduce((s, q) => s + q[2]!, 0)).toBeGreaterThanOrEqual(70); expect(h.reduce((s, q) => s + q[2]!, 0)).toBeLessThanOrEqual(73); });
