@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { groupState, highlightGroup, switchGroup, type Layer } from '../web/src/live/layers.ts';
+import { groupState, highlightGroup, LAYERS, LINES, scenery, switchGroup, type Layer } from '../web/src/live/layers.ts';
 import { haloPx } from '../web/src/live/fleet.ts';
 
 const make = (id: string, on: boolean, more: Partial<Layer> = {}): Layer => ({ id, name: id, group: 'Play', on, icon: 'ball', color: '#fff', far: 4, ...more });
 
+describe('all visuals at once', () => {
+  it('takes in what is there to be looked at, and leaves boundaries, places and what covers the view alone', () => {
+    const ls = scenery([...LAYERS, make('trees', false), make('herds', false), make('zoolife', false), make('playgrounds', false)]), ids = ls.map((l) => l.id);
+    for (const id of ['trees', 'herds', 'zoolife', 'traffic', 'air']) expect(ids).toContain(id); for (const id of ['playgrounds', 'venues', 'clouds', 'radar', 'stations', 'roads']) expect(ids).not.toContain(id); expect(ls.some((l) => l.group === LINES || l.overlay)).toBe(false);
+  });
+});
 describe('a category of layers as one', () => {
   it('turns the rest on when only some are on, so one press never hides what was showing', () => {
     const ls = [make('a', true), make('b', false)];

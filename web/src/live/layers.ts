@@ -125,6 +125,9 @@ const allOn = (ls: Layer[]) => ls.length > 0 && ls.every((l) => l.on || l.one) &
 export const switchAll = (ls: readonly Layer[], to: boolean) => { const one = to ? ls.find((l) => l.one && l.on) ?? ls.find((l) => l.one) : null; for (const l of ls) l.on = to && (!l.one || l === one); };
 /** What a category's own buttons should say: is everything on, is everything that can be highlighted highlighted and showing? */
 export const groupState = (ls: Layer[]) => { const hi = ls.filter(canHighlight); return { on: ls.filter((l) => l.on).length, all: allOn(ls), can: hi.length > 0, hi: hi.length > 0 && hi.every((l) => l.hi && l.on) }; };
+/** What is there to be looked at and not to be looked up: the green, the animals, all that moves and shines. No boundaries, no markers of places, and not the clouds and the radar, which cover the view. */
+const SCENE = new Set(['trees', 'yards', 'farms', 'decor', 'traffic', 'boats', 'trains', 'sites', 'airports', 'fleets', 'waste', 'herds', 'zoolife', 'race', 'pitches', 'towers', 'tanks', 'power', 'signs', 'rail', 'commuter', 'bus', 'air', 'sea']);
+export const scenery = (ls: readonly Layer[]) => ls.filter((l) => SCENE.has(l.id));
 /** Everything in a category on; or, when it all is, everything off. */
 export const switchGroup = (ls: Layer[]) => switchAll(ls, !allOn(ls));
 /** Everything in a category highlighted, which also shows it; or, when it all is, none of it (the layers stay on). */
