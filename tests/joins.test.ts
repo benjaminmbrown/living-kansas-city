@@ -39,6 +39,13 @@ describe('where streets meet', () => {
     const g = ground([{ ...EW, m: 31, w: 12, info: 2 + 128 }, { ...NS, info: 2 + 64 }]), j = join(g.p, g.a, g.i), at = (far: (x: number, z: number) => boolean) => { const o: number[] = []; for (let v = 0; v < j.ja!.length; v += 4) if (far(Math.abs(j.jp![v]) / 16, Math.abs(j.jp![v + 2]) / 16)) o.push(j.ja![v + 3]); return o; };
     const e = at((x) => x > 9), n = at((x, z) => z > 11); expect(e.length).toBeGreaterThan(1); expect(n.length).toBeGreaterThan(1); expect(Math.min(...e)).toBeGreaterThan(40); expect(Math.max(...n)).toBeLessThan(20); expect(j.jp![3]).toBe(2 * 4); // the white lamps of the avenue
   });
+  it('has a drive widen on both sides where it runs into a street, on the drive\'s side only and under the street', () => {
+    for (const z of [60, -60]) { // either side of the street
+      const g = ground([{ m: 29, w: 4, info: 1, at: [0, 0, 0, z] }, EW]), j = join(g.p, g.a, g.i), q: number[][] = []; for (let v = g.a.length / 4; v < j.a.length / 4; v++) q.push([j.p[v * 4] / 16, j.p[v * 4 + 2] / 16 * Math.sign(z)]);
+      expect(j.n).toBe(0); expect(q.length).toBeGreaterThan(8); expect(Math.max(...q.map((o) => o[0]))).toBeCloseTo(6, 0); expect(Math.min(...q.map((o) => o[0]))).toBeCloseTo(-6, 0); expect(Math.min(...q.map((o) => o[1]))).toBeGreaterThan(2.9); expect(Math.max(...q.map((o) => o[1]))).toBeCloseTo(8, 0);
+      const mats = Array.from(j.i, (v) => j.a[v * 4]); expect(mats.lastIndexOf(29)).toBeLessThan(mats.indexOf(30)); expect(mats.lastIndexOf(27)).toBeLessThan(mats.indexOf(29));
+    }
+  });
   it('is found where a loop ends on its own beginning', () => { expect(found([{ at: [0, -80, 0, 0] }, { at: [0, 0, 30, 0, 30, 30, -30, 30, -30, 0, 0, 0] }]).j.map((j) => j.arms.length)).toEqual([3]); });
   it('is whole at the edge of a tile, where the road goes on in the next', () => { const { l, j } = found([{ at: [480, -300, 480, 300] }, { at: [300, 0, 500, 0] }]); expect(j[0].arms).toHaveLength(4); expect(Math.max(...outline(j[0], l, (q) => q.half, 5).ring.map((q) => q[0]))).toBeCloseTo(489, 0); });
   it('shares the road between two crossings that lie close', () => { const { l, j } = found([EW, NS, { at: [16, -100, 16, 100] }]), r = j.map((q) => outline(q, l, (o) => o.half, 8.5).ring.map((o) => o[0])); expect(j).toHaveLength(2); const [a, b] = j[0].x < j[1].x ? r : [r[1], r[0]]; expect(Math.max(...a)).toBeLessThan(8.3); expect(Math.min(...b)).toBeGreaterThan(7.7); });

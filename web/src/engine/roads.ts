@@ -1,5 +1,5 @@
 /** What the simulated traffic has to know about each piece of road in a ground tile, worked out as the tile is unpacked. */
-const SIDEWALK = 27, STREET = 30, HIGHWAY = 32;
+const SIDEWALK = 27, SERVICE = 29, STREET = 30, HIGHWAY = 32;
 /** set in a road's number when it is a street people drive through, not one that only leads to homes */
 export const THROUGH = 128;
 /** Sidewalks reach 1.3 m past the edge of a street of homes and 1.8 m past that of a through street (tools/bake/bake.py), here for both sides in 1/4 m. */
@@ -7,10 +7,10 @@ const WIDE = 12.4;
 
 /** The strips of road surface in the order they were laid: first corner, the one after the last, and the middle of both ends in 1/16 m. The rounded ends of a strip follow it and are not part of it. */
 export interface Strip { from: number; to: number; mat: number; wide: number; x0: number; z0: number; x1: number; z1: number }
-export function stripsOf(p: Int16Array, a: Uint8Array): Strip[] {
+export function stripsOf(p: Int16Array, a: Uint8Array, /** those of service roads instead */ drives = false): Strip[] {
   const out = [], n = a.length / 4, pair = (v: number) => v + 1 < n && a[v * 4 + 1] === 0 && a[v * 4 + 5] === 255, mid = (v: number, k: number) => (p[v * 4 + k] + p[v * 4 + 4 + k]) / 2;
   for (let v = 0; v + 3 < n;) {
-    const mat = a[v * 4]; if (!(mat === SIDEWALK || (mat >= STREET && mat <= HIGHWAY)) || !pair(v) || !pair(v + 2) || a[v * 4 + 8] !== mat) { v++; continue; }
+    const mat = a[v * 4]; if (!(drives ? mat === SERVICE : mat === SIDEWALK || (mat >= STREET && mat <= HIGHWAY)) || !pair(v) || !pair(v + 2) || a[v * 4 + 8] !== mat) { v++; continue; }
     let e = v + 2; while (pair(e) && a[e * 4] === mat && a[e * 4 + 2] === a[v * 4 + 2] && a[e * 4 + 3] === a[v * 4 + 3]) e += 2;
     out.push({ from: v, to: e, mat, wide: a[v * 4 + 2], x0: mid(v, 0), z0: mid(v, 2), x1: mid(e - 2, 0), z1: mid(e - 2, 2) }); v = e;
   }
