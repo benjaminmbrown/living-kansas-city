@@ -5,7 +5,7 @@
 export interface Listing {
   /** buildings: an outline, x, z, x, z, .. in metres, and what is different: the style (see buildings.ts), the shade from 0 to 255, or for an open roof on posts the height of its top in metres */ looks?: { ring: number[]; style?: number; shade?: number; open?: number }[];
   /** trees, rows of 5: x, height of the ground, z, height and crown, in metres */ trees?: number[];
-  /** paving: the material (see MAT in tools/bake/bake.py), corners in rows of 3: x, height, z, and triangles */ paving?: { mat: number; p: number[]; i: number[] }[];
+  /** paving: the material (see MAT in tools/bake/bake.py), corners in rows of 3: x, height, z, and triangles */ paving?: { mat: number; /** a number of its own for the material, 64 if not given */ info?: number; p: number[]; i: number[] }[];
 }
 interface Parts { p?: Int16Array; a?: Uint8Array; info?: Int16Array; t?: Int16Array; c?: Uint8Array; op?: Int16Array; oa?: Uint8Array; oi?: Uint16Array | Uint32Array }
 /** the first material that lies on paving: pools and all ways */ const OVER = 26;
@@ -39,7 +39,7 @@ export function enrich(s: Parts, l: Listing) {
   }
   if (s.op && s.oa && s.oi) for (const q of l.paving ?? []) {
     const op: Int16Array = s.op!, oa: Uint8Array = s.oa!, oi: Uint16Array | Uint32Array = s.oi!, n = op.length / 4, k = q.p.length / 3, p = new Int16Array((n + k) * 4), a = new Uint8Array((n + k) * 4); p.set(op); a.set(oa);
-    for (let v = 0; v < k; v++) { p.set([Math.round(q.p[v * 3] * 16), Math.round(q.p[v * 3 + 1] * 16), Math.round(q.p[v * 3 + 2] * 16), 0], (n + v) * 4); a.set([q.mat, 128, 0, 64], (n + v) * 4); }
+    for (let v = 0; v < k; v++) { p.set([Math.round(q.p[v * 3] * 16), Math.round(q.p[v * 3 + 1] * 16), Math.round(q.p[v * 3 + 2] * 16), 0], (n + v) * 4); a.set([q.mat, 128, 0, q.info ?? 64], (n + v) * 4); }
     let at = oi.length; for (let t = 0; t < oi.length; t += 3) if (a[oi[t] * 4] >= OVER) { at = t; break; } // what is later in the list is drawn on top
     const i = new (n + k > 65535 ? Uint32Array : (oi.constructor as Uint16ArrayConstructor))(oi.length + q.i.length); i.set(oi.subarray(0, at)); i.set(q.i.map((v) => v + n), at); i.set(oi.subarray(at), at + q.i.length); s.op = p; s.oa = a; s.oi = i;
   }

@@ -10,7 +10,8 @@ Reads every cities/<id>/bake/listings/*.json and writes cities/<id>/static/listi
       "card": { "id": "x-..", "kind": "Apartment complex", "outline": [[lon, lat], ..] } }
 
 `card` is for a place that has no name on the map yet, in a city with `labels.names`: run this again after whatever writes those files. Give `"id"` alone to add to the card there is.
-`at` is any point on the building; TILES says what stands there. `open` is a carport or a shelter: a roof of that height in metres on nothing to look through. A tree without a
+`at` is any point on the building; TILES says what stands there. `open` is a carport or a shelter: a roof of that height in metres on nothing to look through. `paving` is a plaza, parking, gravel,
+rubble or worked earth inside a "ring", or along a "line" of some "width" in metres; what comes later lies on top. A tree without a
 crown gets one that suits its height. Draw from what you may use, and write no more in `from` than is so. Pictures you looked at do not belong in the repository.
 """
 import glob, json, os, sys
@@ -20,7 +21,7 @@ import codec
 from geo import fwd
 from relight import load
 
-STYLE = {'wood': 0, 'brick': 1, 'brownstone': 2, 'stone': 3, 'concrete': 4, 'glass': 5, 'works': 6, 'civic': 7, 'structure': 8, 'modern': 9}; MAT = {'parking': 16, 'plaza': 17}
+STYLE = {'wood': 0, 'brick': 1, 'brownstone': 2, 'stone': 3, 'concrete': 4, 'glass': 5, 'works': 6, 'civic': 7, 'structure': 8, 'modern': 9}; MAT = {'parking': (16, 64), 'plaza': (17, 64), 'gravel': (17, 13), 'rubble': (17, 21), 'earth': (15, 64)}
 
 def runs(p, a):
     """Where each building's corners begin and end in a tile: its ground and its style, shade, height and tint are the same all through."""
@@ -83,7 +84,7 @@ def main():
             looks.append(o)
         for lon, lat, h, *w in d.get('trees', []): x, n = map(float, fwd(lon, lat)); trees += [round(x, 1), round(float(ground(x, n)), 2), round(-n, 1), h, w[0] if w else round(h * .38, 1)]
         for q in d.get('paving', []):
-            c = np.array(q['ring'], float); P, I = grid(shapely.Polygon(np.column_stack(fwd(c[:, 0], c[:, 1])))); paving.append({'mat': MAT[q['kind']], 'p': np.round(np.column_stack([P[:, 0], ground(P[:, 0], P[:, 1]), -P[:, 1]]), 2).ravel().tolist(), 'i': I})
+            c = np.array(q.get('ring') or q['line'], float); c = np.column_stack(fwd(c[:, 0], c[:, 1])); P, I = grid(shapely.Polygon(c) if 'ring' in q else shapely.LineString(c).buffer(q['width'] / 2, quad_segs=4)); mat, info = MAT[q['kind']]; paving.append({'mat': mat, **({'info': info} if info != 64 else {}), 'p': np.round(np.column_stack([P[:, 0], ground(P[:, 0], P[:, 1]), -P[:, 1]]), 2).ravel().tolist(), 'i': I})
         if 'card' in d: card(f'{city}/static/names', d, sum('wall' in b for b in d.get('buildings', [])))
         out.append({k: d[k] for k in ('name', 'town', 'updated', 'from')} | {'looks': looks, 'trees': trees, 'paving': paving}); print(d['name'], len(looks), 'buildings,', len(trees) // 5, 'trees,', len(paving), 'pieces of paving')
     os.makedirs(f'{city}/static/listings', exist_ok=True); json.dump({'places': out}, open(f'{city}/static/listings/index.json', 'w', encoding='utf8'), separators=(',', ':'), ensure_ascii=False)

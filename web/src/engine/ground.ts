@@ -91,6 +91,9 @@ void main(){
     alb=mix(alb,vec3(.55,.53,.48)*(.92+.16*fine),.8*smoothstep(.70,.77,noise(p*.0032+80.)*.88+noise(p*.05)*.12));
     float dip=noise(p*.0062+110.)*.94+noise(p*.06)*.06, wet=smoothstep(.80,.815,dip); alb=mix(alb,alb*.66,smoothstep(.75,.80,dip)); alb=mix(alb,vec3(.27,.215,.115),wet);
     float left=smoothstep(.60,.67,big+.10*(noise(p*.03+9.)-.5)+.08*(noise(p*.21)-.5)); alb=mix(alb,mix(vec3(.17,.21,.085),vec3(.27,.27,.12),mid)*(.85+.3*fine),left*.92); alb*=.93+.14*fine*near+.07*(1.-near); }
+  if(m==17&&vInfo<63.5){ vec2 p=vW.xz; float own=noise(p*.045)*.6+noise(p*.19)*.4, near=1.-smoothstep(.08,.7,px), chip=noise(p*3.1)*.5+noise(p*7.7)*.5; // yards of gravel and heaps of broken concrete (listings.ts)
+    if(vInfo<17.){ alb=mix(vec3(.43,.40,.345),vec3(.55,.525,.47),own)*(.9+.2*mix(.5,chip,near)); alb*=1.-.13*smoothstep(.55,.75,noise(p*vec2(.03,.4)+11.))*(1.-smoothstep(.4,1.6,px)); }
+    else { float big=noise(p*.9), grit=noise(p*2.4+5.); alb=mix(vec3(.36,.35,.33),vec3(.66,.65,.62),smoothstep(.25,.75,own*.4+big*.35+grit*.25)); alb*=1.-.45*smoothstep(.42,.3,big*.5+grit*.5)*(1.-smoothstep(.3,1.5,px)); alb=mix(alb,vec3(.33,.26,.18),.45*smoothstep(.55,.75,noise(p*.07+40.))); } }
   if((m==16||m==43)&&uLotKinds>.5){ // car parks (stalls.ts): each lot has a number of its own
     float r=fract(floor(vInfo+.5)*.6180), worn=noise(vW.xz*.09)*.6+noise(vW.xz*.41)*.4; alb=r<.14?mix(vec3(.50,.46,.39),vec3(.58,.54,.46),worn):r<.44?mix(vec3(.105,.108,.125),vec3(.15,.15,.165),worn):mix(vec3(.23,.23,.225),vec3(.31,.305,.295),worn);
     if(r<.14){ vec2 b=abs(fract(vW.xz/4.6)-.5); alb*=1.-.16*(1.-smoothstep(.1,.5,px))*step(.488,max(b.x,b.y)); } else alb*=1.-.10*step(.80,noise(vW.xz*.05+r*40.));
@@ -131,7 +134,7 @@ void main(){
     vec3 lc=m==32?vec3(1.,.70,.40):mix(vec3(1.,.62,.30),vec3(1.,.83,.60),smoothstep(.35,.65,noise(vW.xz*.0006+.37)));
     if(lit4==2.) lc=vec3(1.,.90,.74); else if(lit4==3.) lc=vec3(1.,.56,.20);
     emit+=lc*lum*k*uLamps*.8*(alb+.12);
-  } else if(uLamps>.01&&(m==27||m==16||m==17||m==19||m==20||m==11)) emit+=vec3(1.,.75,.5)*alb*uLamps*(m==19?.22:m==27?(vInfo>63.5&&vInfo<127.5?0.:mod(floor(vInfo+.5),64.)>1.5?.035:.09):.045); // a sidewalk along an unlit street is dark too
+  } else if(uLamps>.01&&(m==27||m==16||(m==17&&vInfo>63.5)||m==19||m==20||m==11)) emit+=vec3(1.,.75,.5)*alb*uLamps*(m==19?.22:m==27?(vInfo>63.5&&vInfo<127.5?0.:mod(floor(vInfo+.5),64.)>1.5?.035:.09):.045); // a sidewalk along an unlit street is dark too
   ${'' /* representative traffic: simulated, density follows observed/typical conditions */}
   if(uTrafficOn>.5&&m>=30&&m<=32&&vW8<63.4&&vInfo<250.&&distance(vW.xz,uCars.xy)>=uCars.z){
     float n=max(1.,floor(mod(vInfo,16.)+.5)), one=step(15.5,mod(vInfo,32.)), hw=vW8*.5, lw=(hw*2.-(m==32?2.4:m==31?1.6:2.))/n, d=vAcross*hw+lw*n*.5, ln=floor(d/lw);

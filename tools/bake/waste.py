@@ -1,7 +1,8 @@
 """Where made-up machines, trucks and crews work at real landfills, transfer stations, recycling yards and scrap yards.
   CITY=<city> python tools/bake/waste.py SPOTS.json area.osm.pbf [another.osm.pbf ...] [--more MORE.json]
 SPOTS.json is for "waste.sites" of city.json (web/src/live/sites.ts, in the rows of tools/bake/sites.py). The sites are as mapped in OpenStreetMap, or in MORE, which also says where on a site the
-work is: "work": [[kind, ring], ...] with rings of [x, z] in the map's metres and the kinds of DOES below; an empty list for a site where nothing moves. MORE is keyed by the OpenStreetMap id, or by an id
+work is: "work": [[kind, ring], ...] with rings of [x, z] in the map's metres and the kinds of DOES below; an empty list for a site where nothing moves; and what
+stands in rows, as containers do: "rows": [[kind of machine, [x, z], [x, z], metres apart, heading], ...]. MORE is keyed by the OpenStreetMap id, or by an id
 of x and a number with a "ring" of its own. What stands there is made up. It keeps clear of buildings, streets, tracks and water."""
 import collections, json, math, os, random, sys
 from pathlib import Path
@@ -80,6 +81,10 @@ def main():
             new = work(Free(a, rng), k, rng); stuff += new
             if k in ('face', 'compost') and new:                                            # where they work there is no grass: the ring that was drawn, or round what stands there
                 b = (a if 'work' in m else shapely.MultiPoint([q[1:3] for q in new]).convex_hull.buffer(25).intersection(a)).simplify(2); b = max(getattr(b, 'geoms', [b]), key=lambda q: q.area); bare.append([round(v) for x, n in b.exterior.coords[:-1] for v in (x, -n)])
+        for k, (x0, z0), (x1, z1), every, h in m.get('rows', []):                                    # what stands in a row, with gaps
+            for s in np.arange(0, math.dist((x0, z0), (x1, z1)), every):
+                f = s / math.dist((x0, z0), (x1, z1))
+                if rng.random() < .72: stuff.append([k, x0 + (x1 - x0) * f, -(z0 + (z1 - z0) * f), h + rng.uniform(-4, 4), 0])
         if not stuff: continue
         mid = g.representative_point(); rows.append([round(mid.x), round(-mid.y), int(i[1:]) % 9973, [round(v) for k, x, n, h, L in stuff for v in (k, (x - mid.x) * 10, (mid.y - n) * 10, h % 360, L * 10)]]); count.update(q[0] for q in stuff)
     stamp = max(int(t['@']) for _, t, _ in shapes if t.get('@')); Path(spots).parent.mkdir(parents=True, exist_ok=True); Path(spots).write_text('{"asOf":"%s","sites":[' % day(stamp) + ',\n'.join(json.dumps(r, separators=(',', ':')) for r in rows) + '],\n"bare":' + json.dumps(bare, separators=(',', ':')) + '}\n', encoding='utf-8', newline='\n')
