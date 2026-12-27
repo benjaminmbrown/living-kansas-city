@@ -26,7 +26,7 @@ void main(){ vRoad=road; vec4 A=floor(attr*255.+.5); vec4 w=modelMatrix*vec4(pos
 
 const FRAG = COMMON_FRAG + /* glsl */ `
 varying float vRoad; varying vec3 vW; varying float vAlong; varying float vMat; varying float vW8; varying float vInfo; varying float vAcross; varying vec2 vL;
-uniform float uGlow,uLampKinds; uniform vec3 uPal[44]; uniform float uLotKinds; uniform float uArea; uniform sampler2D uAreaMap; uniform vec4 uAreaBox; uniform vec3 uAreaPal[24];
+uniform float uGlow,uLampKinds; uniform vec3 uPal[44]; uniform float uLotKinds,uEarth; uniform float uArea; uniform sampler2D uAreaMap; uniform vec4 uAreaBox; uniform vec3 uAreaPal[24];
 // the kinds' colours, mixed over a soft edge where four cells meet; rgb is the colour times a, a how much of the spot has a kind
 vec4 areaAt(vec2 xz,float px){ vec2 g=(xz-uAreaBox.xy)/uAreaBox.z-.5, f=fract(g); ivec2 i=ivec2(floor(g)), n=textureSize(uAreaMap,0); f=clamp((f-.5)/clamp(px/uAreaBox.z,.18,1.)+.5,0.,1.); vec4 s=vec4(0.);
   for(int k=0;k<4;k++){ ivec2 o=ivec2(k&1,k>>1), p=i+o; if(p.x<0||p.y<0||p.x>=n.x||p.y>=n.y) continue; int c=int(texelFetch(uAreaMap,p,0).r*255.+.5); if(c>0&&c<24) s+=vec4(uAreaPal[c],1.)*(o.x==1?f.x:1.-f.x)*(o.y==1?f.y:1.-f.y); }
@@ -73,6 +73,13 @@ void main(){
     if(m==3&&vW8>.1&&uFarmDay>.5) alb=fieldAt(vW.xz,int(vW8*4.+.5),(vAcross+1.)*127.5,vInfo,rough,px);
   } else if(m==0||m==11||m==12||m==15||m==16) alb*=.93+.13*rough;
   if(m==20){ alb*=.9+.14*step(.5,fract(vW.x*.35+vW.z*.2))*smoothstep(1.5,.2,px); }
+  if(m==15&&uEarth>.5){ // a building site: subsoil the machines have worked over, with their tracks, gravel, standing water, and grass where they have not been
+    vec2 p=vW.xz; float big=noise(p*.0021+3.)*.8+noise(p*.0075+17.)*.2, mid=noise(p*.0052)*.55+noise(p*.021+5.)*.3+noise(p*.083)*.15, fine=noise(p*1.7)*.6+noise(p*5.3)*.4, near=smoothstep(1.6,.3,px);
+    alb=mix(vec3(.43,.30,.175),vec3(.56,.43,.28),smoothstep(.25,.75,mid)); alb=mix(alb,vec3(.40,.245,.14),.5*smoothstep(.55,.8,noise(p*.0038+21.)));
+    float way=noise(p*.0009+40.)*16.+noise(p*.0034)*1.6+dot(p,vec2(.24,.13)), pass=abs(fract(way)-.5)*2., rut=smoothstep(.55,.95,pass)*smoothstep(.3,.6,noise(p*.006+60.)*.7+noise(p*vec2(.03,.05))*.3); alb*=1.-.24*rut*smoothstep(3.,.8,px); alb*=1.+.08*(1.-smoothstep(.0,.3,pass))*near;
+    alb=mix(alb,vec3(.55,.53,.48)*(.92+.16*fine),.8*smoothstep(.70,.77,noise(p*.0032+80.)*.88+noise(p*.05)*.12));
+    float dip=noise(p*.0062+110.)*.94+noise(p*.06)*.06, wet=smoothstep(.80,.815,dip); alb=mix(alb,alb*.66,smoothstep(.75,.80,dip)); alb=mix(alb,vec3(.27,.215,.115),wet);
+    float left=smoothstep(.60,.67,big+.10*(noise(p*.03+9.)-.5)+.08*(noise(p*.21)-.5)); alb=mix(alb,mix(vec3(.17,.21,.085),vec3(.27,.27,.12),mid)*(.85+.3*fine),left*.92); alb*=.93+.14*fine*near+.07*(1.-near); }
   if((m==16||m==43)&&uLotKinds>.5){ // car parks (stalls.ts): each lot has a number of its own
     float r=fract(floor(vInfo+.5)*.6180), worn=noise(vW.xz*.09)*.6+noise(vW.xz*.41)*.4; alb=r<.14?mix(vec3(.50,.46,.39),vec3(.58,.54,.46),worn):r<.44?mix(vec3(.105,.108,.125),vec3(.15,.15,.165),worn):mix(vec3(.23,.23,.225),vec3(.31,.305,.295),worn);
     if(r<.14){ vec2 b=abs(fract(vW.xz/4.6)-.5); alb*=1.-.16*(1.-smoothstep(.1,.5,px))*step(.488,max(b.x,b.y)); } else alb*=1.-.10*step(.80,noise(vW.xz*.05+r*40.));
@@ -145,7 +152,7 @@ const LIFT = 0.8;
 export function groundMaterial(mode: 'base' | 'overlay' | 'structure' | 'far' | 'faroverlay') {
   const far = mode.startsWith('far'), ov = mode === 'overlay' || mode === 'faroverlay';
   const m = new THREE.ShaderMaterial({
-    uniforms: { ...U, uLift: { value: ov ? (far ? 2.5 : LIFT) : 0 }, uLampKinds: mode === 'overlay' ? U.uLampKinds : { value: 0 } /* the pools lie on the ground, so a bridge keeps its pattern, but for the light map, which falls on it too */, uPal: { value: col }, uLotKinds: { value: CITY.stalls ? 1 : 0 }, ...cropUniforms, uLawn: lawn, uLots: { value: null }, uHomes: { value: null }, uHasLots: { value: 0 }, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 }, uFarO: { value: new THREE.Vector2() } },
+    uniforms: { ...U, uLift: { value: ov ? (far ? 2.5 : LIFT) : 0 }, uLampKinds: mode === 'overlay' ? U.uLampKinds : { value: 0 } /* the pools lie on the ground, so a bridge keeps its pattern, but for the light map, which falls on it too */, uPal: { value: col }, uLotKinds: { value: CITY.stalls ? 1 : 0 }, uEarth: { value: CITY.earthworks ? 1 : 0 }, ...cropUniforms, uLawn: lawn, uLots: { value: null }, uHomes: { value: null }, uHasLots: { value: 0 }, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 }, uFarO: { value: new THREE.Vector2() } },
     vertexShader: VERT, fragmentShader: FRAG, side: mode === 'structure' || mode === 'base' || mode === 'far' ? THREE.DoubleSide : THREE.FrontSide,
   });
   if (ov) { m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -1.5; m.polygonOffsetUnits = -6; }

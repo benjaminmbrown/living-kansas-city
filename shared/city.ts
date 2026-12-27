@@ -148,6 +148,8 @@ export interface City {
   lawns?: boolean;
   /** Paints stalls in car parks and gives each lot one of a few surfaces; see docs/NEW_CITY.md */
   stalls?: boolean;
+  /** Draws building sites as worked earth with tracks, gravel, puddles and leftover grass, in place of one plain color; see docs/NEW_CITY.md */
+  earthworks?: boolean;
   /** Sets sidewalks back from the road, but not within `flush`: rows of longitude, latitude and radius in metres; see docs/NEW_CITY.md */
   sidewalks?: { flush?: [number, number, number][] };
   /** "pavers" lays red pavers and a planted bed at roundabouts; see docs/NEW_CITY.md */
