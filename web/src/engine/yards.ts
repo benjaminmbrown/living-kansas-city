@@ -79,7 +79,7 @@ export interface Plat { l: number[][]; s: number[][] }
 export interface Yards { garden: Garden; drives: Drive[]; tally: Tally; homes: Home[]; lots: Lots | null }
 /** Whose land is whose, once the houses over the edges of the tile are known too: `homes` holds both, and `url` is as above. */
 export interface EdgeJob { homes: Home[]; url?: string; /** as groundMap() */ ground?: Uint8Array }
-export const divide = (homes: Home[], plat?: Plat | null, ground?: Uint8Array): Lots | null => { if (!homes.length) return null; const l = ground ? spread(lots(homes), homes, ground) : lots(homes); return plat ? platted(l, homes, plat) : l; };
+export const divide = (homes: Home[], plat?: Plat | null, ground?: Uint8Array): Lots | null => { if (!homes.length) return null; const l = ground ? spread(lots(homes, REACH), homes, ground) : lots(homes); return plat ? platted(l, homes, plat) : l; };
 /** The houses of a tile next door that matter to this one, `dx` and `dz` metres from its middle: those whose yard may reach over the edge. */
 export const nextDoor = (homes: Home[], dx: number, dz: number): Home[] => homes.filter((h) => Math.abs(h.x + dx) < 500 + REACH && Math.abs(h.z + dz) < 500 + REACH).map((h) => ({ ...h, x: h.x + dx, z: h.z + dz }));
 export function yards(j: YardJob, plat?: Plat | null): Yards { const r = drives(j.info, j.walls, j.streets, j.ground), all = [...r.homes, ...halls(j.info, j.streets, j.ground)]; return { drives: r.drives, tally: r.tally, homes: all, lots: divide(all, plat, j.ground), garden: gardens(r.homes, j.walls, r.drives, j.ground, j.streets) }; }
@@ -120,8 +120,8 @@ export function beyond(x: number, z: number, a: Home, b: Home): number {
 /** Whose yard each square of a tile is, and whose is over the nearest line, counted from 1, as two bytes each, so that the line can be drawn exactly;
  * and the houses, two entries of four each: place, turn and own number, then half the width and depth. */
 export interface Lots { map: Uint8Array; table: Float32Array; rows: number }
-export function lots(homes: Home[]): Lots {
-  const map = new Uint8Array(CELLS * CELLS * 4), who = new Uint16Array(CELLS * CELLS * NEAREST), how = new Float32Array(CELLS * CELLS * NEAREST).fill(YARD * YARD), rows = Math.max(1, Math.ceil(homes.length / ROW)), table = new Float32Array(rows * ROW * 8), n = Math.ceil(YARD / CELL);
+export function lots(homes: Home[], /** how far from a house, in metres */ far = YARD): Lots {
+  const map = new Uint8Array(CELLS * CELLS * 4), who = new Uint16Array(CELLS * CELLS * NEAREST), how = new Float32Array(CELLS * CELLS * NEAREST).fill(far * far), rows = Math.max(1, Math.ceil(homes.length / ROW)), table = new Float32Array(rows * ROW * 8), n = Math.ceil(far / CELL);
   homes.forEach((h, k) => {
     table.set([h.x, h.z, h.turn, h.own, h.w, h.d, SIDE, DEEP], k * 8); const X = Math.floor(h.x / CELL + CELLS / 2), Z = Math.floor(h.z / CELL + CELLS / 2);
     for (let z = Math.max(0, Z - n); z <= Math.min(CELLS - 1, Z + n); z++) for (let x = Math.max(0, X - n); x <= Math.min(CELLS - 1, X + n); x++) {
@@ -137,7 +137,7 @@ export function lots(homes: Home[]): Lots {
   }
   return { map, table, rows };
 }
-/** Whoever has open grass beyond the near yard mows that too: from each building outwards, until a street, trees, water or a field, or REACH. The nearest building has a square. */
+/** Whoever has open grass beyond the near yard mows that too: from each building outwards, until a street, trees, water or a field, or REACH. `l` says whose each square would be, as far as REACH; this takes away what nobody gets to. */
 export function spread(l: Lots, homes: Home[], ground: Uint8Array): Lots {
   const N = CELLS * CELLS, who = new Uint16Array(N), rings: number[][] = Array.from({ length: REACH + 1 }, () => []), middle = (c: number) => (c + 0.5 - CELLS / 2) * CELL, cell = (v: number) => Math.min(CELLS - 1, Math.max(0, Math.floor(v / CELL + CELLS / 2))), { map, table } = l;
   const go = (c: number, k: number) => { const h = homes[k - 1], d = Math.hypot(middle(c % CELLS) - h.x, middle(Math.floor(c / CELLS)) - h.z); return d < REACH ? Math.floor(d) : -1; };
@@ -148,9 +148,7 @@ export function spread(l: Lots, homes: Home[], ground: Uint8Array): Lots {
   }
   const near = (c: number, k: number) => { const h = homes[k - 1], dx = middle(c % CELLS) - h.x, dz = middle(Math.floor(c / CELLS)) - h.z, fx = Math.cos(h.turn), fz = Math.sin(h.turn); return Math.abs(dz * fx - dx * fz) <= h.w + SIDE + CELL && Math.abs(dx * fx + dz * fz) <= h.d + DEEP + CELL; };
   for (let c = 0; c < N; c++) {
-    const a = map[c * 4] + map[c * 4 + 1] * 256; if (a) { if (!who[c] && !near(c, a)) map.fill(0, c * 4, c * 4 + 4); continue; } // over the street from its house
-    const k = who[c]; if (!k || !OPEN.has(ground[c])) continue; let b = 0; for (const n of [c - 1, c + 1, c - CELLS, c + CELLS, c - 2, c + 2, c - 2 * CELLS, c + 2 * CELLS]) if (who[n] && who[n] !== k) { b = who[n]; break; }
-    map[c * 4] = k & 255; map[c * 4 + 1] = k >> 8; map[c * 4 + 2] = b & 255; map[c * 4 + 3] = b >> 8;
+    const a = map[c * 4] + map[c * 4 + 1] * 256; if (a && !who[c] && !near(c, a)) map.fill(0, c * 4, c * 4 + 4); // over the street from its house
   }
   homes.forEach((h, k) => { if (!hay(h, homes)) table.set([REACH, REACH], k * 8 + 6); });
   return l;

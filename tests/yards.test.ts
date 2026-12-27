@@ -26,7 +26,7 @@ describe('driveways', () => {
   it('take in all the open grass of a large property, as far as a street, trees or 150 m', () => {
     // a house alone, a street 8 m wide 40 m south of it and woods from 80 m to the west; before, the mowing stopped 20 m past its side walls
     const g = new Uint8Array(CELLS * CELLS); for (let z = 0; z < CELLS; z++) for (let x = 0; x < CELLS; x++) if (z === 135 || z === 136) g[z * CELLS + x] = 30; else if (x < 105) g[z * CELLS + x] = 2;
-    const h = run([house(0, 0)], STREET, g).homes, l = spread(lots(h), h, g), who = (x: number, z: number) => { const o = (Math.floor(z / 4 + 125) * CELLS + Math.floor(x / 4 + 125)) * 4; return l.map[o] + l.map[o + 1] * 256; };
+    const h = run([house(0, 0)], STREET, g).homes, l = spread(lots(h, 150), h, g), who = (x: number, z: number) => { const o = (Math.floor(z / 4 + 125) * CELLS + Math.floor(x / 4 + 125)) * 4; return l.map[o] + l.map[o + 1] * 256; };
     expect(who(100, 0)).toBe(1); expect(who(0, -140)).toBe(1); expect(who(-70, 0)).toBe(1); // open grass
     expect(who(-90, 0)).toBe(0); expect(who(0, 100)).toBe(0); expect(who(0, 52)).toBe(0); expect(who(170, 0)).toBe(0); // woods, over the street, too far
   });
