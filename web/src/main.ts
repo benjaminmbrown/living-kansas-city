@@ -1,3 +1,4 @@
+import type { Listing } from './engine/listings.ts';
 import { Tours } from './live/tours.ts';
 import { Future } from './live/future.ts';
 import { PastMaps } from './live/pastmaps.ts';
@@ -212,6 +213,7 @@ if (towers) {
   en.onFrame.push(() => towers.update()); name(CITY.towers ?? []);
   if (CITY.moreTowers) void fetch(CITY.moreTowers, { priority: 'low' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((d: { towers: TowerSet[] }) => { towers.add(d.towers); name(d.towers); }).catch(() => {});
 }
+if (CITY.listings) void fetch(CITY.listings, { priority: 'low' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((d: { places: Listing[] }) => en.city.known(d.places)).catch(() => {});
 const tanks = CITY.tanks ? new Tanks(en, () => layer('tanks')?.on !== false) : null; app.tanks = tanks;
 if (tanks) { en.onFrame.push(() => tanks.update()); void fetch(CITY.tanks!, { priority: 'low' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((d: { tanks: Tank[] }) => { tanks.add(d.tanks); en.city.clearAt(d.tanks.map((t) => [toX(t.lon), toZ(t.lat), t.over ?? t.r * 1.12])); labels.add(d.tanks.filter((t) => t.name !== t.kind).map((t) => ({ n: t.name, x: toX(t.lon), z: toZ(t.lat), rank: 41, cls: 'mark', lo: 0, hi: 1.6, pad: 14, open: { kind: t.kind, tank: t.id }, off: () => layer('tanks')?.on === false }))); }).catch(() => {}); }
 const signs = CITY.signs ? new Signs(en, () => layer('signs')?.on !== false, CITY.signs) : null; app.signs = signs; if (signs) en.onFrame.push(() => signs.update()); const signAt = (x: number, y: number) => signs?.pick(x, y, canvas.clientWidth, canvas.clientHeight) ?? -1;

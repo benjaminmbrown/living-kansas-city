@@ -28,10 +28,11 @@ describe('neighborhood cards', () => {
   });
   it('hold only the fields a card shows: no owners, residents, values or contacts', () => {
     for (const [id, d] of cards) {
-      for (const k of Object.keys(d)) expect(['n', 'x', 'z', 'k', 't', 'r', 'h', 'l', 'b', 'u', 'p', 'a'], `${id} ${k}`).toContain(k);
+      for (const k of Object.keys(d)) expect(['n', 'x', 'z', 'k', 't', 'r', 'h', 'l', 'b', 'u', 'p', 'a', 'm'], `${id} ${k}`).toContain(k);
       if (d.h !== undefined) expect(d.h, id).toBeGreaterThanOrEqual(8);
       if (d.u !== undefined) expect(d.u, id).toMatch(/^https?:\/\/[^@\s]+$/);
       for (const k of Object.keys(d.a ?? {})) expect(['name', 'url', 'rental', 'builder', 'by', 'checked', 'pages'], `${id} ${k}`).toContain(k);
+      if (d.m) expect(Object.keys(d.m).sort(), id).toEqual(['from', 'updated']);
       for (const r of d.r ?? []) expect(r.length, id).toBeGreaterThanOrEqual(4);
     }
   });

@@ -61,3 +61,5 @@ reason to look: a building is kept when its name and the card's agree, a street 
 ## License
 
 The names, outlines and counts are derived from OpenStreetMap, so they are offered under the ODbL 1.0; see `static/names/NOTICE`.
+
+Places the map data has no name or outline for, or that are drawn in more detail, are in `listings/`, one file each. Run `CITY=kansas-city python tools/bake/listings.py <tiles>` after `details.py` and `hoas.py cards`; it adds their cards again.

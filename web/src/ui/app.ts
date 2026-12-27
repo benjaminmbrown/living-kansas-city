@@ -311,11 +311,11 @@ export class App {
   /** A neighborhood, subdivision or complex: a row or a picture only for what is known. */
   private communityCard(s: Extract<Sel, { t: 'place' }>, d: Detail | undefined): (Node | null)[] {
     const hood = this.hoods.find((x) => x.n === s.com!.area), town = d?.t ?? (hood ? null : this.hoodAt(s.x, s.z)), link = (text: string, href: string) => (safeUrl(href) ? h('a', { href, target: '_blank', rel: 'noopener noreferrer nofollow' }, text) : null);
-    const rows = [...facts(d ?? {}, (n) => n.toLocaleString(LOCALE)).map(([k, v]) => this.row(k, v)), d?.u && safeUrl(d.u) ? this.row('Website', link(new URL(d.u).hostname.replace(/^www\./, ''), d.u)) : null, ...this.association(d)].filter(Boolean) as Node[];
+    const rows = [...facts(d ?? {}, (n) => n.toLocaleString(LOCALE)).map(([k, v]) => this.row(k, v)), d?.u && safeUrl(d.u) ? this.row('Website', link(new URL(d.u).hostname.replace(/^www\./, ''), d.u)) : null, ...this.association(d), d?.m ? this.row('3D model updated', this.day(d.m.updated)) : null].filter(Boolean) as Node[];
     return [h('p', { class: 'kick' }, [d?.k ?? s.kind, town].filter(Boolean).join(' · ')), h('h2', {}, s.name), rows.length ? h('dl', {}, ...rows) : null,
       gallery((d?.p ?? []).map((p) => h('figure', { class: 'com' }, h('img', { src: cardPhoto(p.u), alt: p.d ?? s.name, loading: 'lazy', onerror: (e: Event) => (e.target as HTMLElement).closest('figure')?.remove() }), h('figcaption', {}, link(`${p.d ? p.d + '. ' : ''}Picture: ${p.a}`, p.f), ', ', (p.cu && link(p.c, p.cu)) || p.c))), s.name),
       hood ? h('div', { class: 'acts' }, h('button', { class: 'pri', onclick: () => this.explore(hood.n) }, 'Explore')) : null,
-      d?.h || d?.b || d?.r ? h('p', { class: 'prov soft' }, 'Outline and counts: © OpenStreetMap contributors and Overture Maps Foundation, with county and city records.') : null];
+      d?.m ? h('p', { class: 'prov soft' }, `3D model: ${d.m.from}.`) : d?.h || d?.b || d?.r ? h('p', { class: 'prov soft' }, 'Outline and counts: © OpenStreetMap contributors and Overture Maps Foundation, with county and city records.') : null];
   }
   /** The page of a place's association, or of the place itself when it is rented out, with the links worth having and the day it was read. */
   private association(d: Detail | undefined): (Node | null)[] {

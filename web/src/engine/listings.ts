@@ -1,0 +1,46 @@
+/**
+ * What is known of single places beyond the city's map data: how their buildings look, open carports, young trees, paving. Made by tools/bake/listings.py from small files
+ * that a person writes, and put into the tiles as they load, so that a better look at one place needs no new bake. In here, as the tile worker does it.
+ */
+export interface Listing {
+  /** buildings: an outline, x, z, x, z, .. in metres, and what is different: the style (see buildings.ts), the shade from 0 to 255, or for an open roof on posts the height of its top in metres */ looks?: { ring: number[]; style?: number; shade?: number; open?: number }[];
+  /** trees, rows of 5: x, height of the ground, z, height and crown, in metres */ trees?: number[];
+  /** paving: the material (see MAT in tools/bake/bake.py), corners in rows of 3: x, height, z, and triangles */ paving?: { mat: number; p: number[]; i: number[] }[];
+}
+interface Parts { p?: Int16Array; a?: Uint8Array; info?: Int16Array; t?: Int16Array; c?: Uint8Array; op?: Int16Array; oa?: Uint8Array; oi?: Uint16Array | Uint32Array }
+/** the first material that lies on paving: pools and all ways */ const OVER = 26;
+
+/** The part of `all` in the square of `half` metres around (cx, cz), in its own metres. A thing belongs to the tile its first corner is in, except buildings, which are looked for everywhere near. */
+export function near(all: Listing[], cx: number, cz: number, half = 500): Listing | undefined {
+  const own = (x: number, z: number) => x >= cx - half && x < cx + half && z >= cz - half && z < cz + half, looks: Listing['looks'] = [], trees: number[] = [], paving: Listing['paving'] = [];
+  for (const l of all) {
+    for (const b of l.looks ?? []) if (Math.abs(b.ring[0] - cx) < half + 200 && Math.abs(b.ring[1] - cz) < half + 200) looks.push({ ...b, ring: b.ring.map((v, k) => v - (k % 2 ? cz : cx)) });
+    const t = l.trees ?? []; for (let k = 0; k + 4 < t.length; k += 5) if (own(t[k], t[k + 2])) trees.push(t[k] - cx, t[k + 1], t[k + 2] - cz, t[k + 3], t[k + 4]);
+    for (const q of l.paving ?? []) if (own(q.p[0], q.p[2])) paving.push({ ...q, p: q.p.map((v, k) => v - (k % 3 === 0 ? cx : k % 3 === 2 ? cz : 0)) });
+  }
+  return looks.length || trees.length || paving.length ? { looks, trees, paving } : undefined;
+}
+
+export function enrich(s: Parts, l: Listing) {
+  const within = (x: number, z: number, r: number[]) => { let odd = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > z !== r[j + 1] > z && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) odd = !odd; return odd; };
+  if (s.p && s.a) for (const b of l.looks ?? []) {
+    const p = s.p, a = s.a; let top = -Infinity, base = 0;
+    for (let v = 0; v < p.length; v += 4) {
+      if (!within(p[v] / 16, p[v + 2] / 16, b.ring)) continue; const ground = p[v + 1] - 2 * p[v + 3]; // the fourth of a corner is its height over the building's own ground, in 1/8 m
+      if (b.style !== undefined) a[v] = b.style; if (b.shade !== undefined) a[v + 1] = b.shade;
+      if (b.open !== undefined) { top = Math.max(top, p[v + 1]); base = ground; const h = p[v + 3] < 0 ? b.open - 0.3 : b.open; p[v + 1] = ground + Math.round(h * 16); p[v + 3] = Math.round(h * 8); a[v + 2] = Math.round(b.open); }
+    }
+    if (s.info && top > -Infinity) for (let k = 0; k < s.info.length; k += 7) if (Math.abs(s.info[k + 5] * 4 - top) < 8 && within((s.info[k] + s.info[k + 2]) / 8, -(s.info[k + 1] + s.info[k + 3]) / 8, b.ring)) s.info[k + 5] = Math.round(base / 4 + b.open! * 4);
+  }
+  if (s.t && l.trees?.length) {
+    const t = l.trees, n = t.length / 5, m = s.t.length / 4, p = new Int16Array((n + m) * 4), c = new Uint8Array(n + m); p.set(s.t, n * 4); if (s.c) c.set(s.c, n); // first in the list, as a slower machine and a far view draw only the first of a square's trees
+    for (let k = 0; k < n; k++) { for (let q = 0; q < 3; q++) p[k * 4 + q] = Math.round(t[k * 5 + q] * 16); p[k * 4 + 3] = Math.round(t[k * 5 + 3] * 10); c[k] = Math.round(t[k * 5 + 4] * 10); }
+    s.t = p; if (s.c) s.c = c;
+  }
+  if (s.op && s.oa && s.oi) for (const q of l.paving ?? []) {
+    const op: Int16Array = s.op!, oa: Uint8Array = s.oa!, oi: Uint16Array | Uint32Array = s.oi!, n = op.length / 4, k = q.p.length / 3, p = new Int16Array((n + k) * 4), a = new Uint8Array((n + k) * 4); p.set(op); a.set(oa);
+    for (let v = 0; v < k; v++) { p.set([Math.round(q.p[v * 3] * 16), Math.round(q.p[v * 3 + 1] * 16), Math.round(q.p[v * 3 + 2] * 16), 0], (n + v) * 4); a.set([q.mat, 128, 0, 64], (n + v) * 4); }
+    let at = oi.length; for (let t = 0; t < oi.length; t += 3) if (a[oi[t] * 4] >= OVER) { at = t; break; } // what is later in the list is drawn on top
+    const i = new (n + k > 65535 ? Uint32Array : (oi.constructor as Uint16ArrayConstructor))(oi.length + q.i.length); i.set(oi.subarray(0, at)); i.set(q.i.map((v) => v + n), at); i.set(oi.subarray(at), at + q.i.length); s.op = p; s.oa = a; s.oi = i;
+  }
+}
