@@ -168,6 +168,7 @@
   "zoo": "/zoo/index.json",
   "lakeColor": "#364649",
   "pitches": "/pitches/index.json",
+  "parkland": "/parkland/index.json",
   "lawns": true,
   "roundabouts": "pavers",
   "stalls": true,

@@ -15,16 +15,18 @@ const STEEL: RGB = [0.27, 0.28, 0.28], WOOD: RGB = [0.27, 0.2, 0.14], STONE: RGB
 /** Points at most `step` apart along a line, with how far along each is. */
 export function steps(q: [number, number][], step: number): [number, number, number][] { const out: [number, number, number][] = []; let s = 0; q.forEach(([x, z], i) => { if (i) { const [a, b] = q[i - 1], l = Math.hypot(x - a, z - b), n = Math.max(1, Math.ceil(l / step)); for (let k = 1; k < n; k++) out.push([a + ((x - a) * k) / n, b + ((z - b) * k) / n, s + (l * k) / n]); s += l; } out.push([x, z, s]); }); return out; }
 /** A fence or a wall along a line. */
-export function fence(kit: Kit, kind: number, line: [number, number][], up: (x: number, z: number) => number) {
+export function fence(kit: Kit, kind: number, line: [number, number][], up: (x: number, z: number) => number, /** its height in metres, if it is not the usual */ tall = 0) {
   const at = steps(line, kind === 1 ? 2.4 : 3), y = at.map(([x, z]) => up(x, z)), p = (i: number, h: number): P3 => [at[i][0], y[i] + h, at[i][1]];
   if (kind < 3) {
-    const high = kind === 0 ? 2.2 : 1.15, tone = kind === 0 ? STEEL : WOOD, r = kind === 0 ? 0.03 : 0.055;
-    for (let i = 0; i < at.length; i++) { kit.bar(p(i, 0), p(i, high), r, tone, 4); if (!i) continue; if (kind === 0) { kit.mesh([p(i - 1, 0.03), p(i, 0.03), p(i, high), p(i - 1, high)], -0.05); kit.bar(p(i - 1, high), p(i, high), 0.02, tone, 3); } else for (const h of [0.35, 0.7, 1.05]) kit.bar(p(i - 1, h), p(i, h), 0.035, tone, 3); } return;
+    const high = tall || (kind === 0 ? 2.2 : 1.15), tone = kind === 0 ? STEEL : WOOD, r = kind === 0 ? 0.03 : 0.055;
+    for (let i = 0; i < at.length; i++) { kit.bar(p(i, 0), p(i, high), r, tone, 4); if (!i) continue; if (kind === 0) { kit.mesh([p(i - 1, 0.03), p(i, 0.03), p(i, high), p(i - 1, high)], -0.05); kit.bar(p(i - 1, high), p(i, high), 0.02, tone, 3); } else for (const h of [0.3, 0.61, 0.91].map((s) => s * high)) kit.bar(p(i - 1, h), p(i, h), 0.035, tone, 3); } return;
   }
-  const high = [1.9, 1.5, 1, 2.2, 1.4][kind - 3], half = [0.12, 0.2, 0.18, 0.02, 0.4][kind - 3], tone = [PLAIN, STONE, STONE, GLASS, GREEN][kind - 3];
+  const high = tall || [1.9, 1.5, 1, 2.2, 1.4][kind - 3], half = [0.12, 0.2, 0.18, 0.02, 0.4][kind - 3], tone = [PLAIN, STONE, STONE, GLASS, GREEN][kind - 3];
+  // a retaining wall holds the higher bank and stands a little over it; without a slope beside it, it is a low wall
+  const bank = kind !== 5 || tall ? null : at.map(([x, z], i) => { const [a, b] = at[Math.max(0, i - 1)], [c, d] = at[Math.min(at.length - 1, i + 1)], l = Math.hypot(c - a, d - b) || 1, u = (-(d - b) / l) * 2.5, v = ((c - a) / l) * 2.5, g = [up(x + u, z + v), y[i], up(x - u, z - v)]; return [Math.min(...g) - y[i] - 0.3, Math.max(0.45, Math.max(...g) - y[i] + 0.2)]; });
   for (let i = 1; i < at.length; i++) {
     const l = Math.hypot(at[i][0] - at[i - 1][0], at[i][1] - at[i - 1][1]) || 1, u = (-(at[i][1] - at[i - 1][1]) / l) * half, v = ((at[i][0] - at[i - 1][0]) / l) * half, k = 0.88 + (((i * 37) % 11) / 11) * 0.24, c = tone.map((q) => q * k) as RGB, s = (j: number, h: number, e: number): P3 => [at[j][0] + u * e, y[j] + h, at[j][1] + v * e];
-    for (const e of [1, -1]) kit.board([s(i - 1, -0.3, e), s(i, -0.3, e), s(i, high, e), s(i - 1, high, e)], c); kit.board([s(i - 1, high, 1), s(i, high, 1), s(i, high, -1), s(i - 1, high, -1)], c);
+    const [la, ha] = bank?.[i - 1] ?? [-0.3, high], [lb, hb] = bank?.[i] ?? [-0.3, high]; for (const e of [1, -1]) kit.board([s(i - 1, la, e), s(i, lb, e), s(i, hb, e), s(i - 1, ha, e)], c); kit.board([s(i - 1, ha, 1), s(i, hb, 1), s(i, hb, -1), s(i - 1, ha, -1)], c);
   }
 }
 /** A line to run along: how high it is at each point is given, and it goes back to its start if `ring`. */

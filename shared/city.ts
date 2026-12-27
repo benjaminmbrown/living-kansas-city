@@ -168,6 +168,8 @@ export interface City {
   zoo?: string;
   /** The color of lakes, ponds, creeks and rivers seen from above, such as "#36402f". Left out, they are a clear blue-green. */
   lakeColor?: string;
+  /** A file among the static files with the fences, docks, open shelters and playgrounds of the parks (see web/src/live/parkland.ts), made by tools/bake/parkland.py. */
+  parkland?: string;
   /** A file among the static files with how sports fields and courts lie, for their lines, nets, hoops, goals and fences (see web/src/live/pitches.ts), made by tools/bake/pitches.py. */
   pitches?: string;
   /** A file among the static files with traffic signals, stop, yield and speed limit signs, made by tools/bake/signs.py. For places that drive on the right. */

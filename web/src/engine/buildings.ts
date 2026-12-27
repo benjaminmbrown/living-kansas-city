@@ -78,7 +78,7 @@ void main(){
   if(tint==4&&N.z>.6&&up<.5&&vH>0.&&vH<H*.42){ float bar=smoothstep(.05,.02,min(abs(fract(vP.x/3.)-.5),abs(fract(vP.y/3.)-.5)))*smoothstep(.8,.2,px); alb=mix(vec3(.20,.27,.31),vec3(.62,.64,.64),bar); spec=.85*(1.-bar); emit+=vec3(1.,.78,.5)*uLamps*.3*(1.-bar); }
   if(tint==5&&up<=.32) alb=mix(alb,vec3(.09,.23,.16),.85);
   if(tint==6){ alb=vec3(.92,.92,.94); emit=mix(vec3(1.,.96,.92),vec3(1.,.12,.08),smoothstep(.22,.3,abs(vH/max(H,1.)-.55)))*uLamps*1.4; }
-  if(st==8){ ao=.95; if(up>.93&&tint!=4){ alb=mix(alb,vec3(.235,.235,.24),.72); emit+=vec3(1.,.72,.42)*uLamps*.12*(.6+.8*noise(vP.xz*.02)); } else emit+=vec3(1.,.8,.55)*uLamps*(tint==9||tint==4?.09:.03); }
+  if(st==8){ ao=.95; if(up>.93&&tint!=4){ alb=mix(alb,vec3(.235,.235,.24),.72); emit+=vec3(1.,.72,.42)*uLamps*step(4.5,H)*.12*(.6+.8*noise(vP.xz*.02)); } else emit+=vec3(1.,.8,.55)*uLamps*step(4.5,H)*(tint==9||tint==4?.09:.03); } ${'' /* a garage has lamps on its decks; a shelter or a carport, which is lower, has none */}
   if(uPlain>0.){ vec3 pc=up>.32?vec3(.80,.78,.73):vec3(.72,.70,.65); alb=mix(alb,pc,uPlain); spec*=1.-uPlain; }
   float sn=uSnow*smoothstep(.45,.8,up)*(st==8?.3:.94); alb=mix(alb,vec3(.88,.90,.94),sn); alb*=1.-.2*uWet*(1.-sn);
   vec3 c=lit(alb,N,vW,ao);

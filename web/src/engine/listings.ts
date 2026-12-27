@@ -4,7 +4,7 @@
  */
 export interface Listing {
   name?: string; town?: string; updated?: string; from?: string;
-  /** buildings: an outline, x, z, x, z, .. in metres, and what is different: the style (see buildings.ts), the shade from 0 to 255, or for an open roof on posts the height of its top in metres; `high` is how high the building is where the map's own guess is wrong */ looks?: { ring: number[]; style?: number; shade?: number; open?: number; high?: number }[];
+  /** buildings: an outline, x, z, x, z, .. in metres, and what is different: the style (see buildings.ts), the shade from 0 to 255, or for an open roof on posts the height of its top in metres; with `pitch` that roof keeps its slopes; `high` is how high the building is where the map's own guess is wrong */ looks?: { ring: number[]; style?: number; shade?: number; open?: number; pitch?: number; high?: number }[];
   /** trees, rows of 5: x, height of the ground, z, height and crown, in metres */ trees?: number[];
   /** paving: the material (see MAT in tools/bake/bake.py), corners in rows of 3: x, height, z, and triangles */ paving?: { mat: number; /** a number of its own for the material, 64 if not given */ info?: number; /** for a strip of a farm field: which way its rows run and what grows there, as tools/bake/farms.py has them */ turn?: number; kind?: number; p: number[]; i: number[] }[];
   /** plants of garden beds, rows of 5: x, z, half the width in metres, the kind (gardens.ts) and a number of its own from 0 to 1 */ plants?: number[];
@@ -29,12 +29,12 @@ export function near(all: Listing[], cx: number, cz: number, half = 500): Listin
 export function enrich(s: Parts, l: Listing) {
   const within = (x: number, z: number, r: number[]) => { let odd = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > z !== r[j + 1] > z && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) odd = !odd; return odd; };
   if (s.p && s.a) for (const b of l.looks ?? []) {
-    const p = s.p, a = s.a; let top = -Infinity, base = 0, tall = 0; if (b.high) for (let v = 0; v < p.length; v += 4) if (p[v + 3] / 8 > tall && within(p[v] / 16, p[v + 2] / 16, b.ring)) tall = p[v + 3] / 8;
+    const p = s.p, a = s.a; let top = -Infinity, base = 0, tall = 0, eave = Infinity; if (b.pitch) for (let v = 0; v < p.length; v += 4) if (p[v + 3] > 0 && p[v + 3] < eave && within(p[v] / 16, p[v + 2] / 16, b.ring)) eave = p[v + 3]; if (b.high) for (let v = 0; v < p.length; v += 4) if (p[v + 3] / 8 > tall && within(p[v] / 16, p[v + 2] / 16, b.ring)) tall = p[v + 3] / 8;
     for (let v = 0; v < p.length; v += 4) {
       if (!within(p[v] / 16, p[v + 2] / 16, b.ring)) continue; const ground = p[v + 1] - 2 * p[v + 3]; // the fourth of a corner is its height over the building's own ground, in 1/8 m
       if (b.style !== undefined) a[v] = b.style; if (b.shade !== undefined) a[v + 1] = b.shade;
       if (tall) { top = Math.max(top, p[v + 1]); base = ground; if (p[v + 3] > 0) { const h = (p[v + 3] / 8) * (b.high! / tall); p[v + 1] = ground + Math.round(h * 16); p[v + 3] = Math.round(h * 8); } a[v + 2] = Math.round(b.high!); }
-      if (b.open !== undefined) { top = Math.max(top, p[v + 1]); base = ground; const h = p[v + 3] < 0 ? b.open - 0.3 : b.open; p[v + 1] = ground + Math.round(h * 16); p[v + 3] = Math.round(h * 8); a[v + 2] = Math.round(b.open); }
+      if (b.open !== undefined) { top = Math.max(top, p[v + 1]); base = ground; const h = p[v + 3] <= 0 ? b.open - 0.3 : b.open + (b.pitch ? Math.min(2, (p[v + 3] - eave) / 8) : 0); p[v + 1] = ground + Math.round(h * 16); p[v + 3] = Math.round(h * 8); a[v + 2] = Math.round(b.open); }
     }
     if (s.info && top > -Infinity) for (let k = 0; k < s.info.length; k += 7) if (Math.abs(s.info[k + 5] * 4 - top) < 8 && within((s.info[k] + s.info[k + 2]) / 8, -(s.info[k + 1] + s.info[k + 3]) / 8, b.ring)) s.info[k + 5] = Math.round(base / 4 + (b.open ?? b.high!) * 4);
   }
