@@ -170,6 +170,7 @@
   "lawns": true,
   "roundabouts": "pavers",
   "stalls": true,
+  "sidewalks": { "flush": [[-94.5835, 39.0985, 1900], [-94.5905, 39.0415, 500], [-94.5925, 39.0525, 450], [-94.6275, 39.1155, 550], [-94.5735, 39.1430, 350], [-94.4155, 39.0925, 350], [-94.6700, 38.9845, 300], [-94.8195, 38.8835, 350]] },
   "lots": "/lots", "lotLines": "Property lines (Platte County, MO)",
   "farms": { "crops": [
     { "id": "corn", "name": "Corn", "plant": ["04-15", "05-15"], "harvest": ["09-13", "10-18"], "height": 2.6, "ripe": "#c9b27a" },
