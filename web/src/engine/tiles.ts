@@ -252,11 +252,11 @@ export class City {
   heighten(l: Hall[]) { this.halls.push(...l); for (const t of this.tiles.values()) if (t.state === 2 && this.under(t)) this.drop(t); }
   private under(t: Tile): Hall[] | undefined { if (!'bml'.includes(t.kind)) return undefined; const h = t.kind === 'l' ? 2600 : 1000, l = this.halls.filter(([q]) => Math.abs(q[0] - t.cx) < h && Math.abs(q[1] - t.cz) < h); return l.length ? l.map(([q, y]): Hall => [q.map((v, i) => v - (i % 2 ? t.cz : t.cx)), y]) : undefined; }
   private spans(t: Tile): number[][] | undefined { if (t.kind !== 'g') return undefined; const l = this.decks.filter((q) => Math.abs(q[0] - t.cx) < 700 && Math.abs(q[1] - t.cz) < 700); return l.length ? l.map((q) => q.map((v, i) => v - (i % 2 ? t.cz : t.cx))) : undefined; }
-  /** Circles in which the tiles' own buildings and trees are left out, as something better is drawn there. Tiles that are in already are fetched again. */
+  /** Circles in which the tiles' own buildings and trees, or only its trees, are left out, as something better is drawn there. Tiles that are in already are fetched again. */
   clearAt(c: Circle[]) { this.clear.push(...c); for (const t of this.tiles.values()) if (t.state === 2 && this.within(t)) this.drop(t); }
   private drop(t: Tile) { for (const o of t.objs) { this.group.remove(o); if (o.userData.boughs) for (const k of ['position', 'off', 'leaf']) (o as THREE.Mesh).geometry.deleteAttribute(k); /* every tile's boughs share these */ (o as THREE.Mesh).geometry.dispose(); (o.userData.over as THREE.Texture | undefined)?.dispose(); } (t as any).lots?.forEach((x: THREE.Texture) => x.dispose()); for (const k of ['homes', 'edges', 'beside', 'lots', 'under', 'walls', 'paved', 'lit']) (t as any)[k] = undefined; t.objs = []; t.state = 0; t.info = undefined; }
   private near(t: Tile, [x, z, r]: Circle) { const h = (t.kind === 'f' || t.kind === 'l' ? 2000 : 500) + r + 30; return Math.abs(x - t.cx) < h && Math.abs(z - t.cz) < h; }
-  private within(t: Tile): Circle[] | undefined { if (!'bmlt'.includes(t.kind)) return undefined; const l = this.clear.filter((q) => this.near(t, q)); return l.length ? l.map(([x, z, r]) => [x - t.cx, z - t.cz, r]) : undefined; }
+  private within(t: Tile): Circle[] | undefined { if (!'bmlt'.includes(t.kind)) return undefined; const l = this.clear.filter((q) => this.near(t, q)); return l.length ? l.map(([x, z, r, trees]) => [x - t.cx, z - t.cz, r, trees]) : undefined; }
   private show(t: Tile | null, on: boolean) { if (t && t.state === 2) for (const o of t.objs) o.visible = on; }
 
   /** Choose levels for this frame. `dist` is camera distance to each tile in metres. */

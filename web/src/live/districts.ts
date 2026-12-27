@@ -53,8 +53,10 @@ export function cover(rings: [number, number, number][][]): [number, number, num
   });
   return out;
 }
+/** Of the outlines lit, those whose ground is tinted: not the ones around a smaller thing that is picked. */
+export const tinted = <T extends Pick<District, 'id' | 'rings' | 'box'>>(l: T[], selected: string | null, inner: [number, number] | null) => (inner ? l.filter((d) => d.id !== selected && !within(d, ...inner)) : l);
 export class Districts {
-  group = new THREE.Group(); list: District[] = []; selected: string | null = null; over: string | null = null;
+  group = new THREE.Group(); list: District[] = []; selected: string | null = null; over: string | null = null; /** where something smaller is picked: the grounds around it show their edge alone, so that their color does not lie over it */ inner: [number, number] | null = null;
   private lines = wayMesh(3, false, 36); private lit = wayMesh(5, false, 37); private tint = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, toneMapped: false })); private wait: Promise<void> | null = null; private drawn = false; private key = '';
   constructor(private file: string | string[], private ground: Ground, private on: () => boolean, private get: (url: string) => Promise<any> = async (u) => { const r = await fetch(u, { priority: 'low' }); if (!r.ok) throw new Error(String(r.status)); return r.json(); }, /** only the one pointed at or picked is drawn, in this colour */ private one: Colour | null = null, private line: Colour = LINE, /** with `one`: the moments when all are drawn after all, and the one pointed at is tinted */ private all: (() => boolean) | null = null) { this.tint.renderOrder = 35; this.tint.frustumCulled = false; this.tint.visible = false; this.group.add(this.tint, this.lines, this.lit); this.group.visible = false; }
   /** told once the file is here */ loaded: ((l: District[]) => void) | null = null;
@@ -69,7 +71,7 @@ export class Districts {
     this.lines.material.uniforms.uMpp.value = this.lit.material.uniforms.uMpp.value = mpp;
     if (every && !this.drawn) { this.drawn = true; this.fill(this.lines, this.list, this.line, this.line === LINE ? [0.16, 0.05, 0.16, 0.55] : [0.05, 0.05, 0.08, 0.55], 3); } const some = every && this.drawn; if (this.lines.visible !== some) this.lines.visible = some;
     const day = 1 - U.uLamps.value; this.lines.material.uniforms.uDay.value = this.lit.material.uniforms.uDay.value = day; this.tint.material.opacity = 0.1 + 0.16 * day; /* the picture is brightened at night, so a little goes far */ const k = 0.12 + 0.88 * day; this.tint.material.color.setRGB(this.line[0] ** 1.6 * k, this.line[1] ** 1.6 * k, this.line[2] ** 1.6 * k);
-    const key = `${this.selected} ${on ? this.over : ''}`; if (key !== this.key) { this.key = key; const l = this.list.filter((d) => d.id === this.selected || (on && d.id === this.over)); if (!this.one || this.all) this.shade(l); this.fill(this.lit, l, this.one ?? this.line, this.one ? [0.05, 0.14, 0.05, 0.7] : [1, 1, 1, 0.95], this.one ? 4 : 6); }
+    const key = `${this.selected} ${on ? this.over : ''} ${this.inner}`; if (key !== this.key) { this.key = key; const l = this.list.filter((d) => d.id === this.selected || (on && d.id === this.over)); if (!this.one || this.all) this.shade(tinted(l, this.selected, this.inner)); this.fill(this.lit, l, this.one ?? this.line, this.one ? [0.05, 0.14, 0.05, 0.7] : [1, 1, 1, 0.95], this.one ? 4 : 6); }
   }
   /** A line laid on the ground. */
   private lay(r: [number, number][]): [number, number, number][] {

@@ -107,6 +107,7 @@ Then check what it guessed:
   of the trees beside those houses that have lights too: round the crown of a small one, up the trunk of a tall one. Which houses and trees is
   drawn by lot and the layer says it is simulated. `all` lists places where every building is lit, such as a shopping district known for it, with `lat`, `lon`, `r` in metres,
   `colors` and, if they differ, its own `from` and `to`. Left out, there are none.
+  `rides: true` strings the rides of a theme park with them as well (see `rides`).
 - **`layersFolded`.** `true` starts every section of the layers panel closed, which helps when there are many. What a visitor opens stays open for them.
 - **`treeLayer`.** `true` lists the trees as a layer, so that a visitor can switch them off. The street lamps stay.
 - **`districts`.** Outlines to switch on and click, such as tax districts: a `file` among the static files, in the form at the top of

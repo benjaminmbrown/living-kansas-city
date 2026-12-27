@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Kit } from '../web/src/live/pitches.ts';
-import { type Coaster, course, drop, frame, spot, table, trough, turns } from '../web/src/live/rides.ts';
+import { SHOWS, showOf } from '../web/src/engine/decor.ts';
+import { type Coaster, course, drop, frame, hangs, MODELS, player, SHAPES, spot, string, strung, table, thinned, trough, turns } from '../web/src/live/rides.ts';
 
 /** A round track of 100 m across: a station, a lift to 30 m, a fall and a low way home. */
 const loop = (look = 0): Coaster => { const p: number[] = [], n = 314; for (let i = 0; i <= n; i++) { const k = i % n, a = (k / n) * Math.PI * 2, h = k < 20 ? 2 : k < 80 ? 2 + ((k - 20) / 60) * 28 : k < 110 ? 30 - ((k - 80) / 30) * 27 : k < 290 ? 3 + 5 * Math.sin((k - 110) / 14) ** 2 : 2; p.push(Math.round(Math.cos(a) * 500), Math.round(Math.sin(a) * 500), Math.round(h * 10)); } return { n: 'A', ring: 1, look, paint: [], made: 0, st: [0, 16], p }; };
@@ -14,7 +15,14 @@ describe('a roller coaster', () => {
   it('that does not close runs to both ends and back to its station', () => { const k = course(there, flat), w = table(there, k), all = Array.from({ length: 300 }, (_, i) => spot(w, (i / 299) * w.t[w.t.length - 1])); expect(Math.min(...all)).toBeLessThan(25); expect(Math.max(...all)).toBeGreaterThan(k.s[k.s.length - 1] - 25); expect(all[299]).toBeCloseTo(k.s[k.rest], 0); });
   it('stands on the ground, whatever its frame', () => { for (const look of [0, 1, 2, 3]) { const kit = new Kit(), c = loop(look); frame(kit, c, course(c, () => 12), () => 12); const y = kit.pos.filter((_, i) => i % 3 === 1); expect(Math.min(...y)).toBeGreaterThan(10.8); expect(Math.min(...y)).toBeLessThan(12); expect(y.every(Number.isFinite)).toBe(true); expect(kit.nor.every(Number.isFinite)).toBe(true); } });
 });
+describe('holiday lights on the rides', () => {
+  it('hang evenly along both sides of a track, clear of the train', () => { const c = loop(), k = course(c, flat), b = strung(c, k, 5), n = b.length / 4; expect(n).toBeGreaterThan(400); for (let i = 0; i < n; i++) { let d = 1e9; for (const q of k.q) d = Math.min(d, Math.hypot(q[0] - b[i * 4], q[1] - b[i * 4 + 1], q[2] - b[i * 4 + 2])); expect(d).toBeGreaterThan(0.6); expect(d).toBeLessThan(1.6); } const s = string([[0, 0, 0], [3, 0, 0], [3, 0, 7]], 2, 1); expect(s.length / 4).toBe(6); expect([s[8], s[10]]).toEqual([3, 1]); });
+  it('do what was asked of them, by the numbers the houses go by', () => { for (const [i, [name, to]] of SHOWS.entries()) for (const nth of [0, 1]) { const s = showOf(player(name, nth)); expect(s, name).toBeLessThan(to); expect(s, name).toBeGreaterThanOrEqual(i ? SHOWS[i - 1][1] : 0); } expect(player('chase', 0)).not.toBe(player('chase', 1)); });
+  it('thin out evenly from afar and lose none near by', () => { const b = Array.from({ length: 100 }, (_, k) => [k, 0, 0, k]).flat(), { at, upto } = thinned(b); expect(upto).toEqual([13, 25, 50, 100]); expect(at.filter((_, i) => i % 4 === 0).slice(0, 13).every((k) => k % 8 === 0)).toBe(true); expect(new Set(at.filter((_, i) => i % 4 === 0)).size).toBe(100); });
+  it('stay on the ride they light', () => { for (const kind of [0, 2, 3, 4, 5, 6]) { const b = hangs([kind, 1000, 2000, 60, 400, 1, 0], 7, 3); expect(b.length, String(kind)).toBeGreaterThan(40); for (let i = 0; i < b.length; i += 4) { expect(Math.hypot(b[i] - 100, b[i + 2] - 200)).toBeLessThan(6.2); expect(b[i + 1]).toBeGreaterThan(7); expect(b[i + 1]).toBeLessThan(47.5); } } });
+});
 describe('the other rides', () => {
   it('begin and end at rest where they began, so none jumps', () => { expect(turns(0, 5)).toBe(0); expect(turns(99.9, 5) % 1).toBeCloseTo(1, 1); expect(turns(120, 5)).toBe(5); for (let t = 0; t < 100; t++) { const d = turns(t + 1, 5) - turns(t, 5); expect(d).toBeGreaterThanOrEqual(0); expect(d).toBeLessThan(0.075); } for (let t = 0; t < 90; t += 0.1) { expect(drop(t)).toBeGreaterThanOrEqual(0); expect(drop(t)).toBeLessThanOrEqual(1); expect(Math.abs(drop(t + 0.1) - drop(t))).toBeLessThan(0.06); } });
+  it('have a model of every kind that can be built: one that fails stops the whole map', () => { expect(MODELS).toHaveLength(13); for (const k of MODELS) { const p = SHAPES(k).getAttribute('position'); expect(p.count, k).toBeGreaterThan(20); expect(Array.from(p.array).every(Number.isFinite), k).toBe(true); } });
   it('run water down a trough that stands over the ground', () => { const k = new Kit(); trough(k, [0, 90, ...[0, 1, 2, 3, 4, 5, 6, 7, 8].flatMap((i) => [i * 15, 0, 90 - i * 10])], 1, () => 5); const y = k.pos.filter((_, i) => i % 3 === 1); expect(Math.max(...y)).toBeCloseTo(14.5); expect(k.nor.every(Number.isFinite)).toBe(true); });
 });

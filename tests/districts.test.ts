@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Districts, borders, drape, within, cover } from '../web/src/live/districts.ts';
+import { Districts, borders, drape, within, cover, tinted } from '../web/src/live/districts.ts';
 
 const sq = (a: number, b: number): [number, number][] => [[a, a], [b, a], [b, b], [a, b], [a, a]];
 const file = { asOf: '2025-01-02', districts: [{ id: '1', name: 'One', sub: 'x', rows: [], rings: [] }] };
@@ -35,4 +35,10 @@ describe('the tint over a district', () => {
     expect([covers(t, 10, 10), covers(t, 30, 30), covers(t, 45, 45), covers(t, 205, 5), covers(t, 150, 5)]).toEqual([true, false, true, true, false]);
   });
   it('is not upset by a hole that touches the edge at a corner', () => { expect(size(cover([sq(0, 0, 100), [[0, 0, 0], [20, 0, 10], [10, 0, 20], [0, 0, 0]]]))).toBeCloseTo(10000 - 150, 3); });
+});
+
+describe('something picked inside larger grounds', () => {
+  const sq = (id: string, a: number, b: number) => ({ id, rings: [[[a, a], [b, a], [b, b], [a, b], [a, a]] as [number, number][]], box: [a, a, b, b] as [number, number, number, number] }), park = sq('park', 0, 100), other = sq('other', 200, 300);
+  it('leaves the grounds around it without a color, picked or pointed at, so the ride on the card is seen', () => { expect(tinted([park, other], 'park', [50, 50])).toEqual([other]); expect(tinted([park, other], null, [50, 50])).toEqual([other]); expect(tinted([park], 'park', [140, 50])).toEqual([]); });
+  it('keeps the color when the grounds themselves are picked', () => { expect(tinted([park, other], 'park', null)).toEqual([park, other]); });
 });
