@@ -146,6 +146,8 @@ export interface City {
   waste?: { rounds?: string; sites?: string };
   /** Land without a use on the map, and land with homes on it, is mown grass that follows the seasons, as it is where it rains enough. Without it, that land is drawn plain. */
   lawns?: boolean;
+  /** "pavers" lays red pavers and a planted bed at roundabouts; see docs/NEW_CITY.md */
+  roundabouts?: 'pavers';
   /** With "lawns": a folder among the static files with the real outlines of lots; see docs/NEW_CITY.md */
   lots?: string;
   /** With "lots": the name of a layer that draws their edges as lines, such as "Property lines (Platte County, MO)". Off until a visitor switches it on. */

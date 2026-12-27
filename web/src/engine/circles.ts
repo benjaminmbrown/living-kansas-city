@@ -1,7 +1,7 @@
 /**
  * Roundabouts as they are built: an apron of red pavers round the middle for the wheels of long trucks, a planted bed in it, and islands of the same
  * pavers between the ways in and out, with a gap where people cross. Found from the roads of a tile: one-way pieces that go round in a circle.
- * Sizes are taken from aerial pictures of three in Kansas City's suburbs. Metres in the tile's own frame.
+ * Sizes are taken from aerial pictures of real ones. Metres in the tile's own frame.
  */
 import type { Line } from './joins.ts';
 import { place } from './joins.ts';
@@ -14,11 +14,13 @@ export interface Laid { mat: number; at: [number, number, number][]; tri: number
 
 /** The roads that end on a circle, `d` metres from its middle or so: which, and which end. */
 const ends = (l: Line, x: number, z: number, r: number, y: number) => ([1, -1] as const).filter((dir) => { const k = dir > 0 ? 0 : l.x.length - 1; return Math.abs(Math.hypot(l.x[k] - x, l.z[k] - z) - r) <= Math.max(END, r * 0.3) && Math.abs(l.y[k] - y) <= 2; });
+/** Whether a line turns by more than 40 degrees, all one way and in small steps, as a piece of a circle does. */
+const bent = (l: Line) => { let sum = 0, most = 0; for (let k = 1; k + 1 < l.x.length; k++) { const ax = l.x[k] - l.x[k - 1], az = l.z[k] - l.z[k - 1], bx = l.x[k + 1] - l.x[k], bz = l.z[k + 1] - l.z[k], t = Math.atan2(ax * bz - az * bx, ax * bx + az * bz); sum += t; most = Math.max(most, Math.abs(t)); } return Math.abs(sum) > 0.7 && most < 1.3; };
 const length = (l: Line) => l.s[l.s.length - 1];
 /** `any` finds those too that the map does not say are driven one way, which a circle that three roads or more run into always is. */
 export function circles(lines: Line[], any = false): Circle[] {
   const cell = (x: number, z: number) => Math.floor(x / 8) * 4096 + Math.floor(z / 8), starts = new Map<number, number[]>(), out: Circle[] = [], used = new Set<number>();
-  lines.forEach((l, n) => { const shut = Math.hypot(l.x[0] - l.x[l.x.length - 1], l.z[0] - l.z[l.z.length - 1]) < END; if (!(l.one || (any && shut && l.mat !== SERVICE)) || l.link || length(l) > AROUND) return; const c = cell(l.x[0], l.z[0]), q = starts.get(c); if (q) q.push(n); else starts.set(c, [n]); });
+  lines.forEach((l, n) => { if (l.mat === SERVICE /* the lane round a bank or a school's door is no roundabout */ || !(l.one || (any && bent(l))) || l.link || length(l) > AROUND) return; const c = cell(l.x[0], l.z[0]), q = starts.get(c); if (q) q.push(n); else starts.set(c, [n]); });
   const after = (l: Line) => { const x = l.x[l.x.length - 1], z = l.z[l.z.length - 1], to: number[] = []; for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) for (const n of starts.get(cell(x + i * 8, z + k * 8)) ?? []) if (Math.hypot(lines[n].x[0] - x, lines[n].z[0] - z) < END) to.push(n); return to; };
   const round = (on: number[]): Circle | null => {
     const P: number[][] = []; for (const n of on) { const l = lines[n]; for (let k = 0; k + 1 < l.x.length; k++) P.push([l.x[k], l.z[k], l.y[k], l.s[k + 1] - l.s[k]]); } const n = P.length; if (n < 6) return null;
@@ -31,8 +33,8 @@ export function circles(lines: Line[], any = false): Circle[] {
     return false;
   };
   for (const q of starts.values()) for (const n of q) if (!used.has(n) && length(lines[n]) <= AROUND) go([n], length(lines[n]));
-  // a drive that goes round is a roundabout only where roads meet at it
-  return out.filter((c) => { if (c.clock && c.on.some((n) => !lines[n].one)) return false; if (c.on.every((n) => lines[n].one && lines[n].mat !== SERVICE)) return true; const at: number[] = []; lines.forEach((l, n) => { if (c.on.includes(n)) return; for (const dir of ends(l, c.x, c.z, c.r, c.y)) { const k = dir > 0 ? 0 : l.x.length - 1, a = Math.atan2(l.z[k] - c.z, l.x[k] - c.x); if (!at.some((b) => Math.cos(a - b) > 0.9)) at.push(a); } }); return at.length > 2; });
+  // a street that goes round is a roundabout only where roads meet at it; with one road it is the end of a cul-de-sac
+  return out.filter((c) => { if (c.clock && c.on.some((n) => !lines[n].one)) return false; const at: number[] = []; lines.forEach((l, n) => { if (c.on.includes(n)) return; for (const dir of ends(l, c.x, c.z, c.r, c.y)) { const k = dir > 0 ? 0 : l.x.length - 1, a = Math.atan2(l.z[k] - c.z, l.x[k] - c.x); if (!at.some((b) => Math.cos(a - b) > 0.9)) at.push(a); } }); return at.length > 2; });
 }
 /** Marks the roads of roundabouts as driven one way where the map left that out, in the corners of the ground's strips. */
 export function oneWay(a: Uint8Array, lines: Line[]): void {
