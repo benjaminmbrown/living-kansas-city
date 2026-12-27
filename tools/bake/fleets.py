@@ -1,4 +1,4 @@
-"""Where made-up vehicles of a city's services stand: at its real police and fire stations, hospitals, city halls, works yards, substations, water plants, schools and golf courses.
+"""Where made-up vehicles of a city's services stand: at its real police and fire stations, hospitals, city halls, works yards, substations, water plants, schools, rail yards and golf courses.
   CITY=<city> python tools/bake/fleets.py SPOTS.json area.osm.pbf [another.osm.pbf ...]
 SPOTS.json is for "fleets" of city.json (web/src/live/sites.ts, in the rows of tools/bake/sites.py). The places and their car parks are as mapped in OpenStreetMap; how many vehicles
 there are, and which, is made up. They stand in the stalls along the edge of a car park, a fire engine where the drive meets its hall, and where no car park is mapped beside a service road."""
@@ -12,14 +12,15 @@ from airports import turned
 from osm_cut import areas, cut, day
 
 # in the order of WHAT in web/src/live/sites.ts
-CREW, PICKUP, VAN, POLICE, PATROL, ENGINE, LADDER, AMBULANCE, BUCKET, WATER, PLOW, SWEEPER, RUBBISH, BUS, MOWER, CART = 6, 4, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32
-BODY = {PICKUP: (5.8, 2.1), VAN: (6, 2.1), POLICE: (4.9, 1.9), PATROL: (5, 2), ENGINE: (9.2, 2.6), LADDER: (12.4, 2.6), AMBULANCE: (6.7, 2.4), BUCKET: (8.4, 2.5), WATER: (6.6, 2.2), PLOW: (9.6, 3), SWEEPER: (6, 2.4), RUBBISH: (9, 2.5), BUS: (12, 2.6), MOWER: (2.6, 2.2), CART: (2.5, 1.3), CREW: (1, 1)}
-NAMES = dict(zip((CREW, PICKUP, VAN, POLICE, PATROL, ENGINE, LADDER, AMBULANCE, BUCKET, WATER, PLOW, SWEEPER, RUBBISH, BUS, MOWER, CART), 'crew pickup van police patrol engine ladder ambulance bucket water plow sweeper rubbish bus mower cart'.split()))
+CREW, PICKUP, VAN, POLICE, PATROL, ENGINE, LADDER, AMBULANCE, BUCKET, WATER, PLOW, SWEEPER, RUBBISH, BUS, MOWER, CART, RAIL = 6, 4, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 36
+BODY = {PICKUP: (5.8, 2.1), VAN: (6, 2.1), POLICE: (4.9, 1.9), PATROL: (5, 2), ENGINE: (9.2, 2.6), LADDER: (12.4, 2.6), AMBULANCE: (6.7, 2.4), BUCKET: (8.4, 2.5), WATER: (6.6, 2.2), PLOW: (9.6, 3), SWEEPER: (6, 2.4), RUBBISH: (9, 2.5), BUS: (12, 2.6), MOWER: (2.6, 2.2), CART: (2.5, 1.3), CREW: (1, 1), RAIL: (8, 2.5)}
+NAMES = dict(zip((CREW, PICKUP, VAN, POLICE, PATROL, ENGINE, LADDER, AMBULANCE, BUCKET, WATER, PLOW, SWEEPER, RUBBISH, BUS, MOWER, CART, RAIL), 'crew pickup van police patrol engine ladder ambulance bucket water plow sweeper rubbish bus mower cart rail'.split()))
 YARD = re.compile(r'public works|street maint|streets and traffic|fleet maint|works yard|service center', re.I)
 KINDS = [  # what, tags, what may stand there: (kind, at least, at most), the share of such places that have any
     ('police', [('amenity', 'police')], [(POLICE, 2, 5), (PATROL, 1, 3)], 1), ('fire', [('amenity', 'fire_station')], [], 1), ('ems', [('emergency', 'ambulance_station')], [(AMBULANCE, 2, 3)], 1), ('hospital', [('amenity', 'hospital')], [(AMBULANCE, 1, 3)], 1),
     ('hall', [('amenity', 'townhall')], [(PICKUP, 1, 2), (VAN, 0, 2)], 1), ('yard', [('government', 'public_works'), ('industrial', 'depot'), ('landuse', 'depot')], [(PLOW, 2, 4), (SWEEPER, 1, 2), (PICKUP, 1, 3)], 1), ('waste', [('amenity', 'waste_transfer_station'), ('landuse', 'landfill')], [(RUBBISH, 2, 4)], 1),
-    ('power', [('power', 'substation'), ('power', 'plant')], [(BUCKET, 1, 1), (PICKUP, 0, 1), (CREW, 1, 2)], .45), ('water', [('man_made', 'water_works'), ('man_made', 'wastewater_plant'), ('man_made', 'pumping_station')], [(WATER, 1, 2), (CREW, 0, 2)], .8), ('school', [('amenity', 'school')], [(BUS, 2, 5)], .8)]
+    ('power', [('power', 'substation'), ('power', 'plant')], [(BUCKET, 1, 1), (PICKUP, 0, 1), (CREW, 1, 2)], .45), ('water', [('man_made', 'water_works'), ('man_made', 'wastewater_plant'), ('man_made', 'pumping_station')], [(WATER, 1, 2), (CREW, 0, 2)], .8), ('school', [('amenity', 'school')], [(BUS, 2, 5)], .8),
+    ('rail', [('railway', 'yard'), ('railway', 'workshop'), ('landuse', 'railway')], [(RAIL, 1, 3), (PICKUP, 0, 2), (CREW, 0, 2)], .9)]
 
 def body(x, n, h, k, room=.25):
     L, w = BODY[k]; return shapely.polygons([turned(x, n, h, a * (L / 2 + room), b * (w / 2 + room)) for a, b in ((1, 1), (1, -1), (-1, -1), (-1, 1))])
@@ -50,27 +51,28 @@ def beside(line, k, at):
 
 def main():
     spots, *files = sys.argv[1:]; box = (geo.S, geo.W, geo.N, geo.E); keys = sorted({f'{a}={b}' for _, l, *_ in KINDS for a, b in l}); local = lambda g: shapely.make_valid(geo.to_local(g))
-    nodes, shapes = areas(files, box, [*keys, 'building', 'amenity=parking', 'natural=water', 'leisure=golf_course', 'golf=fairway'], edited=True); _, ways, _ = cut(files, box, ['highway', 'golf=cartpath', '@']); stamp = max(int(t['@']) for _, t, _ in shapes if t.get('@'))
+    nodes, shapes = areas(files, box, [*keys, 'building', 'amenity=parking', 'natural=water', 'leisure=golf_course', 'golf=fairway'], edited=True); _, ways, _ = cut(files, box, ['highway', 'golf=cartpath', 'railway=rail', '@']); stamp = max(int(t['@']) for _, t, _ in shapes if t.get('@'))
     is_ = lambda t, l: any(t.get(a) == b for a, b in l) or (l[0][1] == 'public_works' and bool(YARD.search(t.get('name') or '')) and 'highway' not in t); found = []
     for name, tags, fleet, share in KINDS: found += [(i, name, fleet, share, local(g)) for i, t, g in shapes if is_(t, tags)] + [(f'n{i}', name, fleet, share, Point(*(float(v) for v in geo.fwd(q[0], q[1])))) for i, q in nodes.items() if is_(q[2], tags)]
     courses = [(i, local(g)) for i, t, g in shapes if t.get('leisure') == 'golf_course']; fair = [local(g) for _, t, g in shapes if t.get('golf') == 'fairway']; zone = shapely.union_all([shapely.box(*g.bounds).buffer(120) for *_, g in found]); shapely.prepare(zone)
     lots = [local(g) for _, t, g in shapes if t.get('amenity') == 'parking' and t.get('parking') not in ('multi-storey', 'underground', 'rooftop')]; lots = [p for g in lots if zone.intersects(g) for p in getattr(g, 'geoms', [g]) if p.geom_type == 'Polygon' and p.area > 150]
-    solid = [g for g in (local(g) for _, t, g in shapes if (t.get('building') and t['building'] not in ('no', 'roof')) or t.get('natural') == 'water') if zone.intersects(g)]; streets, wide, service, paths = [], [], [], []
+    solid = [g for g in (local(g) for _, t, g in shapes if (t.get('building') and t['building'] not in ('no', 'roof')) or t.get('natural') == 'water') if zone.intersects(g)]; streets, wide, service, paths, tracks = [], [], [], [], []
     for _, p, t in ways.values():
         if len(p) < 2: continue
         k = t.get('highway'); x, n = geo.fwd(*np.array([q[:2] for q in p], dtype=float).T); l = LineString(np.column_stack([x, n]))
         if t.get('golf') == 'cartpath' or t.get('golf_cart') == 'designated': paths.append(l)
+        if t.get('railway') == 'rail' and zone.intersects(l): tracks.append(l.buffer(2.4))
         if not k or t.get('tunnel') == 'yes' or not zone.intersects(l): continue
         if k == 'service': service.append(l)
         elif k not in ('footway', 'path', 'cycleway', 'steps', 'proposed', 'construction', 'track', 'pedestrian', 'bridleway'): streets.append(l); wide.append({'motorway': 9, 'trunk': 9, 'primary': 8, 'secondary': 7.5, 'tertiary': 6}.get(k.removesuffix('_link'), 4.8))
-    G = Ground(solid, streets, wide); st, lt, vt, rt = (shapely.STRtree(q) for q in (solid, lots, service, streets)); out, count, places = [], collections.Counter(), collections.Counter()
+    G = Ground(solid + tracks, streets, wide); st, lt, vt, rt = (shapely.STRtree(q) for q in (solid, lots, service, streets)); out, count, places = [], collections.Counter(), collections.Counter()
     def put(k, x, n, h, L=0, g=None): out.append([k, x, n, h % 360, L]); count[NAMES[k]] += 1; G.take(g if g is not None else body(x, n, h, k))
     seen = []
     for i, name, fleet, share, g in sorted(found, key=lambda f: (f[1], -f[4].area, f[0])):
         c = g.centroid if g.area else g
         if any(q == name and math.dist(p, (c.x, c.y)) < 90 for q, p in seen): continue       # a point and an outline of the same place
         seen.append((name, (c.x, c.y))); rng = random.Random(i); before = len(out)
-        if rng.random() > share: continue
+        if rng.random() > share or (name == 'rail' and g.area < 1200): continue
         own = [solid[k] for k in st.query(g, 'intersects' if g.area else 'dwithin', **({} if g.area else {'distance': 12}))]; hall = max((b for b in own if b.geom_type == 'Polygon'), key=lambda b: b.area, default=None); at = hall.centroid if hall is not None and g.area < 60000 else c
         if name == 'fire':
             if hall is None: continue
@@ -94,6 +96,7 @@ def main():
             for (x, n, h), part in tries:
                 if not want: break
                 b = body(x, n, h, k)
+                if name == 'rail' and (g.distance(Point(x, n)) > 6 or (part is not None and part.intersection(g).area < part.area / 2)): continue      # the railway's own ground, not a neighbour's car park
                 if (part is None or part.buffer(.3).contains(b)) and G.clear(b): put(k, x, n, h, 0, b); want -= 1
         places[name] += len(out) > before
     for i, g in courses:                                                       # mowers go round on the fairways, carts stand by their paths

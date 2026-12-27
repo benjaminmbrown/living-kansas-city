@@ -22,7 +22,7 @@ describe('crews and machines at building sites', () => {
   });
   it.runIf(CITY.tz === 'America/Chicago')('brings the school buses on school mornings and afternoons only', () => {
     const at = (s: string) => schoolRun(Date.parse(s)); expect(at('2026-10-14T07:30:00-05:00')).toBe(true); expect(at('2026-10-14T15:00:00-05:00')).toBe(true); expect(at('2026-12-02T07:30:00-06:00')).toBe(true);
-    for (const s of ['2026-10-14T11:00:00-05:00', '2026-10-14T03:00:00-05:00', '2026-10-17T07:30:00-05:00', '2026-07-15T07:30:00-05:00']) expect(at(s), s).toBe(false);
+    for (const s of ['2026-10-14T11:00:00-05:00', '2026-10-14T03:00:00-05:00', '2026-10-17T07:30:00-05:00', '2026-07-15T07:30:00-05:00', '2026-12-28T07:30:00-06:00']) expect(at(s), s).toBe(false);
   });
   it('turns a crane slowly and without a jump', () => { let last = slew(0, 0.4), hi = 0; for (let t = 0.1; t < 300; t += 0.1) { const s = slew(t, 0.4); expect(Math.abs(s - last)).toBeLessThan(0.02); last = s; hi = Math.max(hi, s); } expect(hi).toBeGreaterThan(1); });
   it('sends the plows out in snow, in place of trucks and never of family cars', () => { expect(inSnow('dump', 1, 0.9)).toBe('plowing'); expect(inSnow('sedan', 1, 0)).toBe('sedan'); expect(inSnow('pickup', 1, 0.01)).toBe('plowing'); expect(inSnow('pickup', 1, 0.9)).toBe('pickup'); });
@@ -51,7 +51,7 @@ describe.runIf(fleet)('the service vehicles of this city', () => {
   it('stand clear of one another, with some of every kind', () => {
     const seen = new Set<string>(), at = new Map<string, [number, number][]>(); let close = 0;
     for (const [x, z, , l] of fleet!.sites) for (let i = 0; i < l.length; i += 5) { const k = WHAT[l[i]]; expect(k).toBeTruthy(); seen.add(k); if (k === 'worker') continue; const a = x + l[i + 1] / 10, b = z + l[i + 2] / 10, q = `${Math.floor(a / 40)},${Math.floor(b / 40)}`, o = at.get(q) ?? []; for (const [c, d] of o) if (Math.hypot(a - c, b - d) < 1.4) close++; o.push([a, b]); at.set(q, o); }
-    expect(close).toBe(0); for (const k of ['policecar', 'engineparked', 'ladder', 'ambulanceparked', 'bucket', 'watertruck', 'plow', 'sweeper', 'rubbish', 'schoolbus', 'mower', 'golfcart']) expect(seen.has(k), k).toBe(true);
+    expect(close).toBe(0); for (const k of ['policecar', 'engineparked', 'ladder', 'ambulanceparked', 'bucket', 'watertruck', 'plow', 'sweeper', 'rubbish', 'schoolbus', 'mower', 'golfcart', 'railtruck']) expect(seen.has(k), k).toBe(true);
   });
 });
 const ramps: SiteFile | null = CITY.airports ? read(CITY.airports) : null;
