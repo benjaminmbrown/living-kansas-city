@@ -2,7 +2,7 @@
 import json, math, os, sys
 sys.path.insert(0, os.path.dirname(__file__)); os.environ.setdefault('CITY', 'kansas-city')
 from shapely import LineString, Point, Polygon, box
-from parkland import ROOM, SWINGS, TOWER, merged, usual
+from parkland import ROOM, SWINGS, TOWER, garden, merged, usual
 
 def test_a_usual_set_fits_its_ground_and_never_overlaps():
     for key in range(40):
@@ -16,6 +16,17 @@ def test_a_small_ground_gets_little(): assert len(usual(box(0, 0, 7, 7), 3)) <= 
 def test_bays_of_swings_are_one_set_along_their_line():
     s = merged([(SWINGS, 0, 0), (SWINGS, 0, 2), (SWINGS, 0, 4), (SWINGS, 40, 0)], 10); assert len(s) == 2
     assert s[0][1:3] == (0, 2) and abs(math.sin(math.radians(s[0][3]))) > .99 and s[1][3] == 10
+
+class Homes:
+    """Stands in for the buildings of the tiles."""
+    def __init__(self, *g): self.g = g
+    def on(self, a): return [(q, 0) for q in self.g if q.intersects(a)]
+
+def test_a_playground_in_a_garden_is_left_out():
+    """The map is public and people live in these houses: what stands in someone's garden is not for it, while the same thing at a school or in a park is."""
+    play, park, house, hall = box(0, 0, 8, 8), box(-50, -50, 50, 50), box(15, 0, 27, 12), box(15, 0, 55, 30); none = Polygon()
+    assert garden(play, none, Homes(house)) and not garden(play, park, Homes(house))
+    assert not garden(play, none, Homes(hall)) and not garden(play, none, Homes(box(40, 0, 52, 12)))
 
 def check(path, pitches, zoo):
     """Nothing twice: no fence in the zoo, none on the fence that the map draws round a ball field, no roof drawn over a building that is one already."""

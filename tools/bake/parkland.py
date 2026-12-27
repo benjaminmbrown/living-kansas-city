@@ -1,8 +1,11 @@
 """What stands in a city's parks: fences and walls, docks, open shelters and the equipment of playgrounds, for "parkland" of city.json (web/src/live/parkland.ts).
 
-    CITY=<id> python tools/bake/parkland.py area.osm.pbf GEO_DIR TILES_DIR OUT.json [--pitches FILE]
+    CITY=<id> python tools/bake/parkland.py area.osm.pbf GEO_DIR TILES_DIR OUT.json [--pitches FILE] [--without ID,ID]
+
+--without names OpenStreetMap areas (w1, r2) that have a drawing of their own, such as a theme park with rides.py. Zoos are left out in any case.
 
 GEO_DIR is where osm/layers.pkl of the bake is, TILES_DIR the finished tiles (their heights and buildings). FILE is what pitches.py wrote: the map draws backstops and outfield fences of its own there.
+Fences and docks are those of public parks; playgrounds and shelters are taken wherever they are mapped as open to people, so at schools and churches too, but not beside a house outside such grounds: those are likely someone's garden.
 Where things are is OpenStreetMap's. What a playground has is mapped for a few of them; the others get a usual set, chosen by the number of their outline so that it is the same on every run.
 Nothing is drawn twice: a shelter that is a building of the tiles stays that building and only becomes a roof on posts, a pier that bake.py laid into the ground is left alone, and zoos have zoo.py.
 Run it again after a bake with new buildings or heights. Needs cargo in PATH, as osm_cut.py does.
@@ -16,6 +19,7 @@ import geo
 from osm_cut import areas, cut, day
 
 PARKS = ['leisure=park', 'leisure=nature_reserve', 'leisure=recreation_ground', 'landuse=recreation_ground', 'leisure=dog_park', 'leisure=garden']
+PUBLIC = ['amenity=school', 'amenity=kindergarten', 'amenity=childcare', 'amenity=college', 'amenity=place_of_worship', 'amenity=community_centre', 'landuse=religious', 'landuse=education', 'landuse=retail', 'landuse=commercial', 'leisure=sports_centre', 'leisure=golf_course', 'tourism=camp_site']
 SHUT = ('private', 'no', 'residents', 'customers', 'permit')
 # the pieces of a playground, by number in parkland.ts, and the room each takes: the circle around it in metres
 TOWER, SWINGS, SLIDE, CLIMBER, SPRING, SPINNER, SPLASH, SAND = range(8); ROOM = [4.2, 3.4, 2.4, 2., .9, 1.5, 3., 2.]
@@ -77,14 +81,21 @@ class Houses:
                         if q.area and q.intersects(g): out.append((q, y))
         return out
 
+def garden(g, common, homes):
+    """Whether it is outside all public grounds and right by a house, so likely someone's own."""
+    return not common.contains(g.representative_point()) and any(55 < q.area < 480 and q.intersection(g).area < .3 * g.area for q, _ in homes.on(g.buffer(16)))
+
 def main():
     a = sys.argv[1:]; balls = []
     if '--pitches' in a: i = a.index('--pitches'); balls = json.load(open(a[i + 1], encoding='utf8'))['pitches']; del a[i:i + 2]
+    own = set()
+    if '--without' in a: i = a.index('--without'); own = set(a[i + 1].split(',')); del a[i:i + 2]
     pbf, geodir, tiles, out = a; b = geo.S, geo.W, geo.N, geo.E; F = [pbf]
     from boats import Level; from zoo import bar
     ok = lambda t: t.get('access') not in SHUT; loc = lambda p: np.column_stack(geo.fwd(*np.array([q[:2] for q in p], float).T)); fix = lambda g: shapely.make_valid(geo.to_local(g))
-    found = areas(F, b, PARKS + ['tourism=zoo', 'leisure=playground', 'amenity=shelter', 'man_made=pier', 'playground', '@'])[1]; T = {i: t for i, t, _ in found}; A = {i: fix(g) for i, _, g in found}
-    parks = shapely.union_all([A[i].buffer(4) for i, t in T.items() if ok(t) and (t.get('leisure') in ('park', 'nature_reserve', 'recreation_ground', 'dog_park') or t.get('landuse') == 'recreation_ground' or t.get('leisure') == 'garden' and t.get('name'))]); zoos = shapely.union_all([A[i] for i, t in T.items() if t.get('tourism') == 'zoo']); shapely.prepare(parks)
+    found = areas(F, b, PARKS + PUBLIC + ['tourism=zoo', 'tourism=theme_park', 'leisure=water_park', 'leisure=playground', 'amenity=shelter', 'man_made=pier', 'playground', '@'])[1]; T = {i: t for i, t, _ in found}; A = {i: fix(g) for i, _, g in found}
+    parks = shapely.union_all([A[i].buffer(4) for i, t in T.items() if ok(t) and (t.get('leisure') in ('park', 'nature_reserve', 'recreation_ground', 'dog_park') or t.get('landuse') == 'recreation_ground' or t.get('leisure') == 'garden' and t.get('name'))]); zoos = shapely.union_all([A[i] for i, t in T.items() if t.get('tourism') == 'zoo' or i in own]); assert own <= set(T), own - set(T); shapely.prepare(parks) # these have tools of their own
+    common = shapely.union_all([parks] + [A[i] for i, t in T.items() if any(t.get(q.split('=')[0]) == q.split('=')[1] for q in PUBLIC)]); shapely.prepare(common)
     nodes, ways, _ = cut(F, b, ['barrier', 'highway', 'playground', 'leisure=playground', 'amenity=shelter', 'man_made=pier', '@']); G = {k: loc(p) for k, (_, p, t) in ways.items() if len(p) > 1}; newest = 0; inside = lambda g: parks.contains(g.interpolate(.5, normalized=True) if g.geom_type == 'LineString' else g.representative_point())
     # ---- fences and walls: open where a way goes through or a gate is, and not where the map makes the fence of a ball field up
     gaps = [Point(*geo.fwd(lo, la)).buffer(1.7) for lo, la, t in nodes.values() if 'gate' in t.get('barrier', '') or t.get('barrier') in ('entrance', 'cycle_barrier')]; courts = []
@@ -125,7 +136,7 @@ def main():
     for i, t in sorted(T.items()):
         if t.get('amenity') != 'shelter' or not ok(t) or t.get('shelter_type') in ('public_transport', 'basic_hut', 'lean_to', 'changing_rooms', 'field_shelter', 'rock_shelter'): continue
         g = A[i]; high = 2.6 if t.get('shelter_type') == 'gazebo' else 2.8; tables = 0 if t.get('shelter_type') in ('gazebo', 'sun_shelter') or g.area < 25 else min(12, max(1, round(g.area / 14)))
-        if zoos.intersects(g) or not 5 < g.area < 1500: note['left out'] += 1; continue
+        if zoos.intersects(g) or not 5 < g.area < 1500 or garden(g, common, homes): note['left out'] += 1; continue
         on = [(q, h) for q, h in homes.on(g) if q.intersection(g).area > .3 * min(q.area, g.area)]; newest = max(newest, int(t['@']))
         if not on: roofs.append([round(high * 10), -1, tables, 1, *ten(rect(g))]); note['drawn here'] += 1; continue
         q, floor = max(on, key=lambda o: o[0].intersection(g).area)
@@ -144,7 +155,7 @@ def main():
     mapped = [(PIECES.get(t['playground'].split(';')[0]), *map(float, geo.fwd(lo, la)), k) for k, (lo, la, t) in sorted(nodes.items()) if 'playground' in t] + [(PIECES.get(t['playground'].split(';')[0]), *A[i].centroid.coords[0], int(i[1:])) for i, t in sorted(T.items()) if 'playground' in t and t.get('leisure') != 'playground']; mapped = [m for m in mapped if m[0] is not None]; spots = shapely.STRtree([Point(m[1], m[2]) for m in mapped]); play, own = [], set()
     grounds = [(i, t, A[i]) for i, t in sorted(T.items()) if t.get('leisure') == 'playground'] + [(f'n{k}', t, Point(*geo.fwd(lo, la)).buffer(7)) for k, (lo, la, t) in sorted(nodes.items()) if t.get('leisure') == 'playground']
     for i, t, g in grounds:
-        if not ok(t) or t.get('indoor') == 'yes' or not 20 < g.area < 12000 or zoos.intersects(g): note['playgrounds left out'] += 1; continue
+        if not ok(t) or t.get('indoor') == 'yes' or not 20 < g.area < 12000 or zoos.intersects(g) or not t.get('name') and garden(g, common, homes): note['playgrounds left out'] += 1; continue
         key = int(i[1:]); g = max(shapely.get_parts(g), key=lambda q: q.area); has = [mapped[j] for j in spots.query(g.buffer(3), 'intersects') if j not in own]; own |= {j for j in spots.query(g.buffer(3), 'intersects')}; rng = random.Random(key)
         items = merged(has, rng.choice((0, 90)) + math.degrees(math.atan2(*np.diff(rect(g)[:2], axis=0)[0][::-1]))) or usual(g, key); newest = max(newest, int(t['@']))
         if not items: note['playgrounds too small'] += 1; continue
