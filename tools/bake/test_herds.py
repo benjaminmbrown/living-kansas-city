@@ -2,7 +2,7 @@
 import json, random, sys, unittest
 import numpy as np, shapely
 import geo
-from herds import Meadow, graze
+from herds import BISON, ELK, Meadow, graze, wild
 from osm_cut import areas
 
 FILES = sys.argv[1:3]
@@ -13,6 +13,11 @@ class Herds(unittest.TestCase):
         for i, (x, n, r) in enumerate(at):
             self.assertGreater(np.hypot(*(trees - (x, n)).T).min(), r + 2)
             for a, b, q in at[:i]: self.assertGreater(np.hypot(x - a, n - b), r + q)
+
+    def test_wild_grazers_only_where_the_map_says_so(self):
+        self.assertEqual(wild({'attraction': 'animal', 'species:wikidata': 'Q82728'}), [BISON]); self.assertEqual(wild({'attraction': 'animal', 'species:wikidata': 'Q82728', 'note': 'also elk, Wikidata Q35517.'}), [BISON, ELK])
+        self.assertEqual(wild({'landuse': 'grass', 'name': 'Buffalo Grazing Area'}), [BISON])
+        for t in ({'leisure': 'park', 'name': 'Buffalo Meadows Park'}, {'landuse': 'residential', 'name': 'Bison Park'}, {'attraction': 'animal', 'name': 'Goats'}, {'landuse': 'grass', 'name': 'Buffalo Ridge'}): self.assertEqual(wild(t), [])
 
     @unittest.skipUnless(FILES, 'no file given')
     def test_none_stands_in_a_building_or_water(self):

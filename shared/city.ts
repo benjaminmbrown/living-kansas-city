@@ -146,7 +146,7 @@ export interface City {
   lawns?: boolean;
   /** With "lawns": a folder among the static files with the real outlines of lots; see docs/NEW_CITY.md */
   lots?: string;
-  /** A file among the static files with where made-up cattle and horses graze on the pastures around the city (see web/src/live/herds.ts), made by tools/bake/herds.py. */
+  /** A file among the static files with where made-up cattle, horses, bison and elk graze on the pastures around the city (see web/src/live/herds.ts), made by tools/bake/herds.py. */
   herds?: string;
   /** The color of lakes, ponds, creeks and rivers seen from above, such as "#36402f". Left out, they are a clear blue-green. */
   lakeColor?: string;

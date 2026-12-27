@@ -23,6 +23,10 @@ describe.runIf(file)('the herds of this city', () => {
     expect(file!.herds.length).toBeGreaterThan(100);
     file!.herds.forEach((h, i) => { const r = Object.fromEntries(herdRows(file!, i)); expect(r.Animals).toMatch(/^Simulated/); expect(r.Pasture).toMatch(h[4] ? /^Mapped/ : /^Assumed/); expect(r.City).toMatch(/Kansas|Missouri/); expect(r['Last updated']).toMatch(/^[A-Z][a-z]+ \d{1,2}, 20\d\d$/); });
   });
+  it('show bison and elk only where the map says they are kept', () => {
+    const wild = file!.herds.map((h, i) => [h, Object.fromEntries(herdRows(file!, i))] as const).filter(([h]) => h[3] > 1); expect(wild.some(([h]) => h[3] === 2)).toBe(true);
+    for (const [h, r] of wild) { expect(h[4]).toBe(1); expect(r.Pasture).toMatch(/^Mapped as ground where (bison|elk) are kept/); expect(r.Animals).toMatch(/not how many/); }
+  });
   it('keep their distance from each other', () => {
     for (const [, , id, , , , , , l] of file!.herds) { expect(l.length % 3).toBe(0); expect(l.length / 3).toBeLessThanOrEqual(40); for (let i = 0; i < l.length; i += 3) for (let j = 0; j < i; j += 3) expect(Math.hypot(l[i] - l[j], l[i + 1] - l[j + 1]), String(id)).toBeGreaterThan(l[i + 2] + l[j + 2]); }
   });

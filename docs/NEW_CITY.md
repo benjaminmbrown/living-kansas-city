@@ -59,7 +59,7 @@ Then check what it guessed:
 - **`text.can`.** What a visitor can do on the map, as `["A few words.", "A sentence."]` pairs. With it, a first visit opens the list until the visitor asks not to see it
   again, and About starts with it. Left out, the short welcome card shows.
 - **`lakeColor`.** The color of lakes, ponds, creeks and rivers seen from above, such as `"#3a4536"` for silty green water. Left out, they are a clear blue-green.
-- **`herds`.** Made-up cattle and horses on the pastures around the city: the path of a file among the static files, made by `tools/bake/herds.py` from
+- **`herds`.** Made-up cattle, horses, bison and elk on the pastures around the city (the last two only where the map says they are kept): the path of a file among the static files, made by `tools/bake/herds.py` from
   OpenStreetMap extracts. The layer and each herd's card say that they are simulated, and whether the pasture is mapped or assumed.
 - **`airports`.** Made-up parked planes, ramp vehicles and crews on the city's real aprons and at its mapped gates: the path of a file among the static files, made by `tools/bake/airports.py` from OpenStreetMap extracts, together with a file for `outlines` that gives each airport a card. A parked plane steps aside where a live one stands.
 - **`fleets`.** Made-up vehicles at the real stations and yards of the city's services (police, fire, ambulances, city works, bus yards, power, water, waste, schools, rail yards, golf courses): the path of a file among the static files, made by `tools/bake/fleets.py` from OpenStreetMap extracts. They carry no name or badge.
