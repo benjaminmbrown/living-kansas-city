@@ -71,7 +71,7 @@ export interface EdgeJob { homes: Home[]; url?: string }
 export const divide = (homes: Home[], plat?: Plat | null): Lots | null => (!homes.length ? null : plat ? platted(lots(homes), homes, plat) : lots(homes));
 /** The houses of a tile next door that matter to this one, `dx` and `dz` metres from its middle: those whose yard may reach over the edge. */
 export const nextDoor = (homes: Home[], dx: number, dz: number): Home[] => homes.filter((h) => Math.abs(h.x + dx) < 500 + YARD && Math.abs(h.z + dz) < 500 + YARD).map((h) => ({ ...h, x: h.x + dx, z: h.z + dz }));
-export function yards(j: YardJob, plat?: Plat | null): Yards { const r = drives(j.info, j.walls, j.streets, j.ground); return { drives: r.drives, tally: r.tally, homes: r.homes, lots: divide(r.homes, plat), garden: gardens(r.homes, j.walls, r.drives, j.ground) }; }
+export function yards(j: YardJob, plat?: Plat | null): Yards { const r = drives(j.info, j.walls, j.streets, j.ground); return { drives: r.drives, tally: r.tally, homes: r.homes, lots: divide(r.homes, plat), garden: gardens(r.homes, j.walls, r.drives, j.ground, j.streets) }; }
 /** The driveways, and the beds and walks of gardens, as ground of the tile's own kind: corners and triangles for the material that draws streets. `high` gives the height of the ground at a place in the tile. */
 export function paving(list: Drive[], high: (x: number, z: number) => number, strips: Strip[] = []): { p: Int16Array; a: Uint8Array; i: Uint32Array } | null {
   if (!list.length && !strips.length) return null; const p: number[] = [], a: number[] = [], i: number[] = [];

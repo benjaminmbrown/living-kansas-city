@@ -12,9 +12,9 @@ export interface Garden { strips: Strip[]; /** rows of 5: place, half its width,
 export const KINDS = 5;
 const lot = (x: number, z: number, k: number) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
 const /** what a bed or a walk may not lie on: car parks, sidewalks, drives, streets, rails, water, pools */ PAVED = new Set([4, 16, 17, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 37]);
-const /** metres, half of what is left free for a door */ DOOR = 0.9, G = 32;
+const /** metres, half of what is left free for a door */ DOOR = 0.9, /** the longest walk straight to a street */ STRAIGHT = 18, G = 32;
 
-export function gardens(homes: Home[], walls: Float32Array, drives: Drive[], ground: Uint8Array): Garden {
+export function gardens(homes: Home[], walls: Float32Array, drives: Drive[], ground: Uint8Array, /** the edges of streets, as streetsOf() */ streets: Float32Array = new Float32Array(0)): Garden {
   const strips: Strip[] = [], plants: number[] = [], doors: number[] = [], under = (x: number, z: number) => ground[Math.floor(z / CELL + CELLS / 2) * CELLS + Math.floor(x / CELL + CELLS / 2)] ?? 0, grid = new Map<number, number[]>(), key = (x: number, z: number) => Math.floor(x / G) * 4096 + Math.floor(z / G);
   for (let q = 0; q + 7 <= walls.length; q += 7) { const c = key((walls[q] + walls[q + 2]) / 2, (walls[q + 1] + walls[q + 3]) / 2), l = grid.get(c); if (l) l.push(q); else grid.set(c, [q]); }
   for (const h of homes) {
@@ -42,7 +42,12 @@ export function gardens(homes: Home[], walls: Float32Array, drives: Drive[], gro
         }
       }
     }
-    if (!drive || door < 0) continue;
+    if (door < 0) continue;
+    if (!drive) { // the map has its driveway, or there is none: a door, and where the street is near and nothing lies between, a walk straight out to it
+      const nx = walls[main.q + 5], nz = walls[main.q + 6], x = walls[main.q] + main.ux * door, z = walls[main.q + 1] + main.uz * door; if (PAVED.has(under(x + nx * 1.2, z + nz * 1.2))) continue; doors.push(x, z, nx, nz, lot(h.x, h.z, 22));
+      let far = Infinity; for (let k = 0; k + 4 <= streets.length; k += 4) { const ux = streets[k + 2] - streets[k], uz = streets[k + 3] - streets[k + 1], c = nx * uz - nz * ux; if (Math.abs(c) < 1e-6) continue; const a = streets[k] - x, b = streets[k + 1] - z, t = (a * uz - b * ux) / c, v = (a * nz - b * nx) / c; if (t > 0 && v >= 0 && v <= 1) far = Math.min(far, t); }
+      if (far < 3 || far > STRAIGHT) continue; let clear = true; for (let s = 2; s < far - 5; s += 2) if (PAVED.has(under(x + nx * s, z + nz * s))) clear = false; if (clear) strips.push({ x0: x, z0: z, x1: x + nx * far, z1: z + nz * far, wide: 1.15, m: WALK }); continue;
+    }
     // the walk: out from the door, then along the house to the drive, passing in front of a garage that stands forward
     const dl = Math.hypot(drive.sx - drive.x, drive.sz - drive.z), dx = (drive.sx - drive.x) / dl, dz = (drive.sz - drive.z) / dl, px = walls[main.q] + main.ux * door, pz = walls[main.q + 1] + main.uz * door, ahead = (drive.x - px) * dx + (drive.z - pz) * dz, out = Math.max(deep + 0.9, ahead + 1.4); if (out > 11 || out - ahead > dl - 1.5) continue;
     const side = (px - drive.x) * -dz + (pz - drive.z) * dx, reach = Math.abs(side) - drive.wide / 2; if (reach < 0.8 || reach > 16) continue; const to = side - Math.sign(side) * reach, x1 = px + dx * out, z1 = pz + dz * out, x2 = x1 - -dz * (side - to), z2 = z1 - dx * (side - to), wide = 1.15; if (PAVED.has(under(x1, z1))) continue;

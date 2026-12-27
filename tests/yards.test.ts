@@ -48,4 +48,9 @@ describe('front gardens', () => {
     for (let k = 0; k < w.length; k += 2) { const d = driveAt(w[k].x0); expect(w[k].z0).toBeCloseTo(5); expect(Math.abs(Math.abs(w[k + 1].x1 - d.x) - d.wide / 2)).toBeLessThan(0.05); expect(w[k + 1].z1).toBeLessThan(25); }
   });
   it('are left out where a car park or a drive of the map lies at the wall, and where no street is near', () => { expect(gardens(r.homes, walls, r.drives, new Uint8Array(CELLS * CELLS).fill(29)).strips).toEqual([]); const far = run([house(0, 0)], [-100, 90, 100, 90]); expect(gardens(far.homes, walls, far.drives, new Uint8Array(CELLS * CELLS)).plants.length).toBe(0); });
+  it('give a house without a drive of ours a door, and a walk only where the street is close', () => {
+    const go = (z: number) => gardens(r.homes, walls, [], new Uint8Array(CELLS * CELLS), Float32Array.from([-499, z, 499, z])), near = go(20), far = go(40), w = near.strips.filter((s) => s.m === WALK);
+    expect(w.length).toBeGreaterThan(3); expect(near.doors.length / 5).toBe(w.length); for (const s of w) { expect(s.x1).toBeCloseTo(s.x0); expect(s.z1).toBeCloseTo(20); }
+    expect(far.doors.length).toBe(near.doors.length); expect(far.strips.some((s) => s.m === WALK)).toBe(false);
+  });
 });
