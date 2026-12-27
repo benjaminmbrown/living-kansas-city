@@ -53,7 +53,9 @@ def beside(line, k, at):
     return [q[1:] for q in sorted(out)]
 
 def main():
-    spots, *files = sys.argv[1:]; box = (geo.S, geo.W, geo.N, geo.E); keys = sorted({f'{a}={b}' for _, l, *_ in KINDS for a, b in l}); local = lambda g: shapely.make_valid(geo.to_local(g))
+    args = sys.argv[1:]                                                        # --without waste,...: kinds of place that another tool looks after (tools/bake/waste.py)
+    if '--without' in args: i = args.index('--without'); drop = args[i + 1].split(','); KINDS[:] = [k for k in KINDS if k[0] not in drop]; del args[i:i + 2]
+    spots, *files = args; box = (geo.S, geo.W, geo.N, geo.E); keys = sorted({f'{a}={b}' for _, l, *_ in KINDS for a, b in l}); local = lambda g: shapely.make_valid(geo.to_local(g))
     nodes, shapes = areas(files, box, [*keys, 'landuse=industrial', 'landuse=commercial', 'building', 'amenity=parking', 'natural=water', 'leisure=golf_course', 'golf=fairway'], edited=True); _, ways, _ = cut(files, box, ['highway', 'golf=cartpath', 'railway=rail', '@']); stamp = max(int(t['@']) for _, t, _ in shapes if t.get('@'))
     is_ = lambda t, l, kind: any(t.get(a) == b for a, b in l) or named(kind, t); found = []
     for name, tags, fleet, share in KINDS: found += [(i, name, fleet, share, local(g)) for i, t, g in shapes if is_(t, tags, name)] + [(f'n{i}', name, fleet, share, Point(*(float(v) for v in geo.fwd(q[0], q[1])))) for i, q in nodes.items() if is_(q[2], tags, name)]

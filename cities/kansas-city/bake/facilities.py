@@ -1,4 +1,4 @@
-"""Bake cities/kansas-city/facilities/facilities.json: power and water facilities, police stations, fire stations and city halls.
+"""Bake cities/kansas-city/facilities/facilities.json: power and water facilities, police stations, fire stations, city halls, and landfills and other places where waste goes.
 
     CITY=kansas-city .geo/venv-world/bin/python cities/kansas-city/bake/facilities.py --osm .geo/kansas-city/osm/region.osm.pbf
 
@@ -14,7 +14,8 @@ CITY = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(CITY.parent.parent / 'tools' / 'bake'), str(CITY / 'bake')]
 BOX = {'industrial', 'transition', 'minor_distribution'}
 FUEL = {'gas': 'Natural gas', 'oil': 'Oil', 'coal': 'Coal', 'solar': 'Sunlight', 'battery': 'Stored power', 'biogas': 'Biogas'}
-KEYS = ['power=substation', 'power=plant', 'man_made=water_works', 'man_made=wastewater_plant', 'man_made=pumping_station', 'man_made=reservoir_covered', 'man_made=storage_tank', 'amenity=police', 'amenity=fire_station', 'amenity=townhall']
+KEYS = ['power=substation', 'power=plant', 'man_made=water_works', 'man_made=wastewater_plant', 'man_made=pumping_station', 'man_made=reservoir_covered', 'man_made=storage_tank', 'amenity=police', 'amenity=fire_station', 'amenity=townhall', 'landuse=landfill', 'amenity=waste_transfer_station', 'amenity=recycling', 'industrial=scrap_yard', 'landuse=industrial']
+MORE = json.loads((CITY / 'bake' / 'waste.json').read_text(encoding='utf-8'))      # waste sites that the map lacks or says too little of, each looked up by hand
 
 
 def volts(t):
@@ -37,6 +38,10 @@ def what(t):
         return 'water', 'Pumping station', {} if re.search(r'water|drainage|levee|creek|city of', said, re.I) else {'pumps': 'Not recorded on the map'}
     if m == 'reservoir_covered': return 'water', 'Covered water reservoir', {}
     if m == 'storage_tank': return ('water', 'Water tank', {}) if t.get('content') == 'water' or 'WaterOne' in n else None
+    if t.get('landuse') == 'landfill': return None if t.get('informal') == 'yes' or t.get('note') else ('waste', 'Landfill', {})
+    if t.get('amenity') == 'waste_transfer_station': return 'waste', 'Household hazardous waste drop-off' if 'hazard' in t.get('waste', '') else 'Transfer station', {}
+    if t.get('amenity') == 'recycling': return ('waste', 'Recycling drop-off', {}) if t.get('recycling_type') == 'centre' or n and n not in ('Trash Compactor', 'Clothing Donation', 'Planet Aid') else None
+    if t.get('industrial') == 'scrap_yard' or t.get('landuse') == 'industrial' and 'Metals Recycling' in n: return 'waste', 'Scrap yard', {}
     if t.get('amenity') == 'police': return 'police', 'Jail' if 'Jail' in n else 'Police facility' if re.search('academy|laboratory|operation', n, re.I) else 'Police station', {}
     if t.get('amenity') == 'fire_station': return 'fire', 'Fire station', {}
     if t.get('amenity') == 'townhall' and not re.search('chamber|library|community center', n, re.I): return 'cityhall', 'City hall', {}
@@ -62,7 +67,14 @@ def main():
         kept.append((layer, kind, g, name)); newest = max(newest, int(t.get('@', 0))); town = next((m for m, q in towns if q.contains(mid)), None); street = ' '.join(filter(None, (t.get('addr:housenumber'), t.get('addr:street')))) if t.get('addr:housenumber') else None
         web = t.get('website') or t.get('contact:website') or ''; poly = max(g.geoms, key=lambda q: q.area) if hasattr(g, 'geoms') else g
         out.append({'id': i, 'layer': layer, 'type': kind, 'name': name or f'{kind}{f", {town}" if town else ""}', **({} if name else {'unnamed': True}), 'lat': round(mid.y, 6), 'lon': round(mid.x, 6), 'at': ', '.join(filter(None, (street, town))) or None, 'operator': t.get('operator') if t.get('operator') != name else None, **rows, 'url': web if re.match(r'https?://\S+$', web) else None,
-                    'path': [[round(y, 6), round(x, 6)] for y, x in thin([(y, x) for x, y in poly.exterior.coords], 1.0)] if layer in ('power', 'water') and poly.geom_type == 'Polygon' else None})
+                    'path': [[round(y, 6), round(x, 6)] for y, x in thin([(y, x) for x, y in poly.exterior.coords], 1.0)] if layer in ('power', 'water', 'waste') and poly.geom_type == 'Polygon' else None})
+    import geo
+    for m in MORE:
+        row = next((r for r in out if r['id'] == m['id']), None)
+        if row is None:
+            if 'ring' not in m and 'spot' not in m: print('not on the map any more', m['id']); continue
+            p = shapely.Polygon(m['ring']).representative_point() if 'ring' in m else shapely.Point(m['spot']); ll = lambda x, z: [round(float(v), 6) for v in geo.inv(x, -z)][::-1]; row = {'id': m['id'], 'layer': 'waste', **dict(zip(('lat', 'lon'), ll(p.x, p.y))), **({'path': [ll(*q) for q in [*m['ring'], m['ring'][0]]]} if 'ring' in m else {})}; out.append(row)
+        row.update({k: m[k] for k in ('type', 'name', 'at', 'operator', 'status', 'url', 'from', 'updated') if k in m}); 'name' in m and row.pop('unnamed', None)
     out.sort(key=lambda r: (r['layer'], r['name'], r['id'])); path = CITY / 'facilities' / 'facilities.json'; path.parent.mkdir(exist_ok=True)
     path.write_text('{"asOf": ' + json.dumps(day(newest)) + ', "from": "OpenStreetMap contributors (https://www.openstreetmap.org/copyright)", "licence": "ODbL-1.0", "places": [\n' + ',\n'.join(json.dumps({k: v for k, v in r.items() if v is not None}, ensure_ascii=False, separators=(',', ':')) for r in out) + '\n]}\n', encoding='utf-8', newline='\n')
     print(len(out), Counter((r['layer'], r['type']) for r in out), dict(left), path.stat().st_size // 1024, 'KB', day(newest)); print('no name', Counter(r['type'] for r in out if r.get('unnamed')))

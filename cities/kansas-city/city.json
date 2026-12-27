@@ -162,6 +162,7 @@
   "boats": "/boats/index.json",
   "sites": "/sites/index.json",
   "airports": "/airports/index.json",
+  "waste": { "rounds": "/waste/rounds", "sites": "/waste/index.json" },
   "fleets": "/fleets/index.json",
   "herds": "/herds/index.json",
   "lakeColor": "#364649",
@@ -195,7 +196,7 @@
       ["Change the light, the season and the weather.", "See the city at night, in the snow or in July."],
       ["Take a tour, or save a view of your own.", "Both are under Places & saved views."],
       ["Share what you see.", "Copy link sends the exact view you are looking at."],
-      ["Look for the extras.", "Races at Kansas Speedway, holiday lights, freight trains, boats, building crews, cattle and horses. These are simulated."]
+      ["Look for the extras.", "Races at Kansas Speedway, holiday lights, freight trains, garbage trucks, boats, building crews, cattle and horses. These are simulated."]
     ],
     "privacy": "https://livingkc.org/privacy.html",
     "terms": "https://livingkc.org/terms.html"
@@ -260,6 +261,7 @@
     {"id": "fire-stations", "name": "Fire stations", "group": "Infrastructure", "on": true, "kinds": ["place"], "sources": "^kc-facilities$", "where": {"layer": "^facility-fire$"}, "icon": "flame", "color": "#c8402f", "far": 6, "size": 11, "filled": true},
     {"id": "city-halls", "name": "City halls", "group": "Infrastructure", "on": true, "kinds": ["place"], "sources": "^kc-facilities$", "where": {"layer": "^facility-cityhall$"}, "icon": "hall", "color": "#7a6a58", "far": 8, "size": 11, "filled": true},
     { "id": "survey", "name": "Survey markers (Johnson County, KS)", "group": "World", "on": false, "kinds": ["place"], "sources": "^kc-survey$", "icon": "dot", "color": "#c2452d", "far": 3, "size": 9 },
+    {"id": "waste-facilities", "name": "Landfills, transfer and recycling", "group": "Infrastructure", "on": true, "kinds": ["place"], "sources": "^kc-facilities$", "where": {"layer": "^facility-waste$"}, "icon": "bin", "color": "#6f7f4a", "far": 8, "size": 11, "filled": true},
     { "id": "railtraffic", "name": "Rail crossings and yards", "group": "Infrastructure", "on": true, "kinds": ["place"], "sources": "^kc-rail$", "icon": "rail", "color": "#8a6d5a", "far": 5, "size": 11 },
     {
       "id": "featured",

@@ -51,7 +51,7 @@ describe.runIf(fleet)('the service vehicles of this city', () => {
   it('stand clear of one another, with some of every kind', () => {
     const seen = new Set<string>(), at = new Map<string, [number, number][]>(); let close = 0;
     for (const [x, z, , l] of fleet!.sites) for (let i = 0; i < l.length; i += 5) { const k = WHAT[l[i]]; expect(k).toBeTruthy(); seen.add(k); if (k === 'worker') continue; const a = x + l[i + 1] / 10, b = z + l[i + 2] / 10, q = `${Math.floor(a / 40)},${Math.floor(b / 40)}`, o = at.get(q) ?? []; for (const [c, d] of o) if (Math.hypot(a - c, b - d) < 1.4) close++; o.push([a, b]); at.set(q, o); }
-    expect(close).toBe(0); for (const k of ['policecar', 'engineparked', 'ladder', 'ambulanceparked', 'bucket', 'watertruck', 'plow', 'sweeper', 'rubbish', 'schoolbus', 'mower', 'golfcart', 'railtruck', 'busparked']) expect(seen.has(k), k).toBe(true);
+    expect(close).toBe(0); for (const k of ['policecar', 'engineparked', 'ladder', 'ambulanceparked', 'bucket', 'watertruck', 'plow', 'sweeper', 'schoolbus', 'mower', 'golfcart', 'railtruck', 'busparked']) expect(seen.has(k), k).toBe(true);
   });
 });
 const ramps: SiteFile | null = CITY.airports ? read(CITY.airports) : null;

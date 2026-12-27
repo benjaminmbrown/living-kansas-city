@@ -36,6 +36,8 @@ import { lawn } from './engine/ground.ts';
 import { Herds, type HerdFile } from './live/herds.ts';
 import { Pitches, type PitchFile } from './live/pitches.ts';
 import { Bridges } from './live/bridges.ts';
+import { Bare } from './live/bare.ts';
+import { Rounds } from './live/rounds.ts';
 import { Pushbacks, type Moves } from './live/pushback.ts';
 import { LotLines } from './live/lotlines.ts';
 import { Sites, type SiteFile } from './live/sites.ts';
@@ -248,4 +250,7 @@ const ramps = CITY.airports ? new Sites(en, () => layer('airports')?.on === true
 if (ramps) { en.onFrame.push(() => ramps.update()); void patiently<SiteFile>(CITY.airports!).then((d) => { ramps.load(d); layer('airports')!.asOf = d.asOf; if (d.halls?.length) en.city.heighten(d.halls.map(([r, y]) => [r.map((v) => v / 10), y])); const go = d.moves?.length ? new Pushbacks(en, () => layer('airports')?.on === true, () => clock.now(), (x, z, r) => fleet.grounded(x, z, r)) : null; if (go) { go.load(d as Moves); en.onFrame.push(() => go.update()); } if (d.bridges?.length) { const b = new Bridges(en, go ? () => go.away() : undefined); b.load(d.bridges); en.onFrame.push(() => b.update()); } }).catch(() => {}); }
 const fleets = CITY.fleets ? new Sites(en, () => layer('fleets')?.on === true, () => clock.now()) : null;
 if (fleets) { en.onFrame.push(() => fleets.update()); void patiently<SiteFile>(CITY.fleets!).then((d) => { fleets.load(d); layer('fleets')!.asOf = d.asOf; }).catch(() => {}); }
-en.warm(); en.start(); (window as any).lb = { fleets, sites, ramps, herds, e: en, U, live, fleet, cars, boats, world, app, clock, labels, weather };
+const dumps = CITY.waste?.sites ? new Sites(en, () => layer('waste')?.on === true, () => clock.now()) : null;
+if (dumps) { en.onFrame.push(() => dumps.update()); void patiently<SiteFile>(CITY.waste!.sites!).then((d) => { dumps.load(d); if (d.bare) { const bare = new Bare(en, () => layer('waste')?.on === true); bare.load(d.bare); en.onFrame.push(() => bare.update()); } layer('waste')!.asOf ??= d.asOf; }).catch(() => {}); }
+const rounds = CITY.waste?.rounds ? new Rounds(en, CITY.waste.rounds, () => layer('waste')?.on === true, () => clock.now(), (asOf) => { layer('waste')!.asOf = asOf; }) : null; if (rounds) en.onFrame.push(() => rounds.update());
+en.warm(); en.start(); (window as any).lb = { rounds, dumps, fleets, sites, ramps, herds, e: en, U, live, fleet, cars, boats, world, app, clock, labels, weather };

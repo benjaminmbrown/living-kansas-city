@@ -1,0 +1,421 @@
+[
+ {
+  "id": "x1",
+  "type": "Transfer and recycling yard",
+  "name": "Lee's Summit Resource Recovery Park",
+  "at": "2011 Southeast Hamblen Road, Lee's Summit, Missouri",
+  "operator": "Summit Transfer, for the City of Lee's Summit",
+  "status": "Open for trash, recycling, yard waste and hazardous household waste. The landfill beside it stopped taking waste in April 2019 and is capped",
+  "url": "https://lsresourcerecoverypark.com/",
+  "from": "Lee's Summit Resource Recovery Park; Missouri Department of Natural Resources; outline drawn from USGS aerial imagery",
+  "updated": "2026-12-27",
+  "ring": [
+   [
+    18985,
+    23480
+   ],
+   [
+    19470,
+    23480
+   ],
+   [
+    19480,
+    23860
+   ],
+   [
+    19560,
+    23870
+   ],
+   [
+    19600,
+    24060
+   ],
+   [
+    19620,
+    24380
+   ],
+   [
+    19660,
+    24440
+   ],
+   [
+    19720,
+    24760
+   ],
+   [
+    19775,
+    24800
+   ],
+   [
+    19770,
+    25150
+   ],
+   [
+    19400,
+    25150
+   ],
+   [
+    19200,
+    24760
+   ],
+   [
+    19180,
+    24350
+   ],
+   [
+    19130,
+    24210
+   ],
+   [
+    19030,
+    24010
+   ],
+   [
+    18980,
+    23880
+   ]
+  ],
+  "work": [
+   [
+    "compost",
+    [
+     [
+      19325,
+      24168
+     ],
+     [
+      19440,
+      24170
+     ],
+     [
+      19525,
+      24185
+     ],
+     [
+      19520,
+      24278
+     ],
+     [
+      19325,
+      24275
+     ]
+    ]
+   ],
+   [
+    "compost",
+    [
+     [
+      19342,
+      24040
+     ],
+     [
+      19410,
+      24040
+     ],
+     [
+      19430,
+      24150
+     ],
+     [
+      19340,
+      24150
+     ]
+    ]
+   ],
+   [
+    "yard",
+    [
+     [
+      19150,
+      24140
+     ],
+     [
+      19310,
+      24145
+     ],
+     [
+      19310,
+      24270
+     ],
+     [
+      19205,
+      24268
+     ],
+     [
+      19165,
+      24190
+     ]
+    ]
+   ],
+   [
+    "yard",
+    [
+     [
+      19530,
+      24240
+     ],
+     [
+      19600,
+      24240
+     ],
+     [
+      19595,
+      24355
+     ],
+     [
+      19530,
+      24350
+     ]
+    ]
+   ]
+  ],
+  "sources": [
+   "https://lsresourcerecoverypark.com/",
+   "https://dnrservices.mo.gov/env/wpp/permits/issued/docs/0110876.pdf"
+  ]
+ },
+ {
+  "id": "w548200442",
+  "name": "Courtney Ridge Landfill",
+  "status": "Open",
+  "work": [
+   [
+    "face",
+    [
+     [
+      16880,
+      -4560
+     ],
+     [
+      17000,
+      -4530
+     ],
+     [
+      17110,
+      -4500
+     ],
+     [
+      17112,
+      -4270
+     ],
+     [
+      17060,
+      -4245
+     ],
+     [
+      17030,
+      -4330
+     ],
+     [
+      16960,
+      -4420
+     ]
+    ]
+   ],
+   [
+    "face",
+    [
+     [
+      16990,
+      -5010
+     ],
+     [
+      17060,
+      -5000
+     ],
+     [
+      17160,
+      -4940
+     ],
+     [
+      17160,
+      -4720
+     ],
+     [
+      16990,
+      -4720
+     ]
+    ]
+   ]
+  ],
+  "sources": [
+   "https://dnr.mo.gov/waste-recycling/sites-regulated-facilities/operating-solid-waste-landfills"
+  ]
+ },
+ {
+  "id": "w666061023",
+  "name": "Johnson County Landfill",
+  "work": [
+   [
+    "face",
+    [
+     [
+      -19700,
+      7610
+     ],
+     [
+      -19480,
+      7600
+     ],
+     [
+      -19400,
+      7650
+     ],
+     [
+      -19330,
+      7700
+     ],
+     [
+      -19420,
+      7860
+     ],
+     [
+      -19520,
+      7930
+     ],
+     [
+      -19690,
+      7930
+     ]
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "w666062109",
+  "name": "Pink Hill Acres",
+  "type": "Demolition landfill",
+  "at": "3500 Northwest 7 Highway, Blue Springs, Missouri",
+  "status": "Open, for construction and demolition debris",
+  "url": "https://www.pinkhillacres.com/",
+  "from": "OpenStreetMap; Pink Hill Acres; Missouri Department of Natural Resources",
+  "updated": "2026-12-27",
+  "sources": [
+   "https://www.pinkhillacres.com/",
+   "https://dnr.mo.gov/waste-recycling/sites-regulated-facilities/operating-solid-waste-landfills"
+  ]
+ },
+ {
+  "id": "w448256501",
+  "name": "Stanley construction and demolition landfill",
+  "type": "Demolition landfill",
+  "at": "7100 West 167th Street, Overland Park, Kansas",
+  "status": "Not known whether it still takes debris",
+  "from": "OpenStreetMap; Johnson County, Kansas",
+  "updated": "2026-12-27",
+  "work": [],
+  "sources": [
+   "https://www.jocogov.org/department/environment/solid-waste/disposal-facilities"
+  ]
+ },
+ {
+  "id": "x2",
+  "type": "Transfer station",
+  "name": "Raptor Recycle and Transfer",
+  "at": "11901 South US 71 Highway, Grandview, Missouri",
+  "operator": "Raptor",
+  "status": "Open",
+  "url": "https://www.raptortransfer.com/contact-us/",
+  "from": "Raptor; Missouri Department of Natural Resources; placed by its street address",
+  "updated": "2026-12-27",
+  "spot": [
+   4778,
+   21423
+  ],
+  "sources": [
+   "https://www.raptortransfer.com/contact-us/",
+   "https://dnr.mo.gov/waste-recycling/sites-regulated-facilities/operating-solid-waste-processing"
+  ]
+ },
+ {
+  "id": "x3",
+  "type": "Transfer station",
+  "name": "River Bend Recycling and Transfer",
+  "at": "17200 Industrial Drive, Independence, Missouri",
+  "operator": "River Bend",
+  "status": "Open",
+  "url": "https://riverbendtransferstationkc.com/",
+  "from": "River Bend; Missouri Department of Natural Resources; placed by its street address",
+  "updated": "2026-12-27",
+  "spot": [
+   15952,
+   -8194
+  ],
+  "sources": [
+   "https://riverbendtransferstationkc.com/",
+   "https://dnr.mo.gov/waste-recycling/sites-regulated-facilities/operating-solid-waste-processing"
+  ]
+ },
+ {
+  "id": "x4",
+  "type": "Transfer station",
+  "name": "Mark II Transfer Station",
+  "at": "6709 East US 40 Highway, Kansas City, Missouri",
+  "operator": "WM",
+  "status": "Open",
+  "url": "https://www.wmsolutions.com/locations/details/id/1192",
+  "from": "WM; Missouri Department of Natural Resources; placed by its street address",
+  "updated": "2026-12-27",
+  "spot": [
+   6227,
+   3302
+  ],
+  "sources": [
+   "https://www.wmsolutions.com/locations/details/id/1192",
+   "https://dnr.mo.gov/waste-recycling/sites-regulated-facilities/operating-solid-waste-processing"
+  ]
+ },
+ {
+  "id": "x5",
+  "type": "Household hazardous waste drop-off",
+  "name": "Johnson County Household Hazardous Waste",
+  "at": "11231 Mastin Street, Overland Park, Kansas",
+  "operator": "Johnson County",
+  "status": "By appointment",
+  "url": "https://www.jocogov.org/department/environment/hazardous-materials/schedule-drop",
+  "from": "Johnson County, Kansas; placed by its street address",
+  "updated": "2026-12-27",
+  "spot": [
+   -10530,
+   19263
+  ],
+  "sources": [
+   "https://www.jocogov.org/department/environment/solid-waste/disposal-facilities"
+  ]
+ },
+ {
+  "id": "x6",
+  "type": "Recycling and yard waste drop-off",
+  "name": "Wyandotte County Recycling and Yard Waste Center",
+  "at": "3241 Park Drive, Kansas City, Kansas",
+  "operator": "Unified Government of Wyandotte County and Kansas City, Kansas",
+  "status": "Closes for part of the winter: from November 22, 2026 to January 9, 2027",
+  "url": "https://www.wycokck.org/Departments/Public-Works/Solid-Waste-Management",
+  "from": "Unified Government of Wyandotte County and Kansas City, Kansas; placed by its street address",
+  "updated": "2026-12-27",
+  "spot": [
+   -7540,
+   -484
+  ],
+  "sources": [
+   "https://www.wycokck.org/files/assets/public/v/4/public-works/solid-waste-management/documents/recycling-yard-waste-center-faq-public-works.pdf"
+  ]
+ },
+ {
+  "id": "x7",
+  "type": "Yard waste drop-off",
+  "name": "Leaf and brush drop-off, US 40",
+  "at": "7700 East US 40 Highway, Kansas City, Missouri",
+  "operator": "Missouri Organic Recycling",
+  "url": "https://www.recyclespot.org/community-services/jackson-county/kansas-city-mo",
+  "from": "RecycleSpot, Mid-America Regional Council; placed by its street address",
+  "updated": "2026-12-27",
+  "spot": [
+   7193,
+   3735
+  ],
+  "sources": [
+   "https://www.recyclespot.org/community-services/jackson-county/kansas-city-mo"
+  ]
+ }
+]

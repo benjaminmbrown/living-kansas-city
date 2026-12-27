@@ -14,7 +14,7 @@ describe('infrastructure', () => {
   });
   it('puts every place in exactly one layer, on the map', () => {
     expect(all.length).toBeGreaterThan(500); expect(all.every((e) => e && inBounds(e.lat!, e.lon!))).toBe(true); expect(new Set(all.map((e) => e.id)).size).toBe(all.length);
-    const ls = LAYERS.filter((l) => l.group === 'Infrastructure'), at = CITY.layers!.filter((l: any) => l.sources === '^kc-facilities$') as any[]; expect(at.length).toBe(5); expect(ls.length).toBeGreaterThanOrEqual(10);
+    const ls = LAYERS.filter((l) => l.group === 'Infrastructure'), at = CITY.layers!.filter((l: any) => l.sources === '^kc-facilities$') as any[]; expect(at.length).toBe(6); expect(ls.length).toBeGreaterThanOrEqual(10);
     for (const e of all) expect(at.filter((l) => new RegExp(l.where.layer).test(String(e.props.layer))).length, e.label).toBe(1);
   });
   it('tells the two Kansas Cities apart', () => {
@@ -30,6 +30,10 @@ describe('infrastructure', () => {
   it('keeps a city hall and its annex next door apart, and does not claim to know what a pumping station pumps', () => {
     expect(named('Belton City Hall')).toBeTruthy(); expect(named('Belton City Hall Annex')).toBeTruthy();
     for (const e of all.filter((e) => e.props.type === 'Pumping station' && !e.props.runBy && e.props.name)) expect(e.props.whatItPumps, e.id).toBe('Not recorded on the map');
+  });
+  it('knows where the waste goes, and says that a closed landfill is closed', () => {
+    const w = all.filter((e) => e.props.layer === 'facility-waste'), park = named("Lee's Summit Resource Recovery Park")!; expect(w.length).toBeGreaterThan(30); expect(park.props.status).toMatch(/stopped taking waste in April 2019/); expect(park.props.from).not.toBe('OpenStreetMap');
+    for (const n of ['Johnson County Landfill', 'Courtney Ridge Landfill']) expect(named(n)!.props.type, n).toBe('Landfill'); expect(w.some((e) => /Clothing|Planet Aid/.test(e.label))).toBe(false);
   });
   it('says when it was last updated, and when a place has no recorded name', () => {
     for (const e of all) expect(e.props.lastUpdated).toMatch(/^December \d+, 2026$/); expect(all.some((e) => e.props.name === 'Not recorded on the map')).toBe(true);
