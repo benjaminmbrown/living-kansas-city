@@ -58,7 +58,17 @@ void main(){
   float px=max(length(dFdx(vW)),length(dFdy(vW)));
   vec3 alb=uPal[m]; vec3 N=terrainN(vW.xz,2.1); float rough=noise(vW.xz*.011)*.6+noise(vW.xz*.0017)*.4; vec3 emit=vec3(0.); float road=0.;
   bool veg=(m>=1&&m<=6)||m==8||m==18||m==24||m==25;
-  if(m==27&&abs(mod(floor(vInfo+.5),64.)-2.)<.5){ float pour=h21(floor(vec2(vAlong/30.,vInfo))); alb=mix(vec3(.47,.455,.42),vec3(.56,.55,.51),pour); alb*=1.-.26*smoothstep(.07,.02,abs(fract(vAlong/1.6)-.5)*1.6)*smoothstep(.09,.025,px); alb*=.94+.12*noise(vW.xz*1.3); } // a sidewalk's slabs (sidewalks.ts)
+  if(m==27){ float kind=mod(floor(vInfo+.5),64.)-2., s=vAlong, d=vAcross*vW8*.5; if(kind>-.5){ // what a sidewalk is made of (sidewalks.ts): new, old and pebbled concrete, brick, asphalt, concrete scored in squares, and the plain concrete of kerbs and corners
+    vec2 w=vW.xz; float soft=noise(w*1.3), pour=h21(floor(vec2(s/30.,vInfo+.5)));
+    #define JOINT(at,every,wide) (smoothstep(wide,wide*.3,abs(fract((at)/(every))-.5)*(every))*smoothstep((every)*.06,(every)*.015,px))
+    if(kind<.5||kind>5.5){ alb=mix(vec3(.48,.465,.43),vec3(.57,.56,.52),pour)*(.94+.12*soft); if(kind<.5) alb*=1.-.26*JOINT(s,1.6,.07); }
+    // old: worn, some slabs cast anew, some with one crack across
+    else if(kind<1.5){ float slab=floor(s/1.25+.5), own=h21(vec2(slab,floor(pour*97.))); alb=mix(vec3(.315,.30,.27),vec3(.40,.385,.35),noise(w*.35)*.7+own*.3); if(own>.93) alb=vec3(.55,.54,.50); // a slab cast anew
+      alb*=.86+.28*noise(w*2.6); alb*=1.-.42*JOINT(s,1.25,.09); if(own<.22) alb*=1.-.5*smoothstep(.016,.004,abs(dot(vec2(fract(s/1.25+.5)-.5,d*.8),vec2(cos(own*28.),sin(own*28.)))+(noise(vec2(s,d)*2.3+own*50.)-.5)*.34))*smoothstep(.07,.015,px); }
+    else if(kind<2.5){ float grain=noise(w*17.)*.5+noise(w*41.)*.5; alb=mix(vec3(.40,.335,.255),vec3(.47,.41,.33),soft)*(1.+(grain-.5)*.9*smoothstep(.09,.02,px)); alb=mix(alb,vec3(.55,.53,.48),smoothstep(.17,.13,abs(fract(s/3.)-.5)*3.)*smoothstep(.5,.1,px)); }
+    else if(kind<3.5){ float row=floor(d/.11), at=s/.22+.5*mod(row,2.), near=smoothstep(.09,.03,px); vec2 id=vec2(floor(at),row); vec2 e=min(fract(vec2(at,d/.11)),1.-fract(vec2(at,d/.11)))*vec2(.22,.11); alb=mix(vec3(.225,.135,.11),vec3(.30,.19,.155),mix(noise(w*.9),h21(id),near*.7)); alb*=1.-.4*near*smoothstep(.012,.004,min(e.x,e.y)); if(vW8<9.) alb=mix(alb,vec3(.50,.485,.45),smoothstep(vW8*.5-.16,vW8*.5-.13,abs(d))); }
+    else if(kind<4.5){ alb=mix(vec3(.165,.165,.17),vec3(.235,.232,.228),noise(w*.22)*.6+pour*.4)*(.92+.16*noise(w*3.1)); alb*=1.-.30*smoothstep(.007,.002,abs(noise(w*.19)*.8+noise(w*.8)*.2-.5)*.5)*smoothstep(.12,.03,px)*smoothstep(.45,.6,noise(w*.06+30.)); }
+    else { alb=mix(vec3(.45,.44,.41),vec3(.53,.52,.485),h21(floor(vec2(s,d)/1.8))*.6+pour*.4)*(.95+.1*soft); alb*=1.-.30*max(JOINT(s,.6,.035),JOINT(d,.6,.035)); } } }
   if(m==27&&vInfo>64.5&&vInfo<65.5){ float own=h21(floor(vW.xz*.05)); alb=mix(vec3(.60,.59,.56),vec3(.70,.69,.65),own); float j=min(abs(fract(vAlong/3.)-.5)*3.,vW8>4.?abs(vAcross)*vW8*.5:9.); alb*=1.-.22*smoothstep(.09,.03,j)*smoothstep(.12,.03,px); alb*=.95+.1*noise(vW.xz*1.7); } // a concrete driveway, cast in slabs
   if(uLawn>.5&&(m==0||m==10||m==11||m==12||m==13)){ // yards and verges: mown grass, a little different from one plot to the next
     vec2 plot=floor(vW.xz/vec2(23.,31.)+noise(vW.xz*.004)*1.5); float own=h21(plot), fine=smoothstep(2.,.35,px), s=noise(vW.xz*.021); vec3 g=mix(vec3(.150,.205,.075),vec3(.215,.262,.108),s*.6+own*.4*fine); g*=.92+.16*mix(.5,own,fine)+.16*(noise(vW.xz*.37)-.5)*fine; float turf=noise(vW.xz*2.3)*.6+noise(vW.xz*6.1)*.4; g*=1.+.30*(turf-.5)*smoothstep(.9,.2,px); g=mix(g,vec3(.27,.25,.13),.22*smoothstep(.5,.8,noise(vW.xz*.11+7.))*fine); /* thin places, where soil and old blades show */

@@ -8,3 +8,9 @@ it('no shader names a thing with a word the language keeps', () => {
   for (const dir of ['web/src/engine', 'web/src/live']) for (const f of readdirSync(dir)) if (f.endsWith('.ts')) for (const [, names] of readFileSync(`${dir}/${f}`, 'utf8').matchAll(/\b(?:float|int|uint|bool|[iu]?vec[234]|mat[234])\s+([a-zA-Z_]\w*(?:\s*=[^;,()]*)?(?:\s*,\s*[a-zA-Z_]\w*(?:\s*=[^;,()]*)?)*)/g)) for (const n of names.split(',')) { const w = n.trim().split(/[\s=]/)[0]; if (KEPT.includes(w)) found.push(`${f}: ${w}`); }
   expect(found).toEqual([]);
 });
+
+it('the ground\'s shader closes every brace it opens, once its comments are gone', () => {
+  // a comment put before a closing brace on the same line takes the brace with it; that once left the whole city without ground, and no other test saw it
+  const src = readFileSync('web/src/engine/ground.ts', 'utf8'), from = src.indexOf('void main(){\n  int m='), glsl = src.slice(from, src.indexOf('`', from)).replace(/\$\{[^}]*\}/g, '').replace(/\/\/.*$/gm, ''); expect(from).toBeGreaterThan(0);
+  let open = 0, low = 1; for (const c of glsl.slice(glsl.indexOf('{') + 1)) { if (c === '{') open++; else if (c === '}') open--; low = Math.min(low, open); } expect([open, low]).toEqual([-1, -1]); // the last one closes main
+});

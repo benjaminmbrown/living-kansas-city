@@ -112,9 +112,9 @@ export class City {
   budget = 260e6;
 
   private opened?: number; private workers: Worker[] = []; private jobs = new Map<number, { ok: (d: Decoded) => void; no: (e: unknown) => void }>(); private jid = 0;
-  private decode(url: string, decor?: { share: number; trees?: { url: string; share: number }; all: number[][] }, clear?: Circle[], decks?: number[][], halls?: Hall[], flush?: number[][], known?: Listing): Promise<Decoded> {
+  private decode(url: string, decor?: { share: number; trees?: { url: string; share: number }; all: number[][] }, clear?: Circle[], decks?: number[][], halls?: Hall[], flush?: number[][], known?: Listing, middle?: [number, number]): Promise<Decoded> {
     if (!this.workers.length) for (let i = 0; i < Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 1)); i++) { const w = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = (e) => { const j = this.jobs.get(e.data.id); this.jobs.delete(e.data.id); if (e.data.error) j?.no(e.data.error); else j?.ok(e.data); }; this.workers.push(w); }
-    return new Promise((ok, no) => { const id = ++this.jid; this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, url: new URL(url, location.href).href, decor, clear, decks, halls, flush, known, pavers: CITY.roundabouts === 'pavers', stalls: CITY.stalls }); });
+    return new Promise((ok, no) => { const id = ++this.jid; this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, url: new URL(url, location.href).href, decor, clear, decks, halls, flush, known, middle, pavers: CITY.roundabouts === 'pavers', stalls: CITY.stalls }); });
   }
   /** Another job for one of the workers that fetch the tiles. */
   private work<T>(job: object): Promise<T> { return new Promise((ok, no) => { const id = ++this.jid; this.jobs.set(id, { ok: ok as (d: any) => void, no }); this.workers[id % this.workers.length].postMessage({ id, ...job }); }); }
@@ -228,7 +228,7 @@ export class City {
       const t = this.queue.shift()!;
       if (this.frame - t.used > 90) { t.state = 0; continue; }
       this.inflight++; const places = this.places.length, known = this.clear.length, decks = this.decks.length + this.halls.length;
-      this.decode(`/city/${t.kind}/${t.tx}_${t.ty}.bin?v=${this.version}`, t.kind === 'b' && this.decor ? { share: this.decor.share, trees: this.decor.trees && this.have.t?.has(`${t.tx}_${t.ty}`) ? { url: new URL(`/city/t/${t.tx}_${t.ty}.bin?v=${this.version}`, location.href).href, share: this.decor.trees } : undefined, all: this.decor.all.map(([x, z, r]) => [x - t.cx, z - t.cz, r]) } : undefined, this.within(t), this.spans(t), this.under(t), t.kind === 'g' && CITY.sidewalks ? (CITY.sidewalks.flush ?? []).map(([lon, lat, r]) => [toX(lon) - t.cx, toZ(lat) - t.cz, r]) : undefined, this.listed(t))
+      this.decode(`/city/${t.kind}/${t.tx}_${t.ty}.bin?v=${this.version}`, t.kind === 'b' && this.decor ? { share: this.decor.share, trees: this.decor.trees && this.have.t?.has(`${t.tx}_${t.ty}`) ? { url: new URL(`/city/t/${t.tx}_${t.ty}.bin?v=${this.version}`, location.href).href, share: this.decor.trees } : undefined, all: this.decor.all.map(([x, z, r]) => [x - t.cx, z - t.cz, r]) } : undefined, this.within(t), this.spans(t), this.under(t), t.kind === 'g' && CITY.sidewalks ? (CITY.sidewalks.flush ?? []).map(([lon, lat, r]) => [toX(lon) - t.cx, toZ(lat) - t.cz, r]) : undefined, this.listed(t), [t.cx, t.cz])
         .then((d) => this.ready.push(() => { if ((places < this.places.length && this.listed(t)) || (known < this.clear.length && this.within(t)) || (decks < this.decks.length + this.halls.length && (this.spans(t) || this.under(t)))) { t.state = 0; return; } this.build(t, d); t.state = 2; this.built++; }))
         .catch(() => { t.fails++; setTimeout(() => { t.state = 0; }, Math.min(30000, 1000 * 2 ** t.fails)); })
         .finally(() => { this.inflight--; if (!this.loadedOnce) this.pump(); /* behind the loading screen frames can be far apart: do not wait for one to ask for the next */ });

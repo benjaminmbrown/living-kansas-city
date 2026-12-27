@@ -3,15 +3,25 @@
  * band becomes a kerb wherever a walk is set back behind a strip of grass, and the walks on the map are drawn as concrete, a street's width of corner rounded.
  * A street with no walk on the map gets one on both sides: that is a guess, as the band was. Where buildings come up to the walk, as in a town
  * centre, the band stays unless the map has a walk on that side. Metres in the tile's own frame.
+ * What a walk is made of is made up too, one stretch of town at a time, as streets built together share a kind (kindAt). Trails wide enough for bicycles
+ * are paved and smooth; narrow paths far from any street stay as they were but for their corners.
  */
 import { place, type Line } from './joins.ts';
 
 const WALK = 27, PATH = 28, HIGHWAY = 32, UNLIT = 64;
-const /** walks on the map are this wide, in 1/4 m; wider ones are trails */ NARROW = 7, /** a guessed walk */ WIDE = 1.5, /** from the kerb to its middle: the usual gap where the map has them */ BACK = 3, KERB = 0.35, /** a walk this near the kerb is the street's own */ NEAR = 9, /** a narrow walk this near a street or a drive is concrete, as round the lawns of apartments; further off it may be a trail */ TOWN = 24, STEP = 6, G = 16, HALF = 500;
-/** In the low bits of a walk's lamps: concrete, cast in slabs. */
-export const SLABS = 2;
+const /** walks on the map are this wide, in 1/4 m; wider ones are trails */ NARROW = 7, /** a guessed walk */ WIDE = 1.5, /** from the kerb to its middle: the usual gap where the map has them */ BACK = 3, KERB = 0.35, /** a walk this near the kerb is the street's own */ NEAR = 9, /** a narrow walk this near a street or a drive is concrete, as round the lawns of apartments; further off it may be a trail */ TOWN = 24, STREET = 30, STEP = 6, G = 16, HALF = 500;
+/** In the low bits of a walk's lamps: SLABS and up are the kinds in their order; PLAIN is the concrete of kerbs and corners. The ground's shader draws them. */
+export const SLABS = 2, PLAIN = 8;
+export const KINDS = ['new concrete', 'old concrete', 'pebbled concrete', 'brick', 'asphalt', 'scored concrete'] as const;
+const SHARE = { homes: [0.48, 0.38, 0.11, 0, 0.03, 0], /* the older blocks round a town centre */ old: [0.2, 0.46, 0.1, 0.19, 0, 0.05], town: [0.14, 0.2, 0.12, 0.22, 0, 0.32], trail: [0.3, 0.16, 0, 0, 0.54, 0] };
+/** The same number between 0 and 1 for the same two whole ones, wherever it is asked. */
+const chance = (i: number, j: number, n: number) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(n, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+/** The stretch of town a spot of the world is in, as the cell of the nearest of a loose grid of points: `size` metres or so across. */
+export function stretch(x: number, z: number, size = 420): [number, number] { const i = Math.floor(x / size), j = Math.floor(z / size); let best = Infinity, at: [number, number] = [i, j]; for (let u = i - 1; u <= i + 1; u++) for (let v = j - 1; v <= j + 1; v++) { const d = Math.hypot((u + 0.15 + chance(u, v, 1) * 0.7) * size - x, (v + 0.15 + chance(u, v, 2) * 0.7) * size - z); if (d < best) { best = d; at = [u, v]; } } return at; }
+/** What the walks at a spot of the world are made of: an index into KINDS. */
+export function kindAt(x: number, z: number, where: keyof typeof SHARE): number { let r = chance(...stretch(x, z, where === 'town' ? 260 : 420), where === 'trail' ? 4 : 3); const share = SHARE[where]; for (let k = 0; k < share.length; k++) if ((r -= share[k]) < 0) return k; return 0; }
 type P3 = [number, number, number];
-export interface Walks { /** the ground's corners, with the bands drawn in */ p: Int16Array; a: Uint8Array; /** corners of walks drawn anew, no longer to be drawn as they were */ gone: Uint8Array; laid: { at: P3[]; wide: number; lamps: number }[] }
+export interface Walks { /** the ground's corners, with the bands drawn in */ p: Int16Array; a: Uint8Array; /** corners of walks drawn anew, no longer to be drawn as they were */ gone: Uint8Array; laid: { at: P3[]; wide: number; mat: number; info: number }[] }
 
 /** A line with its corners rounded. Its ends stay, so that what met there still does. */
 export function rounded(at: P3[], reach = 2.5): P3[] {
@@ -25,10 +35,10 @@ export function rounded(at: P3[], reach = 2.5): P3[] {
   out.push(at[at.length - 1]); return out;
 }
 
-export function sidewalks(p0: Int16Array, a0: Uint8Array, lines: Line[], /** service roads and drives */ drives: Line[] = [], /** where walks lie against the road: rows of x, z, radius */ flush: number[][] = []): Walks {
+export function sidewalks(p0: Int16Array, a0: Uint8Array, lines: Line[], /** service roads and drives */ drives: Line[] = [], /** where walks lie against the road: rows of x, z, radius */ flush: number[][] = [], /** the middle of the tile in the world */ [ox, oz]: readonly [number, number] = [0, 0], /** whether a spot is among homes */ homes: (x: number, z: number) => boolean = () => false): Walks {
   const p = p0.slice(), a = a0.slice(), n = a.length / 4, gone = new Uint8Array(n), laid: Walks['laid'] = [], key = (x: number, z: number) => Math.floor(x / G) * 4096 + Math.floor(z / G), mid = (v: number, k: number) => (p0[v * 4 + k] + p0[v * 4 + 4 + k]) / 32;
   const pair = (v: number, m: number) => v + 1 < n && a0[v * 4] === m && a0[v * 4 + 4] === m && a0[v * 4 + 1] === 0 && a0[v * 4 + 5] === 255;
-  const inTown = (x: number, z: number) => flush.some(([u, v, r]) => Math.hypot(x - u, z - v) < r);
+  const within = (x: number, z: number, more: number) => flush.some(([u, v, r]) => Math.hypot(x - u, z - v) < r + more), inTown = (x: number, z: number) => within(x, z, 0), sort = (x: number, z: number) => (inTown(x, z) ? 'town' : within(x, z, 900) ? 'old' : 'homes');
   // the walks on the map as lines, and points along them to look them up by
   const paths: { from: number; to: number; at: P3[] }[] = [], walks = new Map<number, number[]>(), roads = new Map<number, number[]>();
   const mark = (to: Map<number, number[]>, x0: number, z0: number, x1: number, z1: number, ...more: number[]) => { const L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.1) return; for (let t = 0; t <= L; t += 3) { const x = x0 + ((x1 - x0) * t) / L, z = z0 + ((z1 - z0) * t) / L, k = key(x, z), row = [x, z, (x1 - x0) / L, (z1 - z0) / L, ...more], o = to.get(k); if (o) o.push(...row); else to.set(k, row); } };
@@ -54,20 +64,24 @@ export function sidewalks(p0: Int16Array, a0: Uint8Array, lines: Line[], /** ser
     const draw = (w: number, x: number, z: number, side: 0 | 1) => { if (inTown(x, z) && !has[side]) return; const f = (half + KERB) / over; p[w * 4] = Math.round((x + (p0[w * 4] / 16 - x) * f) * 16); p[w * 4 + 2] = Math.round((z + (p0[w * 4 + 2] / 16 - z) * f) * 16); };
     for (let w = v; w < e; w += 2) { draw(w, mid(w, 0), mid(w, 2), 0); draw(w + 1, mid(w, 0), mid(w, 2), 1); }
     for (let w = e; w < last; w++) { const x = p0[w * 4] / 16, z = p0[w * 4 + 2] / 16, end = Math.hypot(x - x0, z - z0) < Math.hypot(x - mid(e - 2, 0), z - mid(e - 2, 2)) ? v : e - 2, ex = mid(end, 0), ez = mid(end, 2); if (!inTown(ex, ez)) { const f = (half + KERB) / over; p[w * 4] = Math.round((ex + (x - ex) * f) * 16); p[w * 4 + 2] = Math.round((ez + (z - ez) * f) * 16); } }
+    for (let w = v; w < last; w++) a[w * 4 + 3] = (a0[w * 4 + 3] & 192) | (inTown(x0, z0) ? SLABS + kindAt(x0 + ox, z0 + oz, 'town') : PLAIN);
     v = last;
   }
   // walks on the map near a street or a drive: concrete, and smooth
   for (const { from, to, at } of paths) {
-    if (a0[from * 4 + 2] !== NARROW) continue; let near = 0, lamps = UNLIT;
+    const trail = a0[from * 4 + 2] > NARROW, m = at[at.length >> 1]; let near = 0, lamps = UNLIT;
     for (const [x, , z] of at) { let got = false; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const o = roads.get(key(x + i * G, z + j * G)); if (o) for (let k = 0; k < o.length && !got; k += 5) { const l = lines[o[k + 4]]; if (l.mat < HIGHWAY && Math.hypot(o[k] - x, o[k + 1] - z) < TOWN) { got = true; if (l.lamps !== UNLIT) lamps = l.lamps; } } const d = got ? undefined : ways.get(key(x + i * G, z + j * G)); if (d) for (let k = 0; k < d.length && !got; k += 4) if (Math.hypot(d[k] - x, d[k + 1] - z) < TOWN) got = true; } if (got) near++; }
-    if (near * 2 < at.length) continue; laid.push({ at: rounded(at), wide: NARROW / 4, lamps }); gone.fill(1, from, to);
-    for (let w = to; w < n && w < to + 10 && a0[w * 4] === PATH && !(pair(w, PATH) && pair(w + 2, PATH)); w++) { a[w * 4] = WALK; a[w * 4 + 3] = lamps | SLABS; } // the round ends, which fill the corners where two meet
+    gone.fill(1, from, to); if (!trail && near * 2 < at.length) { laid.push({ at: rounded(at, 4), wide: NARROW / 4, mat: PATH, info: a0[from * 4 + 3] }); continue; }
+    const info = (trail ? UNLIT : lamps) | (SLABS + kindAt(m[0] + ox, m[2] + oz, trail ? 'trail' : sort(m[0], m[2]))); laid.push({ at: rounded(at, trail ? 6 : 2.5), wide: a0[from * 4 + 2] / 4, mat: WALK, info });
+    for (let w = to; w < n && w < to + 10 && a0[w * 4] === PATH && !(pair(w, PATH) && pair(w + 2, PATH)); w++) { a[w * 4] = WALK; a[w * 4 + 3] = info; } // the round ends, which fill the corners where two meet
   }
   // streets of homes with none on the map
   lines.forEach((l, id) => {
-    if (!l.walk || l.link || l.mat >= HIGHWAY || l.lamps === UNLIT) return; const end = l.s[l.s.length - 1], N = Math.max(1, Math.round(end / STEP)), spots = Array.from({ length: N + 1 }, (_, k) => place(l, (end * k) / N)); let seen = 0; const has = spots.map(([x, , z, ux, uz]) => { const h = beside(walks, 4, x, z, ux, uz, l.half - 1, l.half + NEAR); if (h[0] || h[1]) seen++; return h; }); if (seen > spots.length * 0.15) return;
+    if (!l.walk || l.link || l.mat >= HIGHWAY) return; const end = l.s[l.s.length - 1], N = Math.max(1, Math.round(end / STEP)), spots = Array.from({ length: N + 1 }, (_, k) => place(l, (end * k) / N)); const dark = l.lamps === UNLIT; if (dark && (l.mat > STREET || spots.filter(([x, , z]) => homes(x, z)).length < spots.length * 0.7)) return;
+    // streets built together have walks of one width, as far from the kerb, and on one side or both; a street without lamps has one at most
+    const [mx, , mz] = spots[N >> 1], own = stretch(mx + ox, mz + oz), pick = (n: number) => chance(own[0], own[1], n), wide = [WIDE, 1.25, 1.8][Math.floor(pick(5) * 3)], back = BACK + [0, -0.9, 0.8][Math.floor(pick(6) * 3)], one = dark || pick(7) < 0.2 ? (pick(8) < 0.5 ? 0 : 1) : -1, info = l.lamps | (SLABS + kindAt(mx + ox, mz + oz, sort(mx, mz))); if (dark && pick(9) < 0.3) return; let seen = 0; const has = spots.map(([x, , z, ux, uz]) => { const h = beside(walks, 4, x, z, ux, uz, l.half - 1, l.half + NEAR); if (h[0] || h[1]) seen++; return h; }); if (seen > spots.length * 0.15) return;
     const twin = l.one ? spots.map(([x, , z, ux, uz]) => beside(roads, 5, x, z, ux, uz, l.half, 40, (o) => o !== id && lines[o].one)) : null;
-    for (const side of [0, 1] as const) { let run: P3[] = []; const off = (l.half + BACK) * (side ? -1 : 1), stop = () => { if (run.length > 1) laid.push({ at: rounded(run), wide: WIDE, lamps: l.lamps }); run = []; };
+    for (const side of [0, 1] as const) { let run: P3[] = []; if (one === side) continue; const off = (l.half + back) * (side ? -1 : 1), stop = () => { if (run.length > 1) laid.push({ at: rounded(run), wide, mat: WALK, info }); run = []; };
       spots.forEach(([x, y, z, ux, uz], k) => { if (has[k][side] || twin?.[k][side] || inTown(x, z) || Math.max(Math.abs(x), Math.abs(z)) > HALF + 1) stop(); else { const q: P3 = [x + uz * off, y, z - ux * off], b = run[run.length - 1]; if (!b || (q[0] - b[0]) * ux + (q[2] - b[2]) * uz > 0.3) run.push(q); } }); stop(); }
   });
   return { p, a, gone, laid };
