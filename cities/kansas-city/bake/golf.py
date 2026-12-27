@@ -9,6 +9,7 @@ ways.json is what ways.py pulls out of the OpenStreetMap extracts, and the date 
 golf_numbers.json numbers holes that OpenStreetMap has greens and tees for but no holes: [number, par, tee way, green way], worked out by fitting
 the published scorecard (every tee's yards) and the walk from each green to the next tee to the mapped greens and tees, then checked by eye on a
 plot. Holes that could be told apart only by guessing are left out. Such courses carry "fitted": true.
+golf_former.json holds closed courses that are still shown; `golf.py former 2026-12-27` puts only those in again.
 A line is [lat, lon, dlat, dlon, ...] in hundred-thousandths of a degree. A hole runs from tee to green. Par, handicap and yards are what
 OpenStreetMap has, null where it has none. `loop` names the course a hole belongs to where a club has several. Standard library only.
 """
@@ -51,7 +52,10 @@ def played(tee, green, fairways):
 def yards(t):
     v = t.get('dist') or t.get('distance') or t.get('dist:white') or ''; m = re.fullmatch(r'(\d+)\s*(yds?|yards|y|m)?', v.strip())
     return None if not m else round(int(m[1]) * (1.0936 if m[2] == 'm' else 1))
-def acres(l): return sum(abs(sum((a[1] * b[0] - b[1] * a[0]) for a, b in zip(e, e[1:]))) for e in l) / 2 * 111200 * 86500 / 4046.86
+def acres(l):
+    """Acres of rings of [lat, lon]; one that lies in another is ground left out, as the houses in the middle of a course."""
+    size = lambda e: abs(sum(a[1] * b[0] - b[1] * a[0] for a, b in zip(e, e[1:]))) / 2 * 111200 * 86500 / 4046.86
+    return sum(-size(e) if any(e is not o and size(o) > size(e) and inside(e[0], [o]) for o in l) else size(e) for e in l)
 def joined(l):
     """A course's edge as closed rings: a relation has it in pieces."""
     l = [list(e) for e in l if len(e) > 1]; out = []
@@ -65,13 +69,25 @@ def joined(l):
     return out
 def whole(v, lo, hi): return int(v) if v and v.isdigit() and lo <= int(v) <= hi else None
 
+def former(day):
+    """Adds the courses of golf_former.json, which are closed: shown as they were, and always said to be closed. Outline and cart paths are OpenStreetMap's; greens and fairways are traced from public aerial pictures."""
+    index, edges = (json.loads((OUT / f).read_text(encoding='utf8')) for f in ('index.json', 'edges.json'))
+    for c in json.loads(Path(__file__).with_name('golf_former.json').read_text(encoding='utf8')):
+        index['courses'] = [q for q in index['courses'] if q['id'] != c['id']]; edges['districts'] = [q for q in edges['districts'] if q['id'] != c['id']]
+        pts = [q for n in ('greens', 'tees', 'fairways', 'carts') for l in c[n] for q in l]; carts = sum(length(l) for l in c['carts'])
+        index['courses'].append({'id': c['id'], 'name': c['name'], 'box': [round(f(q[i] for q in pts), 5) for f in (min, max) for i in (0, 1)], 'holes': 0, 'carts': round(carts), 'status': c['status'], 'from': c['from']})
+        edges['districts'].append({'id': c['id'], 'name': c['name'], 'sub': 'closed golf course', 'rows': [['Status', c['status']], ['At', c['at']], ['Cart paths', f'{carts / 1609.344:.1f} miles'], ['Land', f"About {round(acres(c['rings']) / 5) * 5} acres"], ['Shown', 'As it was, without hole numbers'], ['From', c['from']]], 'rings': [pack(r, 1.0) for r in c['rings']]})
+        (OUT / f"{c['id']}.json").write_text(json.dumps({'holes': [], **{n: [pack(l, .5) for l in c[n]] for n in ('greens', 'tees', 'fairways', 'carts')}}, separators=(',', ':')), encoding='utf8'); print('closed:', c['name'], len(c['greens']), 'greens')
+    for f, v in (('index.json', index), ('edges.json', edges)): (OUT / f).write_text(json.dumps(v, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
+
 def main():
+    if sys.argv[1] == 'former': return former(sys.argv[2])
     ways = json.load(open(sys.argv[1])); day = sys.argv[2]
-    named = {p['id'][:-5]: p for p in json.load(open(ROOT / 'play' / 'play.json'))['places'] if p['type'] == 'Golf course'}; land = {}; numbers = json.load(open(Path(__file__).with_name('golf_numbers.json'))); byid = {w['id']: w for w in ways if 'p' in w}
+    named = {p['id'][:-5]: p for p in json.load(open(ROOT / 'play' / 'play.json'))['places'] if p['type'] == 'Golf course'}; land = {}; holed = {}; numbers = json.load(open(Path(__file__).with_name('golf_numbers.json'))); byid = {w['id']: w for w in ways if 'p' in w}
     club = {n: k for k, p in named.items() for n in ('Bluffs', 'National') if n in p['name'] and not (n == 'National' and ('Bluffs' in p['name'] or 'Creek' in p['name']))}  # two courses that wind through each other: the name on the hole decides
     for w in ways:
         k = w['id'] if isinstance(w['id'], str) else f"w{w['id']}"
-        if w['tags'].get('leisure') == 'golf_course' and (k in named or w['tags'].get('disused') == 'yes' or 'closed' in w['tags'].get('name', '').lower()): land[k] = w.get('outer') or [w['p']]  # a closed course keeps its ground, so that a neighbour does not get its greens
+        if w['tags'].get('leisure') == 'golf_course' and (k in named or w['tags'].get('disused') == 'yes' or 'closed' in w['tags'].get('name', '').lower()): land[k] = w.get('outer') or [w['p']]; holed[k] = w.get('inner') or []  # a closed course keeps its ground, so that a neighbour does not get its greens
     for k, p in named.items():
         if k not in land: print('no outline, matched by nearness:', p['name']); land[k] = [[[p['lat'], p['lon']]] * 2]
     box = {k: [f(q[i] for e in l for q in e) for f in (min, max) for i in (0, 1)] for k, l in land.items()}
@@ -108,6 +124,7 @@ def main():
         twice = [r for r, n in Counter((h[1], h[0]) for h in holes).items() if n > 1 or r[1] is None]
         print(f"{p['name']}: {len(holes)} holes, par {sum(h[2] is not None for h in holes)}, handicap {sum(h[3] is not None for h in holes)}, yards {sum(h[4] is not None for h in holes)}, {len(c.get('greens', []))} greens, {round(sum(length(w['p']) for w in c.get('carts', [])) / 1609, 1)} miles of cart path", f'TWICE OR UNNUMBERED {sorted(twice, key=str)}' if twice else '')
         rings = joined(land[k]) if len(land[k][0]) > 2 or len(land[k]) > 1 else None
+        if rings: rings += joined(holed.get(k) or []) or []
         if rings: short = re.sub(r' golf course$', '', p['name']); miles = sum(length(w['p']) for w in c.get('carts', [])) / 1609.344; edges.append({'id': p['id'], 'name': short, 'sub': 'golf course', 'rows': [*([['Holes on the map', str(len(holes))]] if holes else []), *([['Cart paths', f'{miles:.1f} miles']] if miles > .05 else []), ['Land', f'About {round(acres(rings) / 5) * 5} acres'], ['From', 'OpenStreetMap']], 'rings': [pack(r, 2.0) for r in rings]})
         else: print('  no closed outline:', p['name'])
         if not any(c.values()): continue
@@ -117,6 +134,7 @@ def main():
         (OUT / f"{p['id']}.json").write_text(json.dumps(d, separators=(',', ':')), encoding='utf8')
     (OUT / 'index.json').write_text(json.dumps({'asOf': day, 'courses': index}, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
     (OUT / 'edges.json').write_text(json.dumps({'asOf': day, 'districts': edges}, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
+    former(day)
     print(len(edges), 'outlines'); print(len(index), 'courses,', sum(c['holes'] for c in index), 'holes,', sum(f.stat().st_size for f in OUT.glob('*.json')), 'bytes')
 
 if __name__ == '__main__': main()

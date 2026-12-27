@@ -19,5 +19,5 @@ if __name__ == '__main__':
     line = lambda i: [[round(la, 6), round(lo, 6)] for lo, la in ways[i][1]]
     out = {i: {'id': i, 'tags': w[2], 'p': line(i)} for i, w in ways.items() if wanted(w[2])}
     for i, (parts, t) in rels.items():  # courses drawn in several parts: the ways of the outer edge
-        out[-i] = {'id': f'r{i}', 'tags': t, 'outer': [line(m) for m, role in parts if role != 'inner' and m in ways]}
+        out[-i] = {'id': f'r{i}', 'tags': t, 'outer': [line(m) for m, role in parts if role != 'inner' and m in ways], 'inner': [line(m) for m, role in parts if role == 'inner' and m in ways]}
     json.dump([out[k] for k in sorted(out)], open(sys.argv[1], 'w'), separators=(',', ':')); print(len(out), 'ways')

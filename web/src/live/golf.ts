@@ -14,7 +14,7 @@ export type HoleRow = [number: number | null, loop: string | null, par: number |
 export interface CourseFile { holes: HoleRow[]; greens: number[][]; tees: number[][]; fairways: number[][]; carts: number[][] }
 /** One thing to click: a hole, or all of a course's cart paths. */
 export interface Links { id: string; name: string; course: string; kind: 'Golf hole' | 'Cart paths'; rows: [string, string][]; lines: Line[]; at: [number, number]; asOf: string }
-interface Course { id: string; name: string; box: [number, number, number, number]; holes: number; carts: number; /** its holes were numbered by matching the scorecard to the mapped greens and tees */ fitted?: boolean; items?: Links[]; group?: THREE.Group }
+interface Course { id: string; name: string; box: [number, number, number, number]; holes: number; carts: number; /** its holes were numbered by matching the scorecard to the mapped greens and tees */ fitted?: boolean; /** what a closed course's cards say first */ status?: string; /** where it is from, if not only OpenStreetMap */ from?: string; items?: Links[]; group?: THREE.Group }
 type P2 = [number, number];
 
 /** A packed line, [lat, lon, dlat, dlon, ...] in hundred-thousandths of a degree, in metres on the map. */
@@ -28,8 +28,8 @@ export function holeRows(h: HoleRow, course: string): [string, string][] {
   rows.push(['Length', yards ? `${yards} yards` : `About ${Math.round((long(unpack(line)) * 1.0936) / 5) * 5} yards, measured along the map`]); return rows;
 }
 /** The things to click on a course, from its file. */
-export function links(c: { id: string; name: string; carts: number; holes: number; fitted?: boolean }, d: CourseFile, asOf: string): Links[] {
-  const end: [string, string][] = [...(c.holes % 9 && c.holes > 9 && c.holes !== 19 ? [['Holes on the map', `${c.holes} so far`] as [string, string]] : []), ['From', 'OpenStreetMap']];
+export function links(c: { id: string; name: string; carts: number; holes: number; fitted?: boolean; status?: string; from?: string }, d: CourseFile, asOf: string): Links[] {
+  const end: [string, string][] = [...(c.holes % 9 && c.holes > 9 && c.holes !== 19 ? [['Holes on the map', `${c.holes} so far`] as [string, string]] : []), ...(c.status ? [['Status', c.status] as [string, string]] : []), ['From', c.from ?? 'OpenStreetMap']];
   const out: Links[] = d.holes.map((h, i) => { const q = unpack(h[5]); return { id: `${c.id}:${i}`, name: h[0] ? `Hole ${h[0]}` : 'Hole without a number', course: c.name, kind: 'Golf hole', rows: [...holeRows(h, c.name), ...(c.fitted ? [['Hole number', 'Matched from the scorecard'] as [string, string]] : []), ...end], lines: [asLine(q, 14)], at: q[q.length - 1], asOf }; });
   if (d.carts.length) { const l = d.carts.map((s) => asLine(unpack(s), 2.6)); out.push({ id: `${c.id}:carts`, name: 'Cart paths', course: c.name, kind: 'Cart paths', rows: [['Course', c.name], ['Length', `${(c.carts / 1609.344).toFixed(1)} miles in all`], ...end], lines: l, at: l[0].q[l[0].q.length >> 1], asOf }); }
   return out;
@@ -45,7 +45,7 @@ export function tiles(q: P2[], max: number): P2[][] {
   return out;
 }
 
-const FAIRWAY = [0.3, 0.42, 0.13, 0.75], GREEN = [0.3, 0.55, 0.2, 1], TEE = [0.25, 0.46, 0.18, 1], CART = [0.56, 0.52, 0.45, 1];
+const FAIRWAY = [0.24, 0.37, 0.09, 0.8], GREEN = [0.3, 0.47, 0.115, 1], TEE = [0.23, 0.4, 0.1, 1], CART = [0.56, 0.52, 0.45, 1];
 /** metres per pixel up to which the holes are numbered */
 const NAMED = 2.6;
 interface Ground { height(x: number, z: number): number }

@@ -11,8 +11,8 @@ const play = JSON.parse(readFileSync(new URL('../play/play.json', import.meta.ur
 const open = async (name: string, on = () => true) => { const names: Place[] = [], g = new Golf('', flat, (l) => names.push(...l), on, async (u) => read(u.slice(1))); await g.load(); const c = g.courses.find((q) => q.name.startsWith(name))!; await g.open(c); const x = (c.box[0] + c.box[2]) / 2, z = (c.box[1] + c.box[3]) / 2; g.update(1, 1, x, z, 1000); return { g, c, names, x, z }; };
 
 describe('golf courses', () => {
-  it('belong to courses the map already lists, one file each, none of them closed', () => {
-    const known = new Set(play.map((p: any) => p.id)); for (const c of index.courses) { expect(known.has(c.id), c.name).toBe(true); expect(c.name).not.toMatch(/closed|former/i); }
+  it('belong to courses the map already lists, one file each, and say so when one is closed', () => {
+    const known = new Set(play.map((p: any) => p.id)); for (const c of index.courses) { if (c.status) { expect(c.name).toMatch(/^Former /); expect(known.has(c.id), 'a closed course is no place to play').toBe(false); continue; } expect(known.has(c.id), c.name).toBe(true); expect(c.name).not.toMatch(/closed|former/i); }
     expect(readdirSync(dir).filter((f) => f.endsWith('-golf.json')).map((f) => f.slice(0, -5)).sort()).toEqual(index.courses.map((c: any) => c.id).sort()); expect(index.courses.reduce((s: number, c: any) => s + c.holes, 0)).toBeGreaterThan(780);
   });
   it('number each hole once per course, so that a hole of a neighbour is never counted in', () => {
@@ -20,6 +20,14 @@ describe('golf courses', () => {
   });
   it('keep a course together: no hole lies far from the rest', () => {
     for (const c of index.courses) for (const h of file(c.id).holes) { const near = play.find((p: any) => p.id === c.id), [x, z] = unpack(h[5])[0]; expect(Math.hypot(x - toX(near.lon), z - toZ(near.lat)), `${c.name} ${h[0]}`).toBeLessThan(2200); }
+  });
+  it('show a closed course as it was, and say on every card that it is closed', () => {
+    const c = byName('Former Deer Creek'), d = file(c.id), l = links(c, d, '2026-12-27'), o = read('edges.json').districts.find((q: any) => q.id === c.id); expect(d.greens.length).toBe(19); expect(d.holes).toEqual([]); expect(l.length).toBe(1);
+    for (const rows of [l[0].rows, o.rows]) expect(rows).toContainEqual(['Status', 'Closed on April 1, 2022']); expect(o.rows.find((r: any) => r[0] === 'From')[1]).toContain('USGS');
+  });
+  it('do not count the houses in the middle of a course as its land', () => {
+    const land = (n: string) => { const o = read('edges.json').districts.find((q: any) => q.name.startsWith(n)); return [Number(o.rows.find((r: any) => r[0] === 'Land')[1].match(/\d+/)[0]), o.rings.length]; };
+    expect(land('Nicklaus Golf Club at LionsGate')).toEqual([185, 4]); expect(land('Former Deer Creek')).toEqual([145, 3]);
   });
   it('tell apart the two courses at The National, whose holes run between each other', () => { for (const n of ['The National Golf Club', 'The Bluffs']) expect(file(byName(n).id).holes.map((h) => h[0]).sort((a, b) => a! - b!)).toEqual(Array.from({ length: 18 }, (_, i) => i + 1)); });
   it('add up to the par of the course where every hole has one', () => { const h = file(byName('Swope Memorial').id).holes; expect(h).toHaveLength(18); expect(h.reduce((s, q) => s + q[2]!, 0)).toBeGreaterThanOrEqual(70); expect(h.reduce((s, q) => s + q[2]!, 0)).toBeLessThanOrEqual(73); });
