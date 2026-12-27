@@ -76,7 +76,8 @@ void main(){
   if(m>=28&&m<=34||m==39){
     road=1.; float ax=abs(vAcross), hw=vW8*.5, d=vAcross*hw, aa=px*.9; float n=floor(mod(vInfo,16.)+.5), one=step(15.5,mod(vInfo,32.));
     alb*=.94+.1*noise(vW.xz*.021);
-    if(m>=30&&m<=32){
+    if(m>=30&&m<=32&&vW8>63.6){ if(px>1.3) discard; alb=mix(uPal[30],alb,clamp((vAcross+1.)*.9107-.4286,0.,1.)); } // where roads meet, no paint (joins.ts); from afar there is none anyway, and the painted traffic shows
+    else if(m>=30&&m<=32){
       float vis=smoothstep(1.3,.25,px), dash=step(.6,fract(vAlong/12.)); vec3 wl=vec3(.93,.91,.86), yl=vec3(.86,.66,.2);
       float lw=(hw*2.-(m==32?2.4:m==31?1.6:2.))/max(n,1.);
       if(n>1.5){ for(float k=1.;k<n;k++){ float c=-lw*n*.5+lw*k; bool ctr=one<.5&&abs(k-floor(n*.5))<.1; if(ctr) alb=mix(alb,yl,(band(d,c-.16,.05,aa)+band(d,c+.16,.05,aa))*.8*vis*step(30.5,float(m)+.6)); else alb=mix(alb,wl,band(d,c,.07,aa)*dash*.75*vis); } }
@@ -98,12 +99,13 @@ void main(){
     float far=smoothstep(1.,6.,px), near=mix(mix(q,.09,uLampKinds*uGlow),.03,lightIn(vW.xz)), lum=mix(near,.24,far), k=m==28?0.:m==29?.13:m==30?.56:m==31?.98:m==39?.6:1.;
     // the two upper bits: 0 as ever, 1 no lamps along it, 2 neutral white, 3 sodium (tools/bake/lamps.py)
     float lit4=vInfo<250.?floor(vInfo/64.):0.; if(lit4==1.) k=0.;
+    if(m>=30&&m<=32&&vW8>63.6){ lit4=floor(vAlong+.5); k*=clamp(vInfo/60.,0.,1.); lum=mix(mix(mix(.3,.09,uLampKinds*uGlow),.03,lightIn(vW.xz)),.24,far); } // where roads meet, from the lit ones to the dark (joins.ts)
     vec3 lc=m==32?vec3(1.,.70,.40):mix(vec3(1.,.62,.30),vec3(1.,.83,.60),smoothstep(.35,.65,noise(vW.xz*.0006+.37)));
     if(lit4==2.) lc=vec3(1.,.90,.74); else if(lit4==3.) lc=vec3(1.,.56,.20);
     emit+=lc*lum*k*uLamps*.8*(alb+.12);
   } else if(uLamps>.01&&(m==27||m==16||m==17||m==19||m==20||m==11)) emit+=vec3(1.,.75,.5)*alb*uLamps*(m==19?.22:m==27?(vInfo>63.5&&vInfo<127.5?0.:.09):.045); // a sidewalk along an unlit street is dark too
   ${'' /* representative traffic: simulated, density follows observed/typical conditions */}
-  if(uTrafficOn>.5&&m>=30&&m<=32&&vInfo<250.&&distance(vW.xz,uCars.xy)>=uCars.z){
+  if(uTrafficOn>.5&&m>=30&&m<=32&&vW8<63.6&&vInfo<250.&&distance(vW.xz,uCars.xy)>=uCars.z){
     float n=max(1.,floor(mod(vInfo,16.)+.5)), one=step(15.5,mod(vInfo,32.)), hw=vW8*.5, lw=(hw*2.-(m==32?2.4:m==31?1.6:2.))/n, d=vAcross*hw+lw*n*.5, ln=floor(d/lw);
     if(ln>=0.&&ln<n){
       float dir=one>.5?1.:(ln>=n*.5?1.:-1.); float gone=(m==32?uDrive.z:m==31?uDrive.y:uDrive.x)*(.9+.2*h11(ln+3.)); float gap=m==32?42.:m==31?38.:74.;

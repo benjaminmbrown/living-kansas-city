@@ -6,7 +6,8 @@ export const THROUGH = 128;
 const WIDE = 12.4;
 
 /** The strips of road surface in the order they were laid: first corner, the one after the last, and the middle of both ends in 1/16 m. The rounded ends of a strip follow it and are not part of it. */
-function strips(p: Int16Array, a: Uint8Array): { from: number; to: number; mat: number; wide: number; x0: number; z0: number; x1: number; z1: number }[] {
+export interface Strip { from: number; to: number; mat: number; wide: number; x0: number; z0: number; x1: number; z1: number }
+export function stripsOf(p: Int16Array, a: Uint8Array): Strip[] {
   const out = [], n = a.length / 4, pair = (v: number) => v + 1 < n && a[v * 4 + 1] === 0 && a[v * 4 + 5] === 255, mid = (v: number, k: number) => (p[v * 4 + k] + p[v * 4 + 4 + k]) / 2;
   for (let v = 0; v + 3 < n;) {
     const mat = a[v * 4]; if (!(mat === SIDEWALK || (mat >= STREET && mat <= HIGHWAY)) || !pair(v) || !pair(v + 2) || a[v * 4 + 8] !== mat) { v++; continue; }
@@ -18,7 +19,7 @@ function strips(p: Int16Array, a: Uint8Array): { from: number; to: number; mat: 
 
 /** A number for every corner: 0 to 127 drawn by lot for each piece of road, so that no two streets have their cars in step, plus THROUGH. `p` rows of 4 in 1/16 m, `a` rows of 4 [material, place across, width in 1/4 m, lanes and lamps]. */
 export function roadIds(p: Int16Array, a: Uint8Array): Uint8Array {
-  const out = new Uint8Array(a.length / 4), all = strips(p, a), walks = new Map<string, typeof all>(), near = 8, cell = (x: number, z: number) => `${Math.round(x / 64)},${Math.round(z / 64)}`;
+  const out = new Uint8Array(a.length / 4), all = stripsOf(p, a), walks = new Map<string, typeof all>(), near = 8, cell = (x: number, z: number) => `${Math.round(x / 64)},${Math.round(z / 64)}`;
   for (const s of all) if (s.mat === SIDEWALK) { const k = cell(s.x0, s.z0), l = walks.get(k); if (l) l.push(s); else walks.set(k, [s]); }
   for (let j = 0; j < all.length; j++) {
     const s = all[j]; if (s.mat === SIDEWALK) continue;
@@ -35,7 +36,7 @@ export function roadIds(p: Int16Array, a: Uint8Array): Uint8Array {
 export interface Lanes { /** rows of [x, height, z, metres along the road], in the tile's own metres */ at: Float32Array; /** rows of [first row of `at`, the one after the last, material, width in 1/4 m, lanes and lamps, number of the road] */ ways: Int32Array }
 export function lanesOf(p: Int16Array, a: Uint8Array, ids: Uint8Array): Lanes {
   const at: number[] = [], ways: number[] = [];
-  for (const s of strips(p, a)) {
+  for (const s of stripsOf(p, a)) {
     if (s.mat === SIDEWALK) continue; const from = at.length / 4;
     for (let v = s.from; v < s.to; v += 2) at.push((p[v * 4] + p[v * 4 + 4]) / 32, (p[v * 4 + 1] + p[v * 4 + 5]) / 32, (p[v * 4 + 2] + p[v * 4 + 6]) / 32, p[v * 4 + 3] / 4);
     ways.push(from, at.length / 4, s.mat, s.wide, a[s.from * 4 + 3], ids[s.from]);
