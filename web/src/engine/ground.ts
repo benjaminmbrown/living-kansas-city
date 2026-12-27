@@ -39,9 +39,14 @@ ${YARD_GLSL}
 // Rows are drawn only as large as they can be seen; what replaces them has the same colour on the whole, so a field keeps its shade as you come closer.
 vec3 fieldAt(vec2 xz,int kind,float turn,float num,float rough,float px){
   float s=noise(xz*.0031)*.6+noise(xz*.0137)*.4, a=turn*3.14159265/256., u=dot(xz,vec2(-sin(a),cos(a))), r=own11(num*1.37+float(kind)*3.1);
-  if(kind>=200){ // grass left to grow, or grazed short
+  if(kind==200||kind==201){ // grass left to grow, or grazed short
     vec3 green=kind==200?mix(vec3(.35,.41,.19),vec3(.42,.42,.24),s):mix(vec3(.31,.42,.16),vec3(.38,.44,.20),s), dry=kind==200?mix(vec3(.49,.41,.27),vec3(.43,.37,.25),s):mix(vec3(.47,.42,.26),vec3(.41,.38,.23),s);
     vec3 c=mix(dry,green,uGrass)*(.94+.12*r); float tuft=noise(xz*.31)-.5; return c*(1.+tuft*(kind==200?.34:.16)*smoothstep(3.,.5,px)); }
+  if(kind==202){ // sod in strips, each at its own stage: turf ready to cut, coming in, just lifted with ribbons of it left, bare soil, soil worked again (listings.ts)
+    float st=floor(num+.5), v=dot(xz,vec2(cos(a),sin(a))), g=.45+.55*uGrass, fine=smoothstep(1.2,.25,px), wide=noise(xz*.006)*.6+noise(xz*.027)*.4, streak=noise(vec2(u*.11,v*.0035))*.6+noise(vec2(u*.43,v*.012))*.4, mown=(step(.5,fract(u/11.))-.5)*smoothstep(5.,1.5,px);
+    vec3 turf=mix(vec3(.36,.37,.20),mix(vec3(.100,.160,.070),vec3(.132,.198,.085),wide),g), soil=mix(vec3(.40,.315,.225),vec3(.50,.41,.30),streak), dark=mix(vec3(.265,.195,.165),vec3(.40,.31,.245),smoothstep(.3,.72,streak));
+    vec3 c=st<.5?turf*(1.+.09*mown):st<1.5?mix(soil,turf*1.18,smoothstep(.12,.62,wide*.55+streak*.45)):st<2.5?mix(dark,turf,mix(.14,1.-smoothstep(.05,.09,abs(fract(u/.66)-.5)*.66),fine)):st<3.5?soil*(1.+.05*mown):st<4.5?dark*(1.+.10*(abs(fract(u/3.2)-.5)*2.-.5)*smoothstep(1.6,.5,px)):turf*1.22+vec3(.03,.025,.01);
+    return c*(.95+.10*noise(xz*.9)*fine+.05*rough); }
   vec4 K=uCropLook[kind-1], A=cropAt(kind,num); float cover=cropCover(A), ripe=smoothstep(A.y-34.,A.y-9.,A.x), cut=step(A.y,A.x), tilled=cropTilled(A); bool corn=K.w>1.6;
   vec3 soil=mix(vec3(.172,.140,.102),vec3(.236,.196,.146),s)*(.92+.16*r), leaf=cropGreen(corn,A.y>200.,s), stub=corn?mix(soil,K.rgb*1.1,.75):mix(soil,K.rgb*.85,.5); // corn leaves a pale litter of stalks, beans next to nothing
   leaf=mix(leaf,K.rgb,ripe); float v=smoothstep(.42,.14,px), pass=smoothstep(2.6,.9,px), row=abs(fract(u/.76)-.5)*2., on=cover*(1.-cut);

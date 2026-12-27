@@ -22,6 +22,10 @@ describe('what is known of one place', () => {
     const tri = (m: number) => [m, 128, 0, 64, m, 128, 0, 64, m, 128, 0, 64], s = { op: new Int16Array(36), oa: new Uint8Array([...tri(10), ...tri(26), ...tri(28)]), oi: new Uint16Array([0, 1, 2, 3, 4, 5, 6, 7, 8]) };
     enrich(s, { paving: [{ mat: 17, p: [0, 300, 0, 9, 300, 0, 0, 300, 9], i: [0, 1, 2] }] }); expect([...s.oi].filter((_, k) => k % 3 === 0).map((v) => s.oa[v * 4])).toEqual([10, 17, 26, 28]); expect(s.op[37]).toBe(4800);
   });
+  it('makes sod of the farm field in its outline, and leaves the next field and the lawn alone', () => {
+    const tri = (x: number) => [x, 0, 9, 0, x + 4, 0, 9, 0, x, 0, 13, 0].map((v) => v * 16), of = (kind: number) => Array(3).fill([3, 7, kind, 5]).flat(), s = { op: new Int16Array([...tri(1), ...tri(50), ...tri(8)]), oa: new Uint8Array([...of(1), ...of(1), ...of(0)]), oi: new Uint16Array([0, 1, 2, 3, 4, 5, 6, 7, 8]) };
+    enrich(s, near([{ fields: [{ ring: [500, 500, 520, 500, 520, 520, 500, 520], turn: 128, kind: 202, num: 4 }] }], 500, 500)!); expect([0, 3, 6].map((v) => [...s.oa.slice(v * 4, v * 4 + 4)])).toEqual([[3, 128, 202, 4], [3, 7, 1, 5], [3, 7, 0, 5]]);
+  });
   it('goes to the one tile it is in, in that tile\'s metres', () => { const l: Listing[] = [{ trees: [510, 300, 20, 5, 2], looks: [{ ring: [490, 0, 510, 0, 510, 20], style: 1 }] }]; expect(near(l, 0, 0)?.trees).toEqual([]); expect(near(l, 1000, 0)?.trees).toEqual([-490, 300, 20, 5, 2]); expect(near(l, 1000, 0)?.looks?.[0].ring[0]).toBe(-510); expect(near(l, 5000, 0)).toBeUndefined(); });
 });
 const file = new URL(`../cities/${CITY.id}/static${CITY.listings ?? '/none'}`, import.meta.url);

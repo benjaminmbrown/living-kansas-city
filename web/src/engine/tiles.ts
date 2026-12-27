@@ -243,6 +243,8 @@ export class City {
   clearDecks(l: number[][]) { this.decks.push(...l); for (const t of this.tiles.values()) if (t.state === 2 && this.spans(t)) this.drop(t); }
   private places: Listing[] = [];
   /** What is known of single places, see listings.ts. Tiles that are in already are fetched again. */
+  /** The place a farm field belongs to, if something is known of it. */
+  placeAt(x: number, z: number) { return this.places.find((l) => l.fields?.some((f) => { let odd = false; for (let i = 0, j = f.ring.length - 2; i < f.ring.length; j = i, i += 2) if (f.ring[i + 1] > z !== f.ring[j + 1] > z && x < ((f.ring[j] - f.ring[i]) * (z - f.ring[i + 1])) / (f.ring[j + 1] - f.ring[i + 1]) + f.ring[i]) odd = !odd; return odd; })); }
   known(l: Listing[]) { this.places.push(...l); for (const t of this.tiles.values()) if (t.state === 2 && this.listed(t)) this.drop(t); }
   private listed(t: Tile): Listing | undefined { return this.places.length && 'gbmt'.includes(t.kind) ? near(this.places, t.cx, t.cz) : undefined; }
   private halls: Hall[] = [];

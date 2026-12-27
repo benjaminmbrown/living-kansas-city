@@ -3,22 +3,25 @@
  * that a person writes, and put into the tiles as they load, so that a better look at one place needs no new bake. In here, as the tile worker does it.
  */
 export interface Listing {
+  name?: string; town?: string; updated?: string; from?: string;
   /** buildings: an outline, x, z, x, z, .. in metres, and what is different: the style (see buildings.ts), the shade from 0 to 255, or for an open roof on posts the height of its top in metres */ looks?: { ring: number[]; style?: number; shade?: number; open?: number }[];
   /** trees, rows of 5: x, height of the ground, z, height and crown, in metres */ trees?: number[];
-  /** paving: the material (see MAT in tools/bake/bake.py), corners in rows of 3: x, height, z, and triangles */ paving?: { mat: number; /** a number of its own for the material, 64 if not given */ info?: number; p: number[]; i: number[] }[];
+  /** paving: the material (see MAT in tools/bake/bake.py), corners in rows of 3: x, height, z, and triangles */ paving?: { mat: number; /** a number of its own for the material, 64 if not given */ info?: number; /** for a strip of a farm field: which way its rows run and what grows there, as tools/bake/farms.py has them */ turn?: number; kind?: number; p: number[]; i: number[] }[];
+  /** farm fields the map knows no crop of: an outline, which way the rows run, what grows there and in what state */ fields?: { ring: number[]; turn: number; kind: number; num: number }[];
 }
 interface Parts { p?: Int16Array; a?: Uint8Array; info?: Int16Array; t?: Int16Array; c?: Uint8Array; op?: Int16Array; oa?: Uint8Array; oi?: Uint16Array | Uint32Array }
 /** the first material that lies on paving: pools and all ways */ const OVER = 26;
 
 /** The part of `all` in the square of `half` metres around (cx, cz), in its own metres. A thing belongs to the tile its first corner is in, except buildings, which are looked for everywhere near. */
 export function near(all: Listing[], cx: number, cz: number, half = 500): Listing | undefined {
-  const own = (x: number, z: number) => x >= cx - half && x < cx + half && z >= cz - half && z < cz + half, looks: Listing['looks'] = [], trees: number[] = [], paving: Listing['paving'] = [];
+  const own = (x: number, z: number) => x >= cx - half && x < cx + half && z >= cz - half && z < cz + half, looks: Listing['looks'] = [], trees: number[] = [], paving: Listing['paving'] = [], fields: Listing['fields'] = [];
   for (const l of all) {
     for (const b of l.looks ?? []) if (Math.abs(b.ring[0] - cx) < half + 200 && Math.abs(b.ring[1] - cz) < half + 200) looks.push({ ...b, ring: b.ring.map((v, k) => v - (k % 2 ? cz : cx)) });
     const t = l.trees ?? []; for (let k = 0; k + 4 < t.length; k += 5) if (own(t[k], t[k + 2])) trees.push(t[k] - cx, t[k + 1], t[k + 2] - cz, t[k + 3], t[k + 4]);
     for (const q of l.paving ?? []) if (own(q.p[0], q.p[2])) paving.push({ ...q, p: q.p.map((v, k) => v - (k % 3 === 0 ? cx : k % 3 === 2 ? cz : 0)) });
   }
-  return looks.length || trees.length || paving.length ? { looks, trees, paving } : undefined;
+  for (const l of all) for (const f of l.fields ?? []) { const x = f.ring.filter((_, k) => k % 2 === 0), z = f.ring.filter((_, k) => k % 2); if (Math.min(...x) < cx + half && Math.max(...x) > cx - half && Math.min(...z) < cz + half && Math.max(...z) > cz - half) fields.push({ ...f, ring: f.ring.map((v, k) => v - (k % 2 ? cz : cx)) }); }
+  return looks.length || trees.length || paving.length || fields.length ? { looks, trees, paving, fields } : undefined;
 }
 
 export function enrich(s: Parts, l: Listing) {
@@ -37,9 +40,13 @@ export function enrich(s: Parts, l: Listing) {
     for (let k = 0; k < n; k++) { for (let q = 0; q < 3; q++) p[k * 4 + q] = Math.round(t[k * 5 + q] * 16); p[k * 4 + 3] = Math.round(t[k * 5 + 3] * 10); c[k] = Math.round(t[k * 5 + 4] * 10); }
     s.t = p; if (s.c) s.c = c;
   }
+  if (s.op && s.oa && s.oi) for (const f of l.fields ?? []) for (let t = 0; t < s.oi.length; t += 3) {
+    const c = [s.oi[t], s.oi[t + 1], s.oi[t + 2]]; if (s.oa[c[0] * 4] !== 3 || !s.oa[c[0] * 4 + 2]) continue; const mid = (o: number) => c.reduce((n, v) => n + s.op![v * 4 + o], 0) / 48;
+    if (within(mid(0), mid(2), f.ring)) for (const v of c) s.oa.set([f.turn, f.kind, f.num], v * 4 + 1);
+  }
   if (s.op && s.oa && s.oi) for (const q of l.paving ?? []) {
     const op: Int16Array = s.op!, oa: Uint8Array = s.oa!, oi: Uint16Array | Uint32Array = s.oi!, n = op.length / 4, k = q.p.length / 3, p = new Int16Array((n + k) * 4), a = new Uint8Array((n + k) * 4); p.set(op); a.set(oa);
-    for (let v = 0; v < k; v++) { p.set([Math.round(q.p[v * 3] * 16), Math.round(q.p[v * 3 + 1] * 16), Math.round(q.p[v * 3 + 2] * 16), 0], (n + v) * 4); a.set([q.mat, 128, 0, q.info ?? 64], (n + v) * 4); }
+    for (let v = 0; v < k; v++) { p.set([Math.round(q.p[v * 3] * 16), Math.round(q.p[v * 3 + 1] * 16), Math.round(q.p[v * 3 + 2] * 16), 0], (n + v) * 4); a.set([q.mat, q.turn ?? 128, q.kind ?? 0, q.info ?? 64], (n + v) * 4); }
     let at = oi.length; for (let t = 0; t < oi.length; t += 3) if (a[oi[t] * 4] >= OVER) { at = t; break; } // what is later in the list is drawn on top
     const i = new (n + k > 65535 ? Uint32Array : (oi.constructor as Uint16ArrayConstructor))(oi.length + q.i.length); i.set(oi.subarray(0, at)); i.set(q.i.map((v) => v + n), at); i.set(oi.subarray(at), at + q.i.length); s.op = p; s.oa = a; s.oi = i;
   }
