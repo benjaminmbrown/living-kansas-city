@@ -1,3 +1,4 @@
+import { BED, gardens, WALK } from '../web/src/engine/gardens.ts';
 import { describe, expect, it } from 'vitest';
 import { beyond, CELLS, drives, groundMap, lots, nextDoor, paving, platted } from '../web/src/engine/yards.ts';
 
@@ -32,4 +33,19 @@ describe('driveways', () => {
   });
   it('leave each yard to the nearest house, with the next one known for the line between', () => { const h = run([house(0, 0), house(20, 0)], STREET).homes, l = lots(h), at = (x: number, z: number) => { const o = (Math.floor(z / 4 + 125) * CELLS + Math.floor(x / 4 + 125)) * 4; return [l.map[o], l.map[o + 2]]; }; expect(h.length).toBe(2); expect(at(-3, 9)).toEqual([1, 2]); expect(at(24, 9)).toEqual([2, 1]); expect(at(0, 90)).toEqual([0, 0]); expect(l.table[2]).toBeCloseTo(Math.PI / 2); });
   it('lie on the ground, facing up', () => { const q = paving(run([house(0, 0)], STREET).drives, (_, z) => 100 + z / 10)!; for (let v = 0; v < q.p.length; v += 4) expect(q.p[v + 1] / 16).toBeCloseTo(100 + q.p[v + 2] / 160 + 0.07, 0); for (let t = 0; t < q.i.length; t += 3) { const [a, b, c] = [q.i[t] * 4, q.i[t + 1] * 4, q.i[t + 2] * 4]; expect((q.p[b + 2] - q.p[a + 2]) * (q.p[c] - q.p[a]) - (q.p[b] - q.p[a]) * (q.p[c + 2] - q.p[a + 2])).toBeGreaterThan(0); } });
+});
+
+describe('front gardens', () => {
+  const at = [-420, -300, -180, -60, 60, 180, 300, 420], list = at.map((x) => house(x, 0)), r = run(list, [-499, 25, 499, 25]), walls = Float32Array.from(list.flatMap((h) => h.walls.flat())), g = gardens(r.homes, walls, r.drives, new Uint8Array(CELLS * CELLS));
+  const driveAt = (x: number) => r.drives.find((d) => Math.abs(d.x - x) < 14)!;
+  it('lie before the wall that looks at the street, and never on the drive', () => {
+    const beds = g.strips.filter((s) => s.m === BED); expect(beds.length).toBeGreaterThan(5);
+    for (const b of beds) { const d = driveAt((b.x0 + b.x1) / 2), lo = Math.min(b.x0, b.x1), hi = Math.max(b.x0, b.x1); expect(b.z0).toBeGreaterThan(5); expect(b.z0).toBeLessThan(7); expect(hi < d.x - d.wide / 2 || lo > d.x + d.wide / 2).toBe(true); }
+    for (let k = 0; k < g.plants.length; k += 5) { const d = driveAt(g.plants[k]); expect(Math.abs(g.plants[k] - d.x)).toBeGreaterThan(d.wide / 2); expect(g.plants[k + 1]).toBeGreaterThan(5); }
+  });
+  it('have a walk from the door that ends where the drive begins', () => {
+    const w = g.strips.filter((s) => s.m === WALK); expect(g.doors.length / 5).toBe(w.length / 2); expect([g.doors[2], g.doors[3]]).toEqual([0, 1]); expect(w.length).toBeGreaterThan(3); expect(w.length % 2).toBe(0);
+    for (let k = 0; k < w.length; k += 2) { const d = driveAt(w[k].x0); expect(w[k].z0).toBeCloseTo(5); expect(Math.abs(Math.abs(w[k + 1].x1 - d.x) - d.wide / 2)).toBeLessThan(0.05); expect(w[k + 1].z1).toBeLessThan(25); }
+  });
+  it('are left out where a car park or a drive of the map lies at the wall, and where no street is near', () => { expect(gardens(r.homes, walls, r.drives, new Uint8Array(CELLS * CELLS).fill(29)).strips).toEqual([]); const far = run([house(0, 0)], [-100, 90, 100, 90]); expect(gardens(far.homes, walls, far.drives, new Uint8Array(CELLS * CELLS)).plants.length).toBe(0); });
 });

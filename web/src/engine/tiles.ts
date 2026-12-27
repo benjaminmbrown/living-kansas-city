@@ -10,6 +10,7 @@ import { boughDepth, boughMaterial, foliageGeometry, foliageMaterial, lampMateri
 import { lampKind } from './lamps.ts';
 import { lampsOf, shadeMesh, shades } from './lightmap.ts';
 import { poleMesh } from './poles.ts';
+import { doorMesh, shrubMesh } from './shrubs.ts';
 import { porches } from './porches.ts';
 import { CELLS, nextDoor, paving, type Home, type Lots, type Yards } from './yards.ts';
 import { CITY } from '../../../shared/city.ts';
@@ -20,7 +21,7 @@ import { Standing } from './plants.ts';
 import { cropMaterial, cropMesh, LAYERS_OF_PLANTS } from './crops.ts';
 import { fieldIn, type Fields } from './crops-cut.ts';
 /** How far around the view distant ground is fetched ahead (m). */ const AROUND = 14000;
-/** How far away lamps still go into the light map (m), and the size of a step in a tree's place. */ const POOLS = 6500, POLES = 1400, TREE_UNIT = 0.0625;
+/** How far away lamps still go into the light map (m), and the size of a step in a tree's place. */ const POOLS = 6500, POLES = 1400, SHRUBS = 800, TREE_UNIT = 0.0625;
 /** Frames between building one tile's shade and the next, so that none is felt. */ const SHADE_EVERY = 2;
 /** The tiles with real lots; nothing until their list has come, and yards wait for it. */
 let platted: Set<string> | undefined = CITY.lots ? undefined : new Set();
@@ -243,7 +244,7 @@ export class City {
       if (d < NEAR_G) { const g = this.get('g', tx, ty); if (g) { this.want(g, pri); if (g.state === 2) { if (vis) { this.show(g, true); for (const o of g.objs) if (o.userData.crops) { const n = q < 0.7 ? 6 : LAYERS_OF_PLANTS; o.visible = d < 1500 * far && U.uFarmDay.value > 0.5; (o as any).geometry.instanceCount = n; this.mats.crops.uniforms.uLayers.value = n; } if ((g as any).wet) water = true; } gmask.set(pk, (gmask.get(pk) ?? 0) + bit); } else if (vis) miss++; } }
       const full = d < FULL, b = full ? this.get('b', tx, ty) : null, m = this.get('m', tx, ty); this.want(b, pri + 50); let shown: Tile | null = null;
       if (b && b.state === 2) shown = b; else { this.want(m, pri + 20); if (m && m.state === 2) shown = m; else if (full === false) { const b2 = this.tiles.get(`b${tx}_${ty}`); if (b2?.state === 2) shown = b2; } if (vis && (full ? b : m && !shown)) miss++; }
-      if (shown) { shown.used = this.frame; bmask.set(pk, (bmask.get(pk) ?? 0) + bit); for (const o of shown.objs) { if (o.userData.yard) { o.visible = vis && lawn.value > 0; continue; } if (o.userData.glow) { o.visible = vis && glowOn(); continue; } if (o.userData.upto) { o.visible = vis && this.showDecor && U.uLamps.value > 0.02 && (!o.userData.tree || (this.showTrees && treeUniforms.uKeep.value >= 1)); const s = (d * pxScale) / q; (o as THREE.Points).geometry.setDrawRange(0, o.userData.upto[s < 260 ? 3 : s < 520 ? 2 : s < 1000 ? 1 : 0]); continue; } o.visible = vis; this.casters.push(o); } }
+      if (shown) { shown.used = this.frame; bmask.set(pk, (bmask.get(pk) ?? 0) + bit); for (const o of shown.objs) { if (o.userData.yard) { o.visible = vis && lawn.value > 0; continue; } if (o.userData.shrub) { o.visible = vis && lawn.value > 0 && d < SHRUBS * q * this.more; continue; } if (o.userData.glow) { o.visible = vis && glowOn(); continue; } if (o.userData.upto) { o.visible = vis && this.showDecor && U.uLamps.value > 0.02 && (!o.userData.tree || (this.showTrees && treeUniforms.uKeep.value >= 1)); const s = (d * pxScale) / q; (o as THREE.Points).geometry.setDrawRange(0, o.userData.upto[s < 260 ? 3 : s < 520 ? 2 : s < 1000 ? 1 : 0]); continue; } o.visible = vis; this.casters.push(o); } }
       if (lawn.value && d < 1600 * q) { const b = this.tiles.get(`b${tx}_${ty}`), g = this.tiles.get(`g${tx}_${ty}`); if (b?.state === 2 && g?.state === 2) this.drivesOf(b, g); if (b?.state === 2 && (b as any).edges) this.edgesOf(b); }
       if (glowOn() && d < POOLS) for (const kind of ['b', 't']) { const p = this.tiles.get(`${kind}${tx}_${ty}`); if (p?.state !== 2) continue; if (kind === 't') this.shadeOf(p); else this.porchesOf(p); for (const o of p.objs) if (o.userData.upto) { if (this.showDecor && (!o.userData.tree || this.showTrees)) this.strings.push(o as THREE.Points); } else if (o.userData.glow || (o.userData.shade && this.showTrees)) this.pools.push(o as THREE.Mesh); }
       const gt = this.tiles.get(`g${tx}_${ty}`); if (gt?.state === 2 && d < NEAR_G) for (const o of gt.objs) if (o.userData.cast) this.casters.push(o);
@@ -296,7 +297,8 @@ export class City {
     const id = ++this.jid; new Promise<any>((ok, no) => { this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, yards: { info: t.info, walls: w, streets: s, ground: u, url: this.platOf(t) } }); }).then((d) => this.ready.push(() => {
       const y = d.y as Yards; if ((t as any).paved !== asked || t.state !== 2) return; (t as any).tally = y.tally;
       (t as any).homes = y.homes; this.lotsOf(t, y.lots); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const n = this.tiles.get(`b${t.tx + a}_${t.ty + b}`) as any; if (n?.homes) n.edges = true; }
-      const q = paving(y.drives, (x, z) => this.height(x + t.cx, z + t.cz)); if (!q) return;
+      const high = (x: number, z: number) => this.height(x + t.cx, z + t.cz); for (const s of [shrubMesh(y.garden.plants, high), doorMesh(y.garden.doors, high)]) if (s) { s.position.set(t.cx, 0, t.cz); s.renderOrder = 8; s.visible = false; s.matrixAutoUpdate = false; s.updateMatrix(); this.group.add(s); t.objs.push(s); s.updateMatrixWorld(true); }
+      const q = paving(y.drives, high, y.garden.strips); if (!q) return;
       const o = new THREE.Mesh(geom(q.p, q.a, q.i, 740), this.mats.overlay); o.userData.yard = true; o.position.set(t.cx, 0, t.cz); o.scale.setScalar(SC); o.renderOrder = 2; o.matrixAutoUpdate = false; o.updateMatrix(); o.visible = false; this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true); this.built++;
     })).catch(() => { /* the houses stay without */ });
   }

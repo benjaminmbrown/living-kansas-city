@@ -3,6 +3,7 @@
  * stands forward, as garages do, straight out to the street's real edge. A house gets none where the map has one already, where no street is near, or
  * where it would cross another building. Metres in the tile's own frame throughout. City.json "lawns" turns it on, with the grass of the yards.
  */
+import { gardens, type Garden, type Strip } from './gardens.ts';
 import { facing } from './porches.ts';
 
 /** Squares of the ground map along a tile's side, and their size in metres. */
@@ -23,7 +24,7 @@ const lot = (x: number, z: number, k: number) => { const s = Math.sin(x * 12.989
 
 export interface Drive { /** the garage door */ x: number; z: number; /** where it meets the street */ sx: number; sz: number; wide: number; paved: 'concrete' | 'asphalt' }
 /** A house and its yard: the middle, the way to the street as an angle from east towards south, and half its width and depth. */
-export interface Home { x: number; z: number; turn: number; w: number; d: number; /** a number of its own, the same seen from any tile */ own: number }
+export interface Home { x: number; z: number; turn: number; w: number; d: number; /** a number of its own, the same seen from any tile */ own: number; /** no street is near, so nobody knows its front */ lost?: true }
 /** What became of the houses of a tile. */
 export interface Tally { homes: number; built: number; mapped: number; far: number; blocked: number }
 const /** metres from the door to the street at most and at least */ LONG = 38, SHORT = 3, G = 32;
@@ -39,7 +40,7 @@ export function drives(info: Int16Array, walls: Float32Array, streets: Float32Ar
     const X0 = Math.min(info[k], info[k + 2]) / 4, X1 = Math.max(info[k], info[k + 2]) / 4, Z0 = Math.min(-info[k + 1], -info[k + 3]) / 4, Z1 = Math.max(-info[k + 1], -info[k + 3]) / 4, y = info[k + 4] / 4, w = X1 - X0, d = Z1 - Z0;
     if (w < 7.5 || d < 7.5 || w > 36 || d > 36 || w * d < 80 || info[k + 5] / 4 - y > 13) continue; // sheds and garages, and what is too big for one family
     const x = (X0 + X1) / 2, z = (Z0 + Z1) / 2, here = under(x, z); if (BARRED.has(here) || here === 11 || here === 12 || here === 13) continue; tally.homes++; const home: Home = { x, z, turn: Math.PI / 2, w: w / 2, d: d / 2, own: lot(x, z, 7) }; homes.push(home);
-    const S = around(nearS, X0 - LONG, Z0 - LONG, X1 + LONG, Z1 + LONG), near = new Float32Array(S.length * 4); S.forEach((q, n) => near.set(streets.subarray(q, q + 4), n * 4)); const f = S.length ? facing(x, z, near) : null; if (!f) { tally.far++; continue; } home.turn = Math.atan2(f[1], f[0]);
+    const S = around(nearS, X0 - LONG, Z0 - LONG, X1 + LONG, Z1 + LONG), near = new Float32Array(S.length * 4); S.forEach((q, n) => near.set(streets.subarray(q, q + 4), n * 4)); const f = S.length ? facing(x, z, near) : null; if (!f) { tally.far++; home.lost = true; continue; } home.turn = Math.atan2(f[1], f[0]);
     let mapped = false; for (let a = X0 - 6; a <= X1 + 6 && !mapped; a += CELL) for (let b = Z0 - 6; b <= Z1 + 6; b += CELL) { const m = under(a, b); if (m === SERVICE || m === PARKING) { mapped = true; break; } } if (mapped) { tally.mapped++; continue; }
     const mine: number[] = [], others: number[] = []; for (const q of around(nearW, X0 - LONG, Z0 - LONG, X1 + LONG, Z1 + LONG)) { const u = (walls[q] + walls[q + 2]) / 2, v = (walls[q + 1] + walls[q + 3]) / 2; (u > X0 - 0.5 && u < X1 + 0.5 && v > Z0 - 0.5 && v < Z1 + 0.5 ? mine : others).push(q); }
     const long = (q: number) => Math.hypot(walls[q + 2] - walls[q], walls[q + 3] - walls[q + 1]), out1 = (q: number) => walls[q] * f[0] + walls[q + 1] * f[1];
@@ -64,21 +65,28 @@ export function drives(info: Int16Array, walls: Float32Array, streets: Float32Ar
 export interface YardJob { info: Int16Array; walls: Float32Array; streets: Float32Array; ground: Uint8Array; /** the file of the tile's real lots, where the city has one */ url?: string }
 /** The real lots of a tile, in tenths of a metre: outlines, and the lines two of them share, the second lot on the right hand; see city.json "lots". */
 export interface Plat { l: number[][]; s: number[][] }
-export interface Yards { drives: Drive[]; tally: Tally; homes: Home[]; lots: Lots | null }
+export interface Yards { garden: Garden; drives: Drive[]; tally: Tally; homes: Home[]; lots: Lots | null }
 /** Whose land is whose, once the houses over the edges of the tile are known too: `homes` holds both, and `url` is as above. */
 export interface EdgeJob { homes: Home[]; url?: string }
 export const divide = (homes: Home[], plat?: Plat | null): Lots | null => (!homes.length ? null : plat ? platted(lots(homes), homes, plat) : lots(homes));
 /** The houses of a tile next door that matter to this one, `dx` and `dz` metres from its middle: those whose yard may reach over the edge. */
 export const nextDoor = (homes: Home[], dx: number, dz: number): Home[] => homes.filter((h) => Math.abs(h.x + dx) < 500 + YARD && Math.abs(h.z + dz) < 500 + YARD).map((h) => ({ ...h, x: h.x + dx, z: h.z + dz }));
-export function yards(j: YardJob, plat?: Plat | null): Yards { const r = drives(j.info, j.walls, j.streets, j.ground); return { drives: r.drives, tally: r.tally, homes: r.homes, lots: divide(r.homes, plat) }; }
-/** The driveways as ground of the tile's own kind: corners and triangles for the material that draws streets. `high` gives the height of the ground at a place in the tile. */
-export function paving(list: Drive[], high: (x: number, z: number) => number): { p: Int16Array; a: Uint8Array; i: Uint32Array } | null {
-  if (!list.length) return null; const p: number[] = [], a: number[] = [], i: number[] = [];
+export function yards(j: YardJob, plat?: Plat | null): Yards { const r = drives(j.info, j.walls, j.streets, j.ground); return { drives: r.drives, tally: r.tally, homes: r.homes, lots: divide(r.homes, plat), garden: gardens(r.homes, j.walls, r.drives, j.ground) }; }
+/** The driveways, and the beds and walks of gardens, as ground of the tile's own kind: corners and triangles for the material that draws streets. `high` gives the height of the ground at a place in the tile. */
+export function paving(list: Drive[], high: (x: number, z: number) => number, strips: Strip[] = []): { p: Int16Array; a: Uint8Array; i: Uint32Array } | null {
+  if (!list.length && !strips.length) return null; const p: number[] = [], a: number[] = [], i: number[] = [];
   for (const d of list) {
     const L = Math.hypot(d.sx - d.x, d.sz - d.z), dx = (d.sx - d.x) / L, dz = (d.sz - d.z) / L, n = Math.max(2, Math.ceil(L / 3)), m = d.paved === 'concrete' ? SIDEWALK : SERVICE;
     for (let k = 0; k <= n; k++) {
       const s = (L * k) / n, flare = k === n ? 0.9 : 0, first = p.length / 4; // it widens where it meets the street
       for (const o of [-1, 1]) { const x = d.x + dx * s - dz * o * (d.wide / 2 + flare), z = d.z + dz * s + dx * o * (d.wide / 2 + flare); p.push(Math.round(x * 16), Math.round((high(x, z) + 0.07) * 16), Math.round(z * 16), Math.round(s * 4)); a.push(m, o < 0 ? 0 : 255, Math.round(d.wide * 4), 65); }
+      if (k) i.push(first - 2, first - 1, first, first - 1, first + 1, first);
+    }
+  }
+  for (const s of strips) {
+    const L = Math.hypot(s.x1 - s.x0, s.z1 - s.z0), dx = (s.x1 - s.x0) / L, dz = (s.z1 - s.z0) / L, n = Math.max(1, Math.ceil(L / 4));
+    for (let k = 0; k <= n; k++) {
+      const first = p.length / 4; for (const o of [-1, 1]) { const x = s.x0 + dx * ((L * k) / n) - (dz * o * s.wide) / 2, z = s.z0 + dz * ((L * k) / n) + (dx * o * s.wide) / 2; p.push(Math.round(x * 16), Math.round((high(x, z) + 0.07) * 16), Math.round(z * 16), Math.round(((L * k) / n) * 4)); a.push(s.m, o < 0 ? 0 : 255, Math.round(s.wide * 4), 65); }
       if (k) i.push(first - 2, first - 1, first, first - 1, first + 1, first);
     }
   }
