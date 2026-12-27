@@ -1,6 +1,8 @@
 """Airports from OpenStreetMap extracts, and where made-up planes, ramp vehicles and crews can stand on them.
   CITY=<city> python tools/bake/airports.py OUTLINES.json SPOTS.json area.osm.pbf [another.osm.pbf ...]
 OUTLINES.json is for the "outlines" of city.json (a card for each airport), SPOTS.json for its "airports" (web/src/live/sites.ts, in the rows of tools/bake/sites.py).
+SPOTS.json also has the mapped jet bridges, from the terminal to the door, for web/src/live/bridges.ts: [points in tenths of a metre east and south, the way the cab looks, what stands there: 0 nothing, 1 a small jet, 2 a larger one].
+"halls" are terminals with jet bridges and no height on the map, [outline, height], as they may be newer than the survey the buildings' heights are from.
 The aprons, gates, jet bridges and stands are as mapped; what stands there is made up. At a jet bridge an airliner stands with its nose to the terminal and its front door
 at the bridge. Small planes stand in rows on aprons and on the stands that are mapped, off the taxiways and clear of buildings. Planes have no name or mark on them."""
 import collections, math, os, random, re, sys
@@ -17,6 +19,7 @@ from pathlib import Path
 CREW, GA, BIZJET, REGIONAL, NARROW, WIDE, BAGS, BELT, PUSH, FUEL, VAN = 6, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19
 LONG = {GA: 8.2, BIZJET: 20, REGIONAL: 32, NARROW: 39, WIDE: 64}; SPAN = {GA: 11, BIZJET: 19, REGIONAL: 27, NARROW: 35, WIDE: 60}
 FREIGHT = re.compile(r'cargo|freight|parcel|postal|fedex|\bups\b|\bdhl\b', re.I)
+HALL = 9                          # metres: a terminal with jet bridges whose height nobody has recorded, the usual two storeys (assumed)
 FULL, ROWS = 0.72, 0.5            # share of the gates, and of the places in rows, with a plane
 
 
@@ -85,7 +88,7 @@ def main():
     lines = [(t, LineString(xy(p))) for _, p, t in ways.values() if len(p) > 1 and t.get('aeroway')]; taxi = [g for t, g in lines if t['aeroway'] in ('taxiway', 'runway', 'taxilane') and here(g)]; bridges = [g for t, g in lines if t['aeroway'] == 'jet_bridge']
     stands = [Point(*(float(v) for v in geo.fwd(q[0], q[1]))) for q in nodes.values() if q[2].get('aeroway') == 'parking_position']
     adm = lambda k: [(t['name'], geo.to_local(g)) for _, t, g in shapes if t.get('admin_level') == k and t.get('name') and t.get('boundary') == 'administrative']; towns, states = adm('8'), adm('4'); stamp = [int(t['@']) for _, _, t in ways.values() if t.get('@')]
-    cards, sites, count = [], [], collections.Counter()
+    cards, sites, count, spans = [], [], collections.Counter(), []
     for i, t, g in sorted(fields, key=lambda f: -f[2].area):
         rng = random.Random(i); zone = g.buffer(60); own = [b for b in built if zone.intersects(b)]; lanes = [q for q in taxi if zone.intersects(q)]; ramp = Ramp(own, lanes, rng); hall = [h for h in halls if zone.intersects(h)]; gates = [b for b in bridges if zone.intersects(b)] if hall else []; flying = []
         rough = 'yes' if t.get('surface') in ('grass', 'unpaved') else ''; runs = [q for (w, q) in lines if w['aeroway'] == 'runway' and zone.intersects(q)]; longest = max((q.length for q in runs), default=0)
@@ -95,12 +98,13 @@ def main():
             wall = min((s for p in getattr(house, 'geoms', [house]) for s in map(LineString, zip(p.exterior.coords, p.exterior.coords[1:])) if s.length > 6), key=lambda s: s.distance(z)); (x0, y0), (x1, y1) = wall.coords; away = math.degrees(math.atan2(y1 - y0, -(x1 - x0)))
             foot = wall.interpolate(wall.project(z)); 
             if math.sin(math.radians(away)) * (z.x - foot.x) + math.cos(math.radians(away)) * (z.y - foot.y) < 0: away += 180
+            path = [xy_ for xy_ in b.coords]; path = path if math.dist(path[-1], (z.x, z.y)) < .01 else path[::-1]; span = [path, away + 270, 0]; spans.append(span)
             if rng.random() > FULL: continue
             for k in ((NARROW, REGIONAL) if rng.random() < .75 else (REGIONAL, NARROW)):
                 r = {REGIONAL: 1.4, NARROW: 2}[k]; done = False
                 for back in (0, 4, 8, 12, 18):                                  # some way out, where a bridge is drawn right along the wall
                     x, n = turned(z.x, z.y, away + 180, -(LONG[k] / 2 - LONG[k] * .13) - back, r + .6)
-                    if ramp.plane(k, x, n, away + 180, 3): done = True; break
+                    if ramp.plane(k, x, n, away + 180, 3): done = True; span[0] = path[:-1] + [turned(z.x, z.y, away, back, 0)]; span[2] = 1 if k == REGIONAL else 2; break
                 if done: flying.append((k, x, n, away + 180)); break
         for f in flying: ramp.serve(*f)
         for p in stands:
@@ -135,8 +139,10 @@ def main():
         polys = [p for p in getattr(g, 'geoms', [g]) if p.geom_type == 'Polygon']; ll = lambda r: [geo.inv(x, n)[::-1] for x, n in r.coords]
         cards.append({'id': f'airport-{i}', 'name': t.get('name') or 'Airfield', 'sub': 'airport', **({} if t.get('name') else {'unnamed': True}), 'rows': [r for r in info if r[1]], 'rings': [pack(ll(r), 1.5) for q in polys for r in (q.exterior, *q.interiors) if len(r.coords) > 3]})
         print(f"{t.get('name') or i}: {len(flying)} of {len(gates)} gates, {len(planes)} planes, {len(ramp.out)} in all")
+    low = [local(g) for _, t, g in shapes if t.get('aeroway') == 'terminal' and not t.get('height') and not t.get('building:levels') and lonlat.intersects(g)]
+    low = [shapely.simplify(p.buffer(.6), .4) for q in low for p in getattr(q, 'geoms', [q]) if p.geom_type == 'Polygon' and any(p.distance(b) < 25 for b in bridges)]; tall = [[[round(v * 10) for x, n in p.exterior.coords[:-1] for v in (x, -n)], HALL] for p in low]
     top = '"asOf":' + json.dumps(day(max(stamp))); put = lambda f, k, l: (Path(f).parent.mkdir(parents=True, exist_ok=True), Path(f).write_text('{' + top + f',"{k}":[' + ',\n'.join(json.dumps(r, ensure_ascii=False, separators=(',', ':')) for r in l) + ']}\n', encoding='utf-8', newline='\n'))
-    put(outlines, 'districts', cards); put(spots, 'sites', sites); print(len(cards), 'airports;', dict(sorted(count.items())), os.path.getsize(outlines) // 1024, '+', os.path.getsize(spots) // 1024, 'KB')
+    put(outlines, 'districts', cards); put(spots, 'sites', sites); bridges = [[[round(v * 10) for x, n in p for v in (x, -n)], round(h) % 360, k] for p, h, k in spans]; text = Path(spots).read_text(encoding='utf-8'); Path(spots).write_text(text.replace('"sites":[', '"bridges":' + json.dumps(bridges, separators=(',', ':')) + ',\n"halls":' + json.dumps(tall, separators=(',', ':')) + ',\n"sites":[', 1), encoding='utf-8', newline='\n'); print(len(cards), 'airports;', dict(sorted(count.items())), os.path.getsize(outlines) // 1024, '+', os.path.getsize(spots) // 1024, 'KB')
 
 
 if __name__ == '__main__': main()

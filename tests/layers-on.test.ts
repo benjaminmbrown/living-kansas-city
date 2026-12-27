@@ -42,7 +42,7 @@ describe('layersOn', () => {
     expect(on(await layers('all'))).toEqual([true, true]); store.clear();
   });
   it('Kansas City opens with a clear view', async () => {
-    if (CITY.id !== 'kansas-city') return; const { LAYERS } = await layers('all'); expect(CITY.layersOffAtStart).toEqual(['rails', 'clouds', 'radar', 'districts', 'school-elementary', 'school-middle', 'school-high', 'school-districts', 'hoas', 'zoning', 'landuse', 'crime-violent', 'crime-property', 'survey']); for (const id of CITY.layersOffAtStart!) expect(LAYERS.some((l) => l.id === id), id).toBe(true);
+    if (CITY.id !== 'kansas-city') return; const { LAYERS } = await layers('all'); expect(CITY.layersOffAtStart).toEqual(['rails', 'clouds', 'radar', 'districts', 'lotlines', 'school-elementary', 'school-middle', 'school-high', 'school-districts', 'hoas', 'zoning', 'landuse', 'crime-violent', 'crime-property', 'survey']); for (const id of CITY.layersOffAtStart!) expect(LAYERS.some((l) => l.id === id), id).toBe(true);
   });
   // A misspelled group would silently keep the engine's heading (a river city showing "Harbor"), so it must be refused.
   it('renames only groups that exist', () => {
@@ -74,7 +74,7 @@ describe('the fun section', () => {
 describe('boundaries and statistics', () => {
   it('have a section of their own, apart from what goes on in the city', async () => {
     if (CITY.id !== 'kansas-city') return; const { LAYERS, LINES } = await layers('all'), of = (id: string) => LAYERS.find((l) => l.id === id)!.group;
-    for (const id of ['districts', 'school-districts', 'school-high', 'zoning', 'landuse', 'crime-violent', 'crime-property']) expect(of(id), id).toBe(LINES);
-    expect(LAYERS.filter((l) => l.group === LINES)).toHaveLength((CITY.outlines ?? []).length + (CITY.areas ?? []).length + 1);
+    for (const id of ['districts', 'lotlines', 'school-districts', 'school-high', 'zoning', 'landuse', 'crime-violent', 'crime-property']) expect(of(id), id).toBe(LINES);
+    expect(LAYERS.filter((l) => l.group === LINES)).toHaveLength((CITY.outlines ?? []).length + (CITY.areas ?? []).length + 2);
   });
 });

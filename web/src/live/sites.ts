@@ -9,10 +9,11 @@ import { CITY } from '../../../shared/city.ts';
 import { U } from '../engine/env.ts';
 import { h21 } from './cars.ts';
 import { Batch, MODELS } from './models.ts';
+import type { BridgeRow } from './bridges.ts';
 
 /** [x, z, a number of its own, then for each thing: what, metres east and south of there in tenths, the way it points in degrees, how far it drives in tenths of a metre] */
 export type SiteRow = [number, number, number, number[]];
-export interface SiteFile { asOf: string; sites: SiteRow[] }
+export interface SiteFile { asOf: string; sites: SiteRow[]; /** at airports: jet bridges, see bridges.ts */ bridges?: BridgeRow[]; /** terminals whose height is not on the map: outline in tenths of a metre, and the usual height */ halls?: [number[], number][] }
 /** in the order of tools/bake/sites.py */
 export const WHAT = ['digger', 'dozer', 'loader', 'hauler', 'pickup', 'soil', 'worker', 'office', 'framed', 'toilet', /* and on airports: tools/bake/airports.py */ 'gaparked', 'bizparked', 'regionalparked', 'narrowparked', 'wideparked', 'bagtug', 'belt', 'pushback', 'fueler', 'van', /* and where a city's services are: tools/bake/fleets.py */ 'policecar', 'patrol', 'engineparked', 'ladder', 'ambulanceparked', 'bucket', 'watertruck', 'plow', 'sweeper', 'rubbish', 'schoolbus', 'mower', 'golfcart', /* building sites once more */ 'mixer', 'crane', 'grader', 'railtruck', /* bus yards */ 'busparked'] as const;
 const TINT: Partial<Record<(typeof WHAT)[number], string[]>> = { pickup: ['#e4e3dd', '#9b2f28', '#2e3f57', '#54585c', '#c8c9c6'], worker: ['#c8682c', '#a9b83e'], toilet: ['#3f6f92', '#4d7a5c'],

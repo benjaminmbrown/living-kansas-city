@@ -146,6 +146,8 @@ export interface City {
   lawns?: boolean;
   /** With "lawns": a folder among the static files with the real outlines of lots; see docs/NEW_CITY.md */
   lots?: string;
+  /** With "lots": the name of a layer that draws their edges as lines, such as "Property lines (Platte County, MO)". Off until a visitor switches it on. */
+  lotLines?: string;
   /** A file among the static files with where made-up cattle, horses, bison and elk graze on the pastures around the city (see web/src/live/herds.ts), made by tools/bake/herds.py. */
   herds?: string;
   /** The color of lakes, ponds, creeks and rivers seen from above, such as "#36402f". Left out, they are a clear blue-green. */

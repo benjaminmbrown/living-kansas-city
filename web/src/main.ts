@@ -35,6 +35,8 @@ import { Boats, type BoatFile } from './live/boats.ts';
 import { lawn } from './engine/ground.ts';
 import { Herds, type HerdFile } from './live/herds.ts';
 import { Pitches, type PitchFile } from './live/pitches.ts';
+import { Bridges } from './live/bridges.ts';
+import { LotLines } from './live/lotlines.ts';
 import { Sites, type SiteFile } from './live/sites.ts';
 import { Cars } from './live/cars.ts';
 import { Towers, key, type TowerSet } from './live/towers.ts';
@@ -225,6 +227,7 @@ const boats = CITY.boats ? new Boats(en, () => layer('boats')?.on === true, () =
 if (boats) { en.onFrame.push(() => boats.update()); void patiently<BoatFile>(CITY.boats!).then((d) => boats.load(d)).catch(() => {}); }
 const herds = CITY.herds ? new Herds(en, () => layer('herds')?.on === true, () => clock.now()) : null; app.herds = herds;
 if (herds) { en.onFrame.push(() => herds.update()); void patiently<HerdFile>(CITY.herds!).then((d) => herds.load(d)).catch(() => {}); }
+if (CITY.lots && CITY.lotLines) { const l = new LotLines(en, CITY.lots, () => layer('lotlines')?.on === true, (d) => { layer('lotlines')!.asOf = d; }); en.onFrame.push(() => l.update()); }
 const pitches = CITY.pitches ? new Pitches(en, () => layer('pitches')?.on === true) : null;
 if (pitches) { en.onFrame.push(() => pitches.update()); void patiently<PitchFile>(CITY.pitches!).then((d) => pitches.load(d)).catch(() => {}); }
 const herdAt = (x: number, y: number) => herds?.pick(x, y, canvas.clientWidth, canvas.clientHeight) ?? -1;
@@ -241,7 +244,7 @@ canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); try { s
 const sites = CITY.sites ? new Sites(en, () => layer('sites')?.on === true, () => clock.now()) : null;
 if (sites) { en.onFrame.push(() => sites.update()); void patiently<SiteFile>(CITY.sites!).then((d) => { sites.load(d); layer('sites')!.asOf = d.asOf; }).catch(() => {}); }
 const ramps = CITY.airports ? new Sites(en, () => layer('airports')?.on === true, () => clock.now(), (x, z, r) => fleet.grounded(x, z, r)) : null;
-if (ramps) { en.onFrame.push(() => ramps.update()); void patiently<SiteFile>(CITY.airports!).then((d) => { ramps.load(d); layer('airports')!.asOf = d.asOf; }).catch(() => {}); }
+if (ramps) { en.onFrame.push(() => ramps.update()); void patiently<SiteFile>(CITY.airports!).then((d) => { ramps.load(d); layer('airports')!.asOf = d.asOf; if (d.halls?.length) en.city.heighten(d.halls.map(([r, y]) => [r.map((v) => v / 10), y])); if (d.bridges?.length) { const b = new Bridges(en); b.load(d.bridges); en.onFrame.push(() => b.update()); } }).catch(() => {}); }
 const fleets = CITY.fleets ? new Sites(en, () => layer('fleets')?.on === true, () => clock.now()) : null;
 if (fleets) { en.onFrame.push(() => fleets.update()); void patiently<SiteFile>(CITY.fleets!).then((d) => { fleets.load(d); layer('fleets')!.asOf = d.asOf; }).catch(() => {}); }
 en.warm(); en.start(); (window as any).lb = { fleets, sites, ramps, herds, e: en, U, live, fleet, cars, boats, world, app, clock, labels, weather };

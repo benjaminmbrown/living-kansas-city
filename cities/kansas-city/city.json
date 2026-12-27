@@ -137,7 +137,7 @@
   "outlines": [
     { "id": "school-grounds", "name": "School grounds", "word": "School grounds", "file": "/schools/grounds.json", "color": "#4fc3d9", "quiet": true, "credit": { "from": "OpenStreetMap contributors", "url": "https://www.openstreetmap.org/copyright" } },
     { "id": "park-grounds", "name": "Park boundaries", "word": "Park", "file": "/parks/grounds.json", "color": "#b6f26b", "quiet": true, "credit": { "from": "OpenStreetMap contributors", "url": "https://www.openstreetmap.org/copyright", "note": "An outline is as people have mapped it, not a property line." } },
-    { "id": "airfields", "name": "Airports", "word": "Airport", "file": "/airports/fields.json", "color": "#8fb4d6", "quiet": true, "credit": { "from": "OpenStreetMap contributors", "url": "https://www.openstreetmap.org/copyright", "note": "Outlines, aprons and gates are as people have mapped them. Parked planes, ramp vehicles and crews are simulated." } },
+    { "id": "airfields", "name": "Airports", "word": "Airport", "file": "/airports/fields.json", "color": "#8fb4d6", "quiet": true, "credit": { "from": "OpenStreetMap contributors", "url": "https://www.openstreetmap.org/copyright", "note": "Outlines, aprons, gates and where the jet bridges run are as people have mapped them. The height of the main terminal and the look of the jet bridges are assumed. Parked planes, ramp vehicles and crews are simulated." } },
     { "id": "building-sites", "name": "Building sites", "word": "Building site", "file": "/sites/grounds.json", "color": "#ffb02e", "quiet": true, "credit": { "from": "OpenStreetMap contributors", "url": "https://www.openstreetmap.org/copyright", "note": "Sites are as people have mapped them. One may be finished by now, and new ones may be missing." } },
     { "id": "school-elementary", "name": "Elementary school areas (Johnson County, KS)", "word": "Elementary school area", "file": "/aims/elementary.json", "color": "#d07cf0", "credit": { "from": "Johnson County AIMS", "url": "https://aims.jocogov.org", "note": "School areas change. Check an address with the school district." } },
     { "id": "school-middle", "name": "Middle school areas (Johnson County, KS)", "word": "Middle school area", "file": "/aims/middle.json", "color": "#5fd46a", "credit": { "from": "Johnson County AIMS", "url": "https://aims.jocogov.org", "note": "School areas change. Check an address with the school district." } },
@@ -167,7 +167,7 @@
   "lakeColor": "#364649",
   "pitches": "/pitches/index.json",
   "lawns": true,
-  "lots": "/lots",
+  "lots": "/lots", "lotLines": "Property lines (Platte County, MO)",
   "farms": { "crops": [
     { "id": "corn", "name": "Corn", "plant": ["04-15", "05-15"], "harvest": ["09-13", "10-18"], "height": 2.6, "ripe": "#c9b27a" },
     { "id": "soybeans", "name": "Soybeans", "plant": ["05-15", "06-20"], "harvest": ["10-04", "11-05"], "height": 0.9, "ripe": "#a59778" },
@@ -666,7 +666,7 @@
     "ga4": "G-L4BFQKMNYX"
   },
   "layersOn": "all",
-  "layersOffAtStart": ["rails", "clouds", "radar", "districts", "school-elementary", "school-middle", "school-high", "school-districts", "hoas", "zoning", "landuse", "crime-violent", "crime-property", "survey"],
+  "layersOffAtStart": ["rails", "clouds", "radar", "districts", "lotlines", "school-elementary", "school-middle", "school-high", "school-districts", "hoas", "zoning", "landuse", "crime-violent", "crime-property", "survey"],
   "hideEmptyLayers": true,
   "groupNames": { "Play": "Places to play", "Harbor & sky": "Rivers & sky" },
   "streams": true,

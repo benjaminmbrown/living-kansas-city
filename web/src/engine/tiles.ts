@@ -18,6 +18,7 @@ import { CITY } from '../../../shared/city.ts';
 import { glowMesh, lampGlow } from './glow.ts';
 import { bulbs } from './decor.ts';
 import type { Circle } from './clearing.ts';
+type Hall = [number[], number];
 import { Standing } from './plants.ts';
 import { cropMaterial, cropMesh, LAYERS_OF_PLANTS } from './crops.ts';
 import { fieldIn, type Fields } from './crops-cut.ts';
@@ -109,9 +110,9 @@ export class City {
   budget = 260e6;
 
   private opened?: number; private workers: Worker[] = []; private jobs = new Map<number, { ok: (d: Decoded) => void; no: (e: unknown) => void }>(); private jid = 0;
-  private decode(url: string, decor?: { share: number; trees?: { url: string; share: number }; all: number[][] }, clear?: Circle[]): Promise<Decoded> {
+  private decode(url: string, decor?: { share: number; trees?: { url: string; share: number }; all: number[][] }, clear?: Circle[], decks?: number[][], halls?: Hall[]): Promise<Decoded> {
     if (!this.workers.length) for (let i = 0; i < Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 1)); i++) { const w = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = (e) => { const j = this.jobs.get(e.data.id); this.jobs.delete(e.data.id); if (e.data.error) j?.no(e.data.error); else j?.ok(e.data); }; this.workers.push(w); }
-    return new Promise((ok, no) => { const id = ++this.jid; this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, url: new URL(url, location.href).href, decor, clear }); });
+    return new Promise((ok, no) => { const id = ++this.jid; this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, url: new URL(url, location.href).href, decor, clear, decks, halls }); });
   }
   /** Another job for one of the workers that fetch the tiles. */
   private work<T>(job: object): Promise<T> { return new Promise((ok, no) => { const id = ++this.jid; this.jobs.set(id, { ok: ok as (d: any) => void, no }); this.workers[id % this.workers.length].postMessage({ id, ...job }); }); }
@@ -223,9 +224,9 @@ export class City {
     while (this.inflight < most && this.queue.length) {
       const t = this.queue.shift()!;
       if (this.frame - t.used > 90) { t.state = 0; continue; }
-      this.inflight++; const known = this.clear.length;
-      this.decode(`/city/${t.kind}/${t.tx}_${t.ty}.bin?v=${this.version}`, t.kind === 'b' && this.decor ? { share: this.decor.share, trees: this.decor.trees && this.have.t?.has(`${t.tx}_${t.ty}`) ? { url: new URL(`/city/t/${t.tx}_${t.ty}.bin?v=${this.version}`, location.href).href, share: this.decor.trees } : undefined, all: this.decor.all.map(([x, z, r]) => [x - t.cx, z - t.cz, r]) } : undefined, this.within(t))
-        .then((d) => this.ready.push(() => { if (known < this.clear.length && this.within(t)) { t.state = 0; return; } this.build(t, d); t.state = 2; this.built++; }))
+      this.inflight++; const known = this.clear.length, decks = this.decks.length + this.halls.length;
+      this.decode(`/city/${t.kind}/${t.tx}_${t.ty}.bin?v=${this.version}`, t.kind === 'b' && this.decor ? { share: this.decor.share, trees: this.decor.trees && this.have.t?.has(`${t.tx}_${t.ty}`) ? { url: new URL(`/city/t/${t.tx}_${t.ty}.bin?v=${this.version}`, location.href).href, share: this.decor.trees } : undefined, all: this.decor.all.map(([x, z, r]) => [x - t.cx, z - t.cz, r]) } : undefined, this.within(t), this.spans(t), this.under(t))
+        .then((d) => this.ready.push(() => { if ((known < this.clear.length && this.within(t)) || (decks < this.decks.length + this.halls.length && (this.spans(t) || this.under(t)))) { t.state = 0; return; } this.build(t, d); t.state = 2; this.built++; }))
         .catch(() => { t.fails++; setTimeout(() => { t.state = 0; }, Math.min(30000, 1000 * 2 ** t.fails)); })
         .finally(() => { this.inflight--; if (!this.loadedOnce) this.pump(); /* behind the loading screen frames can be far apart: do not wait for one to ask for the next */ });
     }
@@ -234,7 +235,14 @@ export class City {
   private stand(cam: THREE.PerspectiveCamera, frustum: THREE.Frustum, q: number) {
     this.standing ??= new Standing((tx, ty) => { if (!this.have.g?.has(`${tx}_${ty}`)) return null; const t = this.tiles.get(`g${tx}_${ty}`); return t?.state === 2 ? ((t as any).fields as Fields | undefined) ?? null : undefined; }, (x, z) => this.height(x, z)); if (!this.standing.group.parent) this.group.add(this.standing.group); this.standing.update(cam, frustum, U.uFarmDay.value > 0.5, q);
   }
-  private clear: Circle[] = [];
+  private clear: Circle[] = []; private decks: number[][] = [];
+  /** Lines, [x, z, x, z, ..], of bridges in the tiles that something better is drawn for. */
+  clearDecks(l: number[][]) { this.decks.push(...l); for (const t of this.tiles.values()) if (t.state === 2 && this.spans(t)) this.drop(t); }
+  private halls: Hall[] = [];
+  /** Buildings that are taller than the tiles have them: outlines, [x, z, x, z, ..], and heights in metres. */
+  heighten(l: Hall[]) { this.halls.push(...l); for (const t of this.tiles.values()) if (t.state === 2 && this.under(t)) this.drop(t); }
+  private under(t: Tile): Hall[] | undefined { if (!'bml'.includes(t.kind)) return undefined; const h = t.kind === 'l' ? 2600 : 1000, l = this.halls.filter(([q]) => Math.abs(q[0] - t.cx) < h && Math.abs(q[1] - t.cz) < h); return l.length ? l.map(([q, y]): Hall => [q.map((v, i) => v - (i % 2 ? t.cz : t.cx)), y]) : undefined; }
+  private spans(t: Tile): number[][] | undefined { if (t.kind !== 'g') return undefined; const l = this.decks.filter((q) => Math.abs(q[0] - t.cx) < 700 && Math.abs(q[1] - t.cz) < 700); return l.length ? l.map((q) => q.map((v, i) => v - (i % 2 ? t.cz : t.cx))) : undefined; }
   /** Circles in which the tiles' own buildings and trees are left out, as something better is drawn there. Tiles that are in already are fetched again. */
   clearAt(c: Circle[]) { this.clear.push(...c); for (const t of this.tiles.values()) if (t.state === 2 && this.within(t)) this.drop(t); }
   private drop(t: Tile) { for (const o of t.objs) { this.group.remove(o); if (o.userData.boughs) for (const k of ['position', 'off', 'leaf']) (o as THREE.Mesh).geometry.deleteAttribute(k); /* every tile's boughs share these */ (o as THREE.Mesh).geometry.dispose(); (o.userData.over as THREE.Texture | undefined)?.dispose(); } (t as any).lots?.forEach((x: THREE.Texture) => x.dispose()); for (const k of ['homes', 'edges', 'beside', 'lots', 'under', 'walls', 'paved', 'lit']) (t as any)[k] = undefined; t.objs = []; t.state = 0; t.info = undefined; }
