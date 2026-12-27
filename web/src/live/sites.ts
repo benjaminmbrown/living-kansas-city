@@ -13,10 +13,10 @@ import { Batch, MODELS } from './models.ts';
 export type SiteRow = [number, number, number, number[]];
 export interface SiteFile { asOf: string; sites: SiteRow[] }
 /** in the order of tools/bake/sites.py */
-export const WHAT = ['digger', 'dozer', 'loader', 'hauler', 'pickup', 'soil', 'worker', 'office', 'framed', 'toilet', /* and on airports: tools/bake/airports.py */ 'gaparked', 'bizparked', 'regionalparked', 'narrowparked', 'wideparked', 'bagtug', 'belt', 'pushback', 'fueler', 'van', /* and where a city's services are: tools/bake/fleets.py */ 'policecar', 'patrol', 'engineparked', 'ladder', 'ambulanceparked', 'bucket', 'watertruck', 'plow', 'sweeper', 'rubbish', 'schoolbus', 'mower', 'golfcart'] as const;
+export const WHAT = ['digger', 'dozer', 'loader', 'hauler', 'pickup', 'soil', 'worker', 'office', 'framed', 'toilet', /* and on airports: tools/bake/airports.py */ 'gaparked', 'bizparked', 'regionalparked', 'narrowparked', 'wideparked', 'bagtug', 'belt', 'pushback', 'fueler', 'van', /* and where a city's services are: tools/bake/fleets.py */ 'policecar', 'patrol', 'engineparked', 'ladder', 'ambulanceparked', 'bucket', 'watertruck', 'plow', 'sweeper', 'rubbish', 'schoolbus', 'mower', 'golfcart', /* building sites once more */ 'mixer', 'crane', 'grader'] as const;
 const TINT: Partial<Record<(typeof WHAT)[number], string[]>> = { pickup: ['#e4e3dd', '#9b2f28', '#2e3f57', '#54585c', '#c8c9c6'], worker: ['#c8682c', '#a9b83e'], toilet: ['#3f6f92', '#4d7a5c'],
   gaparked: ['#8f2f2b', '#2f4a73', '#3c5f4a', '#b08a3a', '#6d6f73', '#e6e4de'], bizparked: ['#3a4354', '#7a7c80', '#8f8468', '#e6e4de'], regionalparked: ['#55657a', '#8a8d91', '#6f4a48'], narrowparked: ['#4a5d78', '#7d4442', '#8a8d91', '#4f6b62'], wideparked: ['#5f6670', '#7a7468'], bagtug: ['#d8d6cd', '#b9a13c'], belt: ['#d8d6cd', '#c3b27a'], pushback: ['#d8d6cd', '#b9a13c'], fueler: ['#e0dfd9'], van: ['#e0dfd9', '#c8c9c6'],
-  policecar: ['#1f2124', '#22262d'], patrol: ['#1f2124', '#22262d'], engineparked: ['#d3c8c6'], ambulanceparked: ['#e9e7e0'], bucket: ['#e4e3dd', '#d9d8d0'], watertruck: ['#e4e3dd', '#b9c4cc'], plow: ['#b8762c', '#d8d6cd', '#a9552c'], sweeper: ['#e4e3dd', '#c9ccc9'], rubbish: ['#4d6b52', '#e0dfd9', '#4a5f78'], mower: ['#7d3b32', '#4f6b3f', '#b8762c'], golfcart: ['#e9e7df', '#4f6b52', '#6f7f8c'] };
+  policecar: ['#1f2124', '#22262d'], patrol: ['#1f2124', '#22262d'], engineparked: ['#d3c8c6'], ambulanceparked: ['#e9e7e0'], bucket: ['#e4e3dd', '#d9d8d0'], watertruck: ['#e4e3dd', '#b9c4cc'], plow: ['#b8762c', '#d8d6cd', '#a9552c'], sweeper: ['#e4e3dd', '#c9ccc9'], rubbish: ['#4d6b52', '#e0dfd9', '#4a5f78'], mower: ['#7d3b32', '#4f6b3f', '#b8762c'], golfcart: ['#e9e7df', '#4f6b52', '#6f7f8c'], mixer: ['#d8d6cd', '#7d3b32', '#4a5f78'] };
 /** Planes: how long one is, in metres, which says from how far it can still be seen, and how close a live one has to be for this one not to be there. */
 const PLANES: Record<string, number> = { gaparked: 9, bizparked: 20, regionalparked: 32, narrowparked: 39, wideparked: 64 };
 /** What drives round and round, in metres per second, and what it pulls. */
@@ -31,7 +31,7 @@ export function lap(s: number, L: number, r: number): [number, number, number] {
   const a = (v - L) / r; return [(L / 2 + Math.sin(a) * r) * k, -Math.cos(a) * r * k, a + (back ? Math.PI : 0)];
 }
 /** How fast each one drives, forward and backing up, in metres per second. */
-const PACE: Record<string, [number, number]> = { dozer: [1.1, 1.8], loader: [2.2, 2.2], hauler: [3.6, 2.4] };
+const PACE: Record<string, [number, number]> = { dozer: [1.1, 1.8], loader: [2.2, 2.2], hauler: [3.6, 2.4], grader: [1.8, 2.6] };
 
 /** Where a machine is on its way up and down, from -1/2 to 1/2 of its length: it stops at both ends. */
 export function shuttle(t: number, L: number, [ahead, back]: [number, number]): number {
@@ -41,6 +41,9 @@ export function shuttle(t: number, L: number, [ahead, back]: [number, number]): 
 export function swing(t: number, own: number): number {
   const u = (((t + own * 31) / 21) % 1 + 1) % 1, far = 1.5 + own * 0.9, S = (a: number, b: number) => { const k = Math.min(1, Math.max(0, (u - a) / (b - a))); return k * k * (3 - 2 * k); }; return far * (S(0.38, 0.55) - S(0.7, 0.9));
 }
+
+/** How far a crane has turned, in radians: slowly from one side to the other, waiting at each. */
+export function slew(t: number, own: number): number { const u = (((t + own * 200) / 130) % 1 + 1) % 1, S = (a: number, b: number) => { const k = Math.min(1, Math.max(0, (u - a) / (b - a))); return k * k * (3 - 2 * k); }; return (1.1 + own) * (S(0.2, 0.45) - S(0.7, 0.95)); }
 
 /** metres per pixel beyond which a machine, and a person, are too small to draw */
 const FAR = 1.8, SMALL = 0.45;
@@ -69,7 +72,7 @@ export class Sites {
         const round = L ? LAPS[k] : undefined; if (round) { const s = Math.sin(head), n = Math.cos(head), way = (t + own * 700) * round[0]; [k, ...round[1]].forEach((q, j) => { const [a, r, turn] = lap(way - (j ? 0.2 + j * 3.5 : 0), L, 4.5); this.put(q, x + s * a + n * r, z - n * a + s * r, head + turn, own, tint, 1.2); }); continue; }
         if (k === 'worker') { if (!people) continue; if (own < 0.45) { const w = shuttle(t + own * 900, 7, [1.1, 1.1]), at = (t + own * 900) % (14 / 1.1 + 10); x += Math.sin(head) * w * 7; z -= Math.cos(head) * w * 7; if (at > 7 / 1.1 + 5) head += Math.PI; } else head += Math.sin(t / 9 + own * 40) * 0.5; this.put(k, x, z, head, own, tint, 0); continue; }
         const pace = PACE[k]; if (pace) { const w = shuttle(t + own * 500, L, pace); x += Math.sin(head) * w * L; z -= Math.cos(head) * w * L; }
-        this.put(k, x, z, head, own, tint, k === 'toilet' || k === 'framed' || k === 'soil' ? 0 : 2.5); if (k === 'digger') this.put('digarm', x, z, head, own, tint, 2.5, swing(t, own));
+        this.put(k, x, z, head, own, tint, k === 'toilet' || k === 'framed' || k === 'soil' || k === 'crane' ? 0 : 2.5); if (k === 'digger') this.put('digarm', x, z, head, own, tint, 2.5, swing(t, own)); if (k === 'crane') this.put('cranetop', x, z, head, own, tint, 0, slew(t, own));
       }
     }
     for (const b of this.batch.values()) b.flush();

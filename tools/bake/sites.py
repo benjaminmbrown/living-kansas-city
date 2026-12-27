@@ -16,8 +16,8 @@ from osm_cut import areas, cut, day
 
 ROOT = Path(__file__).resolve().parents[2]
 MONTHS, BUILT, LEAST = 18, 0.25, 3000            # months untouched, share under buildings, square metres
-DIGGER, DOZER, LOADER, HAULER, PICKUP, PILE, CREW, OFFICE, FRAME, TOILET = range(10)
-ROOM = {DIGGER: 10, PICKUP: 3.5, PILE: 6, CREW: 1.5, OFFICE: 6.5, FRAME: 10, TOILET: 1.5}   # metres clear around the middle of each
+DIGGER, DOZER, LOADER, HAULER, PICKUP, PILE, CREW, OFFICE, FRAME, TOILET = range(10); MIXER, CRANE, GRADER = 33, 34, 35
+ROOM = {DIGGER: 10, PICKUP: 3.5, PILE: 6, CREW: 1.5, OFFICE: 6.5, FRAME: 10, TOILET: 1.5, MIXER: 5.5, CRANE: 7}   # metres clear around the middle of each
 WIDE = {'motorway': 13, 'trunk': 13, 'primary': 11, 'secondary': 10, 'tertiary': 8, 'residential': 6, 'unclassified': 6, 'service': 4, 'living_street': 5, 'construction': 6}
 WHAT = {'residential': 'Homes', 'apartments': 'Apartments', 'industrial': 'Industrial buildings', 'commercial': 'Commercial buildings', 'retail': 'Stores', 'park': 'A park', 'school': 'A school'}
 
@@ -89,6 +89,10 @@ def work(free, kind, streets, area, rng, want=None):
         if j == 0:
             put(TOILET, free.spot(ROOM[TOILET], m, 45))
             if area > 10000: put(OFFICE, free.spot(ROOM[OFFICE], m, 60))
+    for j, m in enumerate(mids):                                               # last, so that all else stays where it was
+        if j == 0 or area > 120000: put(MIXER, free.spot(ROOM[MIXER], m, 45))
+        if area > 25000 and j == len(mids) - 1: put(GRADER, free.run(m, 110, 35, 90))
+        if j == 0 and kind != 'residential' and area > 12000 or j % 4 == 2 and area > 120000: put(CRANE, free.spot(ROOM[CRANE], m, 60))
     return out
 
 
@@ -119,7 +123,7 @@ def main():
         if w and len(line) > 1 and t.get('tunnel') != 'yes' and around.intersects(LineString([q[:2] for q in line])): x, n = geo.fwd(*np.array([q[:2] for q in line], dtype=float).T); roads.append((LineString(np.column_stack([x, n])), w + 3, k))
     rg = [r[0] for r in roads]; st, rt = shapely.STRtree(sg), shapely.STRtree(rg)
     adm = lambda k: [(t['name'], geo.to_local(g)) for _, t, g in shapes if t.get('admin_level') == k and t.get('name') and t.get('boundary') == 'administrative']; towns, states = adm('8'), adm('4')
-    cards, rows, left, what = [], [], {'untouched for long': 0, 'mostly built': 0, 'small': 0}, [0] * 10
+    cards, rows, left, what = [], [], {'untouched for long': 0, 'mostly built': 0, 'small': 0}, {}
     for i, t, g in sorted(found, key=lambda s: s[2].area):
         own = t.get('more')
         if not own and int(t.get('@', 0)) < old: left['untouched for long'] += 1; continue
@@ -130,14 +134,14 @@ def main():
         rng = random.Random(i); streets = [q for l, _, k in lines if k in ('residential', 'living_street', 'unclassified', 'construction') for q in getattr(l.intersection(g), 'geoms', [l.intersection(g)]) if q.geom_type == 'LineString' and q.length > 30]
         kind = t.get('construction') or ''; stuff = work(Free(clear, rng), kind, streets, g.area, rng, own and own.get('groups')) if clear.area > 400 else []; mid = g.representative_point(); name = t.get('name')
         if stuff: rows.append([round(mid.x), round(-mid.y), int(i[1:]) % 9973, [round(v) for k, x, n, h, L in stuff for v in (k, (x - mid.x) * 10, (mid.y - n) * 10, h, L * 10)]])
-        for q in stuff: what[q[0]] += 1
+        for q in stuff: what[q[0]] = what.get(q[0], 0) + 1
         town = next((m for m, q in towns if q.contains(mid)), None); state = next((m for m, q in states if q.contains(mid)), None)
         info = [['City', ', '.join(x for x in (town or ('Outside city limits' if state else None), state) if x)], *([] if own else [['To be built', WHAT.get(kind, 'Not recorded on the map')]]), ['Size', size(g.area)], *(own['rows'] if own else [['Site last edited on the map', said(int(t['@']))]]), ['Crews and machines', 'Simulated: nobody reports what is on the site' if stuff else None]]
         polys = [p for p in getattr(g, 'geoms', [g]) if p.geom_type == 'Polygon']; ll = lambda r: [geo.inv(x, n)[::-1] for x, n in r.coords]
         cards.append({'id': f'site-{i}', 'name': name or 'Building site', 'sub': 'building site', **({} if name else {'unnamed': True}), 'rows': [r for r in info if r[1]], 'rings': [pack(ll(r), 1.5) for q in polys for r in (q.exterior, *q.interiors) if len(r.coords) > 3]})
     top = '"asOf":' + json.dumps(day(newest)); put = lambda f, k, l: (Path(f).parent.mkdir(parents=True, exist_ok=True), Path(f).write_text('{' + top + f',"{k}":[' + ',\n'.join(json.dumps(r, ensure_ascii=False, separators=(',', ':')) for r in l) + ']}\n', encoding='utf-8', newline='\n'))
     put(outlines, 'districts', cards); put(spots, 'sites', rows)
-    print(len(cards), 'sites of', len(found), '; left out', left, ';', len(rows), 'with work on them;', dict(zip('digger dozer loader hauler pickup pile crew office frame toilet'.split(), what)), ';', os.path.getsize(outlines) // 1024, '+', os.path.getsize(spots) // 1024, 'KB')
+    print(len(cards), 'sites of', len(found), '; left out', left, ';', len(rows), 'with work on them;', {dict(enumerate('digger dozer loader hauler pickup pile crew office frame toilet'.split())).get(k, {MIXER: 'mixer', CRANE: 'crane', GRADER: 'grader'}.get(k)): n for k, n in sorted(what.items())}, ';', os.path.getsize(outlines) // 1024, '+', os.path.getsize(spots) // 1024, 'KB')
 
 
 if __name__ == '__main__': main()

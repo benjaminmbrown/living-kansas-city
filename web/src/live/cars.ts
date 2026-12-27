@@ -22,6 +22,9 @@ export const MIX: Record<string, [number, number, number]> = {
 const KINDS = Object.keys(MIX), TOTAL = [0, 1, 2].map((r) => KINDS.reduce((s, k) => s + MIX[k][r], 0));
 /** `road` 0 for a street, 1 an avenue, 2 a highway; `u` from 0 to 1 */
 export function kindOf(road: number, u: number): string { let left = u * TOTAL[road]; for (const k of KINDS) { left -= MIX[k][road]; if (left < 0) return k; } return 'sedan'; }
+/** With snow on the ground the city's trucks are out with their plows, mostly on the wider roads. `v` from 0 to 1 */
+export function inSnow(kind: string, road: number, v: number): string { return kind === 'dump' || kind === 'garbage' || ((kind === 'boxtruck' || kind === 'utility' || kind === 'pickup') && v < [0.06, 0.16, 0.14][road]) ? 'plowing' : kind; }
+const PLOWS = ['#b8762c', '#d8d6cd', '#a9552c', '#c9a23c'];
 const PAINT = ['#e9e9e6', '#e9e9e6', '#e9e9e6', '#17181a', '#17181a', '#17181a', '#6d7175', '#6d7175', '#a9adb0', '#a9adb0', '#2c3440', '#414c5a', '#542a28', '#653430', '#3a443c', '#5f564a', '#a89f8e', '#42332f'];
 const WORK = ['#efefec', '#efefec', '#efefec', '#efefec', '#b9a05a', '#4e5c6c', '#6a3f3a', '#5a665a'], TRAILER = ['#f0f0ed', '#f0f0ed', '#f0f0ed', '#cfd3d6', '#b9bdc0', '#8c9196', '#4a5664', '#69463f'], HAULS = ['trailer', 'trailer', 'trailer', 'trailer', 'tanktrailer', 'flatbed'];
 
@@ -83,10 +86,10 @@ export class Cars {
       this.list.length = 0; spots(w.mat, w.wide, w.info, w.id, w.a, w.b, drive, (dir) => filled(w.mat, n, w.id, busy, lean, inward * dir), this.list);
       for (const q of this.list) {
         this.place(l, w, q.at, this.A); if (Math.hypot(t.cx + this.A[0] - p.x, t.cz + this.A[2] - p.z) > reach || !this.seen(t.cx + this.A[0], this.A[1], t.cz + this.A[2], 0)) continue;
-        const kind = kindOf(w.mat - STREET, q.seed), u = fr(q.seed * 977), v = fr(q.seed * 4409), pick = (c: string[], r: number) => c[Math.floor(r * c.length)]; this.count++;
+        const u = fr(q.seed * 977), v = fr(q.seed * 4409), usual = kindOf(w.mat - STREET, q.seed), kind = U.uSnow.value > 0.25 ? inSnow(usual, w.mat - STREET, v) : usual, pick = (c: string[], r: number) => c[Math.floor(r * c.length)]; this.count++;
         let front = MODELS[kind === 'rig' ? 'tractor' : kind].len / 2, y: number;
         if (kind === 'rig') { y = this.put(l, w, q, q.at + q.dir * 7.6, t.cx, t.cz, 'tractor', pick(PAINT, u), u); front += 7.6; const h = pick(HAULS, v); this.put(l, w, q, q.at - q.dir * 2.6, t.cx, t.cz, h, h === 'trailer' ? pick(TRAILER, u) : '#c9cdd0', u); }
-        else y = this.put(l, w, q, q.at, t.cx, t.cz, kind, pick(kind === 'van' || kind === 'boxtruck' || kind === 'utility' || kind === 'dump' || kind === 'garbage' ? WORK : PAINT, u), u);
+        else y = this.put(l, w, q, q.at, t.cx, t.cz, kind, pick(kind === 'plowing' ? PLOWS : kind === 'van' || kind === 'boxtruck' || kind === 'utility' || kind === 'dump' || kind === 'garbage' ? WORK : PAINT, u), u);
         if (lit && beams < 4000) { this.place(l, w, q.at, this.A); this.place(l, w, q.at + q.dir * (front + 6), this.B); const dx = this.B[0] - this.A[0], dz = this.B[2] - this.A[2], run = Math.hypot(dx, dz) || 1, side = q.side * q.dir; this.E.set(Math.atan2(this.B[1] - this.A[1], run), Math.atan2(-dx, -dz), 0); this.Q.setFromEuler(this.E); this.M.compose(this.V.set(t.cx + this.A[0] + (dx * front - dz * side) / run, y + 0.05, t.cz + this.A[2] + (dz * front + dx * side) / run), this.Q, this.S.set(kind === 'motorcycle' ? 4 : 7, 1, 20)); this.beams.setMatrixAt(beams++, this.M); }
       }
     }
