@@ -10,13 +10,14 @@ import { U } from '../engine/env.ts';
 import { h21 } from './cars.ts';
 import { Batch, MODELS } from './models.ts';
 import type { BridgeRow } from './bridges.ts';
+import type { Moves } from './pushback.ts';
 
 /** [x, z, a number of its own, then for each thing: what, metres east and south of there in tenths, the way it points in degrees, how far it drives in tenths of a metre] */
 export type SiteRow = [number, number, number, number[]];
-export interface SiteFile { asOf: string; sites: SiteRow[]; /** at airports: jet bridges, see bridges.ts */ bridges?: BridgeRow[]; /** terminals whose height is not on the map: outline in tenths of a metre, and the usual height */ halls?: [number[], number][] }
+export interface SiteFile extends Partial<Moves> { asOf: string; sites: SiteRow[]; /** at airports: jet bridges, see bridges.ts */ bridges?: BridgeRow[]; /** terminals whose height is not on the map: outline in tenths of a metre, and the usual height */ halls?: [number[], number][] }
 /** in the order of tools/bake/sites.py */
 export const WHAT = ['digger', 'dozer', 'loader', 'hauler', 'pickup', 'soil', 'worker', 'office', 'framed', 'toilet', /* and on airports: tools/bake/airports.py */ 'gaparked', 'bizparked', 'regionalparked', 'narrowparked', 'wideparked', 'bagtug', 'belt', 'pushback', 'fueler', 'van', /* and where a city's services are: tools/bake/fleets.py */ 'policecar', 'patrol', 'engineparked', 'ladder', 'ambulanceparked', 'bucket', 'watertruck', 'plow', 'sweeper', 'rubbish', 'schoolbus', 'mower', 'golfcart', /* building sites once more */ 'mixer', 'crane', 'grader', 'railtruck', /* bus yards */ 'busparked'] as const;
-const TINT: Partial<Record<(typeof WHAT)[number], string[]>> = { pickup: ['#e4e3dd', '#9b2f28', '#2e3f57', '#54585c', '#c8c9c6'], worker: ['#c8682c', '#a9b83e'], toilet: ['#3f6f92', '#4d7a5c'],
+export const TINT: Partial<Record<(typeof WHAT)[number], string[]>> = { pickup: ['#e4e3dd', '#9b2f28', '#2e3f57', '#54585c', '#c8c9c6'], worker: ['#c8682c', '#a9b83e'], toilet: ['#3f6f92', '#4d7a5c'],
   gaparked: ['#8f2f2b', '#2f4a73', '#3c5f4a', '#b08a3a', '#6d6f73', '#e6e4de'], bizparked: ['#3a4354', '#7a7c80', '#8f8468', '#e6e4de'], regionalparked: ['#55657a', '#8a8d91', '#6f4a48'], narrowparked: ['#4a5d78', '#7d4442', '#8a8d91', '#4f6b62'], wideparked: ['#5f6670', '#7a7468'], bagtug: ['#d8d6cd', '#b9a13c'], belt: ['#d8d6cd', '#c3b27a'], pushback: ['#d8d6cd', '#b9a13c'], fueler: ['#e0dfd9'], van: ['#e0dfd9', '#c8c9c6'],
   policecar: ['#1f2124', '#22262d'], patrol: ['#1f2124', '#22262d'], engineparked: ['#d3c8c6'], ambulanceparked: ['#e9e7e0'], bucket: ['#e4e3dd', '#d9d8d0'], watertruck: ['#e4e3dd', '#b9c4cc'], plow: ['#b8762c', '#d8d6cd', '#a9552c'], sweeper: ['#e4e3dd', '#c9ccc9'], busparked: ['#e4e3dd', '#4a5f78', '#8a8d91'], rubbish: ['#4d6b52', '#e0dfd9', '#4a5f78'], mower: ['#7d3b32', '#4f6b3f', '#b8762c'], golfcart: ['#e9e7df', '#4f6b52', '#6f7f8c'], railtruck: ['#e4e3dd', '#d9d8d0', '#c9a23c'], mixer: ['#d8d6cd', '#7d3b32', '#4a5f78'] };
 /** Planes: how long one is, in metres, which says from how far it can still be seen, and how close a live one has to be for this one not to be there. */
