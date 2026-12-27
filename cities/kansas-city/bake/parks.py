@@ -2,7 +2,7 @@
 
     CITY=kansas-city .geo/venv-world/bin/python cities/kansas-city/bake/parks.py --osm .geo/kansas-city/osm/region.osm.pbf
 
-Run it after play.py, complexes.py, school_fields.py, fields.py and disc_golf.py, whose places it counts. Parks, nature reserves, recreation
+Run it after play.py, complexes.py, school_fields.py, fields.py and disc_golf.py, whose places it counts. Parks, zoos, nature reserves, recreation
 grounds, dog parks and named gardens, as OpenStreetMap draws them. Pieces of one name within 800 m of each other are one park. One without a name
 on the map says so; it is left out when it is under half an acre, marked private, or lies in a named one. The smallest comes first, since the map takes the
 first outline under the pointer, and a park within a larger one names it. Needs osmium, shapely and cargo (tools/bake/osm_cut.py).
@@ -15,15 +15,15 @@ CITY = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(CITY.parent.parent / 'tools' / 'bake'), str(CITY / 'bake')]
 from golf import pack
 
-KEYS = ['leisure=park', 'leisure=nature_reserve', 'leisure=recreation_ground', 'landuse=recreation_ground', 'leisure=dog_park', 'leisure=garden', 'boundary=protected_area']
-WORD = {'park': 'Park', 'nature_reserve': 'Nature reserve', 'recreation_ground': 'Recreation ground', 'dog_park': 'Dog park', 'garden': 'Garden', 'protected_area': 'Protected area'}
+KEYS = ['tourism=zoo', 'leisure=park', 'leisure=nature_reserve', 'leisure=recreation_ground', 'landuse=recreation_ground', 'leisure=dog_park', 'leisure=garden', 'boundary=protected_area']
+WORD = {'park': 'Park', 'nature_reserve': 'Nature reserve', 'recreation_ground': 'Recreation ground', 'dog_park': 'Dog park', 'garden': 'Garden', 'protected_area': 'Protected area', 'zoo': 'Zoo'}
 NOT = re.compile(r'\b(Pool|Clubhouse|Cemetery)\b|under development', re.I)
 ACCESS = {'private': 'Marked private', 'no': 'Marked closed to the public', 'residents': 'Residents only', 'customers': 'Customers only', 'permissive': 'Open to visitors', 'yes': 'Open to the public'}
 acres = lambda g: g.area * 86505 * 111017 / 4046.86
 METRES = 1 / 100_000  # of a degree, near enough for asking how far apart two shapes are
 
 
-def kind(t): return t['leisure'] if t.get('leisure') in WORD else 'recreation_ground' if t.get('landuse') == 'recreation_ground' else 'protected_area'
+def kind(t): return 'zoo' if t.get('tourism') == 'zoo' else t['leisure'] if t.get('leisure') in WORD else 'recreation_ground' if t.get('landuse') == 'recreation_ground' else 'protected_area'
 
 
 def size(g):

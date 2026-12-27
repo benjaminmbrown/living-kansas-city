@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { defineAdapter, plain } from '../../../../server/src/core/adapter.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
+import { GROUND } from './gardens.ts';
 import { updated } from './_updated.ts';
 
 /**
@@ -16,10 +17,10 @@ export const UNRATED = '#c9a878';
 export interface Trail { id: string; name: string; system: string; url: string; rating?: string; grade?: string; rater?: 'map' | 'osm'; scale?: number; direction?: string; who?: string; ebike?: boolean; metres?: number; paths?: [number, number][][]; parking?: boolean; shared?: boolean; kind?: string; surface?: string; note?: string; /** the length its own park gives, where the map's is another */ stated?: string; head?: boolean; trails?: number; go?: string; missing?: string[]; lat?: number; lon?: number }
 
 const miles = (m?: number) => { const n = (m ?? 0) / 1609.344; return n ? `${n < 0.095 ? n.toFixed(2) : n.toFixed(1)} miles` : undefined; };
-export function toEntity(t: Trail, asOf: string): Entity | null {
+export function toEntity(t: Trail, asOf: string, /** the outline of the grounds it lies in */ ground?: string): Entity | null {
   const line = t.paths?.[0], [lat, lon] = line?.length ? line[Math.floor(line.length / 2)] : [t.lat, t.lon], label = plain(t.name, 100);
   if (!label || lat == null || lon == null || !inBounds(lat, lon)) return null;
-  const ride = 'Stay off when muddy or closed. Check the trail status first.', eBikes = t.ebike ? 'On Urban Trail Co\'s list of eBike trails' : undefined, end = { from: 'OpenStreetMap', lastUpdated: updated(asOf), layer: 'trail', url: t.url };
+  const ride = 'Stay off when muddy or closed. Check the trail status first.', eBikes = t.ebike ? 'On Urban Trail Co\'s list of eBike trails' : undefined, end = { from: 'OpenStreetMap', lastUpdated: updated(asOf), layer: 'trail', url: t.url, ground };
   const props = t.parking ? { type: 'Trail parking', at: t.system, beforeYouRide: t.note, ...end }
     : t.head ? { type: 'Trail system', trails: t.trails, length: miles(t.metres), gettingThere: t.go, eBikes, notDrawn: t.missing?.join(', '), beforeYouRide: ride, ...end }
     : t.shared ? { type: t.kind ?? 'Shared trail', at: t.system, openTo: t.who, surface: t.surface, length: miles(t.metres), parkSays: t.stated, beforeYouGo: t.note, ...end, color: UNRATED, paths: t.paths }
@@ -32,10 +33,10 @@ export const walks = () => JSON.parse(readFileSync(GARDENS, 'utf8')) as File;
 
 export default defineAdapter({
   id: 'kc-trails',
-  version: 8,
+  version: 9,
   intervalMs: 86400e3,
   async poll(ctx) {
-    const out = [load(), walks()].flatMap((d) => d.trails.map((t) => toEntity(t, d.asOf))).filter(Boolean) as Entity[];
+    const out = [load(), walks()].flatMap((d, i) => d.trails.map((t) => toEntity(t, d.asOf, i ? GROUND : undefined))).filter(Boolean) as Entity[];
     if (!out.length) throw new Error('trails.json holds no usable trails');
     ctx.setEntities(out);
   },
