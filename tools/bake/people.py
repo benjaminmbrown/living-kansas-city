@@ -2,7 +2,7 @@
 
     CITY=<id> python tools/bake/people.py area.osm.pbf GEO_DIR OUT.json
 
-GEO_DIR is where osm/layers.pkl of the bake is. The file holds places only, from OpenStreetMap: paths through parks and along trails; doors of churches, schools, shops, libraries and restaurants, each
+GEO_DIR is where osm/layers.pkl of the bake is. The file holds places only, from OpenStreetMap: paths through parks and along trails; sidewalks with many shops and restaurants near, and paths in zoos and theme parks, each with how busy it may get; doors of churches, schools, shops, libraries and restaurants, each
 with places in its own parking lot from which one can walk straight to it; and strips of lawn to mow. Who is there, and when, is made up by the map from the clock: nothing here is a record of anybody.
 The lawns are a small random share of all houses, chosen by a number and not by anything known about them. Doors are a guess: the point of the building nearest to its parking.
 Needs cargo in PATH, as osm_cut.py does.
@@ -16,6 +16,8 @@ from osm_cut import areas, cut, day
 
 SHUT = ('private', 'no', 'permit'); WORSHIP, SCHOOL, SHOP, CIVIC, FOOD, HOMES, SEASON, EVENTS = range(8) # DOORS in people.ts
 LAWNS, STALLS = .012, 12
+TOWN, PARK = 0, 1 # BUSY in people.ts
+EAT = ('restaurant', 'fast_food', 'cafe', 'bar', 'pub', 'theatre', 'cinema', 'nightclub', 'ice_cream', 'marketplace')
 
 def kind(t):
     a, s = t.get('amenity'), t.get('shop')
@@ -31,12 +33,31 @@ def main():
     nodes, shapes = areas(F, b, ['leisure=park', 'leisure=nature_reserve', 'leisure=recreation_ground', 'leisure=garden', 'tourism=zoo', 'tourism=theme_park', 'amenity', 'shop', 'tourism=museum', 'landuse=military', 'leisure=stadium', 'building=apartments', 'landuse=winter_sports', '@']); newest = max(int(t['@']) for _, t, _ in shapes if t.get('@'))
     G = [(i, t, fix(g)) for i, t, g in shapes]; parks = shapely.union_all([g.buffer(3) for _, t, g in G if (t.get('leisure') in ('park', 'nature_reserve', 'recreation_ground', 'garden') or t.get('tourism')) and t.get('access') not in SHUT]); shapely.prepare(parks); count = collections.Counter()
     # ---- walks
-    _, ways, _ = cut(F, b, ['highway']); lines = []
+    _, ways, _ = cut(F, b, ['highway']); lines, crowd = [], collections.defaultdict(list); lively = shapely.STRtree([Point(*map(float, geo.fwd(lo, la))) for lo, la, t in nodes.values() if t.get('amenity') in EAT or t.get('shop')] + [g.centroid for _, t, g in G if t.get('amenity') in EAT or t.get('shop')])
+    gates = [g for _, t, g in G if t.get('tourism') in ('theme_park', 'zoo') and 'Festival' not in t.get('name', '')] # a fair that is there for a few weeks has no crowd all summer
     for k, (_, p, t) in ways.items():
         if t.get('highway') not in ('footway', 'path', 'cycleway', 'pedestrian') or t.get('access') in SHUT or t.get('foot') == 'no' or t.get('footway') in ('sidewalk', 'crossing', 'traffic_island') or t.get('indoor') == 'yes' or t.get('area') == 'yes' or t.get('tunnel') not in (None, 'no') or t.get('bridge') not in (None, 'no') or len(p) < 2: continue # on a bridge they would walk in the creek
         g = Line(local(p))
         if parks.contains(g.interpolate(.5, normalized=True)) or t.get('highway') == 'cycleway' or 'trail' in t.get('name', '').lower(): lines.append(g)
-    walks = []
+    for _, p, t in ways.values(): # whoever has a ticket may walk there, so it does not matter that the paths are marked as private
+        if len(p) < 2 or t.get('highway') not in ('footway', 'path', 'pedestrian') or t.get('area') == 'yes' or t.get('indoor') == 'yes' or t.get('access') == 'no' or t.get('tunnel') not in (None, 'no') or t.get('bridge') not in (None, 'no'): continue
+        g = Line(local(p))
+        if any(q.contains(g.interpolate(.5, normalized=True)) for q in gates): crowd[PARK, 100].append(g)
+    inside = shapely.union_all(gates); shapely.prepare(inside)
+    for _, p, t in ways.values(): # by the number of doors within 150 m, in three steps
+        if len(p) < 2 or t.get('access') in SHUT or not (t.get('footway') == 'sidewalk' or t.get('highway') == 'pedestrian' and t.get('area') != 'yes') or t.get('tunnel') not in (None, 'no') or t.get('bridge') not in (None, 'no'): continue
+        g = Line(local(p))
+        if inside.intersects(g): continue
+        n = len(lively.query(g.interpolate(.5, normalized=True), 'dwithin', 150))
+        if n >= 8: crowd[TOWN, 45 if n >= 25 else 28 if n >= 14 else 14].append(g)
+    busy = []
+    for (k, many), l in sorted(crowd.items()):
+        for g in shapely.get_parts(shapely.line_merge(shapely.union_all(l))):
+            g = g.simplify(.5)
+            if g.length < 25: continue
+            n = max(1, math.ceil(g.length / 400))
+            for s in range(n): q = shapely.ops.substring(g, s / n, (s + 1) / n, normalized=True); c = ten(q.coords); busy.append([k, many, c[0], c[1], *[v - w for v, w in zip(c[2:], c[:-2])]]); count['metres of ' + ('sidewalk', 'park path')[k]] += round(q.length)
+    lines = [g for g in lines if not inside.contains(g.interpolate(.5, normalized=True))]; walks = []
     for g in shapely.get_parts(shapely.line_merge(shapely.union_all(lines))):
         g = g.simplify(.7)
         if g.length < 45: continue
@@ -77,7 +98,7 @@ def main():
             mid = m + w * (half + 5); e = o * min(along, 7); strip = Line([mid - e, mid + e]).buffer(2.8, cap_style='flat')
             if np.linalg.norm(e) < 4 or len(H.query(strip, 'intersects')) or len(R.query(strip, 'dwithin', 4)) or len(W.query(strip, 'intersects')): continue
             lawns.append(ten([mid - e, mid + e])); break
-    J = lambda v: json.dumps(v, separators=(',', ':')); open(out, 'w', encoding='utf8', newline='\n').write('{"asOf":%s,\n"walks":[%s],\n"doors":[%s],\n"lots":%s,\n"lawns":%s}\n' % (J(day(newest)), ',\n'.join(map(J, walks)), ',\n'.join(map(J, doors)), J(marks), J(lawns)))
+    J = lambda v: json.dumps(v, separators=(',', ':')); open(out, 'w', encoding='utf8', newline='\n').write('{"asOf":%s,\n"walks":[%s],\n"busy":[%s],\n"doors":[%s],\n"lots":%s,\n"lawns":%s}\n' % (J(day(newest)), ',\n'.join(map(J, walks)), ',\n'.join(map(J, busy)), ',\n'.join(map(J, doors)), J(marks), J(lawns)))
     print(len(walks), 'walks', len(doors), 'doors', len(lawns), 'lawns', dict(count), os.path.getsize(out) // 1024, 'KB')
 
 if __name__ == '__main__': main()
