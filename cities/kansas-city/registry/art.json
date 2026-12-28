@@ -1,0 +1,26 @@
+[
+ {
+  "id": "kc-art",
+  "name": "Public art (OpenStreetMap)",
+  "provider": "OpenStreetMap contributors",
+  "category": "culture",
+  "docs": "https://wiki.openstreetmap.org/wiki/Tag:tourism%3Dartwork",
+  "endpoint": "https://download.geofabrik.de/north-america/us.html",
+  "dataType": "OpenStreetMap nodes and ways, baked to a JSON file in the repo",
+  "coverage": "The whole map",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none while serving",
+  "updateFrequency": "re-bake by hand with cities/kansas-city/bake/art.py",
+  "observedLatency": null,
+  "license": "ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/)",
+  "class": "static",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-28",
+   "result": "looked at on the map"
+  },
+  "limitations": "Only works that somebody has mapped, and many have no name or artist there. A work without a name is shown only on named grounds. The works are not drawn or pictured.",
+  "adapter": "cities/kansas-city/adapters/culture/art.ts"
+ }
+]
