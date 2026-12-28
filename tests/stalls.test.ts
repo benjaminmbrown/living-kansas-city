@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { linesOf } from '../web/src/engine/joins.ts';
-import { stalls } from '../web/src/engine/stalls.ts';
+import { masts, type Row, stalls } from '../web/src/engine/stalls.ts';
 
 /** Ground of a tile: lots and other flat pieces as rectangles, then roads as strips. */
 function ground(flat: { m: number; info?: number; box: [number, number, number, number] }[], roads: { m: number; w: number; at: [number, number, number, number] }[] = []) {
@@ -29,4 +29,10 @@ describe('car parks', () => {
   it('beside a street have their stalls start at the kerb, as where a lot runs along an apartment street', () => {
     const r = ground([{ m: 16, box: [-30, 4, 30, 9.4] }], [{ m: 30, w: 8, at: [-60, 0, 60, 0] }]); expect(r.rows).toHaveLength(1); expect(count(r)).toBeGreaterThan(18);
   });
+});
+
+describe('lights of a car park', () => {
+  const row = (n: number, z: number, d: number, lot: number, x0 = 0): Row => ({ near: Array.from({ length: n + 1 }, (_, k): [number, number, number] => [x0 + k * 2.75, 5, z]), far: Array.from({ length: n + 1 }, (_, k): [number, number, number] => [x0 + k * 2.75, 5, z + d]), lot, deep: Math.abs(d) });
+  it('stand at the far ends of the stalls, well apart, and two rows back to back share theirs', () => { const m = masts([row(40, 0, 5.2, 1), row(40, 10.4, -5.2, 1)]), at = Array.from({ length: m.length / 3 }, (_, k) => [m[k * 3], m[k * 3 + 2]]); expect(at.length).toBeGreaterThanOrEqual(3); for (const [i, a] of at.entries()) { expect(a[1]).toBeCloseTo(5.2); for (const b of at.slice(i + 1)) expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThanOrEqual(30); } });
+  it('a small lot has none', () => { expect(masts([row(12, 0, 5.2, 1), row(11, 20, 5.2, 1)]).length).toBe(0); expect(masts([row(12, 0, 5.2, 1), row(12, 20, 5.2, 1)]).length).toBeGreaterThan(0); });
 });

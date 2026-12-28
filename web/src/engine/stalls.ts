@@ -7,7 +7,7 @@ import type { Line } from './joins.ts';
 import { place } from './joins.ts';
 
 export const LOT = 16, STALLS = 43; const SERVICE = 29, STREET = 30;
-const N = 2000, /** a square of the net, metres */ CELL = 0.5, /** a stall */ WIDE = 2.75, DEEP = 5.2, SHORT = 4.4, /** from the middle of an aisle to the stalls */ AISLE = 3.4, /** where a lot has no aisles: from one row to the next that faces the same way */ ROWS = 2 * DEEP + 2 * AISLE;
+const N = 2000, /** a square of the net, metres */ CELL = 0.5, /** a stall */ WIDE = 2.75, DEEP = 5.2, SHORT = 4.4, /** from the middle of an aisle to the stalls */ AISLE = 3.4, /** where a lot has no aisles: from one row to the next that faces the same way */ ROWS = 2 * DEEP + 2 * AISLE, /** metres between two lights at least */ APART = 30;
 /** One row: places along its open side and its far side, a pair for each line between stalls, and the number of the lot it is in. */
 export interface Row { near: [number, number, number][]; far: [number, number, number][]; lot: number; deep: number }
 export interface Lots { rows: Row[]; /** aisles inside a lot, to be drawn with its surface */ lanes: { left: [number, number, number][]; right: [number, number, number][]; lot: number }[] }
@@ -25,6 +25,16 @@ function fill(p: Int16Array, a: number, b: number, c: number, put: (at: number) 
 
 /** The middle of every stall, how high the ground is, and the way a car points that drove in (radians, clockwise from north), with the number of its lot: five each. */
 export function middles(rows: Row[]): Float32Array { const out: number[] = []; for (const r of rows) for (let k = 0; k + 1 < r.near.length; k++) { const [a, b, c, d] = [r.near[k], r.near[k + 1], r.far[k], r.far[k + 1]]; out.push((a[0] + b[0] + c[0] + d[0]) / 4, (a[1] + b[1] + c[1] + d[1]) / 4, (a[2] + b[2] + c[2] + d[2]) / 4, Math.atan2(c[0] + d[0] - a[0] - b[0], a[2] + b[2] - c[2] - d[2]), r.lot); } return Float32Array.from(out); }
+
+/** Where the lights of a car park may stand: at the far ends of its stalls, so between two rows or along the edge, some 30 metres from one another. A small lot has none of its own. Three each: x, height of the ground, z. A guess, for lots where nobody has mapped any. */
+export function masts(rows: Row[]): Float32Array {
+  const size = new Map<number, number>(), out: number[] = [], grid = new Map<number, [number, number][]>(), cell = (v: number) => Math.floor(v / APART); for (const r of rows) size.set(r.lot, (size.get(r.lot) ?? 0) + r.near.length - 1);
+  for (const r of rows) if (size.get(r.lot)! >= 24) for (let k = r.far.length > 8 ? 3 : r.far.length >> 1; k < r.far.length; k++) {
+    const [x, y, z] = r.far[k], u = cell(x), v = cell(z); let free = true; for (let a = -1; a <= 1 && free; a++) for (let b = -1; b <= 1 && free; b++) for (const q of grid.get((u + a) * 4096 + v + b) ?? []) if (Math.hypot(q[0] - x, q[1] - z) < APART) { free = false; break; } if (!free) continue;
+    out.push(x, y, z); const c = u * 4096 + v, l = grid.get(c); if (l) l.push([x, z]); else grid.set(c, [[x, z]]);
+  }
+  return Float32Array.from(out);
+}
 
 export function stalls(p: Int16Array, a: Uint8Array, i: ArrayLike<number>, /** service roads and streets */ lines: Line[]): Lots {
   const out: Lots = { rows: [], lanes: [] }, tris: number[] = []; let first = -1; for (let t = 0; t < i.length; t += 3) if (a[i[t] * 4] === LOT) { if (first < 0) first = t; tris.push(t); } if (first < 0) return out;
