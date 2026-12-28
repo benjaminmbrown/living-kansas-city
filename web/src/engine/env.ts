@@ -77,7 +77,7 @@ vec3 lit(vec3 alb, vec3 N, vec3 wp, float ao){ alb=leafy(alb);
 vec3 fog(vec3 c, vec3 wp, vec3 cam){
   float d=distance(wp,cam), k=1./(1.+uFocusDist/7000.); float x=max(0.,d-uFocusDist*.8);
   float f=1.-exp(-x*uFogDen*(.25+.75*k)); f=max(f,uHaze*(1.-exp(-d/uFocusDist*1.1))*(.35+.65*k)); f*=mix(1.,exp(-max(wp.y,0.)*.0016),.6);
-  vec4 b=uHeightBox; float e=min(wp.x-b.x-700.,min(wp.z-b.y-1200.,b.y+b.w-1700.-wp.z)); e-=(noise(wp.xz*.00017)-.5)*2600.; f=max(f,1.-smoothstep(-200.,3000.,e)); float east=b.x+b.z-wp.x; f=max(f,1.-smoothstep(-30000.,3000.,east));
+  vec4 b=uHeightBox; float s=clamp(max(d,uFocusDist)/9000.,.03,1.); /* the haze over the edge of the map: kilometres wide from high up, a strip from close by */ float e=min(wp.x-b.x-700.*s,min(wp.z-b.y-1200.*s,b.y+b.w-1700.*s-wp.z)); e-=(noise(wp.xz*.00017)-.5)*2600.*s; f=max(f,1.-smoothstep(-200.*s,3000.*s,e)); float east=b.x+b.z-wp.x; f=max(f,1.-smoothstep(-30000.,3000.,east));
   return mix(c,uFogCol,clamp(f,0.,1.));
 }
 vec3 terrainN(vec2 xz,float k){

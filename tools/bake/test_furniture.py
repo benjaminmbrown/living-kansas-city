@@ -1,7 +1,8 @@
 """Tests of furniture.py: python tools/bake/test_furniture.py, with CITY set."""
 import math
+import numpy as np
 from shapely import LineString as Line
-from furniture import BENCH, BOARD, FLAG, HYDRANT, RACK, beside, faces, kind, outdoors, turn
+from furniture import BENCH, BOARD, FLAG, HYDRANT, RACK, beside, faces, falling, kind, outdoors, turn
 
 # what is drawn, and what is not: a pipe under the pavement or a bicycle shed has no post or hoop to show
 assert kind({'amenity': 'bench', 'backrest': 'no'}) == (BENCH, 1) and kind({'amenity': 'bench', 'material': 'stone'}) == (BENCH, 2)
@@ -17,4 +18,7 @@ for d in ('N', 'E', '200'):
 assert faces({'direction': 'forward'}) is None
 # off the pavement on the side it is on, and left alone where it stands clear
 street = Line([(0, 0), (100, 0)]); assert beside(50, 1, street, 4) == (50, 4.5) and beside(50, -2, street, 4) == (50, -4.5) and beside(50, 9, street, 4) == (50, 9); x, n = beside(50, 0, street, 4); assert abs(abs(n) - 4.5) < 1e-9
+# a slide falls all the way, whichever way it was drawn, and one that the survey does not show gets a height that goes with its length
+P = np.column_stack([np.arange(0, 45, 1.5), np.zeros(30)]); up = np.linspace(.5, 9, 30) + np.sin(np.arange(30)); Q, y = falling(P, up)
+assert Q[0, 0] == 43.5 and 7 < y[0] < 11 and y[-1] < 1.8 and (np.diff(y) <= 1e-9).all(); y = falling(P, None)[1]; assert 4 < y[0] < 7 and y[-1] == .5
 print('ok')
