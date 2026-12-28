@@ -100,6 +100,7 @@ export const seasonOfDay = (d: number) => (d < 60 || d >= 335 ? 'winter' : d < 1
 const WORDS: Record<string, string> = { 'Sod farm': 'sod-farm', Farmland: 'farmland', 'Farm field': 'farm-field', Fountain: 'fountain', Playground: 'playground', 'Sports field': 'sports-field', 'Simulated animals': 'animals', Street: 'street', Subdivision: 'subdivision', 'Apartment or condo complex': 'complex', Neighborhood: 'neighborhood' };
 /** The kind of a place's card, from what it carries or the word above its name. A word that is not in the list is just 'place'. */
 export function placeKind(s: Record<string, unknown> & { kind: string }): string {
+  if (typeof s.mover === 'string') return s.mover;
   if (s.com) return Object.hasOwn(WORDS, s.kind) ? WORDS[s.kind] : 'neighborhood';
   for (const [k, n] of [['water', 'water'], ['golf', 'golf'], ['links', 'golf'], ['dist', 'district'], ['tower', 'tower'], ['race', 'race'], ['train', 'train'], ['tank', 'water-tower'], ['power', 'power-line'], ['road', 'highway'], ['rail', 'railway'], ['sign', 'sign'], ['outs', 'grounds']] as const) if (s[k] != null) return n;
   return Object.hasOwn(WORDS, s.kind) ? WORDS[s.kind] : 'place';

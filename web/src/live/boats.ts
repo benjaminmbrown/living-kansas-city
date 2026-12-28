@@ -8,6 +8,7 @@ import type { Engine } from '../engine/engine.ts';
 import { COMMON_FRAG, U } from '../engine/env.ts';
 import { h21 } from './cars.ts';
 import { Batch, MODELS } from './models.ts';
+import { Seen, WORDS } from './movers.ts';
 
 export interface BoatFile { asOf: string; /** `trips` closed ways round the lake, `still` places to lie: latitude and longitude in millionths and centimetres of the water's height, then steps */ lakes: { name: string; ha: number; trips: number[][]; still: number[][] }[]; /** the middle of a river, and metres to the nearer bank at each point */ rivers: { name: string; line: number[]; bank: number[] }[] }
 export type Craft = 'pontoon' | 'runabout' | 'jonboat' | 'kayak' | 'sloop' | 'tow';
@@ -69,6 +70,7 @@ export function tow(seed: number): [string, number, number][] { const L = MODELS
 /** metres per pixel beyond which a small boat, and a tow, are too small to draw */
 const FAR = 1.5, FAR_TOW = 14, LAMPS = 600;
 export class Boats {
+  movers = new Seen('boats');
   group = new THREE.Group(); count = 0; private fleet: Fleet | null = null; private batch = new Map<string, Batch>(); private wake: THREE.InstancedMesh; private lamps: THREE.Points;
   private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(0, 0, 0, 'YXZ'); private V = new THREE.Vector3(); private S = new THREE.Vector3(1, 1, 1); private C = new THREE.Color();
   constructor(private en: Engine, private on: () => boolean, /** the time to show, in ms */ private clock: () => number) {
@@ -82,12 +84,13 @@ export class Boats {
   load(f: BoatFile) { this.fleet = new Fleet(f); }
   private b(k: string) { let b = this.batch.get(k); if (!b) this.batch.set(k, (b = new Batch(MODELS[k].geo, false, this.group, (o) => this.en.casters.push(o)))); return b; }
   update() {
-    const en = this.en, p = en.rig.pose, show = !!this.fleet && this.on() && en.mpp < FAR_TOW * en.city.more; this.group.visible = show; this.count = 0; if (!show) { for (const b of this.batch.values()) b.flush(); return; }
+    const en = this.en, p = en.rig.pose, show = !!this.fleet && this.on() && en.mpp < FAR_TOW * en.city.more; this.group.visible = show; this.count = 0; this.movers.clear(); if (!show) { for (const b of this.batch.values()) b.flush(); return; }
     const now = this.clock() / 1000, lit = U.uLamps.value > 0.02, list = this.fleet!.out(now, U.uLeaf.value, U.uLamps.value, p.x, p.z, en.mpp < FAR * en.city.more ? Math.min(5000 * en.city.more, p.dist * 1.6 + 300) : p.dist * 1.6, en.mpp >= FAR * en.city.more); let wakes = 0, lamps = 0;
     const lp = this.lamps.geometry.getAttribute('position') as THREE.BufferAttribute, lc = this.lamps.geometry.getAttribute('col') as THREE.BufferAttribute;
     for (const o of list) {
       this.count++; const y = o.y + 0.02, u = (o.seed * 977) % 1, big = o.craft === 'tow', bob = big ? 0 : Math.sin(now * 1.3 + o.seed * 40) * 0.035;
       this.E.set(o.speed > 6 ? 0.05 : bob * 0.4, Math.atan2(-o.dx, -o.dz), bob); this.Q.setFromEuler(this.E); this.S.setScalar(1); this.C.set(pick(PAINT[o.craft], u)).multiplyScalar(0.85);
+      this.movers.add(o.seed, o.x, y + 0.6, o.z, big ? 40 : MODELS[o.craft].len, WORDS[o.craft]);
       const pieces: [string, number, number][] = big ? tow(o.seed) : [[o.craft, 0, 0]]; let bow = 0, stern = 0;
       for (const [k, side, ahead] of pieces) { this.M.compose(this.V.set(o.x + o.dx * ahead - o.dz * side, y + bob, o.z + o.dz * ahead + o.dx * side), this.Q, this.S); this.b(k).add(this.M, this.C, o.seed, 0); const h = MODELS[k].len / 2; bow = Math.max(bow, ahead + h); stern = Math.min(stern, ahead - h); }
       if (o.speed && wakes < 256) { this.E.set(0, Math.atan2(-o.dx, -o.dz), 0); this.Q.setFromEuler(this.E); const L = big ? 150 : o.speed * 5.5; this.M.compose(this.V.set(o.x + o.dx * stern * 0.8, y + 0.07, o.z + o.dz * stern * 0.8), this.Q, this.S.set(big ? 46 : 2 + o.speed * 1.6, 1, L)); this.wake.setMatrixAt(wakes++, this.M); }

@@ -58,6 +58,10 @@ export class Streets {
       const cx = Math.floor((x - uz * side * r.half) / CELL), cz = Math.floor((z + ux * side * r.half) / CELL); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const k of m.get((cx + i) * 1e6 + cz + j) ?? []) { const dx = t.feet[k] + t.cx - x, dz = t.feet[k + 1] + t.cz - z, a = dx * ux + dz * uz, c = (dz * ux - dx * uz) * side; if (Math.abs(a) < 2.6 && c > lo && c < hi) best = Math.min(best, c); } }
     return best < 1e9 ? best : null;
   }
+  /** The road under somebody who drives at a spot, the way they go. */
+  under(x: number, z: number, ux: number, uz: number): Arm | null {
+    this.paths = false; let best: Arm | null = null, least = 4; for (const r of this.by([x, z, x, z], 25)) { const n = nearest(r, x, z), [, , , a, b] = along(r, n.s), on = a * ux + b * uz, d = Math.max(0, n.d - r.half) + n.d * 0.05 + (1 - Math.abs(on)) * 12; if (d >= least || (r.one && on < 0)) continue; least = d; const dir = on < 0 ? -1 : 1; best = { r, s: n.s, dir, ux: a * dir, uz: b * dir }; } return best;
+  }
   /** The best street to set out on near a spot. */
   start(x: number, z: number, mode: Mode, reach = 700): Arm | null {
     this.paths = mode !== 'drive'; let best: Arm | null = null, least = 1e9; for (const r of this.by([x, z, x, z], reach)) { if (!allowed(r, mode)) continue; const n = nearest(r, x, z), d = n.d + (r.path ? 0 : (r.mat - STREET) * 60) + (len(r) < 30 ? 80 : 0); if (n.d > reach || d >= least) continue; const [, , , ux, uz] = along(r, n.s), dir = r.one || n.s < len(r) / 2 ? 1 : -1; least = d; best = { r, s: n.s, dir, ux: ux * dir, uz: uz * dir }; } return best;

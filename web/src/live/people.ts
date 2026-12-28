@@ -1,7 +1,7 @@
 /**
  * Made-up people where people would be: on park paths and trails, at playgrounds, on sports fields, between parking lots and doors, and here and there on a lawn (city.json "people", made by
  * tools/bake/people.py; playgrounds and fields come with "parkland" and "pitches"). The places are from the map. Who is there and when is assumed from the hour, the day, the month and the weather:
- * no calendar, no opening hours and no service times of any place are used, and nothing tells of anybody. So nobody has a card, and the lawns that are mowed change all the time.
+ * no calendar, no opening hours and no service times of any place are used, and nothing tells of anybody. So nobody has a card that says more than that they are made up, those at a home have none, and the lawns that are mowed change all the time.
  */
 import * as THREE from 'three';
 import type { Engine } from '../engine/engine.ts';
@@ -11,6 +11,7 @@ import { B, Batch, MODELS } from './models.ts';
 import { layout, place, type PitchFile, type PitchRow } from './pitches.ts';
 import { hang, HEAD, type ParklandFile, type PlayRow, SWING } from './parkland.ts';
 import { ANKLE, bend } from './gait.ts';
+import { Seen } from './movers.ts';
 import { Figures, MOST, PAINT, type Pose, SHIRTS } from './figures.ts';
 
 export interface PeopleFile { asOf: string; /** tenths of a metre: a point, then steps from each to the next */ walks: number[][]; /** how many of the first of them are for bicycles too */ rides?: number; /** the same for busy places, after which (BUSY) and how many people on a kilometre when it is full */ busy?: number[][]; /** what is behind it (DOORS), the door, then places in its parking lot as seen from the door, in tenths */ doors: number[][]; /** lots with hours of their own: which, and a point in them, in tenths */ lots: number[][]; /** strips to mow: both ends, in tenths */ lawns: number[][]; /** grass that crews mow, beside large buildings: the ends of a strip nine metres wide */ crews?: number[][] }
@@ -76,7 +77,10 @@ const PASSES: Record<number, number[]> = { 2: [3.5, 1.3, 0.13, 1.1, 3], 3: [2.2,
 interface Path { p: number[]; at: number[]; L: number; id: number; seen: number; /** may one ride there */ ride?: boolean; /** which busy place, and how many on a kilometre */ busy?: [number, number] }
 type Spot = { k: 'door' | 'play' | 'pitch' | 'lawn' | 'crew' | 'stand'; x: number; z: number; id: number; r: number[]; play?: PlayRow; pitch?: PitchRow };
 
+const PERSON = 'Person';
 export class People extends Figures {
+  movers = new Seen('people'); /** what is said of whoever is drawn next: nothing at a home, so that nothing reads as a household's day */ private word = PERSON;
+  person(...a: Parameters<Figures['person']>) { const had = this.count; super.person(...a); if (this.count > had) this.movers.add(a[3], a[0], this.base.elements[13] + 0.9, a[1], 1.8, this.word); }
   private paths = new Map<string, Path[]>(); private spots = new Map<string, Spot[]>(); private frame = 0; private S = new THREE.Matrix4(); private n!: Now;
   constructor(en: Engine, private on: () => boolean, clock: () => number, private now: () => Now, /** are the playgrounds and the fields drawn? */ private drawn: { play: () => boolean; pitch: () => boolean }, /** the parked car nearest to a place */ private car: (x: number, z: number) => [number, number] | null = () => null) { super(en, clock); this.group.visible = false; en.scene.add(this.group); }
   /** What a lot is for: its own mark within 50 metres, or else what is behind the nearest door within `r`, if any. */
@@ -126,7 +130,7 @@ export class People extends Figures {
   /** Someone on a bicycle, who leans forward to the bar and turns the pedals. */
   private cyclist(x: number, z: number, head: number, id: number, beat: number) {
     if (this.count >= MOST) return; this.count++; const of = (l: THREE.Color[], j: number) => l[Math.floor(h21(id, j) * l.length)], top = of(this.warm ? PAINT.shirts : PAINT.coats, 3), skin = of(PAINT.skin, 4), legs = of(PAINT.legs, 5), lean = -0.6;
-    this.stand(x, z, head, 0.95 + h21(id, 6) * 0.1); this.put('bike', this.base, of(PAINT.shirts, 13)); const own = this.base.clone(), set = (y: number, zz: number, a: number, down: number) => { this.J.makeRotationX(a); this.J.setPosition(0, y - down * Math.cos(a), zz - down * Math.sin(a)); this.base.multiplyMatrices(own, this.J); };
+    this.stand(x, z, head, 0.95 + h21(id, 6) * 0.1); this.movers.add(id, x, this.base.elements[13] + 0.9, z, 2, 'Cyclist'); this.put('bike', this.base, of(PAINT.shirts, 13)); const own = this.base.clone(), set = (y: number, zz: number, a: number, down: number) => { this.J.makeRotationX(a); this.J.setPosition(0, y - down * Math.cos(a), zz - down * Math.sin(a)); this.base.multiplyMatrices(own, this.J); };
     set(0.98, 0.2, 0, 0); const near = this.near(x, z); for (const e of [-1, 1]) if (near) this.leg(e * 0.085, 0, 0, [...bend(0.15 + Math.cos(beat) * e * 0.16, 0.98 - 0.28 - ANKLE - Math.sin(beat) * e * 0.16), -0.15], legs); else this.joint('leg', e * 0.095, 0, 0.2 + Math.sin(beat) * e * 0.26, legs);
     set(0.98, 0.2, lean, 0.84); if (near) { this.put('seat', this.base, legs); this.trunk(top, skin, of(PAINT.shirts, 14)); for (const e of [-0.225, 0.225]) this.limb(e, 1.38, 1.24, 0.35, top, this.warm ? skin : top, skin); return; } this.put('body', this.base, top); this.put('head', this.base, skin); this.put('hair', this.base, of(PAINT.shirts, 14)); /* a helmet */ for (const e of [-0.235, 0.235]) this.joint('arm', e, 1.38, 1.24, this.warm ? skin : top);
   }
@@ -166,16 +170,16 @@ export class People extends Figures {
   /** Three who keep the grounds: one on a riding mower, one with a string trimmer along the edge and one with a blower. */
   private crew(s: Spot, t: number, share: number) {
     if (h21(s.id, (Math.floor(t / 2400) % 9973) + 1) >= share) return; const [ax, az, bx, bz] = s.r.map((v) => v / 10), L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L, id = s.id + (Math.floor(t / 2400) % 997), shirt = Math.floor(h21(id, 3) * SHIRTS.length), on = (q: number, w: number): [number, number] => [ax + ux * q - uz * w, az + uz * q + ux * w], ahead = Math.atan2(ux, -uz);
-    const row = 5, way = Math.floor((t * 1.7) / L), lane = way % (2 * row - 2), [q, back] = along(t, L, 1.7), [x, z] = on(q, (Math.abs(lane - (row - 1)) - (row - 1) / 2) * 1.5); if (this.count < MOST) { this.count++; this.stand(x, z, ahead + (back ? Math.PI : 0), 0.78); this.put('tractor', this.base, PAINT.mower); }
+    const row = 5, way = Math.floor((t * 1.7) / L), lane = way % (2 * row - 2), [q, back] = along(t, L, 1.7), [x, z] = on(q, (Math.abs(lane - (row - 1)) - (row - 1) / 2) * 1.5); if (this.count < MOST) { this.count++; this.stand(x, z, ahead + (back ? Math.PI : 0), 0.78); this.movers.add(id, x, this.base.elements[13] + 0.8, z, 2.4, ''); this.put('tractor', this.base, PAINT.mower); }
     for (const e of [-1, 1]) { const own = h21(id, 5 + e), [d, turned] = along(t + own * 700, L, 0.35), [u, v] = on(d, e * 4.6), had = this.count; this.person(u, v, ahead + (turned ? Math.PI : 0) + Math.sin(t * 1.3 + own * 9) * 0.35, id + 13 + e, false, { step: 0.16, gone: t * 0.35, stride: 0.7, arms: 0.75, wave: 0 }, 0, shirt); if (this.count > had) this.put(e < 0 ? 'trimmer' : 'blower', this.base, PAINT.as); }
   }
   update() {
-    const en = this.en, p = en.rig.pose, more = en.city.more, show = this.on() && !!en.city.heightData && en.mpp < SMALL * more && (this.paths.size > 0 || this.spots.size > 0); this.count = 0; this.lively.clear(); this.group.visible = show; if (!show) { for (const b of this.batch.values()) b.flush(); return; }
+    const en = this.en, p = en.rig.pose, more = en.city.more, show = this.on() && !!en.city.heightData && en.mpp < SMALL * more && (this.paths.size > 0 || this.spots.size > 0); this.count = 0; this.movers.clear(); this.lively.clear(); this.group.visible = show; if (!show) { for (const b of this.batch.values()) b.flush(); return; }
     this.frame++; const t = this.clock() / 1000, n = (this.n = this.now()); this.warm = n.temp > 15; this.reach = Math.min(700, p.dist * 1.2 + 80); const R = this.reach + 60, stroll = (this.bikes = cycling(n), strolling(n)), kids = this.drawn.play() ? playing(n) : 0, mow = U.uGrass.value > 0.5 ? mowing(n) : 0, crews = U.uGrass.value > 0.5 ? crewing(n) : 0, field = this.drawn.pitch(), full = [crowded(TOWN, n), crowded(PARK, n)], sells = trading(n);
     /* the nearest squares first, as there is a most */ const near: [number, string][] = []; for (let i = Math.floor((p.x - R) / SQUARE); i <= Math.floor((p.x + R) / SQUARE); i++) for (let j = Math.floor((p.z - R) / SQUARE); j <= Math.floor((p.z + R) / SQUARE); j++) near.push([Math.hypot((i + 0.5) * SQUARE - p.x, (j + 0.5) * SQUARE - p.z), `${i},${j}`]); near.sort((a, b) => a[0] - b[0]);
     for (const [, k] of near) {
-      for (const s of this.spots.get(k) ?? []) { if (Math.abs(s.x - p.x) > R + 60 || Math.abs(s.z - p.z) > R + 60) continue; if (s.k === 'door') this.door(s, t, calling(s.r[0], n)); else if (s.k === 'play') { if (kids) this.play(s, t, kids * (0.35 + h21(s.id, 1) * 0.65)); } else if (s.k === 'lawn') { if (mow) this.lawn(s, t, mow); } else if (s.k === 'stand') { if (sells) this.stall(s, t, sells); } else if (s.k === 'crew') { if (crews) this.crew(s, t, crews); } else if (field && h21(s.id, (Math.floor(t / 3600) % 9973) + 1) < sporting(s.pitch![0], n)) this.game(s, t); }
-      for (const q of this.paths.get(k) ?? []) if (q.seen !== this.frame) { q.seen = this.frame; const share = q.busy ? full[q.busy[0]] : stroll; if (share) this.walk(q, t, share); }
+      for (const s of this.spots.get(k) ?? []) { if (Math.abs(s.x - p.x) > R + 60 || Math.abs(s.z - p.z) > R + 60) continue; this.word = s.k === 'lawn' || s.k === 'crew' || (s.k === 'door' && s.r[0] === HOMES) ? '' : PERSON; if (s.k === 'door') this.door(s, t, calling(s.r[0], n)); else if (s.k === 'play') { if (kids) this.play(s, t, kids * (0.35 + h21(s.id, 1) * 0.65)); } else if (s.k === 'lawn') { if (mow) this.lawn(s, t, mow); } else if (s.k === 'stand') { if (sells) this.stall(s, t, sells); } else if (s.k === 'crew') { if (crews) this.crew(s, t, crews); } else if (field && h21(s.id, (Math.floor(t / 3600) % 9973) + 1) < sporting(s.pitch![0], n)) this.game(s, t); }
+      for (const q of this.paths.get(k) ?? []) if (q.seen !== this.frame) { q.seen = this.frame; this.word = PERSON; const share = q.busy ? full[q.busy[0]] : stroll; if (share) this.walk(q, t, share); }
     }
     for (const b of this.batch.values()) b.flush();
   }

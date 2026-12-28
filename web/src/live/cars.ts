@@ -9,6 +9,8 @@ import { THROUGH, type Lanes } from '../engine/roads.ts';
 import { Batch, MODELS } from './models.ts';
 import { clear, Lane, type Line, linesOn, type Mover } from './queues.ts';
 import type { Sign } from './signs.ts';
+import { Outing, Streets } from './outing.ts';
+import { Seen, WORDS } from './movers.ts';
 
 const STREET = 30, HIGHWAY = 32;
 const fr = (v: number) => v - Math.floor(v), step = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -58,15 +60,23 @@ export function spots(mat: number, w8: number, info: number, id: number, a: numb
 
 /** metres per pixel from which a vehicle is only a few pixels long, and paint will do */
 const FAR = 0.95;
+interface Look { kind: string; paint: string; haul: string; hauled: string; own: number }
+/** What the vehicle with a number looks like on a kind of road. */
+function look(road: number, seed: number): Look {
+  const u = fr(seed * 977), v = fr(seed * 4409), usual = kindOf(road, seed), kind = U.uSnow.value > 0.25 ? inSnow(usual, road, v) : usual, pick = (c: string[], r: number) => c[Math.floor(r * c.length)], haul = pick(HAULS, v);
+  return { kind, paint: pick(kind === 'rig' ? PAINT : kind === 'plowing' ? PLOWS : /^(van|boxtruck|utility|dump|garbage)$/.test(kind) ? WORK : PAINT, u), haul, hauled: haul === 'trailer' ? pick(TRAILER, u) : '#c9cdd0', own: u };
+}
 interface Way { /** its signals either way, once looked up, and its lanes */ stops?: [Line[], Line[]]; lanes?: Map<number, Lane>; from: number; to: number; mat: number; wide: number; info: number; id: number; a: number; b: number; x: number; z: number; r: number }
 export class Cars {
+  movers = new Seen('traffic'); /** seed, kind of road and speed of each of those */ private more: [number, number, number][] = [];
+  /** the one that somebody follows. It has a way of its own from there on, round corners and to where the streets end, instead of leaving with its piece of road */ private led: { out: Outing; key: number; look: Look; driver: NonNullable<Cars['driver']>; /** metres from its way when it set out, which it makes up for */ off: [number, number]; since: number; last: number; start: [number, number, number, number, number] } | null = null; private streets = new Streets((x, z, r) => this.en.city.lanes(x, z, r));
   group = new THREE.Group(); /** how many are drawn */ count = 0; /** someone who drives among them: no car is drawn where they are, `gap` is how far off the next one in their lane is, and `line` the next line to stop at on their road, `left` metres away */ driver: { x: number; z: number; ux: number; uz: number; gap: number; line: { on: Line; left: number } | null } | null = null; private batch = new Map<string, Batch>(); private beams: THREE.InstancedMesh; private ways = new WeakMap<Lanes, Way[]>(); private list: Spot[] = []; /** those on the ground, as they were in the last picture and as they are now */ private was: Mover[] = []; private are: Mover[] = []; private free = (l: Line) => clear(l, this.was);
   private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(0, 0, 0, 'YXZ'); private V = new THREE.Vector3(); private S = new THREE.Vector3(1, 1, 1); private C = new THREE.Color(); private A = [0, 0, 0]; private B = [0, 0, 0]; private view = new THREE.Frustum(); private ball = new THREE.Sphere();
   /** seconds of the clock the lamps go by, and how fast each kind of road is now */ pace: [number, number, number] = [7.5, 10, 24]; /** when it is enough of looking up signals and filling lanes for one picture */ private enough = 0;
   constructor(private en: Engine, private on: () => boolean, /** the signals and signs round a spot; null until they are there */ private signs: (x: number, z: number, r: number) => Sign[] | null = () => null) {
     const q = new THREE.PlaneGeometry(1, 1); q.rotateX(-Math.PI / 2); q.translate(0, 0, -0.5);
     this.beams = new THREE.InstancedMesh(q, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...U }, vertexShader: 'varying vec2 vU; void main(){ vU=vec2(position.x*2.,-position.z); gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.); gl_Position.z-=.0012*gl_Position.w; }', fragmentShader: 'precision highp float; uniform float uLamps,uWet; varying vec2 vU; void main(){ float w=.22+.6*max(0.,vU.y), x=abs(vU.x)/w; gl_FragColor=vec4(vec3(1.,.94,.80)*exp(-x*x*2.)*smoothstep(0.,.06,vU.y)*pow(max(0.,1.-vU.y),1.6)*(1.-smoothstep(.8,1.,abs(vU.x)))*max(uLamps,uWet*.35)*.55,1.); }' }), 4000);
-    this.beams.frustumCulled = false; this.beams.renderOrder = 7; this.beams.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(this.beams); this.group.visible = false; en.scene.add(this.group);
+    this.movers.followed = (i) => this.follow(i); this.beams.frustumCulled = false; this.beams.renderOrder = 7; this.beams.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(this.beams); this.group.visible = false; en.scene.add(this.group);
   }
   private b(k: string) { let b = this.batch.get(k); if (!b) this.batch.set(k, (b = new Batch(MODELS[k].geo, false, this.group, (o) => this.en.casters.push(o)))); return b; }
   private of(l: Lanes): Way[] {
@@ -96,11 +106,28 @@ export class Cars {
     const dx = A[0] - B[0], dz = A[2] - B[2], run = Math.hypot(dx, dz) || 1, side = q.side * q.dir, x = cx + (A[0] + B[0]) / 2 - (dz / run) * side, z = cz + (A[2] + B[2]) / 2 + (dx / run) * side, y = (A[1] + B[1]) / 2 + 0.04;
     this.E.set(Math.atan2(A[1] - B[1], run), Math.atan2(-dx, -dz), 0); this.Q.setFromEuler(this.E); this.M.compose(this.V.set(x, y, z), this.Q, this.S.set(1, 1, 1)); this.b(model).add(this.M, this.C.set(color).multiplyScalar(0.8), seed, 0); return y;
   }
+  private drop() { if (this.driver === this.led?.driver) this.driver = null; this.led = null; }
+  /** Somebody follows one of those drawn: it gets a way of its own, from where it is. */
+  private follow(i: number) {
+    const m = this.movers, key = m.key[i], [seed, road, v] = this.more[i], x = m.x[i], z = m.z[i], ux = m.ux[i], uz = m.uz[i]; if (this.led?.key === key) return; this.drop(); if (this.driver) return; const arm = this.streets.under(x, z, ux, uz); if (!arm) return;
+    const out = new Outing(this.streets, 'drive', arm), p = out.point(0), driver = { x, z, ux, uz, gap: Infinity, line: null }; out.speed = v; this.driver = driver; this.led = { out, key, look: look(road, seed), driver, off: [x - p.x, z - p.z], since: 0, last: U.uTime.value, start: [p.x, p.y, p.z, ux, uz] };
+  }
+  /** Where the followed one is, `ahead` metres from its middle. */
+  private spot(ahead: number, out: number[]) {
+    const g = this.led!, d = g.out.at + ahead, k = Math.exp(-g.since * 0.9), s = g.start; if (d < 0) { out[0] = s[0] + s[3] * d; out[1] = s[1]; out[2] = s[2] + s[4] * d; } else { const p = g.out.point(Math.min(d, g.out.end)); out[0] = p.x; out[1] = p.y; out[2] = p.z; } out[0] += g.off[0] * k; out[2] += g.off[1] * k;
+  }
+  private lead(reach: number, lit: boolean, beams: number): number {
+    const g = this.led; if (!g) return beams; const now = U.uTime.value, dt = Math.min(0.1, Math.max(0, now - g.last)), A = this.A, B = this.B, k = g.look, P = this.en.rig.pose; g.last = now; g.since += dt; g.out.gap = g.driver.gap; g.out.line = g.driver.line; g.out.clock = now;
+    if (!g.out.step(dt)) { this.drop(); return beams; } this.spot(2, A); this.spot(-2, B); const run = Math.hypot(A[0] - B[0], A[2] - B[2]) || 1, d = g.driver; d.x = (A[0] + B[0]) / 2; d.z = (A[2] + B[2]) / 2; d.ux = (A[0] - B[0]) / run; d.uz = (A[2] - B[2]) / run; if (Math.hypot(d.x - P.x, d.z - P.z) > reach) { this.drop(); return beams; }
+    const piece = (model: string, color: string, at: number) => { const L = MODELS[model].len * 0.35; this.spot(at + L, A); this.spot(at - L, B); const dx = A[0] - B[0], dz = A[2] - B[2], r = Math.hypot(dx, dz) || 1; this.E.set(Math.atan2(A[1] - B[1], r), Math.atan2(-dx, -dz), 0); this.Q.setFromEuler(this.E); this.M.compose(this.V.set((A[0] + B[0]) / 2, (A[1] + B[1]) / 2 + 0.04, (A[2] + B[2]) / 2), this.Q, this.S.set(1, 1, 1)); this.b(model).add(this.M, this.C.set(color).multiplyScalar(0.8), k.own, 0); };
+    const rig = k.kind === 'rig'; if (rig) { piece(k.haul, k.hauled, -2.6); piece('tractor', k.paint, 7.6); } else piece(k.kind, k.paint, 0); this.count++; this.movers.add(g.key, d.x, this.V.y + 0.8, d.z, rig ? 22 : MODELS[k.kind].len, WORDS[k.kind], d.ux, d.uz); this.more[this.movers.n - 1] = [0, 0, g.out.speed];
+    if (lit && beams < 4000) { const front = rig ? 7.6 + MODELS.tractor.len / 2 : MODELS[k.kind].len / 2; this.spot(front, A); this.M.compose(this.V.set(A[0], A[1] + 0.09, A[2]), this.Q, this.S.set(k.kind === 'motorcycle' ? 4 : 7, 1, 20)); this.beams.setMatrixAt(beams++, this.M); } return beams;
+  }
   /** Is any of a ball in the picture? What is just outside may still throw its shadow or its light in. */
   private seen(x: number, y: number, z: number, r: number) { this.ball.center.set(x, y, z); this.ball.radius = r + 25; return this.view.intersectsSphere(this.ball); }
   update() {
-    const en = this.en, p = en.rig.pose, reach = en.mpp < FAR * en.city.more && this.on() && !!en.city.heightData ? Math.min(1500 * en.city.quality * en.city.more, p.dist * 1.4 + 180) : 0; U.uCars.value.set(p.x, p.z, reach); this.group.visible = reach > 0; this.count = 0; let beams = 0; this.enough = performance.now() + 2.5;
-    if (!reach) { for (const b of this.batch.values()) b.flush(); return; }
+    const en = this.en, p = en.rig.pose, reach = en.mpp < FAR * en.city.more && this.on() && !!en.city.heightData ? Math.min(1500 * en.city.quality * en.city.more, p.dist * 1.4 + 180) : 0; this.movers.clear(); U.uCars.value.set(p.x, p.z, reach); this.group.visible = reach > 0; this.count = 0; let beams = 0; this.enough = performance.now() + 2.5;
+    if (this.led && (!reach || this.driver !== this.led.driver)) this.drop(); if (!reach) { for (const b of this.batch.values()) b.flush(); return; }
     [this.was, this.are] = [this.are, this.was]; this.are.length = 0; if (this.driver) { this.driver.gap = Infinity; this.driver.line = null; this.was.push({ x: this.driver.x, z: this.driver.z, vx: this.driver.ux * 8, vz: this.driver.uz * 8 }); } const D = U.uDrive.value, drive: [number, number, number] = [D.x, D.y, D.z], busy = U.uTraffic.value, lean = U.uLean.value, lit = Math.max(U.uLamps.value, U.uWet.value * 0.35) > 0.02, cam = en.rig.cam; this.view.setFromProjectionMatrix(this.M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     for (const t of en.city.lanes(p.x, p.z, reach)) for (const l of t.lanes) for (const w of this.of(l)) { const flat = l === t.lanes[0];
       if (Math.hypot(t.cx + w.x - p.x, t.cz + w.z - p.z) > reach + w.r || !this.seen(t.cx + w.x, l.at[w.from * 4 + 1], t.cz + w.z, w.r)) continue;
@@ -109,13 +136,14 @@ export class Cars {
       for (const q of this.list) {
         this.place(l, w, q.at, this.A); if (flat) { const h = ((q.v ?? this.pace[w.mat - STREET]) * q.dir) / (Math.hypot(ux, uz) || 1); this.are.push({ x: t.cx + this.A[0], z: t.cz + this.A[2], vx: ux * h, vz: uz * h }); } if (Math.hypot(t.cx + this.A[0] - p.x, t.cz + this.A[2] - p.z) > reach || !this.seen(t.cx + this.A[0], this.A[1], t.cz + this.A[2], 0)) continue;
         if (this.driver) { const v = this.driver, h = Math.hypot(ux, uz) || 1, dx = t.cx + this.A[0] - (uz / h) * q.side * 1 - v.x, dz = t.cz + this.A[2] + (ux / h) * q.side * 1 - v.z, on = dx * v.ux + dz * v.uz, off = Math.abs(dx * v.uz - dz * v.ux); if (off < 1.9 && Math.abs(on) < 7) continue; if (off < 1.7 && on > 0 && on < 60 && (ux * v.ux + uz * v.uz) * q.dir > 0.6 * h) v.gap = Math.min(v.gap, on - 3); }
-        const u = fr(q.seed * 977), v = fr(q.seed * 4409), usual = kindOf(w.mat - STREET, q.seed), kind = U.uSnow.value > 0.25 ? inSnow(usual, w.mat - STREET, v) : usual, pick = (c: string[], r: number) => c[Math.floor(r * c.length)]; this.count++;
+        if (this.led?.key === w.id + q.seed) continue; const { kind, paint, haul, hauled, own: u } = look(w.mat - STREET, q.seed); this.count++;
         let front = MODELS[kind === 'rig' ? 'tractor' : kind].len / 2, y: number;
-        if (kind === 'rig') { y = this.put(l, w, q, q.at + q.dir * 7.6, t.cx, t.cz, 'tractor', pick(PAINT, u), u); front += 7.6; const h = pick(HAULS, v); this.put(l, w, q, q.at - q.dir * 2.6, t.cx, t.cz, h, h === 'trailer' ? pick(TRAILER, u) : '#c9cdd0', u); }
-        else y = this.put(l, w, q, q.at, t.cx, t.cz, kind, pick(kind === 'plowing' ? PLOWS : kind === 'van' || kind === 'boxtruck' || kind === 'utility' || kind === 'dump' || kind === 'garbage' ? WORK : PAINT, u), u);
+        if (kind === 'rig') { y = this.put(l, w, q, q.at + q.dir * 7.6, t.cx, t.cz, 'tractor', paint, u); front += 7.6; this.put(l, w, q, q.at - q.dir * 2.6, t.cx, t.cz, haul, hauled, u); }
+        else y = this.put(l, w, q, q.at, t.cx, t.cz, kind, paint, u);
+        const go = q.dir / (Math.hypot(ux, uz) || 1); this.more[this.movers.n] = [q.seed, w.mat - STREET, q.v ?? this.pace[w.mat - STREET]]; this.movers.add(w.id + q.seed, this.V.x, y + 0.8, this.V.z, kind === 'rig' ? 22 : MODELS[kind].len, WORDS[kind], ux * go, uz * go);
         if (lit && beams < 4000) { this.place(l, w, q.at, this.A); this.place(l, w, q.at + q.dir * (front + 6), this.B); const dx = this.B[0] - this.A[0], dz = this.B[2] - this.A[2], run = Math.hypot(dx, dz) || 1, side = q.side * q.dir; this.E.set(Math.atan2(this.B[1] - this.A[1], run), Math.atan2(-dx, -dz), 0); this.Q.setFromEuler(this.E); this.M.compose(this.V.set(t.cx + this.A[0] + (dx * front - dz * side) / run, y + 0.05, t.cz + this.A[2] + (dz * front + dx * side) / run), this.Q, this.S.set(kind === 'motorcycle' ? 4 : 7, 1, 20)); this.beams.setMatrixAt(beams++, this.M); }
       }
     }
-    this.beams.count = beams; this.beams.visible = beams > 0; this.beams.instanceMatrix.needsUpdate = beams > 0; for (const b of this.batch.values()) b.flush();
+    beams = this.lead(reach, lit, beams); this.beams.count = beams; this.beams.visible = beams > 0; this.beams.instanceMatrix.needsUpdate = beams > 0; for (const b of this.batch.values()) b.flush();
   }
 }

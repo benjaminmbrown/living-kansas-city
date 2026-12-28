@@ -4,6 +4,7 @@ import { U } from '../engine/env.ts';
 import { CITY } from '../../../shared/city.ts';
 import { h21 } from './cars.ts';
 import { Batch, MODELS } from './models.ts';
+import { Seen, WORDS } from './movers.ts';
 
 /**
  * Made-up garbage trucks on real streets (city.json "waste", made by tools/bake/rounds.py). Each goes along a few streets once each way, stops at the houses on its right and tips the cart that stands
@@ -46,6 +47,7 @@ export function atWork(ms: number): boolean { const h = Number(HOUR.format(ms));
 const FAR = 1.8, SMALL = 0.35, CURB = 3.1;
 const PAINT = ['#e0dfd9', '#4d6b52', '#e0dfd9', '#4a5f78', '#8c6a3a'], BIN = ['#2f3a33', '#2f3a33', '#33373c', '#3a4657'];
 export class Rounds {
+  movers = new Seen('waste');
   group = new THREE.Group(); /** how many are drawn */ count = 0; private cells: { size: number; all: Set<string> } | null = null; private asked = false; private got = new Map<string, Round[]>(); private batch = new Map<string, Batch>(); private hour = -1; private work = false;
   private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(0, 0, 0, 'YXZ'); private V = new THREE.Vector3(); private S = new THREE.Vector3(1, 1, 1); private C = new THREE.Color(); private A: [number, number] = [0, 0]; private B: [number, number] = [0, 0];
   constructor(private en: Engine, private folder: string, private on: () => boolean, /** the time to show in ms */ private clock: () => number, /** told the day of the map */ private told: (asOf: string) => void) { this.group.visible = false; en.scene.add(this.group); }
@@ -61,12 +63,12 @@ export class Rounds {
   }
   update() {
     const en = this.en, p = en.rig.pose, more = en.city.more, ms = this.clock(), h = Math.floor(ms / 60000); if (h !== this.hour) { this.hour = h; this.work = atWork(ms); }
-    const show = this.on() && this.work && !!en.city.heightData && en.mpp < FAR * more; this.group.visible = show; this.count = 0; if (!show) { for (const b of this.batch.values()) b.flush(); return; }
+    const show = this.on() && this.work && !!en.city.heightData && en.mpp < FAR * more; this.group.visible = show; this.count = 0; this.movers.clear(); if (!show) { for (const b of this.batch.values()) b.flush(); return; }
     const t = ms / 1000, reach = Math.min(4000 * more, p.dist * 1.6 + 300), carts = en.mpp < SMALL * more ? Math.min(450 * more, p.dist * 1.5 + 120) : 0, c = en.city, dark = U.uLamps.value > 0.1, A = this.A, B = this.B;
     for (const r of this.near(p.x, p.z, reach)) {
       if (r.box[0] > p.x + reach || r.box[2] < p.x - reach || r.box[1] > p.z + reach || r.box[3] < p.z - reach) continue; const own = h21(r.x[0], r.z[0]), [m, j, w] = drive(r, t + own * r.all), [out, up] = tip(w);
       spot(r, m + 2.6, A); spot(r, m - 2.6, B); const x = (A[0] + B[0]) / 2, z = (A[1] + B[1]) / 2, ya = c.height(A[0], A[1]), yb = c.height(B[0], B[1]), y = (ya + yb) / 2 + 0.04, head = Math.atan2(A[0] - B[0], B[1] - A[1]), sin = Math.sin(head), cos = Math.cos(head), paint = PAINT[Math.floor(own * PAINT.length)];
-      if (Math.abs(x - p.x) < reach && Math.abs(z - p.z) < reach) { this.put(dark ? 'garbage' : 'rubbish', x, y, z, Math.atan2(ya - yb, 5.2), head, 0, paint, own); this.count++; }
+      if (Math.abs(x - p.x) < reach && Math.abs(z - p.z) < reach) { this.put(dark ? 'garbage' : 'rubbish', x, y, z, Math.atan2(ya - yb, 5.2), head, 0, paint, own); this.movers.add(own, x, y + 1.5, z, 9, WORDS.garbage); this.count++; }
       if (!carts) continue; const wide = CURB - 1.15;
       if (out > 0 && Math.abs(x - p.x) < carts && Math.abs(z - p.z) < carts) this.put('cartarm', x + cos * 1.1, y + 0.75 + up * 1.35, z + sin * 1.1, 0, head, 0, '#ffffff', own, (0.12 + (1 - up * 0.62) * (wide - 0.3)) * out);
       for (let i = 0; i < r.stop.length; i++) {

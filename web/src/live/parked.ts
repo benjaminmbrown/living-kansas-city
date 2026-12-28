@@ -8,6 +8,7 @@ import { h21, PAINT } from './cars.ts';
 import { Batch, MODELS } from './models.ts';
 import { crosses, LONGEST, trip, type Trip, where } from './parking.ts';
 import { calling, CIVIC, EVENTS, FOOD, HOMES, inTerm, type Now, SCHOOL, SEASON, WORSHIP } from './people.ts';
+import { Seen, WORDS } from './movers.ts';
 
 const COATS = PAINT.map((c) => new THREE.Color(c).multiplyScalar(0.8));
 const KINDS: [string, number][] = [['sedanparked', 0.34], ['suvparked', 0.68], ['pickupstill', 0.84], ['hatchparked', 0.93], ['minivanparked', 1]];
@@ -29,6 +30,7 @@ export function fullBy(kind: number, n: Now, own: number): number {
 const FAR = 0.6, MOST = 2600, CELL = 8, /** seconds until a stall may change hands */ TURN = 3000;
 interface Mover { o: Trip; cx: number; cz: number; x: number; z: number; head: number; k: string; coat: THREE.Color; seed: number; comes: boolean; /** when it starts, in seconds */ from: number }
 export class Parked {
+  movers = new Seen('parked');
   group = new THREE.Group(); count = 0; private batch = new Map<string, Batch>(); private at = { x: 0, z: 0, dist: 0, slot: -1, tiles: 0, hour: -1, day: -1 }; private shown = new Map<number, [number, number][]>(); private taken = new Set<number>(); private M = new THREE.Matrix4(); private drawn = false;
   /** how many drive now */ going = 0; private moving: Mover[] = []; private trips = new Map<number, Trip | null>(); private wheels = new Map<string, Batch>(); private E = new THREE.Euler(0, 0, 0, 'YXZ');
   constructor(private en: Engine, private on: () => boolean, private clock: () => number, private now: () => Now, /** what is behind the door nearest to a place */ private kind: (x: number, z: number) => number | null = () => null, /** is something else going on there at that time, such as a market? */ private busy: (x: number, z: number, n: Now) => boolean = () => false) { this.group.visible = false; en.scene.add(this.group); }
@@ -61,10 +63,11 @@ export class Parked {
   }
   /** Those that come and go. They have batches of their own, as they are put together again for every picture. */
   private move() {
-    const sec = this.clock() / 1000, height = (x: number, z: number) => Math.max(0, this.en.city.height(x, z)); this.going = 0;
+    const sec = this.clock() / 1000, height = (x: number, z: number) => Math.max(0, this.en.city.height(x, z)); this.going = 0; this.movers.clear();
     for (const c of this.moving) {
       const t = sec - c.from, stands = c.comes ? t >= c.o.T : t < 0; if (!stands && (t < 0 || t >= c.o.T)) continue; let { x, z, head } = c; if (!stands) { const q = where(c.o, t); x = c.cx + q[0]; z = c.cz + q[1]; head = q[2]; this.going++; }
       const s = Math.sin(head), n = Math.cos(head), k = stands ? c.k : DRIVEN[c.k], a = height(x + s * 1.4, z - n * 1.4), b = height(x - s * 1.4, z + n * 1.4); this.E.set(stands ? 0 : Math.atan2(a - b, 2.8), -head, 0); this.M.makeRotationFromEuler(this.E).setPosition(x, (stands ? height(x, z) : (a + b) / 2) + 0.04, z);
+      this.movers.add(c.x * 1e4 + c.z + Number(c.comes) * 0.5, x, this.M.elements[13] + 0.8, z, MODELS[k].len, WORDS[c.k]);
       let q = this.wheels.get(k); if (!q) this.wheels.set(k, (q = new Batch(MODELS[k].geo, false, this.group, (o) => this.en.casters.push(o)))); q.add(this.M, c.coat, stands ? -1 : c.seed, 0);
     }
     for (const b of this.wheels.values()) b.flush();

@@ -8,6 +8,7 @@ import type { Engine } from '../engine/engine.ts';
 import { h21 } from './cars.ts';
 import { Batch, MODELS } from './models.ts';
 import { beast, beastOf, BEASTS } from './beasts.ts';
+import { Seen } from './movers.ts';
 
 /** 0 to 3 on pastures, from 4 on in a zoo, see beasts.ts */ export type Kind = number;
 /** what each kind is called: one, and more than one */
@@ -39,6 +40,7 @@ export function herdRows(f: HerdFile, i: number, metric = false): [string, strin
 /** metres per pixel beyond which an animal is too small to draw */
 const FAR = 1.1;
 export class Herds {
+  movers = new Seen('herds');
   group = new THREE.Group(); count = 0; file: HerdFile | null = null; hover = -1; private batch = new Map<string, Batch>(); /** where the animals drawn last stand: x, y, z and herd */ private at: number[] = [];
   private M = new THREE.Matrix4(); private P = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private T = new THREE.Quaternion(); private E = new THREE.Euler(0, 0, 0, 'YXZ'); private V = new THREE.Vector3(); private S = new THREE.Vector3(1, 1, 1); private W = new THREE.Color('#ffffff');
   constructor(private en: Engine, private on: () => boolean, private zoo: () => boolean, /** the time to show in ms */ private clock: () => number) { this.group.visible = false; en.scene.add(this.group); }
@@ -47,7 +49,7 @@ export class Herds {
   /** A part joined to the body `up` metres high and `ahead` of the middle, turned up by `turn`. */
   private part(k: string, x: number, up: number, ahead: number, turn: number, own: number, lit: number) { this.P.compose(this.V.set(x, up, -ahead), this.T.setFromAxisAngle(SIDE, turn), ONE).premultiply(this.M); this.add(k, this.P, own, lit); }
   update() {
-    const en = this.en, c = en.city, p = en.rig.pose, more = c.more, wild = this.on(), kept = this.zoo(), show = !!this.file && (wild || kept) && !!c.heightData && en.mpp < FAR * more; this.group.visible = show; this.count = 0; this.at.length = 0; if (!show) { for (const b of this.batch.values()) b.flush(); return; }
+    const en = this.en, c = en.city, p = en.rig.pose, more = c.more, wild = this.on(), kept = this.zoo(), show = !!this.file && (wild || kept) && !!c.heightData && en.mpp < FAR * more; this.group.visible = show; this.count = 0; this.at.length = 0; this.movers.clear(); if (!show) { for (const b of this.batch.values()) b.flush(); return; }
     const t = this.clock() / 1000, reach = Math.min(2500 * more, p.dist * 1.6 + 200);
     this.file!.herds.forEach(([hx, hz, id, kind, , , , , l, at], i) => {
       if (Math.abs(hx - p.x) > reach + 1200 || Math.abs(hz - p.z) > reach + 1200) return; if (!(kind > 3 || at ? kept : wild)) return; this.kind = kind; const J = JOIN[kind], lit = i === this.hover ? 1 : 0;
@@ -57,7 +59,7 @@ export class Herds {
         this.E.set(Math.atan2(c.height(x + s, z - n) - c.height(x - s, z + n), 2), -head, 0); const big = 0.88 + h21(id, k + 3) * 0.2; this.M.compose(this.V.set(x, y, z), this.Q.setFromEuler(this.E), this.S.setScalar(big));
         const m = coat(kind, h21(id, k + 4)); this.add(m, this.M, own, lit); this.part(m + 'head', 0, J.neck[0], J.neck[1], BOW[kind][0] + up * BOW[kind][1], own, lit);
         for (const side of [-1, 1]) for (const q of J.two ? ([1] as const) : ([1, 2] as const)) this.part(m + 'leg', side * J.wide, J.legs[0], J.legs[q], stride * side * (q === 1 ? 1 : -1), own, lit);
-        this.at.push(x, y + 0.9, z, i); this.count++;
+        this.at.push(x, y + 0.9, z, i); this.movers.add(i * 1000 + k, x, y + 0.9, z, 2.4, 'Animal', 0, 0, i); this.count++;
       }
     });
     for (const b of this.batch.values()) b.flush();

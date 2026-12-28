@@ -5,6 +5,7 @@ import { h21 } from './cars.ts';
 import { Batch, MODELS } from './models.ts';
 import { TINT, WHAT } from './sites.ts';
 import { Figures } from './figures.ts';
+import { Seen, WORDS } from './movers.ts';
 
 /**
  * Made-up airliners that are pushed back from their gate, taxi round on the mapped lanes and come back to the same gate (city.json "airports", made by tools/bake/taxi.py, which
@@ -48,6 +49,7 @@ export function undocked(m: Move, u: number): number { return u < 0 ? smooth((u 
 
 const FAR = 1.8, SMALL = 0.45;
 export class Pushbacks {
+  movers = new Seen('airports');
   group = new THREE.Group(); list: Move[] = []; private f: Moves | null = null; private batch = new Map<string, Batch>(); private P: Pose = [0, 0, 0];
   private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(0, 0, 0, 'YXZ'); private V = new THREE.Vector3(); private S = new THREE.Vector3(1, 1, 1); private C = new THREE.Color();
   constructor(private en: Engine, private on: () => boolean, private clock: () => number, private live: (x: number, z: number, r: number) => boolean) { this.men = new Figures(en, clock, this.group); this.group.visible = false; en.scene.add(this.group); }
@@ -61,14 +63,15 @@ export class Pushbacks {
     if (half) { pitch = Math.atan2(c.height(x + s * half, z - n * half) - c.height(x - s * half, z + n * half), 2 * half); roll = Math.atan2(c.height(x + n * half, z + s * half) - c.height(x - n * half, z - s * half), 2 * half); }
     this.Q.setFromEuler(this.E.set(pitch, -head, roll)); this.M.compose(this.V.set(x, y + 0.03, z), this.Q, this.S); this.b(k).add(this.M, this.C.set(tint), own, 0);
   }
+  private note(key: number, k: string, x: number, z: number, up: number, size: number) { this.movers.add(key, x, Math.max(0, this.en.city.height(x, z)) + up, z, size, WORDS[k]); }
   update() {
-    const en = this.en, p = en.rig.pose, more = en.city.more, f = this.f, show = !!f && this.on() && !!en.city.heightData && en.mpp < FAR * more * 4; this.group.visible = show; if (!show || !f) return;
+    const en = this.en, p = en.rig.pose, more = en.city.more, f = this.f, show = !!f && this.on() && !!en.city.heightData && en.mpp < FAR * more * 4; this.group.visible = show; this.movers.clear(); if (!show || !f) return;
     const t = this.clock() / 1000, reach = Math.min(9000 * more, p.dist * 1.6 + 600), near = en.mpp < FAR * more, P = this.P, dark = U.uLamps.value > 0.1;
     this.list.forEach((m, i) => {
       if (Math.abs(m.at[0][0] - p.x) > reach + 2500 || Math.abs(m.at[0][1] - p.z) > reach + 2500) return; const u = since(m, f, t), own = h21(i, 77), pick = (k: string, o: number) => { const l = TINT[k as keyof typeof TINT]; return l ? l[Math.floor(o * l.length)] : '#ffffff'; }, L = MODELS[m.kind].len;
-      plane(m, f.step, f.hold, u, P); if (en.mpp < (L / 6) * more && !this.live(P[0], P[1], L)) this.put(/* with its lights on from the push until it stands */ dark && u > -20 && u < m.all + 15 ? m.kind.replace('parked', '') : m.kind, P[0], P[1], P[2], own, pick(m.kind, own), L * 0.2);
-      if (!near) return; tug(m, f.step, f.hold, u, P); this.put('pushback', P[0], P[1], P[2], own, pick('pushback', h21(i, 78)), 2.5);
-      m.crew.forEach((c, j) => { if (c.k === 'worker' && en.mpp > SMALL * more) return; const o = h21(i, 80 + j), k = drawn(m, u, o), go = k > 0.02 && k < 0.98, x = c.x + (c.wx - c.x) * k, z = c.z + (c.wz - c.z) * k, head = /* it looks where it goes, there and back */ go ? Math.atan2(c.wx - c.x, c.z - c.wz) + (u > 0 ? Math.PI : 0) : c.head; if (c.k === 'worker' && this.men.worker(x, z, head, i * 97 + j, pick(c.k, o), { gone: go ? (u > 0 ? 1 - k : k) * Math.hypot(c.wx - c.x, c.wz - c.z) : undefined, much: Math.min(1, 8 * k * (1 - k)) })) return; this.put(c.k, x, z, head, o, pick(c.k, o), c.k === 'worker' ? 0 : 2.5); });
+      plane(m, f.step, f.hold, u, P); if (en.mpp < (L / 6) * more && !this.live(P[0], P[1], L)) { this.put(/* with its lights on from the push until it stands */ dark && u > -20 && u < m.all + 15 ? m.kind.replace('parked', '') : m.kind, P[0], P[1], P[2], own, pick(m.kind, own), L * 0.2); this.note(i * 100, m.kind, P[0], P[1], 4, L); }
+      if (!near) return; tug(m, f.step, f.hold, u, P); this.put('pushback', P[0], P[1], P[2], own, pick('pushback', h21(i, 78)), 2.5); this.note(i * 100 + 1, 'pushback', P[0], P[1], 1.2, 7);
+      m.crew.forEach((c, j) => { if (c.k === 'worker' && en.mpp > SMALL * more) return; const o = h21(i, 80 + j), k = drawn(m, u, o), go = k > 0.02 && k < 0.98, x = c.x + (c.wx - c.x) * k, z = c.z + (c.wz - c.z) * k, head = /* it looks where it goes, there and back */ go ? Math.atan2(c.wx - c.x, c.z - c.wz) + (u > 0 ? Math.PI : 0) : c.head; if (WORDS[c.k]) this.note(i * 100 + 2 + j, c.k, x, z, 1, c.k === 'worker' ? 1.8 : MODELS[c.k].len); if (c.k === 'worker' && this.men.worker(x, z, head, i * 97 + j, pick(c.k, o), { gone: go ? (u > 0 ? 1 - k : k) * Math.hypot(c.wx - c.x, c.wz - c.z) : undefined, much: Math.min(1, 8 * k * (1 - k)) })) return; this.put(c.k, x, z, head, o, pick(c.k, o), c.k === 'worker' ? 0 : 2.5); });
     });
     for (const b of this.batch.values()) b.flush(); this.men.flush();
   }

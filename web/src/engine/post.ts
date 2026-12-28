@@ -108,6 +108,14 @@ export class Post {
     if (fresh) { const d = (this.r.properties.get(this.mEdge) as any)?.currentProgram?.diagnostics; if (d && !d.runnable) throw new Error('shader did not compile'); }
     return this.ldr2;
   }
+  private mProbe: THREE.ShaderMaterial | null = null; private probe: THREE.WebGLRenderTarget | null = null;
+  /** How far off what the last picture shows at a point is, in metres along the view; `u` and `v` from 0 to 1, from the lower left. It makes the page wait for the graphics card, so it is for clicks and not for every picture. */
+  depthAt(u: number, v: number, cam: THREE.PerspectiveCamera): number {
+    if (!this.rt?.depthTexture) return Infinity; this.mProbe ??= this.mat(/* glsl */ `precision highp float; uniform highp sampler2D d; uniform vec2 at; uniform float near,far;
+      void main(){ float z=texture2D(d,at).r, m=min(near*far/(far-z*(far-near))*16.,16777215.); gl_FragColor=vec4(floor(m/65536.),mod(floor(m/256.),256.),mod(floor(m),256.),255.)/255.; }`, { d: null, at: new THREE.Vector2(), near: 1, far: 2 });
+    this.probe ??= new THREE.WebGLRenderTarget(1, 1, { type: THREE.UnsignedByteType, depthBuffer: false }); const q = this.mProbe.uniforms, out = new Uint8Array(4); q.d.value = this.rt.depthTexture; q.at.value.set(u, v); q.near.value = cam.near; q.far.value = cam.far;
+    this.pass(this.mProbe, this.probe); this.r.readRenderTargetPixels(this.probe, 0, 0, 1, 1, out); this.r.setRenderTarget(null); return (out[0] * 65536 + out[1] * 256 + out[2]) / 16;
+  }
   private pass(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) { this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, o: { night: number; soft: number; dist: number; /** no blur near or far */ sharp?: boolean; time: number; expo: number; flash: number; /** how far pale things are brought up to white, 0 to 1 */ lift?: number }) {
     const r = this.r; r.setRenderTarget(this.rt); r.clear(); r.render(scene, cam); const D = this.rt.depthTexture;
