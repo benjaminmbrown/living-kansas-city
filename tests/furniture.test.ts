@@ -27,9 +27,14 @@ describe('fences and walls outside the parks', () => {
     for (const l of [L, [...L].reverse()]) { const p = b(l), y = p.filter((_, i) => i % 3 === 1); expect(Math.max(...y)).toBeLessThan(206.3); expect(Math.max(...y)).toBeGreaterThan(205.8); expect(Math.min(...y)).toBeLessThan(200.1); expect(p.every(Number.isFinite)).toBe(true); for (let i = 0; i < p.length; i += 3) if (p[i + 2] < -1.6) expect(p[i + 1]).toBeLessThan(203.5); }
     expect(b(L, (_x, z) => 200 + z * 0.05)).toHaveLength(0);
   });
+  it('lets water fall to the right of a weir, from its sill down to the water, and foam no higher than that', () => {
+    const k = new Kit(); fence(k, 15, [[0, 0], [20, 0]], () => 240, 0.8); const wet: number[][] = []; for (let i = 0; i < k.pos.length; i += 3) if (k.col[i] >= 30) wet.push(k.pos.slice(i, i + 3)); expect(wet.length).toBeGreaterThan(50); expect(k.pos.every(Number.isFinite)).toBe(true);
+    for (const [x, y, z] of wet) { expect(x).toBeGreaterThanOrEqual(0); expect(x).toBeLessThanOrEqual(20); expect(y).toBeGreaterThan(240); expect(y).toBeLessThanOrEqual(240.81); if (z > 2) expect(y).toBeLessThan(240.3); } expect(Math.max(...wet.map((w) => w[2]))).toBeGreaterThan(3); expect(Math.min(...wet.map((w) => w[2]))).toBeLessThan(-3); // on a creek the water rises to its lip
+    const d = new Kit(); fence(d, 15, [[0, 0], [20, 0]], () => 250, 2385006 / 10); const y = d.pos.filter((_, i) => i % 3 === 1); expect(Math.max(...y)).toBeCloseTo(239.1, 1); expect(Math.min(...y)).toBeGreaterThan(238); // where the level of the water is known, the ground counts for nothing
+  });
   it('lays the track of a park train on the ground, and level over a dip on a trestle', () => {
     const dip = (_x: number, z: number) => 200 - 4 * Math.exp(-(((z - 10) / 4) ** 2)), tops = (kind: number) => { const k = new Kit(); fence(k, kind, [[0, 0], [0, 20]], dip); expect(k.pos.every(Number.isFinite)).toBe(true); const m = k.pos.flatMap((v, i) => (i % 3 === 1 && Math.abs(k.pos[i + 1] - 10) < 1 ? [v] : [])); return [Math.max(...m), Math.min(...m)]; };
     expect(tops(13)[0]).toBeLessThan(196.6); expect(tops(14)[0]).toBeGreaterThan(200); expect(tops(14)[1]).toBeLessThan(196.3);
   });
-  it('has the numbers that the bake gives the kinds', () => { const s = readFileSync(new URL('../tools/bake/barriers.py', import.meta.url), 'utf8'); expect(s).toMatch(/^LINK, RAILS, WALL, STONE, HEDGE, BLOCK, STEEL, BOARDS, RAILING, CLIFF, TRACK, TRESTLE = 0, 1, 3, 4, 7, 8, 9, 10, 11, 12, 13, 14/m); });
+  it('has the numbers that the bake gives the kinds', () => { const s = readFileSync(new URL('../tools/bake/barriers.py', import.meta.url), 'utf8'); expect(s).toMatch(/^LINK, RAILS, WALL, STONE, HEDGE, BLOCK, STEEL, BOARDS, RAILING, CLIFF, TRACK, TRESTLE, FALL = 0, 1, 3, 4, 7, 8, 9, 10, 11, 12, 13, 14, 15/m); });
 });

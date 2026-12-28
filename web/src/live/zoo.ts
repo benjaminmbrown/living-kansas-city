@@ -25,7 +25,7 @@ export function fence(kit: Kit, kind: number, line: [number, number][], up: (x: 
   if (kind === 9 || kind === 11) { /* a steel guard rail, and a railing */
     const rail = kind === 9, high = tall || (rail ? 0.72 : 1.2); for (let i = 0; i < at.length; i++) { kit.bar(p(i, 0), p(i, high), rail ? 0.07 : 0.028, rail ? ZINC : IRON, 4); if (!i) continue; if (rail) kit.board([p(i - 1, high - 0.31), p(i, high - 0.31), p(i, high), p(i - 1, high)], ZINC); else { for (const h of [0.12, high]) kit.bar(p(i - 1, h), p(i, h), 0.02, IRON, 3); for (let n = 1; n < 12; n++) { const a = p(i - 1, 0), b = p(i, 0), u = n / 12, q = (h: number): P3 => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u + h, a[2] + (b[2] - a[2]) * u]; kit.bar(q(0.12), q(high), 0.009, IRON, 3); } } } return;
   }
-  if (kind === 12) return cliff(kit, line, up); if (kind > 12) return track(kit, line, up, kind === 14);
+  if (kind === 12) return cliff(kit, line, up); if (kind === 15) return falls(kit, line, up, tall || 0.6); if (kind > 12) return track(kit, line, up, kind === 14);
   const high = tall || [1.9, 1.5, 1, 2.2, 1.4, 0.82, 0, 1.8][kind - 3], half = [0.12, 0.2, 0.18, 0.02, 0.4, 0.2, 0, 0.03][kind - 3], tone = [PLAIN, STONE, STONE, GLASS, GREEN, PLAIN, PLAIN, CEDAR][kind - 3];
   // a retaining wall holds the higher bank and stands a little over it; without a slope beside it, it is a low wall
   const bank = kind !== 5 || tall ? null : at.map(([x, z], i) => { const [a, b] = at[Math.max(0, i - 1)], [c, d] = at[Math.min(at.length - 1, i + 1)], l = Math.hypot(c - a, d - b) || 1, u = (-(d - b) / l) * 2.5, v = ((c - a) / l) * 2.5, g = [up(x + u, z + v), y[i], up(x - u, z - v)]; return [Math.min(...g) - y[i] - 0.3, Math.max(0.45, Math.max(...g) - y[i] + 0.2)]; });
@@ -45,6 +45,18 @@ export function track(kit: Kit, line: [number, number][], up: (x: number, z: num
     else { for (const e of [-0.4, 0.4]) { kit.board([p(i - 1, e, -0.3), p(i, e, -0.3), p(i, e, 0.02), p(i - 1, e, 0.02)], TIE); if (i % 2) kit.bar([p(i, e, 0)[0], Math.min(up(b[0], b[1]) - 0.3, y[i] - 0.3), p(i, e, 0)[2]], p(i, e, 0), 0.09, TIE, 5); } }
     for (let k = 0; k < n; k++) { const u = (k + 0.5) / n, [dx, dz] = way[i], x = a[0] + (b[0] - a[0]) * u, z = a[1] + (b[1] - a[1]) * u, h = y[i - 1] + (y[i] - y[i - 1]) * u + 0.045, q = (v: number, o: number): P3 => [x + dx * v - dz * o, h, z + dz * v + dx * o]; kit.board([q(-0.07, -0.44), q(0.07, -0.44), q(0.07, 0.44), q(-0.07, 0.44)], TIE); }
     for (const e of [-0.203, 0.203]) kit.bar(p(i - 1, e, 0.075), p(i, e, 0.075), 0.026, RAIL, 4);
+  }
+}
+/** Water that falls over a sill, down to the right of the line as one goes along it, with foam below. What is wet has 30 and more in its red, where the foam is whiter the higher it is, how far along in its green and how far down in its blue (KIT_FRAG). `how` is how high it falls in metres, and 100 for each tenth of a metre above the sea of the water below, if that is known. */
+export function falls(kit: Kit, line: [number, number][], up: (x: number, z: number) => number, how: number) {
+  const n = Math.round(how * 10), high = (n % 1000) / 10, level = Math.floor(n / 1000), at = steps(line, 2), SILL: RGB = [0.27, 0.255, 0.23], ROCK: RGB = [0.25, 0.225, 0.18], way = at.map((_, i) => { const [a, b] = at[Math.max(0, i - 1)], [c, d] = at[Math.min(at.length - 1, i + 1)], l = Math.hypot(c - a, d - b) || 1; return [-(d - b) / l, (c - a) / l]; }), y = at.map(([x, z], i) => { if (level) return level / 10; const g = [-1.5, 0, 1.5].map((o) => up(x + way[i][0] * o, z + way[i][1] * o)); return Math.max(...g); });
+  const p = (i: number, o: number, h: number): P3 => [at[i][0] + way[i][0] * o, h, at[i][1] + way[i][1] * o], low = (i: number, o: number) => level ? level / 10 + 0.1 : Math.min(y[i], up(at[i][0] + way[i][0] * o, at[i][1] + way[i][1] * o)) + 0.14, R = [[-0.1, 1, 0.5], [0.12, 0.96, 0.56], [0.3 + high * 0.25, 0.45, 0.6], [0.45 + high * 0.4, 0, 0.7]], END = 3 + high * 3;
+  for (let i = 1; i < at.length; i++) {
+    if (level) { kit.board([p(i - 1, -0.55, y[i - 1] - 0.4), p(i, -0.55, y[i] - 0.4), p(i, -0.55, y[i] + high), p(i - 1, -0.55, y[i - 1] + high)], SILL); kit.board([p(i - 1, -0.55, y[i - 1] + high), p(i, -0.55, y[i] + high), p(i, -0.1, y[i] + high - 0.02), p(i - 1, -0.1, y[i - 1] + high - 0.02)], SILL); }
+    const n0 = kit.pos.length / 3, rows = [...(level ? [] : [[-2 - high * 5, 0, 0.5, 0], [-0.5, 0.97, 0.5, 0]]), ...R.map(([o, h, f]) => [o, h, f, 1]), [END * 0.45, 0, 0.48, 0], [END, 0, 0.2, 0]];
+    rows.forEach(([o, h, f, edge], k) => { for (const j of [i - 1, i]) { const l = low(j, o), a = p(j, o * (edge || o < 0 ? 1 : 0.8 + 0.4 * own(at[j][0], at[j][1], 3)), l + (y[j] + high - l) * h); kit.pos.push(...a); kit.nor.push(way[j][0] * (edge ? 0.5 : 0), edge ? 0.86 : 1, way[j][1] * (edge ? 0.5 : 0)); kit.col.push(30 + f, at[j][2], edge ? k * 0.35 * (0.5 + high) : o < 0 ? o : 1 + o); } });
+    if (!level) for (const [j, s] of [[0, 0], [at.length - 1, 1]]) if (j === (s ? i : i - 1)) { const foot = p(j, 0, y[j] - 0.4), top = p(j, -0.1, y[j] + high + 0.05); kit.board([p(j, -2 - high * 5, y[j] - 0.4), foot, top, top], ROCK); kit.board([foot, p(j, 0.9 + high, y[j] - 0.4), top, top], ROCK); } // rock on both sides holds the water of a creek
+    for (let k = 0; k + 1 < rows.length; k++) { const q = n0 + k * 2; kit.idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
   }
 }
 const own = (x: number, z: number, n: number) => { const s = Math.sin(x * 12.9898 + z * 78.233 + n * 37.719) * 43758.5453; return s - Math.floor(s); };
