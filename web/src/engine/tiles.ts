@@ -207,7 +207,7 @@ export class City {
       const o = new THREE.Mesh(geom(s.p, s.a, s.i, R + 200), this.mats.bld); add(o, 7, true); if (t.kind === 'b') {
         if (s.bulbs) { const b = bulbs({ at: s.bulbs, upto: head.upto }, new THREE.Vector3(t.cx, 0, t.cz), R + 200); if (b) { this.group.add(b); t.objs.push(b); b.updateMatrixWorld(true); } }
         if (s.wound) { const b = bulbs({ at: s.wound, upto: head.wound }, new THREE.Vector3(t.cx, 0, t.cz), R + 200); if (b) { b.userData.tree = true; this.group.add(b); t.objs.push(b); b.updateMatrixWorld(true); } }
-        t.info = s.info.slice(); t.names = head.names; (t as any).walls = s.walls; } (t as any).bmesh = o; (t as any).dated = false; if (this.yearOn) void this.dated(t);
+        t.info = s.info.slice(); t.names = head.names; (t as any).walls = s.walls; if (s.pools) { const n = s.pools.length / 4, m = glowMesh(s.pools as Float32Array, new Float32Array(n).fill(1 + LAMPS.findIndex((l) => l.id === 'area')), new THREE.Vector3(t.cx, 0, t.cz), 940); if (m) { this.group.add(m); m.updateMatrixWorld(true); t.objs.push(m); } } } (t as any).bmesh = o; (t as any).dated = false; if (this.yearOn) void this.dated(t);
     } else if (t.kind === 'l') { const o = new THREE.Mesh(geom(s.p, s.a, s.i, R), this.mats.bldFar); masked(o, 'bcell'); add(o, 7, true); (t as any).bmesh = o; (t as any).dated = false; if (this.yearOn) void this.dated(t); }
     else if (t.kind === 't') {
       if (s.t) {
