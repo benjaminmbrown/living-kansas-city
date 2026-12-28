@@ -57,22 +57,23 @@ export function thing(kit: Kit, r: number[], up: Up) {
 const /** side of a square that is put together at once, metres */ SQUARE = 250, /** how far off they are still seen */ FAR = 520, KEPT = 70;
 /** Things put together by squares of the map while the camera is near them. */
 abstract class Near {
+  /** side of a square, how far off it is still seen, and how many are kept: what is dense goes by smaller ones, each of which is put together within a frame */ protected side = SQUARE; protected reach = FAR; protected kept = KEPT;
   group = new THREE.Group(); private squares = new Map<string, number[][]>(); private built = new Map<string, { mesh: THREE.Mesh; used: number }>(); private frame = 0; private mats: THREE.Material[] | null = null; private shade: THREE.Material | null = null;
   constructor(protected en: Engine, protected on: () => boolean) { this.group.visible = false; en.scene.add(this.group); }
   protected abstract draw(kit: Kit, r: number[], up: Up): void;
   /** Keeps a row that stands at x, z, in tenths of a metre. */
-  protected keep(x: number, z: number, r: number[]) { const k = `${Math.floor(x / 10 / SQUARE)},${Math.floor(z / 10 / SQUARE)}`, l = this.squares.get(k); if (l) l.push(r); else this.squares.set(k, [r]); }
+  protected keep(x: number, z: number, r: number[]) { const k = `${Math.floor(x / 10 / this.side)},${Math.floor(z / 10 / this.side)}`, l = this.squares.get(k); if (l) l.push(r); else this.squares.set(k, [r]); }
   private make(l: number[][]) {
     const kit = new Kit(), g = new THREE.BufferGeometry(), up: Up = (x, z) => this.en.city.height(x, z); for (const r of l) this.draw(kit, r, up); this.mats ??= gear();
     for (const [k, v] of [['position', kit.pos], ['normal', kit.nor], ['tone', kit.col]] as const) g.setAttribute(k, new THREE.Float32BufferAttribute(v, 3)); g.setIndex(kit.idx); g.computeBoundingSphere(); const o = new THREE.Mesh(g, this.mats[0]); o.renderOrder = 7; o.matrixAutoUpdate = false; o.userData.depth = this.shade ??= kitShade(); this.en.casters.push(o); this.group.add(o);
     if (kit.nidx.length) { const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.Float32BufferAttribute(kit.net, 3)); w.setAttribute('weave', new THREE.Float32BufferAttribute(kit.uv, 4)); w.setIndex(kit.nidx); w.computeBoundingSphere(); const n = new THREE.Mesh(w, this.mats[1]); n.renderOrder = 9; n.matrixAutoUpdate = false; o.add(n); } return o;
   }
   update() {
-    this.frame++; const p = this.en.rig.pose, e = this.en.rig.cam.position, far = FAR * this.en.city.more, show = this.on() && this.squares.size > 0 && !!this.en.city.heightData && e.y - Math.max(0, this.en.city.height(e.x, e.z)) < far; this.group.visible = show; if (!show) return;
-    for (const b of this.built.values()) b.mesh.visible = false; const end = performance.now() + 2, close: [number, string][] = [], x = p.dist < far ? p.x : e.x, z = p.dist < far ? p.z : e.z, R = far + SQUARE;
-    for (let i = Math.floor((x - R) / SQUARE); i <= Math.floor((x + R) / SQUARE); i++) for (let j = Math.floor((z - R) / SQUARE); j <= Math.floor((z + R) / SQUARE); j++) { const k = `${i},${j}`; if (!this.squares.has(k)) continue; const cx = (i + 0.5) * SQUARE, cz = (j + 0.5) * SQUARE, d = Math.hypot(Math.max(0, Math.abs(cx - e.x) - SQUARE / 2), e.y - Math.max(0, this.en.city.height(cx, cz)), Math.max(0, Math.abs(cz - e.z) - SQUARE / 2)); if (d < far) close.push([d, k]); }
+    this.frame++; const p = this.en.rig.pose, e = this.en.rig.cam.position, far = this.reach * this.en.city.more, show = this.on() && this.squares.size > 0 && !!this.en.city.heightData && e.y - Math.max(0, this.en.city.height(e.x, e.z)) < far; this.group.visible = show; if (!show) return;
+    for (const b of this.built.values()) b.mesh.visible = false; const end = performance.now() + 2, close: [number, string][] = [], x = p.dist < far ? p.x : e.x, z = p.dist < far ? p.z : e.z, R = far + this.side;
+    for (let i = Math.floor((x - R) / this.side); i <= Math.floor((x + R) / this.side); i++) for (let j = Math.floor((z - R) / this.side); j <= Math.floor((z + R) / this.side); j++) { const k = `${i},${j}`; if (!this.squares.has(k)) continue; const cx = (i + 0.5) * this.side, cz = (j + 0.5) * this.side, d = Math.hypot(Math.max(0, Math.abs(cx - e.x) - this.side / 2), e.y - Math.max(0, this.en.city.height(cx, cz)), Math.max(0, Math.abs(cz - e.z) - this.side / 2)); if (d < far) close.push([d, k]); }
     close.sort((a, b) => a[0] - b[0]); for (const [, k] of close) { let b = this.built.get(k); if (!b) { if (performance.now() > end) continue; b = { mesh: this.make(this.squares.get(k)!), used: 0 }; this.built.set(k, b); } b.used = this.frame; b.mesh.visible = true; }
-    if (this.built.size > KEPT) for (const [k, b] of [...this.built].sort((a, c) => a[1].used - c[1].used).slice(0, this.built.size - KEPT)) { if (b.used === this.frame) break; this.group.remove(b.mesh); this.en.casters.splice(this.en.casters.indexOf(b.mesh), 1); b.mesh.geometry.dispose(); for (const c of b.mesh.children) (c as THREE.Mesh).geometry.dispose(); this.built.delete(k); }
+    if (this.built.size > this.kept) for (const [k, b] of [...this.built].sort((a, c) => a[1].used - c[1].used).slice(0, this.built.size - this.kept)) { if (b.used === this.frame) break; this.group.remove(b.mesh); this.en.casters.splice(this.en.casters.indexOf(b.mesh), 1); b.mesh.geometry.dispose(); for (const c of b.mesh.children) (c as THREE.Mesh).geometry.dispose(); this.built.delete(k); }
   }
 }
 export class Furniture extends Near {
@@ -108,5 +109,17 @@ export class Barriers extends Near {
     super.update();
   }
 }
+const GRANITE: RGB[] = [[0.3, 0.3, 0.3], [0.36, 0.355, 0.34], [0.45, 0.44, 0.41], [0.24, 0.24, 0.25], [0.3, 0.215, 0.19], [0.4, 0.37, 0.32]];
+/** A headstone of tools/bake/graves.py: a slab (0), a tall stone (1) or a low one (2), its height, x and z in tenths of a metre and the way its row runs in degrees from east to north. Where it stands and how high it is was measured, its look is made up, and it bears nothing. */
+export function stone(kit: Kit, r: number[], up: Up) {
+  const [k, H, X, Z, turn] = r, x = X / 10, z = Z / 10, own = Math.abs(X * 7 + Z * 13) % 97, a = ((turn + (own % 7) - 3) * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), y = up(x, z), h = H / 10, G = GRANITE[own % GRANITE.length], side = G.map((v) => v * 0.8) as RGB;
+  const at = (u: number, v: number, t: number): P3 => [x + u * c + v * s, y + t, z - u * s + v * c], block = (w: number, d: number, y0: number, y1: number, w1 = w, d1 = d) => { const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; for (let i = 0; i < 4; i++) { const [p, o] = [q[i], q[(i + 1) % 4]]; kit.board([at(p[0] * w, p[1] * d, y0), at(o[0] * w, o[1] * d, y0), at(o[0] * w1, o[1] * d1, y1), at(p[0] * w1, p[1] * d1, y1)], i % 2 ? side : G); } kit.board(q.map(([u, v]) => at(u * w1, v * d1, y1)), G); };
+  if (k === 2) return block(0.3 + (own % 5) * 0.04, 0.16, -0.1, h * 0.8, 0.3, 0.1);
+  if (k === 1) { block(0.42, 0.42, -0.1, h * 0.22); return block(0.24, 0.24, h * 0.22, h, 0.15, 0.15); }
+  const w = 0.28 + (own % 9) * 0.045, base = w > 0.4; if (base) block(w + 0.1, 0.2, -0.1, 0.16); const y0 = base ? 0.16 : -0.1; if (own % 3) return block(w, 0.09, y0, h); // cut straight, or with a round head
+  const e = h - w * 0.35, n = 4, p = (i: number, v: number) => at(Math.cos((i / n) * Math.PI) * w, v, e + Math.sin((i / n) * Math.PI) * w * 0.35); block(w, 0.09, y0, e); for (let i = 0; i < n; i++) { kit.board([p(i, -0.09), p(i + 1, -0.09), p(i + 1, 0.09), p(i, 0.09)], G); for (const v of [-0.09, 0.09]) kit.board([p(i, v), p(i + 1, v), at(0, v, e), at(0, v, e)], G); }
+}
+/** Headstones, kept in the same way. */
+export class Graves extends Barriers { protected side = 80; protected reach = 360; protected kept = 120; protected draw(kit: Kit, r: number[], up: Up) { stone(kit, r, up); } }
 /** Flowerbeds and garden plots, kept in the same way. */
 export class Beds extends Barriers { protected draw(kit: Kit, r: number[], up: Up) { bed(kit, r[0], line(r), up); } }

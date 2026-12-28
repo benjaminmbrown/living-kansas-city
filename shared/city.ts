@@ -192,6 +192,8 @@ export interface City {
   barriers?: string;
   /** The index.json of a folder among the static files with flowerbeds and garden plots, made by tools/bake/beds.py. Drawn with the layer of `parkland`, which it needs. */
   beds?: string;
+  /** The index.json of a folder among the static files with headstones, made by tools/bake/graves.py. Drawn with the layer of `parkland`, which it needs. */
+  graves?: string;
   /** A file among the static files with fountains (see web/src/live/fountains.ts), made by tools/bake/fountains.py. */
   fountains?: string;
   /** A file among the static files with where made-up people walk, go in and mow (see web/src/live/people.ts), made by tools/bake/people.py. With `parkland` and `pitches` they also play there. */
