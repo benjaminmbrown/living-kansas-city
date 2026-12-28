@@ -25,12 +25,36 @@ export function fence(kit: Kit, kind: number, line: [number, number][], up: (x: 
   if (kind === 9 || kind === 11) { /* a steel guard rail, and a railing */
     const rail = kind === 9, high = tall || (rail ? 0.72 : 1.2); for (let i = 0; i < at.length; i++) { kit.bar(p(i, 0), p(i, high), rail ? 0.07 : 0.028, rail ? ZINC : IRON, 4); if (!i) continue; if (rail) kit.board([p(i - 1, high - 0.31), p(i, high - 0.31), p(i, high), p(i - 1, high)], ZINC); else { for (const h of [0.12, high]) kit.bar(p(i - 1, h), p(i, h), 0.02, IRON, 3); for (let n = 1; n < 12; n++) { const a = p(i - 1, 0), b = p(i, 0), u = n / 12, q = (h: number): P3 => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u + h, a[2] + (b[2] - a[2]) * u]; kit.bar(q(0.12), q(high), 0.009, IRON, 3); } } } return;
   }
+  if (kind === 12) return cliff(kit, line, up);
   const high = tall || [1.9, 1.5, 1, 2.2, 1.4, 0.82, 0, 1.8][kind - 3], half = [0.12, 0.2, 0.18, 0.02, 0.4, 0.2, 0, 0.03][kind - 3], tone = [PLAIN, STONE, STONE, GLASS, GREEN, PLAIN, PLAIN, CEDAR][kind - 3];
   // a retaining wall holds the higher bank and stands a little over it; without a slope beside it, it is a low wall
   const bank = kind !== 5 || tall ? null : at.map(([x, z], i) => { const [a, b] = at[Math.max(0, i - 1)], [c, d] = at[Math.min(at.length - 1, i + 1)], l = Math.hypot(c - a, d - b) || 1, u = (-(d - b) / l) * 2.5, v = ((c - a) / l) * 2.5, g = [up(x + u, z + v), y[i], up(x - u, z - v)]; return [Math.min(...g) - y[i] - 0.3, Math.max(0.45, Math.max(...g) - y[i] + 0.2)]; });
   for (let i = 1; i < at.length; i++) {
     const l = Math.hypot(at[i][0] - at[i - 1][0], at[i][1] - at[i - 1][1]) || 1, u = (-(at[i][1] - at[i - 1][1]) / l) * half, v = ((at[i][0] - at[i - 1][0]) / l) * half, k = 0.88 + (((i * 37) % 11) / 11) * 0.24, c = tone.map((q) => q * k) as RGB, s = (j: number, h: number, e: number): P3 => [at[j][0] + u * e, y[j] + h, at[j][1] + v * e];
     const [la, ha] = bank?.[i - 1] ?? [-0.3, high], [lb, hb] = bank?.[i] ?? [-0.3, high]; for (const e of [1, -1]) kit.board([s(i - 1, la, e), s(i, lb, e), s(i, hb, e), s(i - 1, ha, e)], c); kit.board([s(i - 1, ha, 1), s(i, hb, 1), s(i, hb, -1), s(i - 1, ha, -1)], c);
+  }
+}
+const own = (x: number, z: number, n: number) => { const s = Math.sin(x * 12.9898 + z * 78.233 + n * 37.719) * 43758.5453; return s - Math.floor(s); };
+/** A rock face in uneven beds along a line, where the ground beside it falls by more than a step. The ground of the map is too smooth to have a cliff: this one stands between how high it is on both sides. */
+export function cliff(kit: Kit, line: [number, number][], up: (x: number, z: number) => number) {
+  const at = steps(line, 2.6), REACH = 3.6, TURF: RGB = [0.2, 0.22, 0.125], BEDS = 4;
+  const lie = at.map(([x, z], i) => {
+    const [a, b] = at[Math.max(0, i - 1)], [c, d] = at[Math.min(at.length - 1, i + 1)], l = Math.hypot(c - a, d - b) || 1; let u = -(d - b) / l, v = (c - a) / l; if (up(x + u * REACH, z + v * REACH) < up(x - u * REACH, z - v * REACH)) { u = -u; v = -v; } // u, v go up the hill
+    return { x, z, u, v, top: up(x + u * REACH, z + v * REACH), low: up(x - u * REACH, z - v * REACH) };
+  });
+  const steep = (i: number) => i > 0 && i < lie.length && Math.min(lie[i - 1].top - lie[i - 1].low, lie[i].top - lie[i].low) > 0.9 && lie[i - 1].u * lie[i].u + lie[i - 1].v * lie[i].v > 0;
+  for (let i = 1; i < lie.length; i++) {
+    if (!steep(i)) continue; const from = i - 1; while (steep(i + 1)) i++; if (i - from < 4) continue; // a stub of rock alone on a bank is none
+    const rows = lie.slice(from, i + 1).map(({ x, z, u, v, top, low }, j, all) => {
+      const end = j === 0 || j === all.length - 1, mid = up(x, z), p = (o: number, y: number): P3 => [x + u * o, y, z + v * o], face: P3[] = [];
+      for (let k = 0; k <= BEDS; k++) { const h = low - 0.5 + (top + 0.6 - low) * (k / BEDS) ** 0.9, o = -1.9 + (k / BEDS) * 1.1 + (own(x, z, k) - 0.5) * 0.9; face.push(p(o, end ? Math.min(h, up(x + u * o, z + v * o) - 0.05) : h)); } // it comes out of the ground and goes back into it
+      return { x, z, face, tall: top - low, back: p(REACH, end ? up(x + u * REACH, z + v * REACH) - 0.05 : top + 0.04), lip: p(0.6 + own(x, z, 9) * 0.9, end ? mid - 0.05 : top + 0.12) };
+    });
+    for (let j = 1; j < rows.length; j++) {
+      const a = rows[j - 1], b = rows[j], n = Math.max(1, Math.min(BEDS, Math.round(b.tall / 1.2)));
+      for (let k = 0; k < BEDS; k++) { const t = 0.72 + own(b.x, b.z, k + 20) * 0.4 - (k % 2) * 0.12, w = own(0, Math.round(a.face[k][1] / 1.5), n); kit.board([a.face[k], b.face[k], b.face[k + 1], a.face[k + 1]], [0.43 * t, (0.385 + w * 0.02) * t, (0.3 + w * 0.03) * t]); }
+      kit.board([a.face[BEDS], b.face[BEDS], b.lip, a.lip], [0.36, 0.33, 0.265]); kit.board([a.lip, b.lip, b.back, a.back], TURF);
+    }
   }
 }
 /** A line to run along: how high it is at each point is given, and it goes back to its start if `ring`. */

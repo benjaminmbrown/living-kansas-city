@@ -1,4 +1,4 @@
-"""Fences, walls, hedges, guard rails and concrete barriers of a whole city, for "barriers" of city.json (web/src/live/barriers.ts).
+"""Fences, walls, hedges, guard rails, concrete barriers and cliffs of a whole city, for "barriers" of city.json (web/src/live/barriers.ts).
 
     CITY=<id> python tools/bake/barriers.py area.osm.pbf PARKLAND.json OUT_DIR [--pitches FILE] [--without ID,ID]
 
@@ -17,7 +17,7 @@ from parkland import pull
 from zoo import bar
 
 CELL, LONG = 8000, 120 # metres; a long line is cut up, as the map puts it together by small squares
-LINK, RAILS, WALL, STONE, HEDGE, BLOCK, STEEL, BOARDS, RAILING = 0, 1, 3, 4, 7, 8, 9, 10, 11 # numbers of zoo.ts
+LINK, RAILS, WALL, STONE, HEDGE, BLOCK, STEEL, BOARDS, RAILING, CLIFF = 0, 1, 3, 4, 7, 8, 9, 10, 11, 12 # numbers of zoo.ts
 WIDE = {'motorway': 9, 'trunk': 8, 'primary': 7, 'secondary': 6, 'tertiary': 5, 'motorway_link': 4, 'service': 3, 'track': 2.2, 'footway': 1.4, 'path': 1.2, 'cycleway': 1.6, 'steps': 1.4, 'bridleway': 1.4}
 
 def kind(t, number, homes):
@@ -25,6 +25,7 @@ def kind(t, number, homes):
     b, m = t.get('barrier'), {t.get('material', ''), t.get('fence_type', ''), t.get('wall', '')}
     if t.get('location') in ('underground', 'indoor') or t.get('indoor') == 'yes' or t.get('tunnel') not in (None, 'no') or str(t.get('layer', '0')).startswith('-') or t.get('bridge') not in (None, 'no'): return None
     if b in ('jersey_barrier', 'guard_rail', 'cable_barrier'): return BLOCK if b == 'jersey_barrier' else STEEL
+    if t.get('natural') == 'cliff': return CLIFF
     k = bar(t)
     if k == RAILS and b == 'fence': return RAILS if 'split_rail' in m else BOARDS
     if k == LINK:
@@ -62,7 +63,7 @@ def main():
     if '--without' in a: i = a.index('--without'); skip = set(a[i + 1].split(',')); del a[i:i + 2]
     pbf, parkland, out = a; b = geo.S, geo.W, geo.N, geo.E; loc = lambda p: Line(np.column_stack(geo.fwd(*np.array([q[:2] for q in p], float).T)))
     own = [shapely.make_valid(geo.to_local(g)) for i, t, g in areas([pbf], b, ['tourism=zoo', 'tourism=theme_park', 'leisure=water_park', 'leisure=park', 'leisure=garden', 'tourism=attraction', 'landuse=farmyard'])[1] if i in skip or t.get('tourism') in ('zoo', 'theme_park') or t.get('leisure') == 'water_park']; assert len(own) >= len(skip)
-    nodes, ways, _ = cut([pbf], b, ['barrier', 'highway', 'landuse=residential', '@'])
+    nodes, ways, _ = cut([pbf], b, ['barrier', 'natural=cliff', 'highway', 'landuse=residential', '@'])
     drawn = [Line([(r[i] / 10, -r[i + 1] / 10) for i in range(2, len(r) - 1, 2)]).buffer(.8) for r in json.load(open(parkland, encoding='utf8'))['bars']]; T0 = shapely.STRtree(drawn); T1 = shapely.STRtree(own)
     W, over, homes = [], [], []
     for _, p, t in ways.values():
@@ -82,7 +83,7 @@ def main():
     TW, TO, TB, TC, TG, TH = (shapely.STRtree(q) for q in ([w for w, _ in W], over, ball, courts, gates, homes)); cells, length, left, newest = collections.defaultdict(list), collections.Counter(), collections.Counter(), 0
     for i in sorted(ways):
         _, p, t = ways[i]
-        if 'barrier' not in t or len(p) < 2: continue
+        if 'barrier' not in t and t.get('natural') != 'cliff' or len(p) < 2: continue
         g = loc(p)
         if g.length < 1.2: continue
         mid = g.interpolate(.5, normalized=True); k = kind(t, i, len(TH.query(mid, 'within')) > 0)

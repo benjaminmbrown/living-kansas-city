@@ -22,5 +22,10 @@ describe('benches, racks and the like', () => {
 describe('fences and walls outside the parks', () => {
   it('reads a line as steps from its first point', () => { expect(line([0, 18, 100, -200, 20, 0, 0, -55])).toEqual([[10, -20], [12, -20], [12, -25.5]]); });
   it('draws each kind on the ground along its line, as high as it is said to be', () => { for (const kind of [0, 1, 3, 4, 7, 8, 9, 10, 11]) { const k = new Kit(); fence(k, kind, [[0, 0], [30, 0]], () => 240, 1.5); const y = k.pos.filter((_, i) => i % 3 === 1), x = k.pos.filter((_, i) => i % 3 === 0); expect(k.pos.every(Number.isFinite), String(kind)).toBe(true); expect(Math.min(...y), String(kind)).toBeLessThan(240.2); expect(Math.max(...y), String(kind)).toBeGreaterThan(241.4); expect(Math.max(...y), String(kind)).toBeLessThan(241.7); expect(Math.min(...x)).toBeLessThan(0.1); expect(Math.max(...x)).toBeGreaterThan(29.9); } });
-  it('has the numbers that the bake gives the kinds', () => { const s = readFileSync(new URL('../tools/bake/barriers.py', import.meta.url), 'utf8'); expect(s).toMatch(/^LINK, RAILS, WALL, STONE, HEDGE, BLOCK, STEEL, BOARDS, RAILING = 0, 1, 3, 4, 7, 8, 9, 10, 11/m); });
+  it('stands a cliff between the high and the low ground, whichever way it was drawn, and none on a gentle slope', () => {
+    const up = (x: number, z: number) => 200 + 6 / (1 + Math.exp(-z)), L: [number, number][] = [[0, 0], [30, 0]], b = (l: [number, number][], u = up) => { const k = new Kit(); fence(k, 12, l, u); return k.pos; };
+    for (const l of [L, [...L].reverse()]) { const p = b(l), y = p.filter((_, i) => i % 3 === 1); expect(Math.max(...y)).toBeLessThan(206.3); expect(Math.max(...y)).toBeGreaterThan(205.8); expect(Math.min(...y)).toBeLessThan(200.1); expect(p.every(Number.isFinite)).toBe(true); for (let i = 0; i < p.length; i += 3) if (p[i + 2] < -1.6) expect(p[i + 1]).toBeLessThan(203.5); }
+    expect(b(L, (_x, z) => 200 + z * 0.05)).toHaveLength(0);
+  });
+  it('has the numbers that the bake gives the kinds', () => { const s = readFileSync(new URL('../tools/bake/barriers.py', import.meta.url), 'utf8'); expect(s).toMatch(/^LINK, RAILS, WALL, STONE, HEDGE, BLOCK, STEEL, BOARDS, RAILING, CLIFF = 0, 1, 3, 4, 7, 8, 9, 10, 11, 12/m); });
 });

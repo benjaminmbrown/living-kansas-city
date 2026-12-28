@@ -186,7 +186,7 @@ export interface City {
   parkland?: string;
   /** A file among the static files with benches, picnic tables, racks, hydrants and the like (see web/src/live/furniture.ts), made by tools/bake/furniture.py. Drawn with the layer of `parkland`, which it needs. */
   furniture?: string;
-  /** The index.json of a folder among the static files with the fences, walls, hedges and guard rails outside the parks, made by tools/bake/barriers.py. Drawn with the layer of `parkland`, which it needs. */
+  /** The index.json of a folder among the static files with the fences, walls, hedges, guard rails and cliffs outside the parks, made by tools/bake/barriers.py. Drawn with the layer of `parkland`, which it needs. */
   barriers?: string;
   /** A file among the static files with fountains (see web/src/live/fountains.ts), made by tools/bake/fountains.py. */
   fountains?: string;

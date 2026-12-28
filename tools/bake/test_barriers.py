@@ -9,6 +9,7 @@ assert kind({'barrier': 'fence', 'fence_type': 'split_rail'}, 1, True) == RAILS 
 assert kind({'barrier': 'jersey_barrier'}, 1, False) == BLOCK and kind({'barrier': 'guard_rail'}, 1, False) == STEEL
 # the map knows only the ground: what is on a bridge or below the ground would stand in the wrong place
 assert kind({'barrier': 'guard_rail', 'bridge': 'yes'}, 1, False) is None and kind({'barrier': 'wall', 'layer': '-1'}, 1, False) is None and kind({'barrier': 'bollard'}, 1, False) is None
+assert kind({'natural': 'cliff'}, 1, True) == 12
 # a drive that crosses a fence opens it, and a walk that runs beside a wall does not
 f = Line([(0, 0), (100, 0)]); W = [(Line([(50, -9), (50, 9)]), 3), (Line([(0, 1), (100, 1)]), 1.4)]; T, G = shapely.STRtree([w for w, _ in W]), [Point(20, .5), Point(80, 30)]
 p = pieces(f, cuts(f, W, T, G, shapely.STRtree(G))); assert [tuple(round(v) for v in (q.bounds[0], q.bounds[2])) for q in p] == [(0, 18), (22, 47), (53, 100)], p
