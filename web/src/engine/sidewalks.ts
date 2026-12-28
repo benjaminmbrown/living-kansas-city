@@ -21,7 +21,7 @@ export function stretch(x: number, z: number, size = 420): [number, number] { co
 /** What the walks at a spot of the world are made of: an index into KINDS. */
 export function kindAt(x: number, z: number, where: keyof typeof SHARE): number { let r = chance(...stretch(x, z, where === 'town' ? 260 : 420), where === 'trail' ? 4 : 3); const share = SHARE[where]; for (let k = 0; k < share.length; k++) if ((r -= share[k]) < 0) return k; return 0; }
 type P3 = [number, number, number];
-export interface Walks { /** the ground's corners, with the bands drawn in */ p: Int16Array; a: Uint8Array; /** corners of walks drawn anew, no longer to be drawn as they were */ gone: Uint8Array; laid: { at: P3[]; wide: number; mat: number; info: number }[] }
+export interface Walks { /** the ground's corners, with the bands drawn in */ p: Int16Array; a: Uint8Array; /** corners of walks drawn anew, no longer to be drawn as they were */ gone: Uint8Array; laid: { at: P3[]; wide: number; mat: number; info: number }[]; /** pieces of the walks that lie against the road, as rows of x, z, x, z along their middle */ feet: number[] }
 
 /** A line with its corners rounded. Its ends stay, so that what met there still does. */
 export function rounded(at: P3[], reach = 2.5): P3[] {
@@ -62,7 +62,7 @@ export function pavedToEdge(p: Int16Array, a: Uint8Array) {
 }
 
 export function sidewalks(p0: Int16Array, a0: Uint8Array, lines: Line[], /** service roads and drives */ drives: Line[] = [], /** where walks lie against the road: rows of x, z, radius */ flush: number[][] = [], /** the middle of the tile in the world */ [ox, oz]: readonly [number, number] = [0, 0], /** whether a spot is among homes */ homes: (x: number, z: number) => boolean = () => false): Walks {
-  const p = p0.slice(), a = a0.slice(), n = a.length / 4, gone = new Uint8Array(n), laid: Walks['laid'] = [], key = (x: number, z: number) => Math.floor(x / G) * 4096 + Math.floor(z / G), mid = (v: number, k: number) => (p0[v * 4 + k] + p0[v * 4 + 4 + k]) / 32;
+  const p = p0.slice(), a = a0.slice(), n = a.length / 4, gone = new Uint8Array(n), laid: Walks['laid'] = [], feet: number[] = [], key = (x: number, z: number) => Math.floor(x / G) * 4096 + Math.floor(z / G), mid = (v: number, k: number) => (p0[v * 4 + k] + p0[v * 4 + 4 + k]) / 32;
   const pair = (v: number, m: number) => v + 1 < n && a0[v * 4] === m && a0[v * 4 + 4] === m && a0[v * 4 + 1] === 0 && a0[v * 4 + 5] === 255;
   const within = (x: number, z: number, more: number) => flush.some(([u, v, r]) => Math.hypot(x - u, z - v) < r + more), inTown = (x: number, z: number) => within(x, z, 0), sort = (x: number, z: number) => (inTown(x, z) ? 'town' : within(x, z, 900) ? 'old' : 'homes');
   // the walks on the map as lines, and points along them to look them up by
@@ -86,7 +86,7 @@ export function sidewalks(p0: Int16Array, a0: Uint8Array, lines: Line[], /** ser
     let last = e; while (last < n && last < e + 10 && a0[last * 4] === WALK && a0[last * 4 + 2] === a0[v * 4 + 2] && !(pair(last, WALK) && pair(last + 2, WALK))) last++;
     const way = (w: number): [number, number] => { const u = Math.min(w, e - 4), dx = mid(u + 2, 0) - mid(u, 0), dz = mid(u + 2, 2) - mid(u, 2), L = Math.hypot(dx, dz) || 1; return [dx / L, dz / L]; };
     // one answer for each side of a piece of street, or the band would come and go
-    const count = [0, 0]; for (let w = v; w < e; w += 2) { const h = beside(walks, 4, mid(w, 0), mid(w, 2), ...way(w), half - 1, half + NEAR); if (h[0]) count[0]++; if (h[1]) count[1]++; } const has = count.map((c) => c * 4 > e - v);
+    const count = [0, 0]; for (let w = v; w < e; w += 2) { const h = beside(walks, 4, mid(w, 0), mid(w, 2), ...way(w), half - 1, half + NEAR); if (h[0]) count[0]++; if (h[1]) count[1]++; } const has = count.map((c) => c * 4 > e - v); for (const side of [0, 1]) if (!has[side]) for (let w = v; w + 2 < e; w += 2) if (inTown(mid(w, 0), mid(w, 2))) for (const u of [w, w + 2]) for (const k of [0, 2]) feet.push(mid(u, k) + ((p0[(u + side) * 4 + k] / 16 - mid(u, k)) * (half + over)) / (2 * over));
     const draw = (w: number, x: number, z: number, side: 0 | 1) => { if (inTown(x, z) && !has[side]) return; const f = (half + KERB) / over; p[w * 4] = Math.round((x + (p0[w * 4] / 16 - x) * f) * 16); p[w * 4 + 2] = Math.round((z + (p0[w * 4 + 2] / 16 - z) * f) * 16); };
     for (let w = v; w < e; w += 2) { draw(w, mid(w, 0), mid(w, 2), 0); draw(w + 1, mid(w, 0), mid(w, 2), 1); }
     for (let w = e; w < last; w++) { const x = p0[w * 4] / 16, z = p0[w * 4 + 2] / 16, end = Math.hypot(x - x0, z - z0) < Math.hypot(x - mid(e - 2, 0), z - mid(e - 2, 2)) ? v : e - 2, ex = mid(end, 0), ez = mid(end, 2); if (!inTown(ex, ez)) { const f = (half + KERB) / over; p[w * 4] = Math.round((ex + (x - ex) * f) * 16); p[w * 4 + 2] = Math.round((ez + (z - ez) * f) * 16); } }
@@ -113,5 +113,5 @@ export function sidewalks(p0: Int16Array, a0: Uint8Array, lines: Line[], /** ser
   });
   for (let k = mapped; k < laid.length; k++) laid[k].at = overEdge(laid[k].at, laid[k].wide, 4); // set off to a side of the street, one may stop well short of the edge the street reaches
   pavedToEdge(p, a);
-  return { p, a, gone, laid };
+  return { p, a, gone, laid, feet };
 }

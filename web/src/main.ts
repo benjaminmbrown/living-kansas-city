@@ -12,6 +12,7 @@ import { U } from './engine/env.ts';
 import { amounts, readChosen } from './engine/effects.ts';
 import { applySky, DAYLIGHT, leaves, fieldDay, phenology } from './engine/sky.ts';
 import { Weather } from './engine/weather.ts';
+import { Outings } from './ui/outings.ts';
 import { Sounds, type Sources } from './sound/sounds.ts';
 import { blowing, drops, falling, flakes, radarRate, snowTry, TRIES } from './live/falling.ts';
 import { agrees, cover, storm, usable, type CloudFeed, type Radar } from './live/clouds.ts';
@@ -254,6 +255,7 @@ if (CITY.treeLayer) en.onFrame.push(() => { en.city.showTrees = layer('trees').o
 const heard: Sources = {};
 const raceway = CITY.raceway ? new Raceway(en, CITY.raceway, () => layer('race')?.on !== false) : null; app.raceway = raceway; if (raceway) en.onFrame.push((dt) => raceway.update(dt));
 const cars = new Cars(en, () => layer('traffic')?.on === true); en.onFrame.push(() => cars.update());
+app.outings = new Outings(en, cars, (s, ms) => app.say(s, ms), () => { app.close(); app.select(null); });
 const trains = CITY.trains ? new Trains(en, () => layer('trains')?.on !== false, () => clock.now()) : null; app.trains = trains;
 if (trains) { en.onFrame.push(() => trains.update()); void patiently<TrainFile>(CITY.trains!).then((d) => trains.load(d)).catch(() => {}); }
 const boats = CITY.boats ? new Boats(en, () => layer('boats')?.on === true, () => clock.now()) : null;

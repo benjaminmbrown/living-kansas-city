@@ -50,7 +50,7 @@ export function spots(mat: number, w8: number, info: number, id: number, a: numb
 const FAR = 0.95;
 interface Way { from: number; to: number; mat: number; wide: number; info: number; id: number; a: number; b: number; x: number; z: number; r: number }
 export class Cars {
-  group = new THREE.Group(); /** how many are drawn */ count = 0; private batch = new Map<string, Batch>(); private beams: THREE.InstancedMesh; private ways = new WeakMap<Lanes, Way[]>(); private list: Spot[] = [];
+  group = new THREE.Group(); /** how many are drawn */ count = 0; /** someone who drives among them: no car is drawn where they are, and `gap` is how far off the next one in their lane is */ driver: { x: number; z: number; ux: number; uz: number; gap: number } | null = null; private batch = new Map<string, Batch>(); private beams: THREE.InstancedMesh; private ways = new WeakMap<Lanes, Way[]>(); private list: Spot[] = [];
   private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(0, 0, 0, 'YXZ'); private V = new THREE.Vector3(); private S = new THREE.Vector3(1, 1, 1); private C = new THREE.Color(); private A = [0, 0, 0]; private B = [0, 0, 0]; private view = new THREE.Frustum(); private ball = new THREE.Sphere();
   constructor(private en: Engine, private on: () => boolean) {
     const q = new THREE.PlaneGeometry(1, 1); q.rotateX(-Math.PI / 2); q.translate(0, 0, -0.5);
@@ -79,13 +79,14 @@ export class Cars {
   update() {
     const en = this.en, p = en.rig.pose, reach = en.mpp < FAR * en.city.more && this.on() && !!en.city.heightData ? Math.min(1500 * en.city.quality * en.city.more, p.dist * 1.4 + 180) : 0; U.uCars.value.set(p.x, p.z, reach); this.group.visible = reach > 0; this.count = 0; let beams = 0;
     if (!reach) { for (const b of this.batch.values()) b.flush(); return; }
-    const D = U.uDrive.value, drive: [number, number, number] = [D.x, D.y, D.z], busy = U.uTraffic.value, lean = U.uLean.value, lit = Math.max(U.uLamps.value, U.uWet.value * 0.35) > 0.02, cam = en.rig.cam; this.view.setFromProjectionMatrix(this.M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    if (this.driver) this.driver.gap = Infinity; const D = U.uDrive.value, drive: [number, number, number] = [D.x, D.y, D.z], busy = U.uTraffic.value, lean = U.uLean.value, lit = Math.max(U.uLamps.value, U.uWet.value * 0.35) > 0.02, cam = en.rig.cam; this.view.setFromProjectionMatrix(this.M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     for (const t of en.city.lanes(p.x, p.z, reach)) for (const l of t.lanes) for (const w of this.of(l)) {
       if (Math.hypot(t.cx + w.x - p.x, t.cz + w.z - p.z) > reach + w.r || !this.seen(t.cx + w.x, l.at[w.from * 4 + 1], t.cz + w.z, w.r)) continue;
       const i = w.from * 4, j = (w.to - 1) * 4, ux = l.at[j] - l.at[i], uz = l.at[j + 2] - l.at[i + 2], gx = t.cx + w.x, gz = t.cz + w.z, far = Math.hypot(gx, gz) || 1, inward = (-(ux * gx + uz * gz) / (far * (Math.hypot(ux, uz) || 1))) * step(1500, 5000, far), n = Math.max(1, w.info % 16);
       this.list.length = 0; spots(w.mat, w.wide, w.info, w.id, w.a, w.b, drive, (dir) => filled(w.mat, n, w.id, busy, lean, inward * dir), this.list);
       for (const q of this.list) {
         this.place(l, w, q.at, this.A); if (Math.hypot(t.cx + this.A[0] - p.x, t.cz + this.A[2] - p.z) > reach || !this.seen(t.cx + this.A[0], this.A[1], t.cz + this.A[2], 0)) continue;
+        if (this.driver) { const v = this.driver, h = Math.hypot(ux, uz) || 1, dx = t.cx + this.A[0] - (uz / h) * q.side * 1 - v.x, dz = t.cz + this.A[2] + (ux / h) * q.side * 1 - v.z, on = dx * v.ux + dz * v.uz, off = Math.abs(dx * v.uz - dz * v.ux); if (off < 1.9 && Math.abs(on) < 7) continue; if (off < 1.7 && on > 0 && on < 60 && (ux * v.ux + uz * v.uz) * q.dir > 0.6 * h) v.gap = Math.min(v.gap, on - 3); }
         const u = fr(q.seed * 977), v = fr(q.seed * 4409), usual = kindOf(w.mat - STREET, q.seed), kind = U.uSnow.value > 0.25 ? inSnow(usual, w.mat - STREET, v) : usual, pick = (c: string[], r: number) => c[Math.floor(r * c.length)]; this.count++;
         let front = MODELS[kind === 'rig' ? 'tractor' : kind].len / 2, y: number;
         if (kind === 'rig') { y = this.put(l, w, q, q.at + q.dir * 7.6, t.cx, t.cz, 'tractor', pick(PAINT, u), u); front += 7.6; const h = pick(HAULS, v); this.put(l, w, q, q.at - q.dir * 2.6, t.cx, t.cz, h, h === 'trailer' ? pick(TRAILER, u) : '#c9cdd0', u); }

@@ -26,5 +26,6 @@ describe.runIf(file)('the trains of this city', () => {
     }
     const places = [...new Set(hits.map((h) => h.split(' ')[3].split(',').map((v) => Math.round(Number(v) / 100)).join()))]; expect(places, `${hits.length} meetings, such as ${hits.slice(0, 6).join(' | ')}`).toEqual([]); expect(most).toBeGreaterThan(20);
   }, 60000);
+  it('know when they come to a road, in order and before the line ends, so that the horn is not lost when the timetable is made again', () => { if (CITY.id !== 'kansas-city') return; expect(file!.horns).toHaveLength(file!.lines.length); const T = new Timetable(file!); file!.horns!.forEach((h, k) => { expect(h.length).toBeGreaterThan(5); h.forEach((s, i) => { expect(s).toBeGreaterThan(i ? h[i - 1] : -1); expect(s).toBeLessThanOrEqual(T.tracks[k].time); }); }); });
   it('run at the speed of trains, on track that does not jump', () => { const T = new Timetable(file!); for (const tr of T.tracks) for (let i = 1; i < tr.n; i++) { const d = tr.s[i] - tr.s[i - 1]; expect(d).toBeLessThan(400); if (d > 20) expect(d / Math.max(0.1, tr.t[i] - tr.t[i - 1])).toBeLessThan(26); } });
 });
