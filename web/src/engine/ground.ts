@@ -55,6 +55,7 @@ vec3 fieldAt(vec2 xz,int kind,float turn,float num,float rough,float px){
   vec3 bare=mix(stub,soil,tilled); bare*=1.+(row-.5)*mix(.30,.62,tilled)*v+(step(.5,fract(u/12.2))-.5)*.07*pass; // furrows, and the passes of the machine
   float plant=mix(on,1.-smoothstep(on*1.15-.12,on*1.15+.02,row),v*(1.-smoothstep(.86,1.,on))*step(.02,on)); vec3 c=mix(bare,leaf*(1.-.2*v*row*on),plant);
   if(A.y<=200.&&distance(vW,uStandEye)<uStandR) c=mix(c,mix(bare*mix(1.,.45,on),cropGreen(corn,false,s)*(corn?.30:.62),(corn?.35:.85)*on*on*(1.-ripe)),.9*(1.-cut)); // soil in the shade of the plants that stand here
+  if(A.y<=200.) c*=mix(1.,.86+.28*noise(xz*.083),on); // the clumps of the plants (crops.ts)
   c*=1.-.09*on*pass*smoothstep(.9,1.,abs(fract(u/24.4)-.5)*2.); return c*(.93+.14*rough); }
 float band(float x,float c,float w,float aa){return 1.-smoothstep(w,w+aa,abs(x-c));}
 void main(){

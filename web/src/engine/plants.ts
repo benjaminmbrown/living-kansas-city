@@ -47,7 +47,7 @@ const VERT = COMMON_VERT + CALENDAR + /* glsl */ `
 attribute vec3 part; attribute float foot; attribute vec4 inst; attribute vec4 who; uniform float uStandR; uniform vec3 uStandEye; varying vec3 vW,vN,vP; varying vec4 vA; varying float vH,vOwn,vRim; varying float vKind;
 void main(){
   int kind=int(who.y+.5); vec4 A=cropAt(kind,who.z), K=uCropLook[kind-1]; float tall=cropTall(A,K.w)*who.x, grown=clamp(tall/K.w,0.,1.), on=cropCover(A), ripe=smoothstep(A.y-34.,A.y-9.,A.x); bool corn=K.w>1.6, cut=A.x>=A.y; vec3 at=(modelMatrix*vec4(inst.xyz,1.)).xyz;
-  float gone=distance(at,uStandEye)/max(uStandR,1.); vRim=smoothstep(.55,.95,gone); if(tall<.04||gone>.8+.2*fract(who.x*61.7)){ gl_Position=vec4(2.,2.,2.,1.); return; }
+  float gone=distance(at,uStandEye)/max(uStandR,1.); vRim=smoothstep(.30,.85,gone); if(tall<.04||gone>1.-.5*fract(who.x*61.7)){ gl_Position=vec4(2.,2.,2.,1.); return; }
   int p=int(part.x+.5); vec3 q=position; float keep=1.;
   if(cut){ if(p!=0) keep=0.; } else if(p==2) keep=smoothstep(62.,74.,A.x); else if(p>=3) keep=smoothstep(68.,92.,A.x); else if(p==1&&!corn) keep=1.-smoothstep(A.y-20.,A.y-6.,A.x); // beans drop their leaves before harvest
   float over=q.y-foot; float reach=corn?mix(.30,1.,smoothstep(.05,.75,grown)):mix(.25,1.,grown); if(p==1) over=over*mix(1.,.45,ripe)-ripe*(corn?.10:.0)*part.z*part.z; // dry leaves hang
