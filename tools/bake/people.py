@@ -15,7 +15,8 @@ import geo
 from osm_cut import areas, cut, day
 
 SHUT = ('private', 'no', 'permit'); WORSHIP, SCHOOL, SHOP, CIVIC, FOOD, HOMES, SEASON, EVENTS = range(8) # DOORS in people.ts
-LAWNS, STALLS = .012, 12
+LAWNS, CREWS, STALLS = .012, .12, 12
+KEPT = ('apartments', 'school', 'church', 'office', 'hospital', 'civic', 'public', 'college', 'university', 'commercial', 'dormitory', 'government') # whose grass a crew mows
 TOWN, PARK = 0, 1 # BUSY in people.ts
 EAT = ('restaurant', 'fast_food', 'cafe', 'bar', 'pub', 'theatre', 'cinema', 'nightclub', 'ice_cream', 'marketplace')
 
@@ -98,7 +99,17 @@ def main():
             mid = m + w * (half + 5); e = o * min(along, 7); strip = Line([mid - e, mid + e]).buffer(2.8, cap_style='flat')
             if np.linalg.norm(e) < 4 or len(H.query(strip, 'intersects')) or len(R.query(strip, 'dwithin', 4)) or len(W.query(strip, 'intersects')): continue
             lawns.append(ten([mid - e, mid + e])); break
-    J = lambda v: json.dumps(v, separators=(',', ':')); open(out, 'w', encoding='utf8', newline='\n').write('{"asOf":%s,\n"rides":%s,\n"walks":[%s],\n"busy":[%s],\n"doors":[%s],\n"lots":%s,\n"lawns":%s}\n' % (J(day(newest)), rides, ',\n'.join(map(J, walks)), ',\n'.join(map(J, busy)), ',\n'.join(map(J, doors)), J(marks), J(lawns)))
-    print(len(walks), 'walks', len(doors), 'doors', len(lawns), 'lawns', dict(count), os.path.getsize(out) // 1024, 'KB')
+    # ---- grass that crews mow: a strip of 9 metres by 12 to 30 beside large buildings, clear of roads, paths, car parks and whatever else is mapped
+    ways_ = shapely.STRtree([Line(local(p)) for _, p, t in ways.values() if len(p) > 1 and t.get('highway')]); not_grass = shapely.STRtree([g for _, t, g in G if t.get('amenity') == 'parking' or t.get('leisure') in ('pitch', 'playground', 'swimming_pool', 'track') or t.get('natural') or t.get('water')]); crews = []
+    for i, g in enumerate([r[0] for r in L['osm_building'] if r[1] in KEPT and r[0].area > 420]):
+        rng = random.Random(i * 6151)
+        if rng.random() > CREWS: continue
+        c = shapely.get_coordinates(g.minimum_rotated_rectangle)[:4]; m = c.mean(0); u = (c[1] - c[0]) / (np.linalg.norm(c[1] - c[0]) or 1); v = np.array([-u[1], u[0]]); a, d = np.linalg.norm(c[1] - c[0]) / 2, np.linalg.norm(c[2] - c[1]) / 2
+        for w, half, side, o in sorted([(v, d, a, u), (-v, d, a, u), (u, a, d, v), (-u, a, d, v)], key=lambda _: rng.random()):
+            mid = m + w * (half + 6.5); e = o * min(side, 15); strip = Line([mid - e, mid + e]).buffer(5, cap_style='flat')
+            if np.linalg.norm(e) < 6 or len(H.query(strip, 'intersects')) or len(R.query(strip, 'dwithin', 5)) or len(W.query(strip, 'intersects')) or len(ways_.query(strip, 'dwithin', 1.2)) or len(not_grass.query(strip, 'intersects')): continue
+            crews.append(ten([mid - e, mid + e])); break
+    J = lambda v: json.dumps(v, separators=(',', ':')); open(out, 'w', encoding='utf8', newline='\n').write('{"asOf":%s,\n"rides":%s,\n"walks":[%s],\n"busy":[%s],\n"doors":[%s],\n"lots":%s,\n"lawns":%s,\n"crews":%s}\n' % (J(day(newest)), rides, ',\n'.join(map(J, walks)), ',\n'.join(map(J, busy)), ',\n'.join(map(J, doors)), J(marks), J(lawns), J(crews)))
+    print(len(walks), 'walks', len(doors), 'doors', len(lawns), 'lawns', len(crews), 'crews', dict(count), os.path.getsize(out) // 1024, 'KB')
 
 if __name__ == '__main__': main()
