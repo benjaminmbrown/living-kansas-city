@@ -1,4 +1,4 @@
-"""What stands beside and across streets and paths: bus stops, bollards, gates, barrier arms, billboards, storm sirens, utility cabinets, charging stations and concrete blocks, for "roadside" of city.json (web/src/live/roadside.ts).
+"""What stands beside and across streets and paths: bus stops, bollards, gates, barrier arms, billboards, storm sirens, utility cabinets, charging stations, concrete blocks, shared bookcases, repair stands, fitness stations, clocks on a post, memorial stones, old guns, cabooses and obelisks, for "roadside" of city.json (web/src/live/roadside.ts).
 
     CITY=<id> python tools/bake/roadside.py area.osm.pbf TILES_DIR OUT_DIR [--drawn PARKLAND.json]
 
@@ -15,8 +15,10 @@ from furniture import HALF, PATHS, beside, faces, outdoors, turn
 from osm_cut import cut, day
 
 CELL = 8000
-STOP, BOLLARD, GATE, ARM, BILLBOARD, SIREN, CABINET, CHARGER, BLOCK = range(9) # as in roadside.ts
-KEYS = ['highway', 'barrier', 'advertising=billboard', 'emergency=siren', 'man_made=street_cabinet', 'amenity=charging_station', '@']
+STOP, BOLLARD, GATE, ARM, BILLBOARD, SIREN, CABINET, CHARGER, BLOCK, BOOKS, REPAIR, FITNESS, CLOCK, STONE, GUN, CABOOSE, OBELISK = range(17) # as in roadside.ts
+KEYS = ['highway', 'barrier', 'advertising=billboard', 'emergency=siren', 'man_made=street_cabinet', 'amenity=charging_station', 'amenity=public_bookcase', 'amenity=bicycle_repair_station', 'amenity=clock', 'leisure=fitness_station', 'man_made=obelisk', 'historic', '@']
+GYM = {'parallel_bars': 1, 'box': 2, 'sit-up': 3, 'sit_up': 3, 'bench': 3}
+OTHER = ('fountain', 'garden', 'grove', 'tree', 'bench', 'bridge', 'bell', 'capsule', 'mausoleum', 'statue', 'sign', 'mural', 'sculpture', 'flag', 'building', 'house', 'trail of', 'plaza') # a memorial of that name is something else than a stone
 TONES = {'yellow': 1, 'black': 2, 'red': 3, 'white': 4, 'silver': 5, 'gray': 5, 'grey': 5, 'green': 6, 'brown': 7, 'beige': 4}
 
 def number(v, least, most, other):
@@ -34,6 +36,15 @@ def kind(t):
     if t.get('advertising') == 'billboard': return BILLBOARD, 0, 0
     if t.get('emergency') == 'siren': return SIREN, 0, 0
     if t.get('man_made') == 'street_cabinet': return CABINET, tone, number(t.get('height'), .3, 2, 1.1)
+    if t.get('amenity') == 'public_bookcase': return BOOKS, 0, 0
+    if t.get('amenity') == 'bicycle_repair_station': return REPAIR, 0, 0
+    if t.get('leisure') == 'fitness_station': return FITNESS, GYM.get(t.get('fitness_station', '').split(';')[0], 0), 0
+    if t.get('amenity') == 'clock': return (CLOCK, 0, 0) if t.get('support') in ('pole', 'poles') and t.get('display') != 'digital' else None
+    if t.get('man_made') == 'obelisk': return OBELISK, 0, number(t.get('height'), 2, 30, 6)
+    past, name = t.get('historic'), t.get('name', '').lower()
+    if past == 'cannon' or past == 'memorial' and 'cannon' in name: return GUN, int('gun' in name or name.startswith('m1')), 0
+    if past == 'boundary_stone': return STONE, 2, 0
+    if past == 'memorial' and 'tourism' not in t and t.get('support') not in ('wall', 'wall_mounted') and t.get('memorial') in (None, 'plaque', 'war_memorial', 'memorial', 'stele', 'stone') and not any(w in name for w in OTHER): return STONE, int(t.get('memorial') in ('war_memorial', 'stele', 'memorial')), 0
     if t.get('amenity') == 'charging_station': return CHARGER, 0, round(number(t.get('capacity'), 1, 12, 2))
     return None
 
@@ -59,6 +70,9 @@ def main():
     pbf, tiles, out = a; nodes, ways, _ = cut([pbf], (geo.S, geo.W, geo.N, geo.E), KEYS); homes = Houses(tiles); streets, half, at_node = [], [], collections.defaultdict(list); left, cells, newest, seen = collections.Counter(), collections.defaultdict(list), 0, collections.defaultdict(set)
     things = {k: q for k, q in nodes.items() if q[2] and kind(q[2])}
     for ids, p, t in ways.values():
+        if t.get('historic') == 'railway_car' and t.get('railway_car', 'caboose') == 'caboose' and len(p) > 4: # the outline of a car on show
+            r = np.array(shapely.Polygon(np.column_stack(geo.fwd(*np.array([q[:2] for q in p], float).T))).minimum_rotated_rectangle.exterior.coords); d = max(r[1] - r[0], r[2] - r[1], key=lambda q: np.hypot(*q)); L = float(np.hypot(*d)); m = r[:4].mean(0)
+            if 7 < L < 16: X, Z = round(float(m[0]) * 10), round(-float(m[1]) * 10); cells[math.floor(X / 10 / CELL), math.floor(Z / 10 / CELL)].append([CABOOSE, 0, X, Z, turn(*map(float, d)), round(L * 10)]); newest = max(newest, int(t.get('@', 0)))
         if len(p) < 2 or not ('highway' in t or 'barrier' in t): continue
         c = np.column_stack(geo.fwd(*np.array([q[:2] for q in p], float).T)); h = t.get('highway', '').replace('_link', '')
         for i, k in enumerate(ids):
@@ -74,9 +88,9 @@ def main():
             f, size = q
             if v == ARM and size < 2.5: left['an arm over a path'] += 1; continue
         elif v not in (BOLLARD, BLOCK):
-            for j in S.query(Point(x, n).buffer(14), 'intersects'): x, n = beside(x, n, streets[j], half[j], 1.2 if v in (STOP, CABINET) else .8 if v == CHARGER else 2.5)
+            for j in S.query(Point(x, n).buffer(14), 'intersects'): x, n = beside(x, n, streets[j], half[j], 1.2 if v in (STOP, CABINET) else .8 if v in (CHARGER, REPAIR, BOOKS, CLOCK, STONE) else 2.5)
         at = Point(x, n)
-        if any(q.buffer(.1).intersects(at) for q, _ in homes.on(at.buffer(.2))): left['in a building'] += 1; continue
+        if any(q.buffer(1 if v == STONE else .1).intersects(at) for q, _ in homes.on(at.buffer(1.2))): left['in a building'] += 1; continue
         if (round(x), round(n)) in seen[v]: left['twice'] += 1; continue
         seen[v].add((round(x), round(n)))
         if f is None:
