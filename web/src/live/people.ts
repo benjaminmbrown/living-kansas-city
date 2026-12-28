@@ -9,7 +9,7 @@ import { U } from '../engine/env.ts';
 import { h21 } from './cars.ts';
 import { B, Batch } from './models.ts';
 import { layout, place, type PitchFile, type PitchRow } from './pitches.ts';
-import { HEAD, type ParklandFile, type PlayRow } from './parkland.ts';
+import { hang, HEAD, type ParklandFile, type PlayRow, SWING } from './parkland.ts';
 
 export interface PeopleFile { asOf: string; /** tenths of a metre: a point, then steps from each to the next */ walks: number[][]; /** what is behind it (DOORS), the door, then places in its parking lot as seen from the door, in tenths */ doors: number[][]; /** lots with hours of their own: which, and a point in them, in tenths */ lots: number[][]; /** strips to mow: both ends, in tenths */ lawns: number[][] }
 /** in the order of tools/bake/people.py */
@@ -45,6 +45,10 @@ export const mowing = (n: Now) => (n.month < 4 || n.month > 10 || n.rain > 0.05 
 export function along(t: number, L: number, v: number): [number, boolean] { const u = (((t * v) % (2 * L)) + 2 * L) % (2 * L); return u < L ? [u, false] : [2 * L - u, true]; }
 /** Somebody who runs from one of n places to another and stays a while at each: from which, to which, and how far between them, 0 to 1. */
 export function hop(t: number, own: number, id: number, n: number, stay: number, go: number): [number, number, number] { const u = (t + own * 977) / (stay + go), k = Math.floor(u), at = (i: number) => Math.min(n - 1, Math.floor(h21(id, (i % 9973) + 11) * n)); return [at(k), at(k + 1), Math.min(1, Math.max(0, ((u - k) * (stay + go) - stay) / go))]; }
+/** Whether a child sits on a swing, and how far it is swung out then, in radians: a while with, a while without, and some pushing off and slowing down. `own` 0 to 1 is the seat's own number. */
+export function swinging(t: number, own: number, share: number): number | null { const u = t / SEAT + own * 7, n = Math.floor(u) % 9973, k = (u - Math.floor(u)) * SEAT; if (h21(own * 8191, n + 1) >= share) return null; return Math.sin((t * 2 * Math.PI) / 2.75 + own * 40) * (0.35 + h21(own * 977, n) * 0.35) * Math.min(1, k / 9, (SEAT - k) / 7); }
+/** Where a ball is that goes from one of n to another: from whom, to whom, how far between them, and how many seconds the first has had it. With `sides` it always goes over to the other half, the odd to the even. */
+export function pass(t: number, id: number, n: number, keep: number, fly: number, sides: boolean): [number, number, number, number] { const u = t / (keep + fly) + h21(id, 3) * 99, k = Math.floor(u), s = (u - k) * (keep + fly), who = (i: number) => { const w = h21(id, (i % 9973) + 17); return sides ? Math.floor(w * Math.floor(n / 2)) * 2 + (i % 2) : Math.floor(w * n); }; return [who(k), who(k + 1), Math.max(0, (s - keep) / fly), Math.min(s, keep)]; }
 /** Where a visitor is, by seconds since their car stopped: 0 at the car, 1 at the door, or null when they are inside or have left. The second says whether they are on the way back. */
 export function visit(s: number, walk: number, stay: number): [number, boolean] | null { return s < 0 ? null : s < walk ? [s / walk, false] : s < walk + stay ? null : s < 2 * walk + stay ? [1 - (s - walk - stay) / walk, true] : null; }
 
@@ -59,20 +63,25 @@ const FORM = {
   arm: () => new B().box(0, -0.56, 0, 0.09, 0.58, 0.1, W, { tint: 1 }),
   dog: () => { const b = new B(); for (const x of [-0.08, 0.08]) for (const z of [-0.2, 0.22]) b.box(x, 0, z, 0.05, 0.28, 0.06, W, { tint: 1 }); return b.box(0, 0.26, 0, 0.2, 0.22, 0.58, W, { tint: 1 }).box(0, 0.42, -0.36, 0.15, 0.17, 0.26, W, { tint: 1 }).bar(0, [0.44, 0.28], [0.6, 0.46], 0.04, 0.05, W, 1); },
   mower: () => new B().box(0, 0.08, 0, 0.5, 0.16, 0.62, '#5a2723').box(0, 0.24, -0.04, 0.26, 0.14, 0.28, '#26282a').box(0, 0.2, 0.42, 0.42, 0.26, 0.3, '#2b2d2f').bar(-0.2, [0.2, 0.25], [0.98, 0.95], 0.03, 0.03, '#2b2d2f').bar(0.2, [0.2, 0.25], [0.98, 0.95], 0.03, 0.03, '#2b2d2f').box(0, 0.96, 0.95, 0.44, 0.03, 0.03, '#2b2d2f'),
+  ball: () => new B().tube(0, [[-1, 0.02, 0], [-0.6, 0.8, 0], [0, 1, 0], [0.6, 0.8, 0], [1, 0.02, 0]], 8, W, { tint: 1 }),
   rake: () => new B().bar(0, [1.25, 0.1], [0.05, -0.75], 0.03, 0.03, '#7a6244').box(0, 0.02, -0.78, 0.5, 0.05, 0.05, '#2f3a30'),
 };
 type Part = keyof typeof FORM;
+/** Balls by sport: baseball, football, soccer and most, basketball, tennis. */
+const BALLS: Record<number, THREE.Color> = { 0: new THREE.Color('#d8d5cc'), 2: new THREE.Color('#5b3524'), 3: new THREE.Color('#d8d8d4'), 4: new THREE.Color('#9a5426'), 12: new THREE.Color('#9a5426'), 5: new THREE.Color('#b9c23c') };
+/** Seconds a ball is kept and flies, its radius, how high it is held, and how high it goes, by the number of the sport. */
+const PASSES: Record<number, number[]> = { 2: [3.5, 1.3, 0.13, 1.1, 3], 3: [2.2, 1.1, 0.12, 0.12, 0.25], 4: [2.4, 0.7, 0.13, 1, 0.7], 12: [2.4, 0.7, 0.13, 1, 0.7], 7: [0, 1.5, 0.12, 1.9, 1.6], 8: [0, 1.6, 0.12, 1.9, 1.9], 9: [1.6, 0.8, 0.11, 0.11, 0.1] };
 /** How a figure stands: `step` the swing of the legs in radians, `beat` where in it they are, `arms` how far both arms are lifted, `wave` how much they swing against the legs. */
 interface Pose { step?: number; beat?: number; arms?: number; wave?: number }
 
 /** metres in a square of the table of places */ const SQUARE = 400;
 /** metres per pixel beyond which a person is too small to draw, and how many are drawn at most */ const SMALL = 0.3, MOST = 260;
-/** seconds for one round of a visitor: arriving, being inside, leaving, and a while without anybody */ const ROUND = 300, STAY = 110;
+/** seconds for one round of a visitor: arriving, being inside, leaving, and a while without anybody */ const ROUND = 300, STAY = 110, /** and of a child on a swing */ SEAT = 80;
 interface Path { p: number[]; at: number[]; L: number; id: number; seen: number }
 type Spot = { k: 'door' | 'play' | 'pitch' | 'lawn'; x: number; z: number; id: number; r: number[]; play?: PlayRow; pitch?: PitchRow };
 
 export class People {
-  group = new THREE.Group(); count = 0; private batch = new Map<Part, Batch>(); private paths = new Map<string, Path[]>(); private spots = new Map<string, Spot[]>(); private frame = 0; private base = new THREE.Matrix4(); private M = new THREE.Matrix4(); private J = new THREE.Matrix4(); private n!: Now; private warm = true;
+  group = new THREE.Group(); count = 0; private batch = new Map<Part, Batch>(); private paths = new Map<string, Path[]>(); private spots = new Map<string, Spot[]>(); private frame = 0; private base = new THREE.Matrix4(); private S = new THREE.Matrix4(); private M = new THREE.Matrix4(); private J = new THREE.Matrix4(); private n!: Now; private warm = true;
   constructor(private en: Engine, private on: () => boolean, private clock: () => number, private now: () => Now, /** are the playgrounds and the fields drawn? */ private drawn: { play: () => boolean; pitch: () => boolean }, /** the parked car nearest to a place */ private car: (x: number, z: number) => [number, number] | null = () => null) { this.group.visible = false; en.scene.add(this.group); }
   /** What a lot is for: its own mark within 50 metres, or else what is behind the nearest door within `r`, if any. */
   kind(x: number, z: number, r = 110): number | null { let best: number | null = null, d0 = 50; for (let i = Math.floor((x - 50) / 100); i <= Math.floor((x + 50) / 100); i++) for (let j = Math.floor((z - 50) / 100); j <= Math.floor((z + 50) / 100); j++) for (const m of this.lots.get(`${i},${j}`) ?? []) { const d = Math.hypot(m[1] / 10 - x, m[2] / 10 - z); if (d < d0) { d0 = d; best = m[0]; } } if (best !== null) return best; for (let i = Math.floor((x - r) / SQUARE); i <= Math.floor((x + r) / SQUARE); i++) for (let j = Math.floor((z - r) / SQUARE); j <= Math.floor((z + r) / SQUARE); j++) for (const s of this.spots.get(`${i},${j}`) ?? []) if (s.k === 'door') { const d = Math.hypot(s.x - x, s.z - z); if (d < r) { r = d; best = s.r[0]; } } return best; }
@@ -97,10 +106,22 @@ export class People {
     this.joint('leg', -0.095, 0.84, swing, legs); this.joint('leg', 0.095, 0.84, -swing, legs); const sleeve = this.warm ? skin : top; this.joint('arm', -0.255, 1.4, arms - swing * wave, sleeve); this.joint('arm', 0.255, 1.4, arms + swing * wave, sleeve);
   }
   private reach = 0;
+  /** Playgrounds near by with children at them now, and how many of their places are taken. */ private lively = new Map<number, number>();
+  /** How far a seat of a swing is out, for parkland.ts, which draws it. */
+  sway(id: number, at: number, seat: number): number { const k = this.lively.get(id); return (k && swinging(this.clock() / 1000, h21(id * 5 + at, seat + 1), k * 0.6)) || 0; }
+  private rider(id: number, m: THREE.Matrix4, by: number) {
+    if (this.count >= MOST) return; this.count++; const of = (l: THREE.Color[], j: number) => l[Math.floor(h21(id, j) * l.length)], size = 0.6 + h21(id, 6) * 0.12, top = of(this.warm ? PAINT.shirts : PAINT.coats, 3), legs = of(PAINT.legs, 5), skin = of(PAINT.skin, 4), kick = 1.2 + by * 0.6;
+    this.J.makeScale(size, size, size).setPosition(0, -SWING.chain - 0.8 * size, 0); this.base.multiplyMatrices(m, this.J); this.put('body', this.base, top); this.put('head', this.base, skin); this.put('hair', this.base, of(PAINT.hair, 7)); for (const e of [-0.095, 0.095]) this.joint('leg', e, 0.88, kick, legs); for (const e of [-0.255, 0.255]) this.joint('arm', e, 1.36, 2.65, this.warm ? skin : top);
+  }
+  /** A ball, `r` metres in radius: with one of them, or on its way to the next. */
+  private ball(s: Spot, t: number, at: [number, number][], [keep, fly, r, held, arc]: number[], c: THREE.Color, sides = false) {
+    if (at.length < 2 || this.count >= MOST) return; const [i, j, k, had] = pass(t, s.id + 77, at.length, keep, fly, sides), a = at[i], b = at[j], p = this.en.rig.pose, x = a[0] + (b[0] - a[0]) * k + (k ? 0 : 0.35), z = a[1] + (b[1] - a[1]) * k + (k ? 0 : 0.35); if (Math.hypot(x - p.x, z - p.z) > 160) return;
+    const y = !k && held > 0.8 && !sides ? /* bounced */ r + Math.abs(Math.cos(had * 5)) * (held - r) : held + arc * 4 * k * (1 - k); this.stand(x, z, 0, r, Math.max(r, y) - 0.03); this.put('ball', this.base, c);
+  }
   /** Someone who runs or walks from place to place, and does something at each. */
-  private mover(id: number, t: number, own: number, at: (i: number) => [number, number], n: number, stay: number, v: number, child: boolean, look: [number, number], rest: Pose, shirt?: number) {
+  private mover(id: number, t: number, own: number, at: (i: number) => [number, number], n: number, stay: number, v: number, child: boolean, look: [number, number], rest: Pose, shirt?: number): [number, number] {
     const go = 3.2, [i, j, k] = hop(t, own, id, n, stay, go), a = at(i), b = at(j), far = Math.hypot(b[0] - a[0], b[1] - a[1]), s = k * k * (3 - 2 * k), x = a[0] + (b[0] - a[0]) * s, z = a[1] + (b[1] - a[1]) * s, moving = k > 0.02 && k < 0.98 && far > 0.5;
-    this.person(x, z, moving ? Math.atan2(b[0] - a[0], a[1] - b[1]) : Math.atan2(look[0] - x, z - look[1]), id, child, moving ? { step: Math.min(0.8, (far / go) * 0.28), beat: t * v + own * 9 } : rest, 0, shirt);
+    this.person(x, z, moving ? Math.atan2(b[0] - a[0], a[1] - b[1]) : Math.atan2(look[0] - x, z - look[1]), id, child, moving ? { step: Math.min(0.8, (far / go) * 0.28), beat: t * v + own * 9 } : rest, 0, shirt); return [x, z];
   }
   private walk(q: Path, t: number, share: number) {
     const n = Math.max(1, Math.round(q.L / 110)); for (let i = 0; i < n; i++) {
@@ -111,6 +132,7 @@ export class People {
     }
   }
   private play(s: Spot, t: number, share: number) {
+    this.lively.set(s.id, share); for (let i = HEAD; i + 3 < s.play!.length; i += 4) if (s.play![i] === 1) { const [, x10, z10, turn] = s.play!.slice(i, i + 4) as number[], x = x10 / 10, z = z10 / 10; if (Math.abs(x - this.en.rig.pose.x) < this.reach && Math.abs(z - this.en.rig.pose.z) < this.reach) for (let n = 0; n < 4; n++) { const own = h21(s.id * 5 + i, n + 1), by = swinging(t, own, share * 0.6); if (by !== null) this.rider(s.id * 41 + i + n * 7 + (Math.floor(t / SEAT + own * 7) % 997) * 3, hang(this.S, { x, z, a: (turn * Math.PI) / 180 }, n, by, this.en.city.height(x, z)), by); } }
     const n = s.r.length / 2, kids = Math.min(9, 2 + Math.floor(s.play![4] / 90)), at = (own: number) => (i: number): [number, number] => { const a = own * 6.283 + i * 2.4, r = 2.6 + own * 1.4; return [s.r[i * 2] + Math.cos(a) * r, s.r[i * 2 + 1] + Math.sin(a) * r]; }; let here = 0;
     for (let i = 0; i < kids; i++) { if (h21(s.id, i + 20) >= share) continue; here++; const own = h21(s.id, i + 40), id = s.id * 13 + i; this.mover(id, t, own, at(own), Math.max(n, 1), 4 + own * 7, 10, true, [s.x, s.z], { arms: own > 0.6 ? 2.4 + Math.sin(t * 5 + own * 9) * 0.4 : 0.15 }); }
     for (let i = 0; i < Math.ceil(here / 2); i++) { const own = h21(s.id, i + 60), a = own * 6.283, r = Math.sqrt(s.play![4] / Math.PI) + 1.5, x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r; this.person(x, z, Math.atan2(s.x - x, z - s.z) + Math.sin(t / 7 + own * 30) * 0.4, s.id * 17 + i, false, { arms: own > 0.5 ? 0.35 : 0 }); }
@@ -118,10 +140,11 @@ export class People {
   private game(s: Spot, t: number) {
     const l = layout(s.pitch!), sides = [Math.floor(h21(s.id, 2) * SHIRTS.length), 0]; sides[1] = (sides[0] + 3) % SHIRTS.length; if (Math.hypot(l.x - this.en.rig.pose.x, l.z - this.en.rig.pose.z) > this.reach + 80) return;
     const who = (i: number, spots: [number, number][], look: [number, number], stay: number, rest: Pose, child = false) => this.mover(s.id * 23 + i, t, h21(s.id, i + 3), (j) => place(l, ...spots[j]), spots.length, stay, 10, child, place(l, ...look), rest, sides[i % 2]);
-    const ready: Pose = { arms: 0.55 }, young = h21(s.id, 9) < 0.5;
-    if (l.how <= 1) { const b = l.base, d = b / Math.SQRT2; const man = (i: number, u: number, v: number) => { const [x, z] = place(l, u, v), [hx, hz] = place(l, 0, 0); this.person(x, z, Math.atan2(hx - x, z - hz) + Math.sin(t / 5 + i * 2) * 0.2, s.id * 23 + i, young, ready, 0, sides[0]); }; [[0, l.mound], [d + 1, d + 2], [d * 0.45, b * 1.35], [-d * 0.5, b * 1.35], [-d - 1, d + 2], [l.long * 0.42, l.long * 0.55], [0, l.long * 0.74], [-l.long * 0.42, l.long * 0.55], [0, -1.6]].forEach(([u, v], i) => man(i, u, v)); const [x, z] = place(l, -0.9, 0), [mx, mz] = place(l, 0, l.mound); this.person(x, z, Math.atan2(mx - x, z - mz), s.id * 23 + 10, young, { arms: 1.1 }, 0, sides[1]); return; }
-    if (l.how === 5 || l.how === 6) { const n = l.how === 6 || h21(s.id, 4) > 0.6 ? 4 : 2, v = l.len * (l.how === 6 ? 0.34 : 0.48), u = l.wid * 0.25; for (let i = 0; i < n; i++) { const e = i % 2 ? 1 : -1, m = n === 2 ? 0 : i < 2 ? -u : u; who(i, [[m - u * 0.7, v * e], [m + u * 0.7, v * e], [m, v * e * 0.8]], [0, 0], 1.2, { arms: 0.8 }); } return; }
-    const n = l.how === 4 || l.how === 12 ? 6 : l.how === 7 || l.how === 8 ? 8 : 14, net = l.how === 7 || l.how === 8; for (let i = 0; i < n; i++) { const e = i % 2 ? 1 : -1, spots = Array.from({ length: 5 }, (_, j): [number, number] => { const a = h21(s.id * 23 + i, j + 70) - 0.5, b = h21(s.id * 23 + i, j + 80); return [a * l.wid * 0.85, net ? e * (0.06 + b * 0.4) * l.len : (b - 0.5) * l.len * 0.8]; }); who(i, spots, [0, 0], net ? 4 : 1.4, ready, young && !net); }
+    const at: [number, number][] = [], ready: Pose = { arms: 0.55 }, young = h21(s.id, 9) < 0.5;
+    if (l.how <= 1) { const b = l.base, d = b / Math.SQRT2; const man = (i: number, u: number, v: number) => { const [x, z] = place(l, u, v), [hx, hz] = place(l, 0, 0); this.person(x, z, Math.atan2(hx - x, z - hz) + Math.sin(t / 5 + i * 2) * 0.2, s.id * 23 + i, young, ready, 0, sides[0]); }; [[0, l.mound], [d + 1, d + 2], [d * 0.45, b * 1.35], [-d * 0.5, b * 1.35], [-d - 1, d + 2], [l.long * 0.42, l.long * 0.55], [0, l.long * 0.74], [-l.long * 0.42, l.long * 0.55], [0, -1.6]].forEach(([u, v], i) => man(i, u, v)); const [x, z] = place(l, -0.9, 0), [mx, mz] = place(l, 0, l.mound), home = place(l, 0, -1.2); this.person(x, z, Math.atan2(mx - x, z - mz), s.id * 23 + 10, young, { arms: 1.1 }, 0, sides[1]); /* pitched, and thrown back */ this.ball(s, t, [[mx, mz], home], [3.5, l.mound / 22, 0.07, 0.75, 0.5], BALLS[0], true); return; }
+    if (l.how === 5 || l.how === 6) { const n = l.how === 6 || h21(s.id, 4) > 0.6 ? 4 : 2, v = l.len * (l.how === 6 ? 0.34 : 0.48), u = l.wid * 0.25; for (let i = 0; i < n; i++) { const e = i % 2 ? 1 : -1, m = n === 2 ? 0 : i < 2 ? -u : u; at.push(who(i, [[m - u * 0.7, v * e], [m + u * 0.7, v * e], [m, v * e * 0.8]], [0, 0], 1.2, { arms: 0.8 })); } this.ball(s, t, at, [0, l.how === 6 ? 0.9 : 1.25, 0.06, 0.9, l.how === 6 ? 0.7 : 1.1], BALLS[5], true); return; }
+    const n = l.how === 4 || l.how === 12 ? 6 : l.how === 7 || l.how === 8 ? 8 : 14, net = l.how === 7 || l.how === 8; for (let i = 0; i < n; i++) { const e = i % 2 ? 1 : -1, spots = Array.from({ length: 5 }, (_, j): [number, number] => { const a = h21(s.id * 23 + i, j + 70) - 0.5, b = h21(s.id * 23 + i, j + 80); return [a * l.wid * 0.85, net ? e * (0.06 + b * 0.4) * l.len : (b - 0.5) * l.len * 0.8]; }); at.push(who(i, spots, [0, 0], net ? 4 : 1.4, ready, young && !net)); }
+    const b = PASSES[l.how]; if (b) this.ball(s, t, at, b, BALLS[l.how] ?? BALLS[3], net);
   }
   private door(s: Spot, t: number, share: number) {
     for (let i = 3; i + 1 < s.r.length; i += 2) { let dx = s.r[i] / 10, dz = s.r[i + 1] / 10; const c0 = this.car(s.x + dx, s.z + dz); if (c0) { dx = c0[0] - s.x; dz = c0[1] - s.z; /* they get out beside it */ const l = Math.hypot(dx, dz) || 1; dx -= (dx / l) * 2.2; dz -= (dz / l) * 2.2; } const L = Math.hypot(dx, dz) || 1, own = h21(s.id, i), u = t + own * ROUND, turn = Math.floor(u / ROUND) % 9973; if (h21(s.id * 7 + i, turn + 1) >= share) continue;
@@ -134,7 +157,7 @@ export class People {
     const row = 5, way = Math.floor((t * 0.9) / L), lane = way % (2 * row - 2), w = (Math.abs(lane - (row - 1)) - (row - 1) / 2) * 0.95, [q, back] = along(t, L, 0.9), x = ax + ux * q - uz * w, z = az + uz * q + ux * w, head = Math.atan2(ux, -uz) + (back ? Math.PI : 0); this.person(x, z, head, id, false, { step: 0.34, beat: t * 4, arms: 0.75, wave: 0 }); this.stand(x + Math.sin(head) * 1.15, z - Math.cos(head) * 1.15, head, 1); this.put('mower', this.base, PAINT.as);
   }
   update() {
-    const en = this.en, p = en.rig.pose, more = en.city.more, show = this.on() && !!en.city.heightData && en.mpp < SMALL * more && (this.paths.size > 0 || this.spots.size > 0); this.count = 0; this.group.visible = show; if (!show) { for (const b of this.batch.values()) b.flush(); return; }
+    const en = this.en, p = en.rig.pose, more = en.city.more, show = this.on() && !!en.city.heightData && en.mpp < SMALL * more && (this.paths.size > 0 || this.spots.size > 0); this.count = 0; this.lively.clear(); this.group.visible = show; if (!show) { for (const b of this.batch.values()) b.flush(); return; }
     this.frame++; const t = this.clock() / 1000, n = (this.n = this.now()); this.warm = n.temp > 15; this.reach = Math.min(700, p.dist * 1.2 + 80); const R = this.reach + 60, stroll = strolling(n), kids = this.drawn.play() ? playing(n) : 0, mow = U.uGrass.value > 0.5 ? mowing(n) : 0, field = this.drawn.pitch();
     /* the nearest squares first, as there is a most */ const near: [number, string][] = []; for (let i = Math.floor((p.x - R) / SQUARE); i <= Math.floor((p.x + R) / SQUARE); i++) for (let j = Math.floor((p.z - R) / SQUARE); j <= Math.floor((p.z + R) / SQUARE); j++) near.push([Math.hypot((i + 0.5) * SQUARE - p.x, (j + 0.5) * SQUARE - p.z), `${i},${j}`]); near.sort((a, b) => a[0] - b[0]);
     for (const [, k] of near) {

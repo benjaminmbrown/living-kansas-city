@@ -3,6 +3,7 @@ import type { Engine } from '../engine/engine.ts';
 import type { Listing } from '../engine/listings.ts';
 import { gear, Kit, type P3, type RGB } from './pitches.ts';
 import { fence } from './zoo.ts';
+import { B, Batch } from './models.ts';
 
 /**
  * What stands in the parks: fences and walls, docks, the posts and tables of open shelters, and the equipment of playgrounds, from a file of tools/bake/parkland.py.
@@ -32,6 +33,8 @@ function slide(kit: Kit, at: At, u: number, v: number, h: number, du: number, dv
   for (let i = 1; i < P.length; i++) { kit.board([p(i - 1, -1), p(i, -1), p(i, 1), p(i - 1, 1)], c); for (const e of [-1, 1]) kit.board([p(i - 1, e), p(i, e), p(i, e, 0.17), p(i - 1, e, 0.17)], c); }
 }
 function ladder(kit: Kit, at: At, u: number, v: number, h: number, du: number, dv: number, c: RGB) { const p = (t: number, e: number, y = 0) => at(u + du * h * 0.45 * (1 - t) - dv * 0.3 * e, v + dv * h * 0.45 * (1 - t) + du * 0.3 * e, h * t + y); for (const e of [-1, 1]) kit.bar(p(0, e), p(1, e, 0.8), 0.025, c, 4); for (let k = 1; k * 0.28 < h; k++) kit.bar(p((k * 0.28) / h, -1), p((k * 0.28) / h, 1), 0.022, c, 4); }
+/** Swings: how high they hang, how long the chains are, and where along the beam each seat is. */
+export const SWING = { top: 2.35, chain: 1.87, seats: [-1.898, -0.702, 0.702, 1.898] };
 /** One piece of equipment. The numbers are those of parkland.py. */
 export function piece(kit: Kit, k: number, x: number, z: number, turn: number, own: number, up: Up) {
   const a = (turn * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), base = up(x, z), at: At = (u, v, y) => [x + u * c + v * s, base + y, z - u * s + v * c], [post, board, bright] = PAINTS[own % PAINTS.length];
@@ -46,7 +49,7 @@ export function piece(kit: Kit, k: number, x: number, z: number, turn: number, o
     }
     case 1: { // swings: one bay or two
       const n = 2, bay = 2.6, h = 2.35; for (let i = 0; i <= n; i++) for (const e of [-1, 1]) { const u = (i - n / 2) * bay, p = at(u, e * 1.05, 0); kit.bar([p[0], up(p[0], p[2]) - 0.05, p[2]], at(u, 0, h), 0.045, post, 5); } kit.bar(at((-n / 2) * bay, 0, h), at((n / 2) * bay, 0, h), 0.05, post, 6);
-      for (let i = 0; i < n * 2; i++) { const u = (-n / 2) * bay + bay * (0.27 + 0.46 * (i % 2)) + Math.floor(i / 2) * bay; for (const e of [-0.22, 0.22]) kit.bar(at(u + e, 0, 0.5), at(u + e, 0, h), 0.009, STEEL, 3); kit.board([at(u - 0.23, -0.08, 0.48), at(u + 0.23, -0.08, 0.48), at(u + 0.23, 0.08, 0.48), at(u - 0.23, 0.08, 0.48)], RUBBER); } break;
+      /* the seats swing, see Parkland.sway() */ break;
     }
     case 2: { const h = 1.9; ladder(kit, at, -1.5, 0, h, -1, 0, STEEL); box(kit, flat(at, -1.2, 0, 0.32, 0.3), base + h - 0.06, base + h, STEEL); for (const e of [-0.28, 0.28]) foot(-1.2, e, h + 0.7, 0.035); slide(kit, at, -0.9, 0, h, 1, 0, bright); break; }
     case 3: { // a dome of bars
@@ -59,6 +62,8 @@ export function piece(kit: Kit, k: number, x: number, z: number, turn: number, o
   }
 }
 
+/** The place of a seat's chains where they hang from the beam, swung out by `by` radians. */
+export function hang(m: THREE.Matrix4, s: { x: number; z: number; a: number }, seat: number, by: number, ground: number) { const u = SWING.seats[seat], c = Math.cos(s.a), n = Math.sin(s.a), k = Math.cos(by), j = Math.sin(by); return m.set(c, n * j, n * k, s.x + u * c, 0, k, -j, ground + SWING.top, -n, c * j, c * k, s.z - u * n, 0, 0, 0, 1); }
 function dock(far: Kit, r: number[]) {
   const y = r[0] / 100 + (r[1] ? 0.45 : 0.75), c = r[2] ? CONCRETE : PLANK, q: [number, number][] = []; for (let i = 3; i + 1 < r.length; i += 2) q.push([r[i] / 10, r[i + 1] / 10]); if (q.length < 3) return;
   for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(q.map(([x, z]) => new THREE.Vector2(x, z)), [])) { const p = (n: number): P3 => [q[n][0], y, q[n][1]]; far.board([p(i), p(j), p(k), p(k)], c); }
@@ -86,24 +91,30 @@ const /** side of a square of the map that is put together at once, metres */ SQ
 type Thing = { far?: (far: Kit, near: Kit, up: Up) => void; /** the posts of a roof that is a building of the map: they stay when the layer is off, or it would hang in the air */ kept?: (kit: Kit, up: Up) => void; near?: (near: Kit, up: Up) => void }; interface Built { kept: THREE.Mesh | null; far: THREE.Mesh | null; near: THREE.Mesh | null; net: THREE.Mesh | null; used: number }
 export class Parkland {
   group = new THREE.Group(); private squares = new Map<string, Thing[]>(); private built = new Map<string, Built>(); private frame = 0; private mats: THREE.ShaderMaterial[] | null = null; private file: ParklandFile | null = null; private grounds: { r: PlayRow; x: number; z: number; reach: number }[] = [];
+  /** how far a seat is swung out now, in radians, by the playground, the piece in its row and the seat; people.ts knows who sits there */ sways: (id: number, at: number, seat: number) => number = () => 0; private swings: { id: number; i: number; x: number; z: number; a: number }[] = []; private seats: Batch | null = null; private M = new THREE.Matrix4(); private white = new THREE.Color(1, 1, 1);
   constructor(private en: Engine, private on: () => boolean) { this.group.visible = false; en.scene.add(this.group); }
   load(f: ParklandFile) {
     this.file = f; const put = (x: number, z: number, t: Thing) => { const k = `${Math.floor(x / 10 / SQUARE)},${Math.floor(z / 10 / SQUARE)}`, l = this.squares.get(k); if (l) l.push(t); else this.squares.set(k, [t]); };
     for (const b of f.bars) put(b[2], b[3], { near: (kit, up) => { const q: [number, number][] = []; for (let i = 2; i + 1 < b.length; i += 2) q.push([b[i] / 10, b[i + 1] / 10]); fence(kit, b[0], q, up, b[1] / 10); } });
     for (const d of f.decks) put(d[3], d[4], { far: (kit) => dock(kit, d) }); for (const r of f.roofs) put(r[4], r[5], { far: (kit, near, up) => { shelter(kit, near, r, up, false); if (r[3] === 1) shelter(kit, near, r, up, true); }, ...(r[3] === 1 ? {} : { kept: (kit: Kit, up: Up) => shelter(kit, kit, r, up, true) }) });
-    for (const r of f.play) { let x = 0, z = 0, n = 0; for (let i = HEAD; i < r.length; i += 4) { const [k, a, b, t] = r.slice(i, i + 4) as number[]; put(a, b, { near: (kit, up) => piece(kit, k, a / 10, b / 10, t, r[0], up) }); x += a / 10; z += b / 10; n++; } this.grounds.push({ r, x: x / n, z: z / n, reach: Math.sqrt(r[4] / Math.PI) + 4 }); }
+    for (const r of f.play) { let x = 0, z = 0, n = 0; for (let i = HEAD; i < r.length; i += 4) { const [k, a, b, t] = r.slice(i, i + 4) as number[]; put(a, b, { near: (kit, up) => piece(kit, k, a / 10, b / 10, t, r[0], up) }); if (k === 1) this.swings.push({ id: r[0], i, x: a / 10, z: b / 10, a: (t * Math.PI) / 180 }); x += a / 10; z += b / 10; n++; } this.grounds.push({ r, x: x / n, z: z / n, reach: Math.sqrt(r[4] / Math.PI) + 4 }); }
   }
   /** The playgrounds around a place, for the sounds. */
   near(x: number, z: number, r: number) { return this.on() ? this.grounds.filter((g) => Math.abs(g.x - x) < r && Math.abs(g.z - z) < r).map((g) => ({ id: g.r[0], x: g.x, z: g.z })) : []; }
   /** The playground at a point of the map, while they are drawn: near its middle, or near any of its equipment, as some are long and bent. */
   at(x: number, z: number) { if (!this.group.visible || !this.on()) return null; let best: PlayRow | null = null, d = Infinity; for (const g of this.grounds) { let l = Math.hypot(g.x - x, g.z - z) / g.reach; if (l < 4) for (let i = HEAD; i < g.r.length; i += 4) l = Math.min(l, Math.hypot((g.r[i + 1] as number) / 10 - x, (g.r[i + 2] as number) / 10 - z) / 7); if (l < 1 && l < d) { best = g.r; d = l; } } return best; }
+  /** The seats of the swings near by, each on its chains. */
+  private sway(on: boolean) {
+    const p = this.en.rig.pose, r = Math.min(420, p.dist * 1.4 + 60); if (on && this.en.mpp < 0.25 * this.en.city.more) for (const s of this.swings) if (Math.abs(s.x - p.x) < r && Math.abs(s.z - p.z) < r) { this.seats ??= new Batch(new B().bar(-0.22, [-SWING.chain, 0], [0, 0], 0.02, 0.02, '#8d9092').bar(0.22, [-SWING.chain, 0], [0, 0], 0.02, 0.02, '#8d9092').box(0, -SWING.chain - 0.03, 0, 0.46, 0.03, 0.17, '#26272a').build(), false, this.group, (o) => this.en.casters.push(o)); SWING.seats.forEach((_, n) => { hang(this.M, s, n, this.sways(s.id, s.i, n), this.en.city.height(s.x, s.z)); this.seats!.add(this.M, this.white, -1, 0); }); }
+    this.seats?.flush();
+  }
   private make(l: Thing[]): Built {
     this.mats ??= gear(); const up: Up = (x, z) => this.en.city.height(x, z), far = new Kit(), near = new Kit(), kept = new Kit(); for (const t of l) { t.kept?.(kept, up); t.far?.(far, near, up); t.near?.(near, up); }
     const mesh = (m: THREE.Material, idx: number[], order: number, a: Record<string, [number[], number]>) => { if (!idx.length) return null; const g = new THREE.BufferGeometry(); for (const [k, [v, n]] of Object.entries(a)) g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); g.setIndex(idx); g.computeBoundingSphere(); const o = new THREE.Mesh(g, m); o.renderOrder = order; o.matrixAutoUpdate = false; o.visible = false; this.group.add(o); return o; }, solid = (k: Kit) => mesh(this.mats![0], k.idx, 7, { position: [k.pos, 3], normal: [k.nor, 3], tone: [k.col, 3] });
     return { kept: solid(kept), far: solid(far), near: solid(near), net: mesh(this.mats[1], near.nidx, 9, { position: [near.net, 3], weave: [near.uv, 4] }), used: this.frame };
   }
   update() {
-    this.frame++; const on = this.on(), show = !!this.file && this.en.rig.pose.dist < FAR * 1.4 && !!this.en.city.heightData; this.group.visible = show; if (!show) return;
+    this.frame++; const on = this.on(), show = !!this.file && this.en.rig.pose.dist < FAR * 1.4 && !!this.en.city.heightData; this.group.visible = show; if (!show) return; this.sway(on);
     const e = this.en.rig.cam.position, f = this.en.rig.pose, end = performance.now() + 3, close: [number, string][] = [];
     for (let i = Math.floor((f.x - FAR) / SQUARE); i <= Math.floor((f.x + FAR) / SQUARE); i++) for (let j = Math.floor((f.z - FAR) / SQUARE); j <= Math.floor((f.z + FAR) / SQUARE); j++) { const k = `${i},${j}`; if (this.squares.has(k)) close.push([Math.hypot((i + 0.5) * SQUARE - e.x, e.y, (j + 0.5) * SQUARE - e.z), k]); }
     close.sort((a, b) => a[0] - b[0]); for (const b of this.built.values()) for (const m of [b.kept, b.far, b.near, b.net]) if (m) m.visible = false;

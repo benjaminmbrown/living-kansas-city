@@ -252,7 +252,7 @@ const parked: Parked | null = CITY.stalls ? new Parked(en, () => layer('parked')
 const people: People | null = CITY.people ? new People(en, () => layer('people')?.on === true, () => clock.now(), () => moment(), { play: () => layer('parkland')?.on === true, pitch: () => layer('pitches')?.on === true }, (x, z) => parked?.near(x, z) ?? null) : null;
 /* their places only matter from close by, so they are fetched when someone first looks from there */ if (people) { let asked = false; en.onFrame.push(() => { if (!asked && en.mpp < 0.7) { asked = true; void patiently<PeopleFile>(CITY.people!).then((d) => { people.load(d); parked?.again(); layer('people')!.asOf = d.asOf; }).catch(() => {}); } people.update(); }); }
 const parkland = CITY.parkland ? new Parkland(en, () => layer('parkland')?.on === true) : null;
-if (parkland) { en.onFrame.push(() => parkland.update()); void patiently<ParklandFile>(CITY.parkland!).then((d) => { parkland.load(d); people?.playgrounds(d); en.city.known([{ looks: d.looks }]); }).catch(() => {}); }
+if (parkland) { en.onFrame.push(() => parkland.update()); void patiently<ParklandFile>(CITY.parkland!).then((d) => { parkland.load(d); people?.playgrounds(d); if (people) parkland.sways = (id, at, seat) => people.sway(id, at, seat); en.city.known([{ looks: d.looks }]); }).catch(() => {}); }
 const pitches = CITY.pitches ? new Pitches(en, () => layer('pitches')?.on === true) : null;
 if (pitches) { en.onFrame.push(() => pitches.update()); void patiently<PitchFile>(CITY.pitches!).then((d) => { pitches.load(d); people?.fields(d); }).catch(() => {}); }
 const herdAt = (x: number, y: number) => herds?.pick(x, y, canvas.clientWidth, canvas.clientHeight) ?? -1;
