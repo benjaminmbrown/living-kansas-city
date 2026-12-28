@@ -9,6 +9,7 @@ import { CITY } from '../../../shared/city.ts';
 import { U } from '../engine/env.ts';
 import { h21 } from './cars.ts';
 import { Batch, MODELS } from './models.ts';
+import { inTerm } from './people.ts';
 import type { BridgeRow } from './bridges.ts';
 import type { Moves } from './pushback.ts';
 
@@ -26,7 +27,7 @@ const PLANES: Record<string, number> = { gaparked: 9, bizparked: 20, regionalpar
 const LAPS: Record<string, [number, string[]]> = { bagtug: [3.4, ['bagcart', 'bagcart', 'bagcart']], fueler: [3.6, []], van: [5, []], mower: [1.7, []], rubbish: [3.2, []] };
 /** When children are taken to school and home again, by the city's own clock, and not in summer or around the new year (assumed, not a school calendar): then all the school buses are there, and else only those that wait for the next day. */
 const CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: CITY.tz, weekday: 'short', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
-export function schoolRun(ms: number): boolean { const p = Object.fromEntries(CLOCK.formatToParts(ms).map((q) => [q.type, q.value])), h = Number(p.hour) + Number(p.minute) / 60, m = Number(p.month), d = Number(p.day); return !/^S/.test(p.weekday) && !(m === 12 && d > 20) && !(m === 1 && d < 3) && m !== 6 && m !== 7 && ((h >= 7 && h < 8.75) || (h >= 14.25 && h < 16)); }
+export function schoolRun(ms: number): boolean { const p = Object.fromEntries(CLOCK.formatToParts(ms).map((q) => [q.type, q.value])), h = Number(p.hour) + Number(p.minute) / 60, m = Number(p.month), d = Number(p.day); return !/^S/.test(p.weekday) && inTerm(m, d) && ((h >= 7 && h < 8.75) || (h >= 14.25 && h < 16)); }
 const WAITING = 0.35;
 /** A long round with half circles at its ends: how far ahead and to the right of its middle a thing is after s metres, and which way it points from there. L between the middles of the ends, r the half width. */
 export function lap(s: number, L: number, r: number): [number, number, number] {

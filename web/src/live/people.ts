@@ -11,15 +11,17 @@ import { B, Batch } from './models.ts';
 import { layout, place, type PitchFile, type PitchRow } from './pitches.ts';
 import { HEAD, type ParklandFile, type PlayRow } from './parkland.ts';
 
-export interface PeopleFile { asOf: string; /** tenths of a metre: a point, then steps from each to the next */ walks: number[][]; /** what is behind it (DOORS), the door, then places in its parking lot as seen from the door, in tenths */ doors: number[][]; /** strips to mow: both ends, in tenths */ lawns: number[][] }
+export interface PeopleFile { asOf: string; /** tenths of a metre: a point, then steps from each to the next */ walks: number[][]; /** what is behind it (DOORS), the door, then places in its parking lot as seen from the door, in tenths */ doors: number[][]; /** lots with hours of their own: which, and a point in them, in tenths */ lots: number[][]; /** strips to mow: both ends, in tenths */ lawns: number[][] }
 /** in the order of tools/bake/people.py */
-export const WORSHIP = 0, SCHOOL = 1, SHOP = 2, CIVIC = 3, FOOD = 4;
+export const WORSHIP = 0, SCHOOL = 1, SHOP = 2, CIVIC = 3, FOOD = 4, /** and of lots only: beside apartments, at parks one pays to enter, at stadiums */ HOMES = 5, SEASON = 6, EVENTS = 7;
 /** What the time and the weather are, as far as people care. */
-export interface Now { /** hours, 0 to 24 */ hour: number; /** 0 is Sunday */ day: number; /** 1 to 12 */ month: number; light: boolean; /** degrees Celsius */ temp: number; /** 0 to 1 */ rain: number; snow: number }
+export interface Now { /** hours, 0 to 24 */ hour: number; /** 0 is Sunday */ day: number; /** 1 to 12 */ month: number; /** 1 to 31 */ date: number; light: boolean; /** degrees Celsius */ temp: number; /** 0 to 1 */ rain: number; snow: number }
 const between = (h: number, a: number, b: number, soft = 0.75) => Math.min(1, Math.max(0, Math.min((h - a) / soft, (b - h) / soft)));
 /** How many of those who might be outside for fun are: few in the cold, the heat and the rain, nobody in the dark. */
 export function outside(n: Now): number { if (!n.light) return 0; const t = n.temp, mild = t < -8 ? 0.04 : t < 10 ? 0.04 + ((t + 8) / 18) * 0.96 : t < 31 ? 1 : Math.max(0.25, 1 - (t - 31) / 8); return mild * (n.rain > 0.08 ? 0.06 : 1) * (n.snow > 0.1 ? 0.5 : 1); }
-const weekend = (n: Now) => n.day === 0 || n.day === 6, term = (n: Now) => n.month !== 6 && n.month !== 7, lessons = (n: Now) => !weekend(n) && term(n) && n.hour >= 8.25 && n.hour < 15.25;
+/** Whether schools have lessons at that time of the year: not in summer or around the new year. Assumed, not a school calendar. */
+export const inTerm = (month: number, date: number) => month !== 6 && month !== 7 && !(month === 12 && date > 20) && !(month === 1 && date < 3);
+const weekend = (n: Now) => n.day === 0 || n.day === 6, term = (n: Now) => inTerm(n.month, n.date), lessons = (n: Now) => !weekend(n) && term(n) && n.hour >= 8.25 && n.hour < 15.25;
 /** The share of those who might walk a path. */
 export const strolling = (n: Now) => outside(n) * between(n.hour, 5.5, 21.5, 2) * (weekend(n) ? 1 : n.hour > 16 && n.hour < 20 ? 0.8 : 0.45);
 /** The share of the children who might be at a playground: in the hours of lessons only the smallest, and those at recess. */
@@ -72,10 +74,12 @@ type Spot = { k: 'door' | 'play' | 'pitch' | 'lawn'; x: number; z: number; id: n
 export class People {
   group = new THREE.Group(); count = 0; private batch = new Map<Part, Batch>(); private paths = new Map<string, Path[]>(); private spots = new Map<string, Spot[]>(); private frame = 0; private base = new THREE.Matrix4(); private M = new THREE.Matrix4(); private J = new THREE.Matrix4(); private n!: Now; private warm = true;
   constructor(private en: Engine, private on: () => boolean, private clock: () => number, private now: () => Now, /** are the playgrounds and the fields drawn? */ private drawn: { play: () => boolean; pitch: () => boolean }, /** the parked car nearest to a place */ private car: (x: number, z: number) => [number, number] | null = () => null) { this.group.visible = false; en.scene.add(this.group); }
-  /** What is behind the nearest door within `r` metres, if any. */
-  kind(x: number, z: number, r = 110): number | null { let best: number | null = null; for (let i = Math.floor((x - r) / SQUARE); i <= Math.floor((x + r) / SQUARE); i++) for (let j = Math.floor((z - r) / SQUARE); j <= Math.floor((z + r) / SQUARE); j++) for (const s of this.spots.get(`${i},${j}`) ?? []) if (s.k === 'door') { const d = Math.hypot(s.x - x, s.z - z); if (d < r) { r = d; best = s.r[0]; } } return best; }
+  /** What a lot is for: its own mark within 50 metres, or else what is behind the nearest door within `r`, if any. */
+  kind(x: number, z: number, r = 110): number | null { let best: number | null = null, d0 = 50; for (let i = Math.floor((x - 50) / 100); i <= Math.floor((x + 50) / 100); i++) for (let j = Math.floor((z - 50) / 100); j <= Math.floor((z + 50) / 100); j++) for (const m of this.lots.get(`${i},${j}`) ?? []) { const d = Math.hypot(m[1] / 10 - x, m[2] / 10 - z); if (d < d0) { d0 = d; best = m[0]; } } if (best !== null) return best; for (let i = Math.floor((x - r) / SQUARE); i <= Math.floor((x + r) / SQUARE); i++) for (let j = Math.floor((z - r) / SQUARE); j <= Math.floor((z + r) / SQUARE); j++) for (const s of this.spots.get(`${i},${j}`) ?? []) if (s.k === 'door') { const d = Math.hypot(s.x - x, s.z - z); if (d < r) { r = d; best = s.r[0]; } } return best; }
+  private lots = new Map<string, number[][]>();
   private keep<T>(m: Map<string, T[]>, x: number, z: number, v: T) { const k = `${Math.floor(x / SQUARE)},${Math.floor(z / SQUARE)}`, l = m.get(k); if (!l) m.set(k, [v]); else if (l[l.length - 1] !== v) l.push(v); }
   load(f: PeopleFile) {
+    for (const m of f.lots) { const k = `${Math.floor(m[1] / 1000)},${Math.floor(m[2] / 1000)}`, l = this.lots.get(k); if (l) l.push(m); else this.lots.set(k, [m]); }
     f.walks.forEach((w, id) => { const p: number[] = [], at: number[] = [0]; let x = 0, z = 0; for (let i = 0; i < w.length; i += 2) { x += w[i]; z += w[i + 1]; p.push(x / 10, z / 10); if (i) at.push(at[at.length - 1] + Math.hypot(w[i], w[i + 1]) / 10); } const q: Path = { p, at, L: at[at.length - 1], id, seen: 0 }; if (q.L < 1) return; for (let i = 0; i < p.length; i += 2) this.keep(this.paths, p[i], p[i + 1], q); });
     f.doors.forEach((r, i) => this.keep(this.spots, r[1] / 10, r[2] / 10, { k: 'door', x: r[1] / 10, z: r[2] / 10, id: i + 1, r })); f.lawns.forEach((r, i) => this.keep(this.spots, r[0] / 10, r[1] / 10, { k: 'lawn', x: (r[0] + r[2]) / 20, z: (r[1] + r[3]) / 20, id: i + 50021, r }));
   }
@@ -132,7 +136,8 @@ export class People {
   update() {
     const en = this.en, p = en.rig.pose, more = en.city.more, show = this.on() && !!en.city.heightData && en.mpp < SMALL * more && (this.paths.size > 0 || this.spots.size > 0); this.count = 0; this.group.visible = show; if (!show) { for (const b of this.batch.values()) b.flush(); return; }
     this.frame++; const t = this.clock() / 1000, n = (this.n = this.now()); this.warm = n.temp > 15; this.reach = Math.min(700, p.dist * 1.2 + 80); const R = this.reach + 60, stroll = strolling(n), kids = this.drawn.play() ? playing(n) : 0, mow = U.uGrass.value > 0.5 ? mowing(n) : 0, field = this.drawn.pitch();
-    for (let i = Math.floor((p.x - R) / SQUARE); i <= Math.floor((p.x + R) / SQUARE); i++) for (let j = Math.floor((p.z - R) / SQUARE); j <= Math.floor((p.z + R) / SQUARE); j++) { const k = `${i},${j}`;
+    /* the nearest squares first, as there is a most */ const near: [number, string][] = []; for (let i = Math.floor((p.x - R) / SQUARE); i <= Math.floor((p.x + R) / SQUARE); i++) for (let j = Math.floor((p.z - R) / SQUARE); j <= Math.floor((p.z + R) / SQUARE); j++) near.push([Math.hypot((i + 0.5) * SQUARE - p.x, (j + 0.5) * SQUARE - p.z), `${i},${j}`]); near.sort((a, b) => a[0] - b[0]);
+    for (const [, k] of near) {
       for (const s of this.spots.get(k) ?? []) { if (Math.abs(s.x - p.x) > R + 60 || Math.abs(s.z - p.z) > R + 60) continue; if (s.k === 'door') this.door(s, t, calling(s.r[0], n)); else if (s.k === 'play') { if (kids) this.play(s, t, kids * (0.35 + h21(s.id, 1) * 0.65)); } else if (s.k === 'lawn') { if (mow) this.lawn(s, t, mow); } else if (field && h21(s.id, (Math.floor(t / 3600) % 9973) + 1) < sporting(s.pitch![0], n)) this.game(s, t); }
       if (stroll) for (const q of this.paths.get(k) ?? []) if (q.seen !== this.frame) { q.seen = this.frame; this.walk(q, t, stroll); }
     }

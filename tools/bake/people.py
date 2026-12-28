@@ -14,12 +14,12 @@ from shapely import LineString as Line, Point
 import geo
 from osm_cut import areas, cut, day
 
-SHUT = ('private', 'no', 'permit'); WORSHIP, SCHOOL, SHOP, CIVIC, FOOD = range(5) # DOORS in people.ts
+SHUT = ('private', 'no', 'permit'); WORSHIP, SCHOOL, SHOP, CIVIC, FOOD, HOMES, SEASON, EVENTS = range(8) # DOORS in people.ts
 LAWNS, STALLS = .012, 12
 
 def kind(t):
     a, s = t.get('amenity'), t.get('shop')
-    if a == 'place_of_worship': return WORSHIP
+    if a == 'place_of_worship': return WORSHIP if t.get('religion') in (None, 'christian') else CIVIC # the others keep other days, and which is not on the map
     if a == 'school': return SCHOOL
     if a in ('library', 'community_centre', 'townhall') or t.get('tourism') == 'museum': return CIVIC
     if a in ('restaurant', 'fast_food', 'cafe', 'bar', 'pub'): return FOOD
@@ -28,7 +28,7 @@ def kind(t):
 def main():
     pbf, geodir, out = sys.argv[1:]; b = geo.S, geo.W, geo.N, geo.E; F = [pbf]; ten = lambda c: [round(float(v) * 10) for x, n in c for v in (x, -n)]; fix = lambda g: shapely.make_valid(geo.to_local(g)); local = lambda p: np.column_stack(geo.fwd(*np.array([q[:2] for q in p], float).T))
     L = pickle.load(open(f'{geodir}/osm/layers.pkl', 'rb')); houses = [r[0] for r in L['osm_building']] + [r[0] for r in L['named_building']]; H = shapely.STRtree(houses)
-    nodes, shapes = areas(F, b, ['leisure=park', 'leisure=nature_reserve', 'leisure=recreation_ground', 'leisure=garden', 'tourism=zoo', 'tourism=theme_park', 'amenity', 'shop', 'tourism=museum', 'landuse=military', '@']); newest = max(int(t['@']) for _, t, _ in shapes if t.get('@'))
+    nodes, shapes = areas(F, b, ['leisure=park', 'leisure=nature_reserve', 'leisure=recreation_ground', 'leisure=garden', 'tourism=zoo', 'tourism=theme_park', 'amenity', 'shop', 'tourism=museum', 'landuse=military', 'leisure=stadium', 'building=apartments', 'landuse=winter_sports', '@']); newest = max(int(t['@']) for _, t, _ in shapes if t.get('@'))
     G = [(i, t, fix(g)) for i, t, g in shapes]; parks = shapely.union_all([g.buffer(3) for _, t, g in G if (t.get('leisure') in ('park', 'nature_reserve', 'recreation_ground', 'garden') or t.get('tourism')) and t.get('access') not in SHUT]); shapely.prepare(parks); count = collections.Counter()
     # ---- walks
     _, ways, _ = cut(F, b, ['highway']); lines = []
@@ -60,6 +60,12 @@ def main():
             if free.contains(q) and 9 < way.length < 110 and not any(o.intersects(way) for o in others): spots.append((q.x, q.y))
         if len(spots) < 2: count['no way to the door'] += 1; continue
         c = ten([(edge.x, edge.y), *spots]); doors.append([k, c[0], c[1], *[v - c[j % 2] for j, v in enumerate(c[2:])]]); count['WORSHIP SCHOOL SHOP CIVIC FOOD'.split()[k]] += 1
+    # ---- lots that keep hours of their own: beside apartments, at parks one pays to enter, and at stadiums. Points 45 m apart in each
+    flats = [g for _, t, g in G if t.get('building') == 'apartments']; pay = [g for _, t, g in G if t.get('tourism') in ('theme_park', 'zoo') or 'Farmstead' in t.get('name', '') and t.get('leisure') == 'park']; schools = shapely.STRtree([g for _, t, g in G if t.get('amenity') == 'school']); fields = [g for _, t, g in G if t.get('leisure') == 'stadium' and g.area > 28000 and not any(w in t.get('name', '') for w in ('School', 'District')) and not len(schools.query(g, 'intersects'))]; trees = [(EVENTS, shapely.STRtree(fields), fields, 450), (SEASON, shapely.STRtree(pay), pay, 120), (HOMES, shapely.STRtree(flats), flats, 35)]; marks = []
+    for g in [g for _, t, g in G if t.get('amenity') == 'parking' and g.area > 150]:
+        k = next((k for k, tree, _, r in trees if len(tree.query(g, 'dwithin', r))), None)
+        if k is None: continue
+        x0, n0, x1, n1 = g.bounds; q = [(x, n) for x in np.arange(x0 + 20, x1, 45) for n in np.arange(n0 + 20, n1, 45) if g.contains(Point(x, n))] or [g.representative_point().coords[0]]; count['HOMES SEASON EVENTS'.split()[k - 5]] += 1; marks += [[k, *ten([p])] for p in q]
     # ---- lawns to mow
     road = [r[0] for r in L['road']]; R = shapely.STRtree(road); hard = [r[0] for r in L['water']]; W = shapely.STRtree(hard); home = [r[0] for r in L['osm_building'] if r[1] in ('house', 'residential', 'detached', 'yes') and 90 < r[0].area < 420]; lawns = []
     for i, g in enumerate(home):
@@ -71,7 +77,7 @@ def main():
             mid = m + w * (half + 5); e = o * min(along, 7); strip = Line([mid - e, mid + e]).buffer(2.8, cap_style='flat')
             if np.linalg.norm(e) < 4 or len(H.query(strip, 'intersects')) or len(R.query(strip, 'dwithin', 4)) or len(W.query(strip, 'intersects')): continue
             lawns.append(ten([mid - e, mid + e])); break
-    J = lambda v: json.dumps(v, separators=(',', ':')); open(out, 'w', encoding='utf8', newline='\n').write('{"asOf":%s,\n"walks":[%s],\n"doors":[%s],\n"lawns":%s}\n' % (J(day(newest)), ',\n'.join(map(J, walks)), ',\n'.join(map(J, doors)), J(lawns)))
+    J = lambda v: json.dumps(v, separators=(',', ':')); open(out, 'w', encoding='utf8', newline='\n').write('{"asOf":%s,\n"walks":[%s],\n"doors":[%s],\n"lots":%s,\n"lawns":%s}\n' % (J(day(newest)), ',\n'.join(map(J, walks)), ',\n'.join(map(J, doors)), J(marks), J(lawns)))
     print(len(walks), 'walks', len(doors), 'doors', len(lawns), 'lawns', dict(count), os.path.getsize(out) // 1024, 'KB')
 
 if __name__ == '__main__': main()
