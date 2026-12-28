@@ -35,7 +35,7 @@ const KEYS: { a: number; sun: number[]; sky: number[]; gnd: number[]; hor: numbe
  * For a city with "daylight" in its city.json: the light of a clear day as photographs from the air have it, held against them surface by surface. The sun high up is
  * nearly white, the sky brighter than anything on the ground, grass and leaves darker than any pavement, and what is pale in the sun comes near white. By `k`, 0 at sunset and at night.
  */
-export const DAYLIGHT = { green: [0.43, 0.49, 0.53], /** the sun's own colour */ sun: [1.05, 1, 0.92], white: 0.8, horizon: 1.0, zenith: 0.55, /** the sky as it is looked at, over the one that water and windows mirror */ see: [1.5, 1.7, 2.05], /** how much brighter the haze over far land is */ haze: 1.0, /** and what the sky and the ground give back into the shade */ shade: 0.35, fog: 2.6, /** the exposure and the display curve */ expo: 1.06, lift: 0.55 };
+export const DAYLIGHT = { green: [0.385, 0.44, 0.475], /** the sun's own colour */ sun: [1.05, 1, 0.92], white: 0.8, horizon: 1.0, zenith: 0.55, /** the sky as it is looked at, over the one that water and windows mirror */ see: [1.5, 1.7, 2.05], /** how much brighter the haze over far land is */ haze: 1.0, /** and what the sky and the ground give back into the shade */ shade: 0.35, fog: 2.2, /** the exposure and the display curve */ expo: 1.06, lift: 0.55 };
 export interface SkyState { /** how far the light of day is in, see DAYLIGHT */ day: number; alt: number; night: number; sunAlt: number; phase: number }
 export function applySky(ms: number, w: WeatherLike, season: { leaf: number; autumn: number; spring: number; grass: number; snow: number; wet: number }, moonMs = ms): SkyState {
   const { sun } = sunMoon(ms), moon = moonAt(moonMs, CENTER.lat, CENTER.lon), a = sun.alt; let i = 0; while (i < KEYS.length - 2 && KEYS[i + 1].a < a) i++;
@@ -60,7 +60,7 @@ export function applySky(ms: number, w: WeatherLike, season: { leaf: number; aut
     const c = U.uSunCol.value, l = c.x * 0.3 + c.y * 0.59 + c.z * 0.11, w = full * D.white; c.set(c.x + (l * D.sun[0] - c.x) * w, c.y + (l * D.sun[1] - c.y) * w, c.z + (l * D.sun[2] - c.z) * w);
     U.uHorizon.value.multiplyScalar(1 + D.horizon * full); U.uZenith.value.multiplyScalar(1 + D.zenith * full); U.uFogCol.value.multiplyScalar(1 + D.haze * full); U.uFogDen.value *= 1 + (D.fog - 1) * full; U.uSkyCol.value.multiplyScalar(1 + D.shade * full); U.uGndCol.value.multiplyScalar(1 + D.shade * full);
   }
-  U.uSkySee.value.set(1 + (D.see[0] - 1) * full, 1 + (D.see[1] - 1) * full, 1 + (D.see[2] - 1) * full);
+  const open = full * (1 - thick); U.uSkySee.value.set(1 + (D.see[0] - 1) * open, 1 + (D.see[1] - 1) * open, 1 + (D.see[2] - 1) * open); // under a closed cover of cloud the sky stays grey
   U.uGreen.value.set(D.green[0], D.green[1], D.green[2], CITY.daylight ? S(-4, 8, a) : 0);
   return { day: full, alt: a, night: U.uNight.value, sunAlt: a, phase: moon.elongation / 360 };
 }
