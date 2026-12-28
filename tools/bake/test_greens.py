@@ -1,7 +1,7 @@
 """CITY=<id> PYTHONPATH=tools/bake python tools/bake/test_greens.py"""
 import unittest
 import numpy as np, shapely
-from greens import LAND, cut, green, lawn, outlines
+from greens import LAND, cut, green, lawn, outlines, under
 
 
 def size(P, I):
@@ -25,7 +25,13 @@ class Greens(unittest.TestCase):
 
     def test_a_lawn_with_several_car_parks_in_it_keeps_them_all(self):
         """Holes with different numbers of corners once stopped the bake."""
-        on = np.ones((60, 60), bool); on[10:20, 10:20] = False; on[30:50, 30:40] = False; on[40:50, 40:50] = False; p, = outlines(on, 0, 120); self.assertEqual(len(p.interiors), 2); self.assertAlmostEqual(p.area, on.sum() * 4, delta=20)
+        on = np.ones((60, 60), bool); on[10:20, 10:20] = False; on[30:50, 30:40] = False; on[40:50, 40:50] = False; p, = outlines(on, 0, 120); self.assertEqual(len(p.interiors), 2); self.assertAlmostEqual(p.area, on.sum() * 4, delta=on.sum() * 4 * .015)
+
+    def test_a_lawn_goes_on_under_the_street_beside_it_and_not_over_the_car_park(self):
+        on = np.zeros((50, 50), bool); on[:20] = True; new = under(on, [shapely.box(0, 48, 100, 60)], 0, 100); self.assertTrue(new[:22].all()); self.assertFalse(new[26:].any()); np.testing.assert_array_equal(under(on, [shapely.box(0, 10, 100, 20)], 0, 100), on)
+
+    def test_an_edge_askew_to_the_grid_is_a_line_and_not_a_stair(self):
+        y, x = np.mgrid[:100, :100]; on = (y > 20 + x * .37) & (y < 90) & (x > 5) & (x < 95); p, = outlines(on, 0, 200); self.assertLess(len(shapely.get_coordinates(p)), 12); self.assertLess(abs(p.area - on.sum() * 4), on.sum() * 4 * .02)
 
     def test_cutting_keeps_the_ground_whole_and_level_and_the_order_it_is_drawn_in(self):
         """A hole or a step in the ground would show as a crack; a street drawn before the lawn would vanish under it."""

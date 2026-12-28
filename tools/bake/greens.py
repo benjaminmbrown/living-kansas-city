@@ -12,6 +12,7 @@ import argparse, collections, functools, glob, gzip, hashlib, json, math, os, sh
 from multiprocessing import Pool
 import numpy as np, shapely
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from aside import ways as lines
 from relight import load, save
 
 LAND, PAVED = 0, (11, 12) # their places in MAT of bake.py
@@ -32,13 +33,23 @@ def lawn(g, known, small=SMALL, step=STEP):
         k, n = label(on ^ flip); size = np.bincount(k.ravel()); drop = size * step * step < small; drop[0] = False; on = on ^ drop[k]
     return on
 
+def under(on, ways, x0, n0, step=STEP):
+    """Lets a lawn run on under the streets and paths beside it, or a strip of pavement is left between them: what is green has mixed with the road in the picture. `ways` are polygons in metres, a little wider than the roads."""
+    if not ways or not on.any(): return on
+    from rasterio.features import rasterize
+    from rasterio.transform import Affine
+    from scipy.ndimage import binary_dilation
+    road = rasterize(ways, on.shape, transform=Affine(step, 0, x0, 0, -step, n0)).astype(bool); return on | binary_dilation(on, iterations=int(5 / step), mask=road | on)
+
 def outlines(on, x0, n0, step=STEP, simple=1.4):
     """The true part of a grid as polygons in metres: `x0` and `n0` are its west and north edge, rows run south."""
     from rasterio.features import shapes
     from rasterio.transform import Affine
+    def slant(ring): # through the middle of every cell's side: an edge askew to the grid is a line then, and not a stair
+        c = shapely.get_coordinates(shapely.segmentize(shapely.LinearRing(ring), step)); return (c[1:] + c[:-1]) / 2
     out = []
     for g, v in shapes(on.astype('u1'), mask=on, transform=Affine(step, 0, x0, 0, -step, n0)):
-        p = shapely.Polygon(g['coordinates'][0], g['coordinates'][1:]); p = shapely.make_valid(shapely.simplify(p, simple)); out += [q for q in shapely.get_parts(p) if q.geom_type == 'Polygon' and q.area > 1]
+        p = shapely.Polygon(slant(g['coordinates'][0]), [slant(r) for r in g['coordinates'][1:]]); p = shapely.make_valid(shapely.simplify(p, simple)); out += [q for q in shapely.get_parts(p) if q.geom_type == 'Polygon' and q.area > 1]
     return out
 
 def cut(P, A, I, grass):
@@ -74,21 +85,24 @@ def look(x0, n0, w, h):
     """The aerial on a grid of STEP metres from its north west corner: greenness, and whether there is a picture."""
     import geo
     X, N = np.meshgrid(x0 + (np.arange(w) + .5) * STEP, n0 - (np.arange(h) + .5) * STEP); lon, lat = geo.inv(X.ravel(), N.ravel()); m = 2 ** ZOOM * 256
-    px = ((np.asarray(lon) + 180) / 360 * m).astype(int); py = ((1 - np.arcsinh(np.tan(np.radians(np.asarray(lat)))) / math.pi) / 2 * m).astype(int); g = np.zeros(w * h, 'f4'); ok = np.zeros(w * h, bool)
-    for i, j in set(zip((px // 256).tolist(), (py // 256).tolist())):
-        t = picture(ZOOM, i, j)
-        if t is None: continue
-        k = (px // 256 == i) & (py // 256 == j); g[k] = green(t[py[k] % 256, px[k] % 256]); ok[k] = True
+    x = (np.asarray(lon) + 180) / 360 * m - .5; y = (1 - np.arcsinh(np.tan(np.radians(np.asarray(lat)))) / math.pi) / 2 * m - .5; g = np.zeros(w * h, 'f4'); ok = np.ones(w * h, bool)
+    for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)): # between the pixels, which are bigger than the grid, or every edge is a saw
+        px, py = np.floor(x).astype(int) + dx, np.floor(y).astype(int) + dy; share = (1 - np.abs(x - px)) * (1 - np.abs(y - py)); got = np.zeros(w * h, bool)
+        for i, j in set(zip((px // 256).tolist(), (py // 256).tolist())):
+            t = picture(ZOOM, i, j)
+            if t is None: continue
+            k = (px // 256 == i) & (py // 256 == j); g[k] += share[k] * green(t[py[k] % 256, px[k] % 256]); got |= k
+        ok &= got
     return g.reshape(h, w), ok.reshape(h, w)
 
-def square(tx, ty):
-    """The outlines of grass on one square kilometre, east and north in metres."""
+def square(tx, ty, ways=()):
+    """The outlines of grass on one square kilometre, east and north in metres; `ways` as for under()."""
     n = (1000 + 2 * EDGE) // STEP; x0, n0 = tx * 1000 - EDGE, (ty + 1) * 1000 + EDGE; g, ok = look(x0, n0, n, n)
     if not ok.any(): return []
     seen = ok.copy(); f = f'{HEIGHTS}/{tx}_{ty}.npz' if HEIGHTS else ''
     if f and os.path.exists(f):
         d = np.load(f); h = d['h']; pad = (len(h) - 1000) // 2; b = np.unpackbits(d['building'])[:h.size].reshape(h.shape).astype(bool); high = (h > 10) & ~b; k = np.clip(((np.arange(n) + .5) * STEP - EDGE + pad).astype(int), 0, len(h) - 1); seen &= ~high[np.ix_(k, k)]
-    on = lawn(g, seen) & ok; return [shapely.intersection(p, shapely.box(tx * 1000, ty * 1000, tx * 1000 + 1000, ty * 1000 + 1000)) for p in outlines(on, x0, n0)]
+    on = under(lawn(g, seen) & ok, ways, x0, n0) & ok; return [shapely.intersection(p, shapely.box(tx * 1000, ty * 1000, tx * 1000 + 1000, ty * 1000 + 1000)) for p in outlines(on, x0, n0)]
 
 def setup(aerial, heights):
     global AERIAL, HEIGHTS, ZOOM
@@ -98,7 +112,8 @@ def one(job):
     """One square kilometre: its outlines, and its own tile."""
     f, old, out = job; tx, ty = map(int, f.split('.')[0].split('_')); h, S = load(f'{old}/g/{f}')
     if 'oa' not in S or not np.isin(S['oa'][:, 0], PAVED).any(): return f, [], 0.
-    G = [q for p in square(tx, ty) for q in shapely.get_parts(p) if q.geom_type == 'Polygon' and q.area > 1]; return f, G, patch(old, out, 'g', f, h, S, G, tx * 1000 + 500, ty * 1000 + 500)
+    W = [shapely.LineString([(tx * 1000 + 500 + ax, ty * 1000 + 500 - az), (tx * 1000 + 500 + bx, ty * 1000 + 500 - bz)]).buffer(half + 2.6) for ax, az, bx, bz, half in lines(S['op'], S['oa'])]
+    G = [q for p in square(tx, ty, W) for q in shapely.get_parts(p) if q.geom_type == 'Polygon' and q.area > 1]; return f, G, patch(old, out, 'g', f, h, S, G, tx * 1000 + 500, ty * 1000 + 500)
 
 def patch(old, out, k, f, h, S, G, e, n):
     if not G: return 0.
