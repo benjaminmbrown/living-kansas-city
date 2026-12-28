@@ -81,6 +81,14 @@ export class Figures {
     this.stand(x, z, head, size, up + Math.abs(Math.cos(u * 6.2832)) * step * much * 0.04); this.put('body', this.base, top); this.put('head', this.base, skin); this.put('hair', this.base, of(PAINT.hair, 7));
     this.joint('leg', -0.095, 0.84, swing, legs); this.joint('leg', 0.095, 0.84, -swing, legs); const sleeve = this.warm ? skin : top; this.joint('arm', -0.255, 1.4, arms - swing * wave, sleeve); this.joint('arm', 0.255, 1.4, arms + swing * wave, sleeve);
   }
+  /** Somebody who sits on a bench or at a table, `up` metres high, knees bent and feet on the ground. `busy` is how far the forearms are raised, as with a phone or a sandwich. */
+  sitter(x: number, z: number, head: number, id: number, child: boolean, up: number, busy = 0) {
+    if (this.count >= MOST) return; const p = this.en.rig.pose; if (Math.abs(x - p.x) > this.reach || Math.abs(z - p.z) > this.reach) return; this.count++; const of = (l: THREE.Color[], j: number) => l[Math.floor(h21(id, j) * l.length)], top = of(this.warm ? PAINT.shirts : PAINT.coats, 3), skin = of(PAINT.skin, 4), legs = of(PAINT.legs, 5), hair = of(PAINT.hair, 7), size = child ? 0.62 + h21(id, 6) * 0.16 : 0.92 + h21(id, 6) * 0.13, t = this.clock() / 1000 + h21(id, 16) * 50, sleeve = this.warm ? skin : top;
+    /* the seat of the figure is at 0.78 of its height of 1, and its knees over the edge */ this.stand(x, z, head, size, up - 0.03 - 0.78 * size); const hip = 0.87, low = Math.min(SHIN, (up + (hip - 0.78) * size - 0.06) / size - 0.04), a = 1.42, b = Math.acos(Math.min(1, Math.max(0.2, low / SHIN))) * (h21(id, 18) < 0.5 ? -1 : 0.6);
+    for (const e of [-0.09, 0.09]) this.leg(e, hip, 0, [a, b, 0], legs);
+    if (!this.near(x, z)) { this.put('body', this.base, top); this.put('head', this.base, skin); this.put('hair', this.base, hair); for (const e of [-0.24, 0.24]) this.joint('arm', e, 1.38, 0.55 + busy * 0.4, sleeve); return; }
+    this.put('seat', this.base, legs); this.J.makeRotationFromEuler(this.E.set(0.05 - busy * 0.12, Math.sin(t * 0.23) * 0.12, 0)); const e = this.J.elements; e[12] = 0; e[13] = HIP - e[5] * HIP; e[14] = -e[6] * HIP; this.base.multiply(this.J); this.trunk(top, skin, hair); for (const s of [-0.206, 0.206]) this.limb(s, 1.39, 0.42 + busy * 0.5 + Math.sin(t * 0.6 + s) * 0.03, 0.75 + busy, top, sleeve, skin);
+  }
   /** Somebody at work outdoors, if they are near enough to have joints; if not, whoever asks draws them simpler. */
   worker(x: number, z: number, head: number, id: number, vest: string, pose: Pose): boolean {
     if (!this.near(x, z)) return false; const size = 0.95 + h21(id, 6) * 0.1, long = STRIDE.walk * size, much = pose.much ?? 1, own = Math.floor(h21(id, 4) * PAINT.skin.length); this.count++; this.stand(x, z, head, size);

@@ -288,7 +288,7 @@ const people: People | null = CITY.people ? new People(en, () => layer('people')
 /* their places only matter from close by, so they are fetched when someone first looks from there */ if (people) { let asked = false; en.onFrame.push(() => { if (!asked && en.mpp < 0.7) { asked = true; void patiently<PeopleFile>(CITY.people!).then((d) => { people.load(d); parked?.again(); layer('people')!.asOf = d.asOf; }).catch(() => {}); } people.update(); }); }
 const fountains = CITY.fountains ? new Fountains(en, () => layer('fountains')?.on === true, () => { const n = moment(); return n.month * 100 + n.date; }) : null; app.fountains = fountains;
 if (fountains) { en.onFrame.push(() => fountains.update()); void patiently<FountainsFile>(CITY.fountains!).then((d) => fountains.load(d)).catch(() => {}); }
-if (CITY.furniture) { const small = new Furniture(en, () => layer('parkland')?.on === true); en.onFrame.push(() => small.update()); void patiently<FurnitureFile>(CITY.furniture).then((d) => small.load(d)).catch(() => {}); }
+if (CITY.furniture) { const small = new Furniture(en, () => layer('parkland')?.on === true); en.onFrame.push(() => small.update()); void patiently<FurnitureFile>(CITY.furniture).then((d) => { small.load(d); people?.seats(d.things); }).catch(() => {}); }
 const parkland = CITY.parkland ? new Parkland(en, () => layer('parkland')?.on === true) : null;
 if (parkland) { en.onFrame.push(() => parkland.update()); void patiently<ParklandFile>(CITY.parkland!).then((d) => { parkland.load(d); people?.playgrounds(d); if (people) parkland.sways = (id, at, seat) => people.sway(id, at, seat); en.city.known([{ looks: d.looks }]); }).catch(() => {}); }
 const pitches = CITY.pitches ? new Pitches(en, () => layer('pitches')?.on === true) : null;
