@@ -204,6 +204,8 @@ export interface City {
   highways?: string;
   /** A file among the static files with what is known of single places beyond the map data: looks of buildings, carports, trees, paving (see web/src/engine/listings.ts), made by tools/bake/listings.py. */
   listings?: string;
+  /** A file among the static files with better shapes for tall buildings: setbacks and crowns, as tools/bake/masses.py cuts them from a laser survey. */
+  masses?: string;
   /** A file among the static files with the city's water towers, { tanks: [...] } (see web/src/live/tanks.ts). */
   tanks?: string;
   /** a racetrack to draw, with a made-up race on it (see web/src/live/race.ts), marked as simulated: the middle of the racing surface as

@@ -2,9 +2,11 @@
  * What is known of single places beyond the city's map data: how their buildings look, open carports, young trees, paving. Made by tools/bake/listings.py from small files
  * that a person writes, and put into the tiles as they load, so that a better look at one place needs no new bake. In here, as the tile worker does it.
  */
+/** One plan of a building that steps back: its feet and its top in metres over the building's ground, corners x, z, .. in 1/10 m with those of holes after the outline's, where each hole begins, and the triangles of its roof. */
+export type Plan = [low: number, top: number, at: number[], holes: number[], roof: number[]];
 export interface Listing {
   name?: string; town?: string; updated?: string; from?: string;
-  /** buildings: an outline, x, z, x, z, .. in metres, and what is different: the style (see buildings.ts), the shade from 0 to 255, or for an open roof on posts the height of its top in metres; with `pitch` that roof keeps its slopes; `high` is how high the building is where the map's own guess is wrong; with `gone` it is not drawn, as something better is, but can still be clicked */ looks?: { ring: number[]; gone?: 1; /** how far outside the ring it is looked for, in metres, set for coarse tiles */ reach?: number; style?: number; tint?: number; shade?: number; open?: number; pitch?: number; high?: number }[];
+  /** buildings: an outline, x, z, x, z, .. in metres, and what is different: the style (see buildings.ts), the shade from 0 to 255, or for an open roof on posts the height of its top in metres; with `pitch` that roof keeps its slopes; `high` is how high the building is where the map's own guess is wrong; with `mass` its shape is these plans, one on the other, as tools/bake/masses.py cuts them from a survey, in the style it had; with `gone` it is not drawn, as something better is, but can still be clicked */ looks?: { ring: number[]; mass?: Plan[]; gone?: 1; /** how far outside the ring it is looked for, in metres, set for coarse tiles */ reach?: number; style?: number; tint?: number; shade?: number; open?: number; pitch?: number; high?: number }[];
   /** trees, rows of 5: x, height of the ground, z, height and crown, in metres */ trees?: number[];
   /** circles, x, z and radius, where trees that a survey saw are gone */ felled?: [number, number, number][];
   /** paving: the material (see MAT in tools/bake/bake.py), corners in rows of 3: x, height, z, and triangles */ paving?: { mat: number; /** a number of its own for the material, 64 if not given */ info?: number; /** for a strip of a farm field: which way its rows run and what grows there, as tools/bake/farms.py has them */ turn?: number; kind?: number; p: number[]; i: number[] }[];
@@ -16,16 +18,16 @@ interface Parts { p?: Int16Array; i?: Uint16Array | Uint32Array; a?: Uint8Array;
 /** the first material that lies on paving: pools and all ways */ const OVER = 26;
 
 /** Coarse tiles have simpler outlines, a few metres off, so what is gone there is looked for in a wider ring. */
-export const loosely = (all: Listing[], reach = 5): Listing[] => all.map((l) => (l.looks?.some((b) => b.gone) ? { ...l, looks: l.looks.map((b) => (b.gone ? { ...b, reach } : b)) } : l));
-/** Only the buildings that are gone, which is all that a far view need know. */
-export const vanished = (all: Listing[]): Listing[] => loosely(all).flatMap((l) => { const looks = l.looks?.filter((b) => b.gone); return looks?.length ? [{ looks }] : []; });
+export const loosely = (all: Listing[], reach = 5): Listing[] => all.map((l) => (l.looks?.some((b) => b.gone || b.mass) ? { ...l, looks: l.looks.map((b) => (b.gone || b.mass ? { ...b, reach } : b)) } : l));
+/** Only the buildings that are gone or have another shape, which is all that a far view need know. */
+export const vanished = (all: Listing[]): Listing[] => loosely(all).flatMap((l) => { const looks = l.looks?.filter((b) => b.gone || b.mass); return looks?.length ? [{ looks }] : []; });
 
 /** The part of `all` in the square of `half` metres around (cx, cz), in its own metres. A thing belongs to the tile its first corner is in, except buildings, which are looked for everywhere near. */
 export function near(all: Listing[], cx: number, cz: number, half = 500): Listing | undefined {
   const own = (x: number, z: number) => x >= cx - half && x < cx + half && z >= cz - half && z < cz + half, looks: Listing['looks'] = [], trees: number[] = [], paving: Listing['paving'] = [], fields: Listing['fields'] = [], plants: number[] = [], dry: number[][] = [];
   for (const l of all) {
     for (const r of l.dry ?? []) if (Math.abs(r[0] - cx) < half + 200 && Math.abs(r[1] - cz) < half + 200) dry.push(r.map((v, k) => v - (k % 2 ? cz : cx)));
-    for (const b of l.looks ?? []) if (Math.abs(b.ring[0] - cx) < half + 200 && Math.abs(b.ring[1] - cz) < half + 200) looks.push({ ...b, ring: b.ring.map((v, k) => v - (k % 2 ? cz : cx)) });
+    for (const b of l.looks ?? []) if (Math.abs(b.ring[0] - cx) < half + 200 && Math.abs(b.ring[1] - cz) < half + 200) looks.push({ ...b, ring: b.ring.map((v, k) => v - (k % 2 ? cz : cx)), ...(b.mass ? { mass: b.mass.map(([low, top, at, holes, roof]): Plan => [low, top, at.map((v, k) => v - (k % 2 ? cz : cx) * 10), holes, roof]) } : {}) });
     const t = l.trees ?? []; for (let k = 0; k + 4 < t.length; k += 5) if (own(t[k], t[k + 2])) trees.push(t[k] - cx, t[k + 1], t[k + 2] - cz, t[k + 3], t[k + 4]);
     const g = l.plants ?? []; for (let k = 0; k + 4 < g.length; k += 5) if (own(g[k], g[k + 1])) plants.push(g[k] - cx, g[k + 1] - cz, g[k + 2], g[k + 3], g[k + 4]);
     for (const q of l.paving ?? []) if (own(q.p[0], q.p[2])) paving.push({ ...q, p: q.p.map((v, k) => v - (k % 3 === 0 ? cx : k % 3 === 2 ? cz : 0)) });
@@ -36,9 +38,37 @@ export function near(all: Listing[], cx: number, cz: number, half = 500): Listin
 
 /** Whether a point is within `reach` of a ring's line. */
 function beside(x: number, z: number, r: number[], reach: number) { for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const dx = r[i] - r[j], dz = r[i + 1] - r[j + 1], q = dx * dx + dz * dz, t = q ? Math.max(0, Math.min(1, ((x - r[j]) * dx + (z - r[j + 1]) * dz) / q)) : 0; if ((r[j] + dx * t - x) ** 2 + (r[j + 1] + dz * t - z) ** 2 < reach * reach) return true; } return false; }
+type Shape = NonNullable<Listing['looks']>[number] & { mass: Plan[] };
+/** Walls and roofs of plans: corners in rows of 3 (x, height, z, in metres), and triangles. The lowest walls go into the ground, which slopes. */
+export function raised(plans: Plan[]): { p: number[]; i: number[] } {
+  const p: number[] = [], i: number[] = [];
+  for (const [low, top, at, holes, roof] of plans) {
+    const n = at.length / 2, o = p.length / 3, put = (y: number) => { for (let k = 0; k < n; k++) p.push(at[k * 2] / 10, y, at[k * 2 + 1] / 10); }; put(low || -4); put(top); put(top);
+    [0, ...holes].forEach((from, h, all) => { const to = all[h + 1] ?? n; for (let k = from; k < to; k++) { const j = k + 1 < to ? k + 1 : from; i.push(o + k, o + j, o + n + k, o + j, o + n + j, o + n + k); } });
+    for (const v of roof) i.push(o + 2 * n + v);
+  }
+  return { p, i };
+}
+/** Another shape for a building of the tile: what stands on its outline goes, and the new one takes its ground, style and shade. A tile without the building gets nothing. */
+function reshape(s: Parts, b: Shape, within: (x: number, z: number, r: number[]) => boolean) {
+  if (!s.i) return; const p = s.p!, a = s.a!, old = s.i, hit = new Uint8Array(p.length / 4); let own = -1, top = -Infinity;
+  // corners that follow each other with one ground, look and height are one part of a building. A part goes when nearly all of it is here: a tower's corners may stick out of the outline, and half of a neighbour's lie on a shared wall
+  const base = (v: number) => p[v * 4 + 1] - 2 * p[v * 4 + 3], reach = Math.max(1.2, b.reach ?? 0);
+  for (let v = 0, e = 0; v < hit.length; v = e) {
+    let here = 0, high = v; for (e = v; e < hit.length && Math.abs(base(e) - base(v)) <= 3 && a[e * 4] === a[v * 4] && a[e * 4 + 1] === a[v * 4 + 1] && a[e * 4 + 2] === a[v * 4 + 2] && a[e * 4 + 3] === a[v * 4 + 3]; e++) { const x = p[e * 4] / 16, z = p[e * 4 + 2] / 16; if (within(x, z, b.ring) || beside(x, z, b.ring, reach)) here++; if (p[e * 4 + 1] > p[high * 4 + 1]) high = e; }
+    if (here < (e - v) * 0.75) continue; hit.fill(1, v, e); if (p[high * 4 + 1] > top) { top = p[high * 4 + 1]; own = high; }
+  }
+  if (own < 0) return; const ground = p[own * 4 + 1] - 2 * p[own * 4 + 3], { p: q, i: more } = raised(b.mass), k = q.length / 3, n = p.length / 4, np = new Int16Array((n + k) * 4), na = new Uint8Array((n + k) * 4), kept: number[] = []; let high = 0; np.set(p); na.set(a);
+  for (let t = 0; t + 2 < old.length; t += 3) if (!(hit[old[t]] && hit[old[t + 1]] && hit[old[t + 2]])) kept.push(old[t], old[t + 1], old[t + 2]);
+  for (let v = 0; v < k; v++) high = Math.max(high, q[v * 3 + 1]);
+  for (let v = 0; v < k; v++) { const h = q[v * 3 + 1]; np.set([Math.round(q[v * 3] * 16), ground + Math.round(h * 16), Math.round(q[v * 3 + 2] * 16), Math.round(h * 8)], (n + v) * 4); na.set([b.style ?? a[own * 4], b.shade ?? a[own * 4 + 1], Math.min(255, Math.round(high)), b.tint ?? a[own * 4 + 3]], (n + v) * 4); }
+  s.p = np; s.a = na; s.i = new (n + k > 65535 ? Uint32Array : (old.constructor as Uint16ArrayConstructor))([...kept, ...more.map((v) => v + n)]);
+  if (s.info) for (let t = 0; t < s.info.length; t += 7) if (Math.abs(s.info[t + 5] * 4 - top) < 8 && within((s.info[t] + s.info[t + 2]) / 8, -(s.info[t + 1] + s.info[t + 3]) / 8, b.ring)) s.info[t + 5] = Math.round((ground + high * 16) / 4);
+}
 export function enrich(s: Parts, l: Listing) {
   const within = (x: number, z: number, r: number[]) => { let odd = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > z !== r[j + 1] > z && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) odd = !odd; return odd; };
   if (s.p && s.a) for (const b of l.looks ?? []) {
+    if (b.mass) { reshape(s, b as Shape, within); continue; }
     if (b.gone) { if (!s.i) continue; const p = s.p, i = s.i, hit = new Uint8Array(p.length / 4); let n = 0; for (let v = 0; v < hit.length; v++) if (within(p[v * 4] / 16, p[v * 4 + 2] / 16, b.ring) || (b.reach && beside(p[v * 4] / 16, p[v * 4 + 2] / 16, b.ring, b.reach))) hit[v] = 1; for (let k = 0; k + 2 < i.length; k += 3) if (!(hit[i[k]] && hit[i[k + 1]] && hit[i[k + 2]])) { i[n++] = i[k]; i[n++] = i[k + 1]; i[n++] = i[k + 2]; } s.i = i.slice(0, n) as typeof i; continue; }
     const p = s.p, a = s.a; let top = -Infinity, base = 0, tall = 0, eave = Infinity; if (b.pitch) for (let v = 0; v < p.length; v += 4) if (p[v + 3] > 0 && p[v + 3] < eave && within(p[v] / 16, p[v + 2] / 16, b.ring)) eave = p[v + 3]; if (b.high) for (let v = 0; v < p.length; v += 4) if (p[v + 3] / 8 > tall && within(p[v] / 16, p[v + 2] / 16, b.ring)) tall = p[v + 3] / 8;
     for (let v = 0; v < p.length; v += 4) {

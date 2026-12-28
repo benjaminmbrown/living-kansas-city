@@ -40,7 +40,7 @@ export interface CityMeta {
   tiles: Record<'g' | 'f' | 'b' | 'm' | 'l' | 't', [number, number][]>; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[]; styles: string[];
 }
 type Decoded = { head: any; s: Sections; bytes: number };
-interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; cz: number; state: 0 | 1 | 2 | 3; objs: THREE.Object3D[]; used: number; info?: Int16Array; names?: string[]; bytes: number; wantT: number; fails: number; lanes?: Lanes[]; /** footpaths */ paths?: Lanes[]; feet?: Float32Array }
+interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; cz: number; state: 0 | 1 | 2 | 3; objs: THREE.Object3D[]; used: number; info?: Int16Array; names?: string[]; bytes: number; wantT: number; fails: number; lanes?: Lanes[]; /** footpaths */ paths?: Lanes[]; feet?: Float32Array; /** more is known of it than it shows: it is fetched again, and stays as it is until that has come */ old?: boolean; /** and has been asked for */ asked?: boolean }
 
 /** normalized int16 -> metres */
 const SC = 32767 / 16, /** the kind of lamp a car park has */ LOT_LIGHT = LAMPS.findIndex((l) => l.id === 'area'), /** a ball round a tile's lamps, metres */ LAMPS_IN = 740;
@@ -223,7 +223,7 @@ export class City {
     if (!t) { const S = kind === 'f' || kind === 'l' ? 4000 : 1000; t = { key, kind, tx, ty, cx: tx * S + S / 2, cz: -(ty * S + S / 2), state: 0, objs: [], used: 0, bytes: 0, wantT: 0, fails: 0 }; this.tiles.set(key, t); }
     return t;
   }
-  private want(t: Tile | null, pri: number) { if (!t) return; if (this.rough && (t.kind === 'b' || t.kind === 't')) { /* these set lamps, plants and doors on the ground */ this.fill(); return; } t.used = this.frame; t.wantT = pri; if (t.state === 0) { t.state = 1; this.queue.push(t); } }
+  private want(t: Tile | null, pri: number) { if (!t) return; if (this.rough && (t.kind === 'b' || t.kind === 't')) { /* these set lamps, plants and doors on the ground */ this.fill(); return; } t.used = this.frame; t.wantT = pri; if (t.state === 0) { t.state = 1; this.queue.push(t); } else if (t.state === 2 && t.old && !t.asked) { t.asked = true; this.queue.push(t); } }
   private pump() {
     if (this.queue.length > 1) this.queue.sort((a, b) => a.wantT - b.wantT);
     // The opening view is some hundreds of tiles behind a loading screen, and each costs a round trip: ask for more at once. After
@@ -231,11 +231,11 @@ export class City {
     const most = this.loadedOnce ? 10 : 24;
     while (this.inflight < most && this.queue.length) {
       const t = this.queue.shift()!;
-      if (this.frame - t.used > 90) { t.state = 0; continue; }
+      if (this.frame - t.used > 90) { this.unasked(t); continue; }
       this.inflight++; const places = this.places.length, known = this.clear.length, decks = this.decks.length + this.halls.length;
       this.decode(`/city/${t.kind}/${t.tx}_${t.ty}.bin?v=${this.version}`, t.kind === 'b' && this.decor ? { share: this.decor.share, trees: this.decor.trees && this.have.t?.has(`${t.tx}_${t.ty}`) ? { url: new URL(`/city/t/${t.tx}_${t.ty}.bin?v=${this.version}`, location.href).href, share: this.decor.trees } : undefined, all: this.decor.all.map(([x, z, r]) => [x - t.cx, z - t.cz, r]) } : undefined, this.within(t), this.spans(t), this.under(t), t.kind === 'g' && CITY.sidewalks ? (CITY.sidewalks.flush ?? []).map(([lon, lat, r]) => [toX(lon) - t.cx, toZ(lat) - t.cz, r]) : undefined, this.listed(t), [t.cx, t.cz], t.kind === 'g' && CITY.crossings ? { url: new URL(`${CITY.crossings}/${Math.floor(t.tx / 8)}_${Math.floor(t.ty / 8)}.json`, location.href).href, tx: t.tx, ty: t.ty } : undefined)
-        .then((d) => this.ready.push(() => { if ((places < this.places.length && this.listed(t)) || (known < this.clear.length && this.within(t)) || (decks < this.decks.length + this.halls.length && (this.spans(t) || this.under(t)))) { t.state = 0; return; } this.build(t, d); t.state = 2; this.built++; }))
-        .catch(() => { t.fails++; setTimeout(() => { t.state = 0; }, Math.min(30000, 1000 * 2 ** t.fails)); })
+        .then((d) => this.ready.push(() => { if ((places < this.places.length && this.listed(t)) || (known < this.clear.length && this.within(t)) || (decks < this.decks.length + this.halls.length && (this.spans(t) || this.under(t)))) { this.unasked(t); return; } const over = t.state === 2; if (over) this.strip(t); this.build(t, d); if (over) (t as any).born = 0; /* it was there: nothing to fade in */ t.old = t.asked = false; t.state = 2; this.built++; }))
+        .catch(() => { t.fails++; setTimeout(() => this.unasked(t), Math.min(30000, 1000 * 2 ** t.fails)); })
         .finally(() => { this.inflight--; if (!this.loadedOnce) this.pump(); /* behind the loading screen frames can be far apart: do not wait for one to ask for the next */ });
     }
   }
@@ -245,21 +245,24 @@ export class City {
   }
   private clear: Circle[] = []; private decks: number[][] = [];
   /** Lines, [x, z, x, z, ..], of bridges in the tiles that something better is drawn for. */
-  clearDecks(l: number[][]) { this.decks.push(...l); for (const t of this.tiles.values()) if (t.state === 2 && this.spans(t)) this.drop(t); }
+  clearDecks(l: number[][]) { this.decks.push(...l); for (const t of this.tiles.values()) if (t.state === 2 && this.spans(t)) t.old = true; }
   private places: Listing[] = [];
   /** What is known of single places, see listings.ts. Tiles that are in already are fetched again. */
   /** The place a farm field belongs to, if something is known of it. */
   placeAt(x: number, z: number) { return this.places.find((l) => l.fields?.some((f) => { let odd = false; for (let i = 0, j = f.ring.length - 2; i < f.ring.length; j = i, i += 2) if (f.ring[i + 1] > z !== f.ring[j + 1] > z && x < ((f.ring[j] - f.ring[i]) * (z - f.ring[i + 1])) / (f.ring[j + 1] - f.ring[i + 1]) + f.ring[i]) odd = !odd; return odd; })); }
-  known(l: Listing[]) { this.places.push(...l); for (const t of this.tiles.values()) if (t.state === 2 && this.listed(t)) this.drop(t); }
-  private listed(t: Tile): Listing | undefined { if (t.kind === 'l') return near(vanished(this.places), t.cx, t.cz, 2000); if (t.kind === 'm' && this.places.length) return near(loosely(this.places), t.cx, t.cz); /* the coarse buildings stand far off, and cast the shadows near by as well */ return this.places.length && 'gbmt'.includes(t.kind) ? near(this.places, t.cx, t.cz) : undefined; }
+  known(l: Listing[]) { this.places.push(...l); for (const t of this.tiles.values()) if (t.state === 2 && this.listed(t, l)) t.old = true; /* only what the new ones touch */ }
+  private listed(t: Tile, of = this.places): Listing | undefined { if (t.kind === 'l') return near(vanished(of), t.cx, t.cz, 2000); if (t.kind === 'm' && of.length) return near(loosely(of), t.cx, t.cz); /* the coarse buildings stand far off, and cast the shadows near by as well */ return of.length && 'gbmt'.includes(t.kind) ? near(of, t.cx, t.cz) : undefined; }
   private halls: Hall[] = [];
   /** Buildings that are taller than the tiles have them: outlines, [x, z, x, z, ..], and heights in metres. */
-  heighten(l: Hall[]) { this.halls.push(...l); for (const t of this.tiles.values()) if (t.state === 2 && this.under(t)) this.drop(t); }
+  heighten(l: Hall[]) { this.halls.push(...l); for (const t of this.tiles.values()) if (t.state === 2 && this.under(t)) t.old = true; }
   private under(t: Tile): Hall[] | undefined { if (!'bml'.includes(t.kind)) return undefined; const h = t.kind === 'l' ? 2600 : 1000, l = this.halls.filter(([q]) => Math.abs(q[0] - t.cx) < h && Math.abs(q[1] - t.cz) < h); return l.length ? l.map(([q, y]): Hall => [q.map((v, i) => v - (i % 2 ? t.cz : t.cx)), y]) : undefined; }
   private spans(t: Tile): number[][] | undefined { if (t.kind !== 'g') return undefined; const l = this.decks.filter((q) => Math.abs(q[0] - t.cx) < 700 && Math.abs(q[1] - t.cz) < 700); return l.length ? l.map((q) => q.map((v, i) => v - (i % 2 ? t.cz : t.cx))) : undefined; }
   /** Circles in which the tiles' own buildings and trees, or only its trees, are left out, as something better is drawn there. Tiles that are in already are fetched again. */
-  clearAt(c: Circle[]) { this.clear.push(...c); for (const t of this.tiles.values()) if (t.state === 2 && this.within(t)) this.drop(t); }
-  private drop(t: Tile) { const at = `${t.tx}_${t.ty}`; if (this.floors.get(at)?.now === t) this.floors.delete(at); if (this.houses.get(at)?.now === t || this.houses.get(at)?.was === t) this.houses.delete(at); for (const o of t.objs) { this.group.remove(o); if (o.userData.boughs) for (const k of ['position', 'off', 'leaf']) (o as THREE.Mesh).geometry.deleteAttribute(k); /* every tile's boughs share these */ (o as THREE.Mesh).geometry.dispose(); (o.userData.over as THREE.Texture | undefined)?.dispose(); } (t as any).lots?.forEach((x: THREE.Texture) => x.dispose()); for (const k of ['homes', 'edges', 'beside', 'lots', 'under', 'walls', 'paved', 'lit', 'lampAt', 'shaded', 'masts', 'masted']) (t as any)[k] = undefined; t.objs = []; t.state = 0; t.info = undefined; }
+  clearAt(c: Circle[]) { this.clear.push(...c); for (const t of this.tiles.values()) if (t.state === 2 && this.within(t)) t.old = true; }
+  private drop(t: Tile) { const at = `${t.tx}_${t.ty}`; if (this.floors.get(at)?.now === t) this.floors.delete(at); if (this.houses.get(at)?.now === t || this.houses.get(at)?.was === t) this.houses.delete(at); this.strip(t); t.state = 0; t.old = false; }
+  /** What was asked for did not come, or came too late: one that shows something goes on showing it. */
+  private unasked(t: Tile) { t.asked = false; if (t.state === 1) t.state = 0; }
+  private strip(t: Tile) { for (const o of t.objs) { this.group.remove(o); if (o.userData.boughs) for (const k of ['position', 'off', 'leaf']) (o as THREE.Mesh).geometry.deleteAttribute(k); /* every tile's boughs share these */ (o as THREE.Mesh).geometry.dispose(); (o.userData.over as THREE.Texture | undefined)?.dispose(); } (t as any).lots?.forEach((x: THREE.Texture) => x.dispose()); for (const k of ['homes', 'edges', 'beside', 'lots', 'under', 'walls', 'paved', 'lit', 'lampAt', 'shaded', 'masts', 'masted']) (t as any)[k] = undefined; t.objs = []; t.info = undefined; }
   private near(t: Tile, [x, z, r]: Circle) { const h = (t.kind === 'f' || t.kind === 'l' ? 2000 : 500) + r + 30; return Math.abs(x - t.cx) < h && Math.abs(z - t.cz) < h; }
   private within(t: Tile): Circle[] | undefined { if (!'bmlt'.includes(t.kind)) return undefined; const l = this.clear.filter((q) => this.near(t, q)); return l.length ? l.map(([x, z, r, trees]) => [x - t.cx, z - t.cz, r, trees]) : undefined; }
   private show(t: Tile | null, on: boolean) { if (t && t.state === 2) for (const o of t.objs) o.visible = on; }

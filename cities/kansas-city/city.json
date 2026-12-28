@@ -222,6 +222,7 @@
     { "id": "winter-wheat", "name": "Winter wheat", "plant": ["09-15", "10-20"], "harvest": ["06-15", "07-10"], "height": 0.9, "ripe": "#d6c492" }
   ] },
   "listings": "/listings/index.json",
+  "masses": "/masses/index.json",
   "tanks": "/tanks/index.json",
   "signs": "/signs/kc.bin",
   "power": "/power/index.json",

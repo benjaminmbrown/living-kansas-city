@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CITY } from '../shared/city.ts';
-import { enrich, near, type Listing } from '../web/src/engine/listings.ts';
+import { enrich, near, raised, type Listing, type Plan } from '../web/src/engine/listings.ts';
 
 /** a flat block 8 m high over ground at 300 m, from (x, 0) to (x + 20, 20): foot and top at each corner */
 const block = (x: number) => [[x, 0], [x + 20, 0], [x + 20, 20], [x, 20]].flatMap(([a, b]) => [a * 16, 296 * 16, b * 16, -32, a * 16, 308 * 16, b * 16, 64]);
@@ -18,6 +18,18 @@ describe('what is known of one place', () => {
   it('makes a building as high as it is said to be, over the same ground, and leaves the next one', () => {
     const s = { p: new Int16Array([...block(0), ...block(40)]), a: new Uint8Array(16 * 4), info: new Int16Array([0, -80, 80, 0, 1200, 1232, 0]) }; enrich(s, { looks: [{ ring, high: 5 }] });
     expect(s.p[5] / 16).toBe(305); expect(s.p[1]).toBe(296 * 16); expect(s.p[7]).toBe(40); expect(s.info[5] / 4).toBe(305); expect(s.p[37] / 16).toBe(308);
+  });
+  const square = (a: number, b: number) => [a, a, a, b, b, b, b, a].map((v) => v * 10), tower: Plan[] = [[0, 10, square(0, 20), [], [0, 1, 2, 0, 2, 3]], [9.5, 30, square(5, 15), [], [0, 1, 2, 0, 2, 3]]];
+  it('puts a building that steps back in place of the block the tile has, on the same ground and in the same style, and leaves the next one', () => {
+    const s = { p: new Int16Array([...block(0), ...block(40)]), a: new Uint8Array(16 * 4).fill(9).fill(7, 32), i: new Uint16Array([0, 2, 4, 1, 3, 5, 8, 10, 12]), info: new Int16Array([0, -80, 80, 0, 1200, 1232, 0]) }; enrich(s, { looks: [{ ring, mass: tower }] });
+    expect([...s.i.slice(0, 3)]).toEqual([8, 10, 12]); expect([...s.i.slice(3)].every((v) => v >= 16)).toBe(true); /* nothing of the old block, all of the neighbour */
+    const top = [...s.i.slice(3)].map((v) => [s.p[v * 4] / 16, s.p[v * 4 + 1] / 16]); expect(Math.max(...top.map((q) => q[1]))).toBe(330); expect(top.filter((q) => q[1] > 310).every((q) => q[0] >= 5 && q[0] <= 15)).toBe(true);
+    expect([...s.a.slice(64, 68)]).toEqual([9, 9, 30, 9]); expect(s.info[5] / 4).toBe(330); expect(s.p[37] / 16).toBe(308);
+  });
+  it('leaves a square alone that does not have the building', () => { const s = { p: new Int16Array(block(40)), a: new Uint8Array(32), i: new Uint16Array([0, 1, 2]) }; enrich(s, { looks: [{ ring, mass: tower }] }); expect(s.p.length).toBe(32); expect([...s.i]).toEqual([0, 1, 2]); });
+  it('raises walls that face outward and go into sloping ground', () => {
+    const { p, i } = raised([tower[0]]); expect(Math.min(...p.filter((_, k) => k % 3 === 1))).toBeLessThan(0);
+    for (let t = 0; t < i.length; t += 3) { const [a, b, c] = [0, 1, 2].map((k) => p.slice(i[t + k] * 3, i[t + k] * 3 + 3)), u = b.map((v, k) => v - a[k]), v = c.map((q, k) => q - a[k]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], m = a.map((q, k) => (q + b[k] + c[k]) / 3); expect(n[0] * (m[0] - 10) + n[1] + n[2] * (m[2] - 10)).toBeGreaterThan(0); }
   });
   it('gives each plant of a garden bed to one square only, in its own metres', () => {
     const l: Listing[] = [{ plants: [510, 20, 0.5, 4, 0.2, 499, 20, 0.7, 2, 0.6] }]; expect(near(l, 1000, 0)!.plants).toEqual([-490, 20, 0.5, 4, 0.2]); expect(near(l, 0, 0)!.plants).toEqual([499, 20, 0.7, 2, 0.6]); expect(near(l, 5000, 0)).toBeUndefined();
