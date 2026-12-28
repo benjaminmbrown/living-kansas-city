@@ -227,6 +227,7 @@
   "masses": "/masses/index.json",
   "shelters": "/shelters/index.json",
   "tanks": "/tanks/index.json",
+  "vats": "/vats/index.json",
   "signs": "/signs/kc.bin",
   "power": "/power/index.json",
   "rails": "/rails/index.json",

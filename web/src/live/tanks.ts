@@ -8,15 +8,17 @@ import { toX, toZ } from '../../../shared/geo.ts';
  * Water towers, from a file a city names (city.json "tanks"). Their height and the width of the tank are measured; from those the four usual
  * shapes are built: a tank on legs, on one column, on a wide column, and one that stands on the ground. All are one mesh, so that a hundred
  * cost one call, and they are painted steel: they take the light of the sun and sky, throw a shadow, and do not shine by night.
+ * Silos and storage tanks are drawn the same way from a file of their own ("vats", made by tools/bake/vats.py), and are always there, as the buildings they replace were.
  */
-export type Shape = 'legs' | 'column' | 'wide' | 'ground';
-export interface Tank { id: string; name: string; kind: string; lat: number; lon: number; /** metres, to the top of the tank */ height: number; /** half the width of the tank */ r: number; shape: Shape; /** how far around it the map's own building and trees make way, metres */ over?: number; paint: string; /** a second colour for the legs, in bands */ bands?: string; rows: [string, string][]; asOf: string; more?: string }
+export type Shape = 'legs' | 'column' | 'wide' | 'ground' | /** a silo or a storage tank: walls to `eave` and a cone on top */ 'bin' | /** or a flat roof */ 'flat';
+export interface Tank { id: string; name: string; kind: string; lat: number; lon: number; /** metres, to the top of the tank */ height: number; /** of a bin: how high its walls are */ eave?: number; /** half the width of the tank */ r: number; shape: Shape; /** how far around it the map's own building and trees make way, metres */ over?: number; paint: string; /** a second colour for the legs, in bands */ bands?: string; rows: [string, string][]; asOf: string; more?: string }
 export interface Made { p: number[]; n: number[]; c: number[]; i: number[] }
 
 /** The outline of the tank and what it stands on, from the foot up, as [distance from the middle, height]. */
 export function outline(t: Tank): [number, number][] {
   const { r, height: h } = t, dome = (from: number, k: number) => Array.from({ length: 6 }, (_, j): [number, number] => { const a = ((j + 1) / 6) * Math.PI * 0.5; return [Math.cos(a) * r, from + Math.sin(a) * k]; });
   const bowl = (from: number, k: number, least: number) => Array.from({ length: 6 }, (_, j): [number, number] => { const a = (j / 6) * Math.PI * 0.5; return [Math.max(least, Math.sin(a) * r), from + (1 - Math.cos(a)) * k]; });
+  if (t.shape === 'flat') return [[r, 0], [r, h], [0, h]]; if (t.shape === 'bin') return [[r, 0], [r, Math.min(h, t.eave ?? h * 0.8)], [Math.min(0.5, r * 0.15), h], [0, h]];
   if (t.shape === 'ground') { const k = Math.min(r * 0.3, h * 0.2); return [[r, 0], [r, h - k], ...dome(h - k, k)]; }
   const deep = Math.min(h * 0.45, r * (t.shape === 'column' ? 1.5 : t.shape === 'wide' ? 1.05 : 1.35)), low = h - deep, side = low + deep * 0.5, up = low + deep * 0.68;
   if (t.shape === 'legs') return [[0.9, 0], [0.9, low], ...bowl(low, side - low, 0.9).slice(1), [r, side], [r, up], ...dome(up, h - up)];
@@ -47,7 +49,7 @@ export function shape(t: Tank): Made {
 
 export class Tanks {
   hover: string | null = null; selected: string | null = null; private set: Tank[] = []; private own: { t: Tank; x: number; y: number; z: number }[] = []; private mesh: THREE.Mesh | null = null;
-  constructor(private en: Engine, private on: () => boolean) {}
+  constructor(private en: Engine, private on: () => boolean, /** the walls show the rings they are put together from */ private rings = false) {}
   add(set: Tank[]) { this.set = set; }
   get list(): readonly Tank[] { return this.set; }
   private build() {
@@ -55,7 +57,7 @@ export class Tanks {
     this.own = this.set.map((t, who) => { const x = toX(t.lon), z = toZ(t.lat), y = Math.max(0, this.en.city.height(x, z)), m = shape(t), from = P.length / 3; for (let k = 0; k < m.p.length; k += 3) { P.push(m.p[k] + x, m.p[k + 1] + y - (m.p[k + 1] === 0 ? 1.5 : 0), m.p[k + 2] + z); W.push(who); } for (const v of m.n) N.push(v); for (const v of m.c) C.push(v); for (const i of m.i) I.push(from + i); return { t, x, y, z }; }); // the feet go a little into the ground, which slopes
     const g = new THREE.BufferGeometry(); for (const [name, v, size] of [['position', P, 3], ['normal', N, 3], ['tint', C, 3], ['who', W, 1]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(v, size)); g.setIndex(I); lean(g);
     const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...U, sel: { value: new THREE.Vector2(-1, -1) } }, vertexShader: COMMON_VERT + 'attribute vec3 tint; attribute float who; uniform vec2 sel; varying vec3 vW,vN,vC; varying float vO; void main(){ vC=tint; vN=normal; vec4 p=modelMatrix*vec4(position,1.); vW=p.xyz; vO=abs(who-sel.x)<.5?1.:abs(who-sel.y)<.5?.5:0.; gl_Position=projectionMatrix*viewMatrix*p; }',
-      fragmentShader: COMMON_FRAG + 'varying vec3 vW,vN,vC; varying float vO; void main(){ REFLCLIP vec3 n=normalize(vN); float streak=.93+.1*noise(vec2(atan(n.z,n.x)*.35,vW.y*.004))+.05*noise(vW.xz*.05); vec3 a=vC*streak; a=mix(a,vec3(.86,.89,.93),uSnow*smoothstep(.45,.85,n.y)); vec3 c=lit(a,n,vW,1.); c=fog(c,vW,cameraPosition); c=mix(c,c*1.35+vec3(.05,.04,.02),vO); if(uXray>.01) c=mix(c,c*.3+vec3(.008,.016,.026),uXray); gl_FragColor=vec4(c,1.); }' });
+      fragmentShader: COMMON_FRAG + (this.rings ? '#define RINGS\n' : '') + 'varying vec3 vW,vN,vC; varying float vO; void main(){ REFLCLIP vec3 n=normalize(vN); float streak=.93+.1*noise(vec2(atan(n.z,n.x)*.35,vW.y*.004))+.05*noise(vW.xz*.05); vec3 a=vC*streak; \n#ifdef RINGS\nfloat up=vW.y/1.12, px=fwidth(up), ln=abs(fract(up)-.5); a*=1.-.16*step(abs(n.y),.1)*smoothstep(.5-max(px,.035),.5,ln)*(1.-smoothstep(.12,.4,px));\n#endif\n a=mix(a,vec3(.86,.89,.93),uSnow*smoothstep(.45,.85,n.y)); vec3 c=lit(a,n,vW,1.); c=fog(c,vW,cameraPosition); c=mix(c,c*1.35+vec3(.05,.04,.02),vO); if(uXray>.01) c=mix(c,c*.3+vec3(.008,.016,.026),uXray); gl_FragColor=vec4(c,1.); }' });
     const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.userData.depth = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: 'void main(){ gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }', fragmentShader: 'void main(){ gl_FragColor=vec4(1.); }' });
     this.mesh = m; this.en.scene.add(m); this.en.casters.push(m); this.en.sDirty = true;
   }

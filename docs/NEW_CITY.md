@@ -38,6 +38,8 @@ Then check what it guessed:
   near a border. If you widen the bounds, check the extract still contains them.
 - **`airport.geoidM`.** The geoid height at the airport, in metres. Left at 0, aircraft are drawn a few tens of metres too high or low.
 - **`sea`.** `[south, west, north, east]` of the water you want ships on. Left out, the bounds are used.
+- **`vats`.** Silos, grain bins and storage tanks: `CITY=<id> python tools/bake/vats.py area.osm.pbf HEIGHTS OUT.json [--aerial DIR] [--towers tanks.json]`. Their outlines are OpenStreetMap's and their heights a laser survey's.
+  They take the place of buildings of the tiles, which would have windows and a gable. One that the survey did not find stays as it is.
 - **`tanks`.** Water towers, `{ "tanks": [...] }` in a file among the static files: place, height, half the width of the tank, one of four shapes and the paint.
   Kansas City's were measured from laser surveys and aerial photos; see `web/src/live/tanks.ts` for the fields.
 - **`signs`.** Traffic signals, stop, yield and speed limit signs: the path of a file among the static files, made by `tools/bake/signs.py` from

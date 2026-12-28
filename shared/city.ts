@@ -214,6 +214,8 @@ export interface City {
   shelters?: string;
   /** A file among the static files with the city's water towers, { tanks: [...] } (see web/src/live/tanks.ts). */
   tanks?: string;
+  /** Another like it with silos, grain bins and storage tanks, which the tiles have as buildings with windows (tools/bake/vats.py). */
+  vats?: string;
   /** a racetrack to draw, with a made-up race on it (see web/src/live/race.ts), marked as simulated: the middle of the racing surface as
    * [latitude, longitude] in the direction of racing, first point again at the end; its width in metres (18) and how many cars (26) */
   raceway?: { name: string; track: [number, number][]; width?: number; cars?: number };
