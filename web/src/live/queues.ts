@@ -2,15 +2,15 @@ import type { Lanes } from '../engine/roads.ts';
 import { lampOn, SIGNAL, STOP, type Sign } from './signs.ts';
 
 /**
- * How the simulated traffic waits at red lights. On a road without signals a vehicle goes on at the pace of its lane for ever (live/cars.ts). On one that has some, each follows the one ahead, keeps
- * its distance, and stops for a light that is not green unless it is too near to. When a light is green is made up, as the lamps are (live/signs.ts). No browser parts in here. x is east, z south, in metres.
+ * How the simulated traffic waits at red lights and stop signs. On a road without signals a vehicle goes on at the pace of its lane for ever (live/cars.ts). On one that has some, each follows the one ahead, keeps
+ * its distance, stops for a light that is not green unless it is too near to, and for a moment at a stop sign. When a light is green is made up, as the lamps are (live/signs.ts). No browser parts in here. x is east, z south, in metres.
  */
 export interface Piece { from: number; to: number; mat: number; wide: number; info: number; a: number; b: number }
 /** A line to stop at: metres along the road, counted the way one drives on it (so against a road that is drawn the other way they are negative). */
 export interface Line { s: number; kind: number; value: number }
 
-const /** m/s² to get away and to brake with */ AWAY = 2.2, BRAKE = 2.6, /** the hardest one brakes for a yellow light */ HARD = 3.4, /** metres left between two that stand, and seconds between two that drive */ ROOM = 2.4, APART = 1.1, /** seconds in one step, and in one of those that go before the first picture */ STEP = 0.1, FIRST = 0.4, WARM = 100;
-interface Car { /** its nose */ s: number; v: number; long: number; c: number }
+const /** m/s² to get away and to brake with */ AWAY = 2.2, BRAKE = 2.6, /** the hardest one brakes for a yellow light */ HARD = 3.4, /** metres left between two that stand, and seconds between two that drive */ ROOM = 2.4, APART = 1.1, /** seconds in one step, and in one of those that go before the first picture */ STEP = 0.1, FIRST = 0.4, WARM = 100, /** seconds one stands at a stop sign */ DWELL = 1.2;
+interface Car { /** its nose */ s: number; v: number; long: number; c: number; /** the stop sign it has stood at, and for how long */ ok?: Line; stood?: number }
 /** What the lane is fed from: the place of the car of number `c` if none ever waited, at the time of the call, or null for a gap; the numbers fall from the front to the back. */
 export interface Feed { place: (c: number) => number | null; number: (s: number) => number; long: (c: number) => number }
 
@@ -31,7 +31,7 @@ export class Lane {
     let tail = Infinity, fast = 0;
     for (const q of this.cars) {
       const room = (gap: number, dv: number) => { const want = ROOM + Math.max(0, q.v * APART + (q.v * dv) / (2 * Math.sqrt(AWAY * BRAKE))); return (want / Math.max(0.1, gap)) ** 2; }; let r = tail < Infinity ? room(tail - q.s, q.v - fast) : 0;
-      for (const l of this.lines) if (l.kind === SIGNAL && l.s > q.s) { const gap = l.s - q.s; if (gap < 120 && lampOn(l.value, (t + 3600) % 3600) !== 2 && (q.v * q.v) / (2 * HARD) < gap) r = Math.max(r, room(gap + 1.6, q.v)); break; }
+      for (const l of this.lines) if (l.s > q.s) { if (l.kind === STOP) { if (q.ok === l) continue; const gap = l.s - q.s; if (gap < 80) r = Math.max(r, room(gap + 1.6, q.v)); if (gap < 3 && q.v < 0.4 && (q.stood = (q.stood ?? 0) + dt) > DWELL) { q.ok = l; q.stood = 0; } break; } const gap = l.s - q.s; if (gap < 120 && lampOn(l.value, (t + 3600) % 3600) !== 2 && (q.v * q.v) / (2 * HARD) < gap) r = Math.max(r, room(gap + 1.6, q.v)); break; }
       const pull = AWAY * (1 - (q.v / v0) ** 4 - r); q.v = Math.min(v0, Math.max(0, q.v + Math.max(-7, pull) * dt)); q.s = Math.max(q.s, Math.min(q.s + q.v * dt, tail - 1.2)); tail = q.s - q.long; fast = q.v;
     }
     while (this.cars.length && this.cars[0].s - this.cars[0].long > this.b) this.cars.shift();
