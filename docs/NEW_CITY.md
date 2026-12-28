@@ -45,6 +45,8 @@ Then check what it guessed:
 - **`power`.** Overhead power lines with their towers and poles: the path of a file among the static files, made by `tools/bake/power.py` from OpenStreetMap
   extracts, with heights from a laser survey if you have one. Lines that are not mapped are not made up, and in many places that is most of the small ones.
   Once the layer is highlighted, the lines show at every zoom in the color of their voltage (`web/src/live/network.ts`).
+- **`highways`.** Numbered highways with their shields, off at the start if you list `highways` in `layersOffAtStart`: the path of a file among the static files, made by
+  `tools/bake/routes.py` from OpenStreetMap extracts. A click on a highway lights all of it, with the layer on or off. The shields are drawn plainly in the page's style sheet.
 - **`rails`.** Train tracks as lines at every zoom, by kind, off at the start if you list `rails` in `layersOffAtStart`: the path of a file among the static
   files, made by `tools/bake/rails.py` from OpenStreetMap extracts.
 - **`trains`.** Freight trains on the city's real main lines, by a made-up timetable that repeats: the path of a file among the static files. Trains, cards and

@@ -1,6 +1,7 @@
 import { setFrom } from './sets.ts';
 import { CITY } from '../../../shared/city.ts';
 import { RAILS, VOLTS } from './network.ts';
+import { ROUTES } from './routes.ts';
 import { decorOn } from '../engine/decor.ts';
 import type { CityEvent, Entity, EntityKind, EventKind } from '../../../shared/model.ts';
 
@@ -53,7 +54,7 @@ if (CITY.districts) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'venues') + 1
 { const own: Layer[] = [...(CITY.outlines ?? []).map((o): Layer => ({ id: o.id, name: o.name, group: LINES, on: !!o.quiet, icon: 'flag', color: o.color, far: 99 })), ...(CITY.areas ?? []).map((a): Layer => ({ id: a.id, name: a.name, group: LINES, on: false, icon: 'flag', color: '#8a8f7a', far: 99, one: true, ...((CITY.areas?.length ?? 0) > 1 ? { note: 'one at a time' } : {}) }))]; LAYERS.splice(LAYERS.findIndex((l) => l.id === (CITY.districts ? 'districts' : 'venues')) + 1, 0, ...own); }
 /** Layers drawn from a file and not from a list of things: nothing to count, list or highlight. */
 if (CITY.lots && CITY.lotLines) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'venues') + 1, 0, { id: 'lotlines', name: CITY.lotLines, group: LINES, on: false, icon: 'flag', color: '#e8dfb8', far: 99, note: 'zoom in to see them; not a survey' });
-export const DRAWN = new Set(['lotlines', 'trees', 'yards', 'decor', 'traffic', 'parked', 'boats', 'sites', 'airports', 'fleets', 'waste', 'herds', 'zoolife', 'rides', 'pitches', 'parkland', 'fountains', 'people', 'farms', 'trains', 'race', 'towers', 'tanks', 'signs', 'power', 'rails', 'districts', 'clouds', 'radar', ...(CITY.outlines ?? []).map((o) => o.id), ...(CITY.areas ?? []).map((a) => a.id)]);
+export const DRAWN = new Set(['lotlines', 'trees', 'yards', 'decor', 'traffic', 'parked', 'boats', 'sites', 'airports', 'fleets', 'waste', 'herds', 'zoolife', 'rides', 'pitches', 'parkland', 'fountains', 'people', 'farms', 'trains', 'race', 'towers', 'tanks', 'signs', 'power', 'rails', 'highways', 'districts', 'clouds', 'radar', ...(CITY.outlines ?? []).map((o) => o.id), ...(CITY.areas ?? []).map((a) => a.id)]);
 if (CITY.towers?.length || CITY.moreTowers) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'infra'), 0, { id: 'towers', name: 'Radio towers & masts', group: 'Infrastructure', on: true, icon: 'sensor', color: '#a5553f', far: 99 });
 /** The holiday season it is today by the city's own calendar, for its lights. */
 export const SEASON = (() => { const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: CITY.tz }).format(new Date()).split('-').map(Number); return decorOn(CITY.decorations, y, m, d); })();
@@ -63,6 +64,7 @@ if (CITY.lawns) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'wildlife'), 0, {
 if (CITY.farms) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'wildlife'), 0, { id: 'farms', name: 'Farm fields by season', group: 'Nature', on: true, icon: 'leaf', color: '#a8924a', far: 99, note: 'crops assumed' });
 if (CITY.tanks) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'infra'), 0, { id: 'tanks', name: 'Water towers', group: 'Infrastructure', on: true, icon: 'drop', color: '#5f93b8', far: 99 });
 if (CITY.power) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'infra'), 0, { id: 'power', name: 'Power lines', group: 'Infrastructure', on: true, icon: 'bolt', color: '#8a7a5c', far: 99, note: 'highlight to follow them at any zoom', key: VOLTS.map(([, c, n]) => [n, c]), keyHi: true });
+if (CITY.highways) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'infra'), 0, { id: 'highways', name: 'Highways', group: 'Infrastructure', on: false, icon: 'car', color: ROUTES[0][0], far: 99, note: 'click one to light its whole length', key: ROUTES.map(([c, n]) => [n, c]) });
 if (CITY.rails) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'infra'), 0, { id: 'rails', name: 'Train tracks', group: 'Infrastructure', on: false, icon: 'train', color: RAILS[0][0], far: 99, key: RAILS.map(([c, n]) => [n, c]) });
 if (CITY.signs) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'roads'), 0, { id: 'signs', name: 'Traffic signals & signs', group: 'Streets', on: true, icon: 'alert', color: '#b8433c', far: 99, note: 'partly assumed' });
 if (CITY.trains) LAYERS.splice(LAYERS.findIndex((l) => l.id === 'traffic') + 1, 0, { id: 'trains', name: 'Freight trains', group: 'Fun', on: true, icon: 'train', color: '#c9742e', far: 99, note: 'simulated' });
@@ -123,7 +125,7 @@ export const saveHighlights = () => { try { localStorage.setItem(HI, JSON.string
 export const saveLayers = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(LAYERS.map((l) => [l.id, l.on])))); } catch { /* ignore */ } };
 /** Drawn overlays, the weather and the simulated street cars have nothing to single out. Moving things glow; markers grow. */
 const QUIET = new Set((CITY.outlines ?? []).filter((o) => o.quiet).map((o) => o.id));
-export const canHighlight = (l: Layer) => !l.overlay && (!DRAWN.has(l.id) || QUIET.has(l.id) || l.id === 'power' || l.id === 'rails');
+export const canHighlight = (l: Layer) => !l.overlay && (!DRAWN.has(l.id) || QUIET.has(l.id) || l.id === 'power' || l.id === 'rails' || l.id === 'highways');
 /** Is everything on that can be? Of the layers that show one at a time, one is all there can be. */
 const allOn = (ls: Layer[]) => ls.length > 0 && ls.every((l) => l.on || l.one) && (!ls.some((l) => l.one) || ls.some((l) => l.one && l.on));
 /** All of these on, or all off. Of those that show one at a time, the one showing stays, or the first comes on. */
