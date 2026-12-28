@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { expect, it } from 'vitest';
-import { column, grow, hall, inside, same, rib, shaft, sheet, slab, windows } from '../web/src/live/monuments.ts';
+import { cable, column, grow, hall, inside, same, rib, shaft, sheet, slab, windows } from '../web/src/live/monuments.ts';
 import { enrich, near, vanished } from '../web/src/engine/listings.ts';
 import { toLat, toLon } from '../shared/geo.ts';
 
@@ -46,4 +46,9 @@ it('closes a slab with a curved top on every side, facing out', () => {
 it('lines the panes of a sheet up over each other, and faces it to who sees its rows run left to right', () => {
   const row = (z: number, y: number, by: number) => [0, 1, 2].map((k): [number, number, number] => [...at(k * 10 + by, z), y]), o = sheet({ rows: [row(20, 0, 0), row(20, 10, 0), row(0, 14, 2)], of: 'glass' }, 100, 14); for (let k = 0; k < o.i.length; k += 3) { const { n } = across(o, k); expect(n.z + n.y).toBeGreaterThan(0); }
   expect([0, 3, 6].map((k) => Math.round(o.g![(k + 1) * 2]))).toEqual([10, 10, 10]); expect(Math.round(o.g![3 * 2 + 1])).toBe(10);
+});
+
+it('shows a cable from every side, end to end', () => {
+  const o = cable([[...at(0, 0), 20], [...at(30, 0), 0]], 100), n = [0, 6].map((k) => across(o, k).n.normalize()); expect(Math.abs(n[0].dot(n[1]))).toBeLessThan(1e-6); const x = o.p.filter((_, k) => k % 3 === 0), y = o.p.filter((_, k) => k % 3 === 1);
+  expect([Math.min(...x), Math.max(...x)].map((v) => Math.round(v) + 0)).toEqual([0, 30]); expect([Math.min(...y), Math.max(...y)].map(Math.round)).toEqual([100, 120]);
 });
