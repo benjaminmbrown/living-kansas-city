@@ -61,6 +61,8 @@ export class Fountains {
   file: FountainsFile | null = null; private pools: THREE.Mesh | null = null; private jets: THREE.Mesh | null = null; private on01 = { value: 0 }; private at0 = { x: 1e9, z: 1e9, on: false };
   constructor(private en: Engine, private on: () => boolean, private md: () => number) {}
   load(f: FountainsFile) { this.file = f; }
+  /** The fountains that run around a place, for the sounds. */
+  near(x: number, z: number, r: number) { return this.file && this.on() && runs(this.md()) ? this.file.rows.filter((q) => Math.abs(q[2] / 10 - x) < r && Math.abs(q[3] / 10 - z) < r).map((q) => ({ id: q[0], x: q[2] / 10, z: q[3] / 10 })) : []; }
   /** The fountain at a point of the ground, while they are drawn. */
   at(x: number, z: number) { if (!this.file || !this.on()) return null; let best: FountainRow | null = null, d = 1; for (const r of this.file.rows) { const l = Math.hypot(r[2] / 10 - x, r[3] / 10 - z) / Math.max(3.2, r[4] / 10 + 1); if (l < d) { d = l; best = r; } } return best; }
   private make() {

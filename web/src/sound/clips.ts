@@ -78,6 +78,8 @@ const chain = (seed: number) => { const o = buf(2), r = rng(seed); for (let k = 
 // ---- out of doors
 const wind = (seed: number) => { const a = new Ring(260), b = new Ring(500), l = low(240), S = 16; return noise(S, seed, (x, t) => { const g = 0.55 + 0.25 * Math.sin((TAU * t) / S) + 0.2 * Math.sin((TAU * 3 * t) / S + 1); a.to(330 + 170 * g); b.to(900 + 500 * g); return (l(x) * 2.4 + a.go(x) * 3.4 * g + b.go(x) * 1.1 * g * g) * (0.4 + g); }); };
 const rain = (seed: number) => { const h = high(900), r = rng(seed), o = noise(6, seed, (x) => h(x) * 0.22); for (let k = 0; k < 1500; k++) { const c = buf(0.012), f = 1500 + r() * 5000; for (let i = 0; i < c.length; i++) c[i] = Math.sin((TAU * f * i) / RATE) * Math.exp(-i / 60); lay(o, c, r() * 6, r() * r() * 0.6); } return o; };
+/** falling water: a soft rush with drops in it */
+const splash = (seed: number) => { const a = new Ring(900), b = new Ring(2600), h = high(380), S = 7, r = rng(seed + 3); a.to(950); b.to(3000); const o = noise(S, seed, (x, t) => h(a.go(x) * 1.5 + b.go(x) * 0.8 + x * 0.05) * (0.85 + 0.15 * Math.sin((TAU * 3 * t) / S))); for (let k = 0; k < 420; k++) { const c = buf(0.03), f = 700 + r() * 1700, up = 1 + r() * 0.7; for (let i = 0; i < c.length; i++) { const u = i / RATE; c[i] = Math.sin(TAU * f * u * (1 + up * u * 9)) * Math.exp(-u * 170) * Math.min(1, i / 20); } lay(o, c, r() * (S - 0.05), r() * r() * 0.5); } return o; };
 const hum = (seed: number) => { const a = low(130), b = low(420), h = high(35); return noise(10, seed, (x) => h(a(x) * 4 + b(x) * 0.9)); };
 /** a whistle that follows a pitch */
 const whistle = (s: number, f: F, env: F) => { const o = buf(s); let p = 0; for (let i = 0; i < o.length; i++) { const t = i / RATE; p += f(t) / RATE; o[i] = (Math.sin(TAU * p) + 0.12 * Math.sin(TAU * 2 * p)) * env(t); } return o; };
@@ -111,7 +113,7 @@ const MAKE: Record<string, (n: number) => Float32Array> = {
   scream: screams, laugh, kids: (n) => kids(n + 11), murmur: (n) => murmur(n + 21, 42),
   crowd: (n) => crowd(n + 51, (t) => 0.7 + 0.3 * Math.sin((TAU * t) / 14), 14, true), cheer: (n) => crowd(n + 61, (t) => rise(t, 5, 0.7, 3) ** 1.4, 5, false), clap: (n) => clap(n + 71),
   race: (n) => race(n + 81), diesel: (n) => diesel(n + 91), bang: (n) => bang(n + 101), hammer: (n) => hammer(n + 111), clank: (n) => clank(n + 191), drill: (n) => drill(n + 201), nails: (n) => nails(n + 211), words: (n) => words(n + 1), saw: (n) => saw(n + 121), roll: (n) => roll(n + 131), chain: (n) => chain(n + 141),
-  wind: (n) => wind(n + 151), rain: (n) => rain(n + 161), hum: (n) => hum(n + 171), bird, cricket: (n) => crickets(n + 181), band,
+  wind: (n) => wind(n + 151), rain: (n) => rain(n + 161), hum: (n) => hum(n + 171), splash: (n) => splash(n + 191), bird, cricket: (n) => crickets(n + 181), band,
 };
 export const NAMES = Object.keys(MAKE);
 /** The samples for a name such as "scream3". */

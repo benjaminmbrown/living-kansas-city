@@ -4,7 +4,7 @@ import { type Air, carries, type Ear, hear, type Thing } from '../web/src/sound/
 
 const rms = (s: Float32Array, a = 0, b = s.length) => { let m = 0; for (let i = a; i < b; i++) m += s[i] * s[i]; return Math.sqrt(m / (b - a)); };
 /** how strong one pitch is */ const tone = (s: Float32Array, hz: number, a: number, n: number) => { let x = 0, y = 0; for (let i = 0; i < n; i++) { const p = (2 * Math.PI * hz * i) / RATE; x += s[a + i] * Math.cos(p); y += s[a + i] * Math.sin(p); } return Math.hypot(x, y) / n; };
-const LOOPS = ['kids', 'murmur', 'crowd', 'race', 'diesel', 'roll', 'chain', 'wind', 'rain', 'hum', 'cricket', 'band'];
+const LOOPS = ['splash', 'kids', 'murmur', 'crowd', 'race', 'diesel', 'roll', 'chain', 'wind', 'rain', 'hum', 'cricket', 'band'];
 describe('the sounds themselves', () => {
   const all = new Map(NAMES.map((n) => [n, clip(n)]));
   it('are all there: neither silent nor clipped nor broken', () => { for (const [n, s] of all) { expect(s.every(Number.isFinite), n).toBe(true); const peak = s.reduce((m, v) => Math.max(m, Math.abs(v)), 0); expect(peak, n).toBeCloseTo(0.9, 2); expect(rms(s), n).toBeGreaterThan(0.008); expect(Math.abs(s.reduce((a, v) => a + v, 0) / s.length), n + ' leans to one side').toBeLessThan(0.05); } }, 60000);
@@ -30,4 +30,11 @@ describe('what one hears from where one is', () => {
   it('keeps a big building site from drowning the park beside it', () => { const l = Array.from({ length: 60 }, (_, i) => at('machine', { id: 'm' + i, x: 200 + i })); expect(hear(ear(40), l, { ...air, green: 1 }).loops.filter((q) => q.clip.startsWith('diesel')).length).toBeLessThanOrEqual(5); });
   it('never plays more than a phone can carry', () => { const l = Array.from({ length: 80 }, (_, i) => at('racecar', { id: 'r' + i, v: 70, x: i })); expect(hear(ear(30), l, air).loops.length).toBeLessThanOrEqual(26); });
   it('fades with distance and never grows', () => { let last = 1; for (let d = 0; d < 5000; d += 50) { const c = carries(d, 300); expect(c).toBeLessThanOrEqual(last); last = c; } });
+});
+
+describe('A fountain', () => {
+  const e = (d: number): Ear => ({ x: d, y: 0, z: 0, h: 2, az: 0 }), air: Air = { day: 1, wind: 3, rain: 0, snow: 0, temp: 20, green: 0 }, water = (id: number): Thing => ({ id: 'water' + id, kind: 'fountain', x: 0, y: 0, z: 0, own: id * 0.13 });
+  const loud = (d: number) => hear(e(d), [water(1)], air).loops.find((l) => l.clip === 'splash')?.gain ?? 0;
+  it('is heard beside it, faintly at the end of the block and no longer half a kilometre off', () => { expect(loud(5)).toBeGreaterThan(0.25); expect(loud(120)).toBeLessThan(0.08); expect(loud(120)).toBeGreaterThan(0.02); expect(loud(600)).toBe(0); });
+  it('stays one of a few where a plaza has many', () => { expect(hear(e(5), [1, 2, 3, 4, 5, 6].map(water), air).loops.filter((l) => l.clip === 'splash')).toHaveLength(3); });
 });
