@@ -56,7 +56,7 @@ export class Post {
       if(df>.01){ vec3 bl=mix(c,texture2D(m1,vUv).rgb,smoothstep(0.,.55,df)); c=mix(bl,texture2D(m2,vUv).rgb,smoothstep(.55,1.2,df)); }
       c+=texture2D(b,vUv).rgb*bloom; c*=expo; c+=flash*vec3(.05,.055,.07);
       c*=1.-dot(p*vec2(.9,1.),p*vec2(.9,1.))*.36*corners; c=agx(max(c,0.)); c=mix(c,c*vec3(1.025,1.,.965)+vec3(0.,.002,.005),(1.-night*.6)*(1.-.85*lift));
-      if(lift>0.){ float l=max(dot(c,vec3(.2126,.7152,.0722)),.001), up=mix(l,1.-pow(1.-min(l,1.),1.6),smoothstep(.40,.78,l)*lift); c*=up/l; c=mix(c,vec3(up),.35*smoothstep(.85,1.,up)); } // what is pale in the sun comes near white, the rest stays
+      if(lift>0.){ float L=texture2D(d,vUv).r>=1.?min(1.,lift*1.8):lift, l=max(dot(c,vec3(.2126,.7152,.0722)),.001), up=mix(l,1.-pow(1.-min(l,1.),1.6),smoothstep(.40,.78,l)*L); c*=up/l; c=mix(c,vec3(up),.35*smoothstep(.85,1.,up)*step(L,lift)); } // what is pale in the sun comes near white, the rest stays
       c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,color); c=(c-.45)*contrast+.45; c*=mix(vec3(1.),vec3(1.10,1.,.76),warm); // the visitor's own
       float n=fract(sin(dot(gl_FragCoord.xy+fract(time)*61.,vec2(12.9898,78.233)))*43758.5453); gl_FragColor=vec4(clamp(c,0.,1.)+(n-.5)*(.009+.16*grain),1.); }`,
     { t: null, a: null, b: null, m1: null, m2: null, d: null, bloom: 0.05, aoK: 1, night: 0, soft: 0, dof: 1, time: 0, expo: 1, near: 1, far: 2, foc: 1, flash: 0, lift: 0, corners: 1, color: 1, contrast: 1, warm: 0, grain: 0 });
