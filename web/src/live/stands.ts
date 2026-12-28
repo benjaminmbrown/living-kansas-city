@@ -8,10 +8,10 @@ import { floodMesh } from '../engine/lightmap.ts';
  * boards stay blank. The seats fill and the lamps burn while the map knows of an event there; who sits there is made up. The map's own building makes way.
  */
 export interface Rack { /** x, z, .. in metres from the middle of the field */ line: number[]; /** metres over the field */ top: number; tall: number; posts: number }
-export interface Stadium { name: string; at: [number, number]; /** height of the field above the sea */ level: number; seats: string; ring: number[]; /** corners in rows of 4: x, height and z from the middle of the field and how far around it, in 1/10 m; kind 0 a deck, 1 seats, 2 a wall */ parts: { kind: number; p: number[]; i: number[] }[]; racks: Rack[]; boards: Rack[] }
+export interface Stadium { name: string; at: [number, number]; /** height of the field above the sea */ level: number; seats: string; ring: number[]; /** corners in rows of 4: x, height and z from the middle of the field and how far around it, in 1/10 m; kind 0 a deck, 1 seats, 2 a wall, 5 a post, 6 a roof, 7 its inner edge */ parts: { kind: number; p: number[]; i: number[] }[]; racks: Rack[]; boards: Rack[] }
 export interface StandsFile { asOf: string; /** where the shapes come from, for the card */ from: string; places: Stadium[] }
 export interface Solid { p: number[]; k: number[]; u: number[]; i: number[] }
-export const LAMPS = 3, BOARD = 4, STEEL = 5;
+export const LAMPS = 3, BOARD = 4, STEEL = 5, ROOF = 6;
 
 /** The frames that hold lamps or a board: a panel of two sides along the line, on posts from the ground. Corners are on the map, heights above the sea. */
 export function frames(s: Stadium, ground: (x: number, z: number) => number): Solid {
@@ -36,7 +36,8 @@ export function solid(s: Stadium, ground: (x: number, z: number) => number): Sol
 const FRAG = COMMON_FRAG + `varying vec3 vW,vN; varying float vK,vU; uniform vec3 seat; uniform float full;
 float h1(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 void main(){ REFLCLIP vec3 n=normalize(vN); vec3 stone=vec3(.42,.40,.36)*(.93+.1*noise(vW.xz*.07)+.05*noise(vec2(vU*.6,vW.y*.4))), a=stone, own=vec3(0.);
- if(vK>4.5) a=vec3(.33,.34,.35);
+ if(vK>5.5){ float w=fwidth(vU), rib=1.-smoothstep(.05,.09,abs(fract(vU/6.)-.5)); a=vK>6.5?vec3(.6,.62,.63):vec3(.34,.39,.44)*(1.+.35*rib*(1.-smoothstep(.4,1.5,w))); }
+ else if(vK>4.5) a=vec3(.33,.34,.35);
  else if(vK>3.5) a=vec3(.035,.038,.042);
  else if(vK>2.5){ float w=fwidth(vU)+fwidth(vW.y), f=1.-smoothstep(.5,1.6,w); vec2 c=fract(vec2(vU/1.2,vW.y/1.15))-.5; float bulb=mix(.3,1.-smoothstep(.26,.36,length(c)),f); a=mix(vec3(.2),vec3(.55),bulb); own=vec3(1.,.97,.9)*bulb*3.2*full*uLamps; }
  else if(vK>1.5){ float w=fwidth(vU), rib=smoothstep(.33,.38,abs(fract(vU/5.5)-.5)); float fl=fract(vW.y/7.5), open=smoothstep(.14,.18,fl)*(1.-smoothstep(.9,.94,fl))*(1.-rib); a=stone*mix(.66,mix(.98,.2,open),1.-smoothstep(1.5,5.,w)); own=vec3(1.,.72,.42)*.022*open*uLamps*(.25+.75*full); }
