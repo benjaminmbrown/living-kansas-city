@@ -111,7 +111,7 @@ function band(seed: number) {
 
 /** An air horn: five trumpets, each a little rough, in one of four tunings of our own. Every pitch goes into the loop a whole number of times. */
 function horn(seed: number) {
-  const S = 4, o = buf(S), r = rng(seed), way = [1, 0.965, 1.03, 0.93][seed % 4], NOTES = [[311, 370, 415, 494, 622], [277, 330, 392, 440, 554], [311, 392, 440, 523, 622], [262, 330, 370, 440, 523]][seed % 4];
+  const S = 4, o = buf(S), r = rng(seed), way = 0.86 * [1, 0.965, 1.03, 0.93][seed % 4], NOTES = [[311, 370, 415, 494, 622], [277, 330, 392, 440, 554], [311, 392, 440, 523, 622], [262, 330, 370, 440, 523]][seed % 4];
   for (const n of NOTES) for (const detune of [0, 0.75]) { const f = Math.round(n * way * S) / S + detune; for (let h = 1; h * f < RATE * 0.45 && h < 15; h++) { const g = (h < 4 ? 0.7 + 0.15 * h : 1.15 * (3.4 / h) ** 1.35) * (0.75 + 0.5 * r()) * (detune ? 0.35 : 1), p = r() * TAU, w = (TAU * h * f) / RATE; for (let i = 0; i < o.length; i++) o[i] += Math.sin(w * i + p) * g; } }
   const air = noise(S, seed + 7, ((a, b) => (x: number) => b(a(x)))(high(900), low(4200))); for (let i = 0; i < o.length; i++) o[i] = Math.tanh(o[i] * 0.09) + air[i] * 0.05; return o;
 }
