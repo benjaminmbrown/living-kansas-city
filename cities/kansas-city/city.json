@@ -204,6 +204,7 @@
   "lakeColor": "#364649",
   "pitches": "/pitches/index.json",
   "parkland": "/parkland/index.json",
+  "fountains": "/fountains/index.json",
   "people": "/people/index.json",
   "lawns": true,
   "roundabouts": "pavers",
