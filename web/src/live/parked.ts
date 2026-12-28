@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { Engine } from '../engine/engine.ts';
 import { h21, PAINT } from './cars.ts';
 import { Batch, MODELS } from './models.ts';
-import { LONGEST, trip, type Trip, where } from './parking.ts';
+import { crosses, LONGEST, trip, type Trip, where } from './parking.ts';
 import { calling, CIVIC, EVENTS, FOOD, HOMES, inTerm, type Now, SCHOOL, SEASON, WORSHIP } from './people.ts';
 
 const COATS = PAINT.map((c) => new THREE.Color(c).multiplyScalar(0.8));
@@ -53,7 +53,7 @@ export class Parked {
       /* one stall after another changes, each every fifty minutes; whether a car comes is decided by the hour at which it does, so that nothing changes in between */ const u0 = sec / TURN + h21(id, on), e = Math.floor(u0), since = (u0 - e) * TURN, until = TURN - since, lot = h21(at[i + 4] + 1, Math.abs(Math.round(cx)) % 997), here = (k: number) => { n1.hour = (hour + ((k - u0) * TURN) / 3600 + 48) % 24; return h21(id + (k % 997), on + 3) < this.share(x, z, n1, rest, lot); };
       const is = here(e), soon = until < 66 && here(e + 1) !== is, late = !soon && since < LONGEST && here(e - 1) !== is; if (!is && !soon && !late) continue;
       const u = h21(id + 1, on + 7), v = h21(id + 5, on + 2), k = KINDS.find((q) => u < q[1])![0], turn = at[i + 3], head = turn + (v < 0.2 ? Math.PI : 0) + (v - 0.5) * 0.05, s = Math.sin(head), n = Math.cos(head), off = (h21(id + 9, on) - 0.5) * 0.3, X = x + n * off, Z = z + s * off, coat = COATS[Math.floor(v * COATS.length)];
-      if ((soon || late) && out) { const comes = soon ? !is : is, key = ((id + 8191) * 16384 + on + 8191) * 2 + Number(comes); let o = old.get(key); if (o === undefined) o = trip(out, X - cx, Z - cz, turn, comes, v >= 0.2); this.trips.set(key, o); if (o) { this.moving.push({ o, cx, cz, x: X, z: Z, head, k, coat, seed: u, comes, from: soon ? sec + until : sec - since }); continue; } } if (!is) continue;
+      if ((soon || late) && out) { const comes = soon ? !is : is, key = ((id + 8191) * 16384 + on + 8191) * 2 + Number(comes); let o = old.get(key); if (o === undefined) { o = trip(out, X - cx, Z - cz, turn, comes, v >= 0.2); if (o && crosses(o, at, X - cx, Z - cz)) o = null; } this.trips.set(key, o); if (o) { this.moving.push({ o, cx, cz, x: X, z: Z, head, k, coat, seed: u, comes, from: soon ? sec + until : sec - since }); continue; } } if (!is) continue;
       this.M.set(n, 0, -s, X, 0, 1, 0, Math.max(0, en.city.height(x, z)) + 0.04, s, 0, n, Z, 0, 0, 0, 1);
       this.put(k, coat, -1); this.count++; const key = Math.floor(x / CELL) * 1e6 + Math.floor(z / CELL), l = this.shown.get(key); if (l) l.push([x, z]); else this.shown.set(key, [[x, z]]);
     }

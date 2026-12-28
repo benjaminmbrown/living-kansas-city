@@ -41,6 +41,13 @@ export function trip(w: Float32Array, x: number, z: number, head: number, arrive
     : nose ? [leg(bend(-BEND), true, SLOW, [true, true]), leg([from(-BEND), from(0), ...out], false, FAST, [true, false])] : [leg([...bend(BEND), ...out.slice(1)], false, FAST, [true, false])];
   const T = legs.reduce((s, l) => s + l.T, (legs.length - 1) * SHIFT); return T < LONGEST ? { legs, T } : null;
 }
+const lots = new WeakMap<Float32Array, Map<number, number[]>>();
+/** Whether a trip from the stall at x, z would go over another one: `at` has five numbers for each stall, of which x, height, z and the way it points come first (middles() in engine/stalls.ts). */
+export function crosses(o: Trip, at: Float32Array, x: number, z: number): boolean {
+  let g = lots.get(at); if (!g) { lots.set(at, (g = new Map())); for (let i = 0; i < at.length; i += 5) { const c = Math.floor(at[i] / G) * 4096 + Math.floor(at[i + 2] / G), l = g.get(c); if (l) l.push(i); else g.set(c, [i]); } }
+  for (const { p } of o.legs) for (let k = 0; k < p.length; k += ROW) { const u = Math.floor(p[k] / G), v = Math.floor(p[k + 1] / G); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const i of g.get((u + a) * 4096 + v + b) ?? []) { const dx = p[k] - at[i], dz = p[k + 1] - at[i + 2]; if (Math.abs(at[i] - x) + Math.abs(at[i + 2] - z) < 0.5) continue; const s = Math.sin(at[i + 3]), c = -Math.cos(at[i + 3]), along = Math.min(1.5, Math.max(-1.5, dx * s + dz * c)); if (Math.hypot(dx - s * along, dz - c * along) < 1.45) return true; } }
+  return false;
+}
 /** The last row of a stretch whose number `c` is not above v. */
 const upto = (p: number[], c: number, v: number) => { let lo = 0, hi = p.length / ROW - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (p[m * ROW + c] <= v) lo = m; else hi = m; } return lo * ROW; };
 /** How far along a stretch after t seconds. */

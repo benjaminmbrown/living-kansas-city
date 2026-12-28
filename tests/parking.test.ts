@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Line } from '../web/src/engine/joins.ts';
 import { WAY, waysOut } from '../web/src/engine/drives.ts';
-import { gone, trip, where } from '../web/src/live/parking.ts';
+import { crosses, gone, trip, where } from '../web/src/live/parking.ts';
 const line = (mat: number, at: [number, number][], one = false, y = 0): Line => { const s = [0]; at.forEach(([x, z], k) => { if (k) s.push(s[k - 1] + Math.hypot(x - at[k - 1][0], z - at[k - 1][1])); }); return { from: 0, to: 0, x: at.map((q) => q[0]), y: at.map(() => y), z: at.map((q) => q[1]), s, half: mat === 29 ? 3 : 4, walk: 0, mat, link: false, one, lamps: 0 }; };
 /* a street from west to east, a drive north from it, and an aisle east from that; the stall lies north of the aisle */
 const street = line(30, [[-200, 0], [200, 0]]), drive = line(29, [[0, 0], [0, -60]]), aisle = line(29, [[0, -40], [80, -40]]), net = waysOut([street, drive, aisle]), S: [number, number, number] = [50, -46, 0];
@@ -22,3 +22,4 @@ describe('pulling in and out', () => {
   it('goes backwards only out of or into the stall, and forwards the rest of the way, on the right', () => { const p = all(false, true); let back = 0; for (let k = 1; k < p.length; k++) { const dx = p[k][0] - p[k - 1][0], dz = p[k][1] - p[k - 1][1]; if (dx * Math.sin(p[k][2]) - dz * Math.cos(p[k][2]) < -1e-4) back += Math.hypot(dx, dz); } expect(back).toBeGreaterThan(5); expect(back).toBeLessThan(14); const south = p.filter((q) => q[1] > -30 && q[1] < -12); expect(south.length).toBeGreaterThan(5); for (const q of south) expect(q[0]).toBeLessThan(0); });
   it('starts and stops gently', () => { const o = trip(net, ...S, false, true)!; for (const l of o.legs) { expect(gone(l, 0)).toBe(0); expect(gone(l, l.T)).toBe(l.L); let was = 0; for (let t = 0; t <= l.T; t += 0.02) { const s = gone(l, t); expect(s).toBeGreaterThanOrEqual(was - 1e-9); was = s; } expect(l.L - was).toBeLessThan(0.3); } });
 });
+it('a way over another stall is found out, one past the neighbours is not', () => { const o = trip(net, ...S, false, true)!, lot = (more: number[][]) => Float32Array.from([[S[0] - 2.75, 0, S[1], 0, 1], [S[0], 0, S[1], 0, 1], [S[0] + 2.75, 0, S[1], 0, 1], [S[0], 0, -34, Math.PI, 1], ...more].flat()); expect(crosses(o, lot([]), S[0], S[1])).toBe(false); expect(crosses(o, lot([[20, 0, -39, 0, 1]]), S[0], S[1])).toBe(true); });
