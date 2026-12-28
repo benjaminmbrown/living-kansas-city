@@ -63,9 +63,9 @@ def main():
         elif 'node' in c: lon, lat, t = nodes[c['node']]; at = tuple(map(float, geo.fwd(lon, lat))); d = day(int(t['@'])); key = f"n{c['node']}"
         elif c.get('wagon'): m = wagon[len(wagon) // 3]; at = (m[0], -m[1]); key = c['id']; path = [deg((x, -z))[::-1] for x, z in wagon]
         else: at = (c['at'][0], -c['at'][1]); key = c['id']
-        lon, lat = deg(at); rows.append({'id': key, 'name': c['name'], 'type': c['type'], **({'say': c['say']} if c.get('say') else {}), 'lat': lat, 'lon': lon, 'edited': d, **({'path': path} if path else {})})
+        lon, lat = deg(at); rows.append({'id': key, 'name': c['name'], 'type': c['type'], **({'say': c['say']} if c.get('say') else {}), **({'season': True} if c.get('season') else {}), 'lat': lat, 'lon': lon, 'edited': d, **({'path': path} if path else {})})
     newest = max(int(t['@']) for t in T.values() if t.get('@')); F = lambda g: J([[round(float(a), 1), round(float(b), 1)] for a, b in g]); Path(out).parent.mkdir(parents=True, exist_ok=True)
-    Path(out).write_text('{"asOf":%s,"towns":[%s],"season":%s,"bars":[%s],\n"herds":[%s],\n"cages":%s,\n"track":%s,\n"wagon":%s,\n"rail":[],"lift":[],"boat":[]}\n' % (J(day(newest)), J(f"{P['name']}, {P['town']}"), J(P['season']), ',\n'.join(map(J, bars)), ',\n'.join(map(J, herds)), J(cages), F(track), F(wagon)), encoding='utf8', newline='\n')
+    Path(out).write_text('{"asOf":%s,"towns":[%s],"season":%s,"bars":[%s],\n"herds":[%s],\n"cages":%s,\n"track":%s,\n"wagon":%s,\n"barns":%s,\n"rail":[],"lift":[],"boat":[]}\n' % (J(day(newest)), J(f"{P['name']}, {P['town']}"), J(P['season']), ',\n'.join(map(J, bars)), ',\n'.join(map(J, herds)), J(cages), F(track), F(wagon), J(P.get('barns', []))), encoding='utf8', newline='\n')
     Path(cards).write_text('{"asOf":%s,"read":%s,"at":%s,"url":%s,"from":"OpenStreetMap contributors (https://www.openstreetmap.org/copyright), and what the farm\'s own page says it has","licence":"ODbL-1.0","places":[\n%s\n]}\n' % (J(day(newest)), J(P['read']), J(f"{P['name']}, {P['town']}"), J(P['page']), ',\n'.join(map(J, rows))), encoding='utf8', newline='\n')
     print(len(bars), 'fences', [(h[9], h[3], len(h[8]) // 3) for h in herds], len(cages), 'cages, track', round(Polygon(track).length), 'm, wagon', round(Line(wagon).length), 'm', [(r['name'], r['edited']) for r in rows], os.path.getsize(out), 'bytes')
 

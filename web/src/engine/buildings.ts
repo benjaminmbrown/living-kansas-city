@@ -32,7 +32,7 @@ void main(){
   else { wall=pick(vec3(.56,.55,.53),vec3(.64,.60,.55),vec3(.40,.38,.37),vec3(.58,.40,.31),r); roof=vec3(.52,.51,.49); fh=3.4; ww=2.1; wf=.6; wfh=.62; glass=.35; }
   if(tint==2){ wall=vec3(.13,.21,.30); fh=3.8; ww=1.5; wf=.97; wfh=.9; glass=1.; }
   if(tint==9||tint==4){ wall=vec3(.84,.84,.82); roof=vec3(.80,.80,.78); }
-  if(tint==10){ wall=mix(vec3(.29,.10,.075),vec3(.35,.14,.10),r2); roof=mix(vec3(.46,.46,.45),vec3(.33,.32,.31),step(.6,r3)); fh=3.6; ww=5.2; wf=.15; wfh=.24; }
+  if(tint==10){ wall=mix(vec3(.19,.05,.04),vec3(.235,.075,.055),r2); roof=mix(vec3(.46,.46,.45),vec3(.33,.32,.31),step(.6,r3)); fh=3.6; ww=5.2; wf=.15; wfh=.24; }
   if(tint==7) wf=0.;
   if(tint==8){ fh=13.; ww=6.5; wf=.46; wfh=.7; }
   wall=mix(vec3(dot(wall,vec3(.333))),wall,.92); wall*=.92+.18*r3;
@@ -63,6 +63,7 @@ void main(){
       occ*=mix(.12,1.15,smoothstep(.12,.55,fract(r*29.3))); ${'' /* some buildings are simply dark tonight */}
       float fl=h21(vec2(ce.y,r*97.)); float oc=office?occ*(.25+1.15*step(.45,fl)*fl)*(.45+.75*r3):occ*(.5+r3); float on=step(id,oc); float flick=h21(ce+r*13.);
       vec3 lc=office?mix(vec3(1.,.83,.60),vec3(.80,.89,1.),step(.62,h21(vec2(ce.y*.37,r*71.)))*.85):mix(vec3(1.,.58,.26),vec3(1.,.77,.50),flick); if(flick>.965&&!office) lc=vec3(.45,.6,1.);
+      if(tint==10){ oc=0.; on=0.; }
       float blk=h21(floor(vec2(u/11.,v/(fh*3.)))+r*53.); float Lf=office?step(h21(vec2(ce.y,r*191.)),oc*1.15)*(.3+.6*blk):oc*(.3+1.2*blk*blk);
       float L=mix(mix(oc*(.25+1.3*blk*blk),Lf,lodF),on*(.35+1.1*flick*flick),lod); lum=win*L*uLamps*(tint==2?.4:1.); emit+=lc*lum*(office?.95:1.05);
       float floorLine=smoothstep(.06,.0,abs(fract(fv)-.02))*lod; if(st==4||st==3||st==9) alb*=1.-.1*floorLine;
