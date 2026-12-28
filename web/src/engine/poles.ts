@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GROWN } from './part.ts';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 import { LAMP_GLSL } from './lamps.ts';
 
@@ -13,8 +14,8 @@ const SHAPE = (() => {
 })();
 export const poleMaterial = new THREE.ShaderMaterial({
   uniforms: { ...U },
-  vertexShader: COMMON_VERT + LAMP_GLSL + `attribute float part,lamp; attribute vec3 at; varying vec3 vW; varying vec4 vL;
-    void main(){ vL=vec4(LAMP[int(lamp+.5)].rgb,part*(LAMP_OPEN[int(lamp+.5)]>.5?1.:-1.)); float H=LAMP_H[int(lamp+.5)].x, w=.06+H*.011; vec3 p=part<.5?vec3(position.x*w,position.y*H,position.z*w):vec3(position.x*(.22+H*.012),H+position.y*.14,position.z*(.22+H*.012)); vec4 o=modelMatrix*vec4(at,1.); o.xyz+=p; vW=o.xyz; gl_Position=projectionMatrix*viewMatrix*o; }`,
+  vertexShader: COMMON_VERT + GROWN + LAMP_GLSL + `attribute float part,lamp; attribute vec3 at; varying vec3 vW; varying vec4 vL;
+    void main(){ vL=vec4(LAMP[int(lamp+.5)].rgb,part*(LAMP_OPEN[int(lamp+.5)]>.5?1.:-1.)); float H=LAMP_H[int(lamp+.5)].x, w=.06+H*.011; vec3 p=part<.5?vec3(position.x*w,position.y*H,position.z*w):vec3(position.x*(.22+H*.012),H+position.y*.14,position.z*(.22+H*.012)); vec4 o=modelMatrix*vec4(at,1.); o.xyz+=p*grown(o.xyz,uSmallR.y); vW=o.xyz; gl_Position=projectionMatrix*viewMatrix*o; }`,
   fragmentShader: COMMON_FRAG + `varying vec3 vW; varying vec4 vL; void main(){ REFLCLIP vec3 N=normalize(cross(dFdx(vW),dFdy(vW))); gl_FragColor=vec4(fog(lit(vec3(.30,.31,.31),N,vW,1.)+vL.rgb*(vL.a>0.?vL.a:-vL.a*smoothstep(-.3,-.8,N.y))*uLamps*1.2,vW,cameraPosition),1.); }`,
 });
 /** The posts of a tile's lamps, from the same numbers as their lights. */

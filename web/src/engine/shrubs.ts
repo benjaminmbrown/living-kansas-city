@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GROWN } from './part.ts';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 
 /** The plants of front gardens (gardens.ts): one small shape for all, drawn out and coloured by kind and season. Evergreens stay green; the others bloom, turn and stand bare. */
@@ -8,10 +9,10 @@ const SHAPE = (() => { const fine = new THREE.IcosahedronGeometry(1, 1), plain =
 export function plainer(o: THREE.Mesh, far: boolean): void { if (o.userData.plants) o.geometry.setDrawRange(far ? FINE : 0, far ? PLAIN : FINE); }
 export const shrubMaterial = new THREE.ShaderMaterial({
   uniforms: { ...U },
-  vertexShader: COMMON_VERT + `uniform float uLeaf; attribute vec4 at; attribute vec2 kind; varying vec3 vW; varying vec3 vN; varying vec3 vK;
+  vertexShader: COMMON_VERT + GROWN + `uniform float uLeaf; attribute vec4 at; attribute vec2 kind; varying vec3 vW; varying vec3 vN; varying vec3 vK;
     void main(){ float k=kind.x, own=kind.y, r=at.w; vec3 p=position, n=vec3(p.x,p.y-.72,p.z); float b=.86+.28*fract(sin(dot(floor(p*7.+.5),vec3(12.9,78.2,37.7))+own*50.)*43758.5); p.xz*=b;
       vec3 s=vec3(r,r,r); if(k>.5&&k<1.5){ s=vec3(r,r*2.4,r); p.xz*=mix(1.12,.45,clamp(p.y/1.7,0.,1.)); } else if(k>2.5&&k<3.5){ s=vec3(r,r*1.9,r); p.xz*=mix(.55,1.15,clamp(p.y/1.5,0.,1.)); } else if(k>3.5) s=vec3(r,r*.9*mix(.25,1.,uLeaf),r);
-      if(k>1.5&&k<2.5) s*=mix(.86,1.,uLeaf); vK=vec3(k,own,p.y/1.72); vN=normalize(n/s); vec4 o=modelMatrix*vec4(at.xyz+p*s,1.); vW=o.xyz; gl_Position=projectionMatrix*viewMatrix*o; }`,
+      if(k>1.5&&k<2.5) s*=mix(.86,1.,uLeaf); vK=vec3(k,own,p.y/1.72); vN=normalize(n/s); s*=grown((modelMatrix*vec4(at.xyz,1.)).xyz,uSmallR.x); vec4 o=modelMatrix*vec4(at.xyz+p*s,1.); vW=o.xyz; gl_Position=projectionMatrix*viewMatrix*o; }`,
   fragmentShader: COMMON_FRAG + `varying vec3 vW; varying vec3 vN; varying vec3 vK;
     void main(){ REFLCLIP float k=vK.x, own=vK.y, n=h21(floor(vW.xz*13.)+floor(vW.y*13.)*7.), n2=h21(floor(vW.xz*31.+3.)+floor(vW.y*31.)*5.), m=noise(vW.xz*.9+vW.y*.7); vec3 c=mix(vec3(.10,.17,.07),vec3(.17,.25,.10),own);
       if(k>1.5&&k<2.5){ vec3 leaf=mix(vec3(.22,.31,.11),mix(vec3(.45,.20,.10),vec3(.48,.36,.12),own),uAutumn); c=mix(vec3(.27,.22,.17),leaf,uLeaf); c=mix(c,own<.5?vec3(.82,.80,.76):vec3(.70,.38,.48),step(.62,n)*uSpring*uLeaf*.8); }
@@ -33,8 +34,8 @@ const DOOR = (() => {
 })();
 export const doorMaterial = new THREE.ShaderMaterial({
   uniforms: { ...U },
-  vertexShader: COMMON_VERT + `attribute vec3 way; attribute float part,own,foot; attribute vec4 at; varying vec3 vW; varying vec3 vN; varying vec4 vP;
-    void main(){ vec2 f=at.xy, s=vec2(f.y,-f.x); vP=vec4(part,own,position.x,position.y); vN=vec3(s.x*way.x+f.x*way.z,way.y,s.y*way.x+f.y*way.z); vec4 o=modelMatrix*vec4(at.z+s.x*position.x+f.x*position.z,0.,at.w+s.y*position.x+f.y*position.z,1.); o.y=position.y+foot; vW=o.xyz; gl_Position=projectionMatrix*viewMatrix*o; }`,
+  vertexShader: COMMON_VERT + GROWN + `attribute vec3 way; attribute float part,own,foot; attribute vec4 at; varying vec3 vW; varying vec3 vN; varying vec4 vP;
+    void main(){ vec2 f=at.xy, s=vec2(f.y,-f.x); vP=vec4(part,own,position.x,position.y); vN=vec3(s.x*way.x+f.x*way.z,way.y,s.y*way.x+f.y*way.z); vec4 o=modelMatrix*vec4(at.z+s.x*position.x+f.x*position.z,0.,at.w+s.y*position.x+f.y*position.z,1.); float k=grown(vec3(o.x,foot,o.z),uSmallR.x); o.y=position.y*k+foot; if(k<.01) o.y=foot-9.; vW=o.xyz; gl_Position=projectionMatrix*viewMatrix*o; }`,
   fragmentShader: COMMON_FRAG + `varying vec3 vW; varying vec3 vN; varying vec4 vP;
     void main(){ REFLCLIP float o=vP.y; vec3 c=vP.x>1.5?vec3(.50,.48,.45):vP.x>.5?vec3(.74,.73,.70):o<.3?vec3(.60,.59,.56):o<.5?vec3(.30,.07,.06):o<.65?vec3(.06,.10,.17):o<.8?vec3(.07,.07,.08):vec3(.24,.14,.08);
       if(vP.x<.5){ vec2 q=vec2(abs(vP.z)-.23,fract((vP.w-.2)/.98)-.5); c*=1.-.22*step(abs(q.x),.17)*step(abs(q.y),.38); } gl_FragColor=vec4(fog(lit(c,normalize(vN),vW,.9),vW,cameraPosition),1.); }`,

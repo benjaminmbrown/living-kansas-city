@@ -13,7 +13,7 @@ export const treeKeep = (d: number, R: number) => { const t = Math.min(1, Math.m
 export const TREE_GROW = 0.15;
 const V_BODY = /* glsl */ `
 attribute float rank; uniform float uTreeR,uBorn; ${TREE_KEEP}
-attribute vec4 inst; attribute float crown; uniform float uNearR,uMidR,uShadR,uPx; uniform vec3 uEye; varying float vNear; varying float vFar; varying float vRad; varying vec2 vM; varying vec4 vMid;
+attribute vec4 inst; attribute float crown; uniform float uNearR,uMidR,uShadR,uPx,uCastR; uniform vec3 uEye; varying float vNear; varying float vFar; varying float vRad; varying vec2 vM; varying vec4 vMid;
 #ifdef NEAR
 #ifndef MID
 attribute vec3 org;
@@ -51,6 +51,7 @@ void main(){
 #endif
   float hk=crown>0.?clamp(rad*3.4/H,.45,1.):1.; vMid=vec4((modelMatrix*vec4(foot+vec3(0.,H*(1.-.42*hk),0.),1.)).xyz,H*.44*hk);
   float eye=distance(uEye,(modelMatrix*vec4(foot,1.)).xyz); vNear=uNearR>0.?1.-smoothstep(uNearR*.82,uNearR,eye):0.; vFar=max(vNear,uMidR>0.?1.-smoothstep(uMidR*.8,uMidR,eye):0.);
+  if(uCastR>0.) q*=clamp(((1.-smoothstep(uCastR*.5,uCastR,eye))*1.15-rank)/.15,0.,1.); // and its shadow, which does not reach as far
   if(uTreeR>0.) q*=clamp((treeKeep(eye,uTreeR)*uBorn*1.15-rank)/.15,0.,1.); // each tree by its own distance, whatever square of the map it is in
 #ifdef CAST
   #ifdef NEAR
@@ -143,17 +144,19 @@ void main(){
   if(uXray>.01) c=mix(c,c*.25,uXray);
   gl_FragColor=vec4(fog(c,vW,cameraPosition),alpha);
 }`;
-export const treeUniforms = { uKeep: { value: 1 }, uA2C: { value: 1 }, /** metres from the eye within which trees are drawn leaf by leaf; 0 for none */ uNearR: { value: 0 }, /** metres within which they have their boughs */ uMidR: { value: 0 }, /** and within which those cast the shadow */ uShadR: { value: 0 }, uEye: { value: new THREE.Vector3() } };
+export const treeUniforms = { /** none but for shadows, see castR */ uCastR: { value: 0 }, uKeep: { value: 1 }, uA2C: { value: 1 }, /** metres from the eye within which trees are drawn leaf by leaf; 0 for none */ uNearR: { value: 0 }, /** metres within which they have their boughs */ uMidR: { value: 0 }, /** and within which those cast the shadow */ uShadR: { value: 0 }, uEye: { value: new THREE.Vector3() } };
 export const foliageMaterial = new THREE.ShaderMaterial({ uniforms: { ...U, ...treeUniforms, uBorn: { value: 1 } }, vertexShader: '#define NEAR\n' + COMMON_VERT + V_BODY, fragmentShader: NEAR_FRAG, alphaToCoverage: true, side: THREE.DoubleSide });
 export const boughMaterial = new THREE.ShaderMaterial({ uniforms: { ...U, ...treeUniforms, uBorn: { value: 1 } }, vertexShader: '#define NEAR\n#define MID\n' + COMMON_VERT + V_BODY, fragmentShader: '#define MID\n' + NEAR_FRAG, alphaToCoverage: true, side: THREE.DoubleSide });
 export const treeMaterial = new THREE.ShaderMaterial({ uniforms: { ...U, ...treeUniforms, uBorn: { value: 1 } }, vertexShader: COMMON_VERT + V_BODY, fragmentShader: FRAG, alphaToCoverage: true });
+/** metres from the eye at which the last single tree still has a shadow */
+export const castR = { value: 0 };
 export const boughDepth = new THREE.ShaderMaterial({
   uniforms: { ...U, ...treeUniforms, uBorn: { value: 1 } }, vertexShader: '#define NEAR\n#define MID\n#define CAST\n' + COMMON_VERT + V_BODY, side: THREE.DoubleSide, colorWrite: false,
   fragmentShader: `precision highp float; uniform float uLeaf; varying vec4 vLeaf; varying float vR;${TWIGS}
 void main(){ if(vLeaf.w<0.) return; float seed=vLeaf.w+vR*17., ign=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), r=length(vLeaf.xy); if(vR<=.86&&fract(seed*7.13)>uLeaf){ if(twigs(vLeaf.xy,seed,length(fwidth(vLeaf.xy)))*.8<ign) discard; } else if(r>.95||ign>.86) discard; }`,
 });
 export const treeDepth = new THREE.ShaderMaterial({
-  uniforms: { ...U, ...treeUniforms, uBorn: { value: 1 } }, vertexShader: '#define CAST\n' + COMMON_VERT + V_BODY,
+  uniforms: { ...U, ...treeUniforms, uCastR: castR, uBorn: { value: 1 } }, vertexShader: '#define CAST\n' + COMMON_VERT + V_BODY,
   fragmentShader: 'precision highp float; uniform float uLeaf; uniform vec3 uShadowDir; varying vec3 vLp; varying float vR; varying float vRad; varying vec4 vMid; varying vec3 vW; void main(){ if(vR<=.86&&vLp.y>.2){ vec3 d=vW-vMid.xyz; d-=uShadowDir*dot(d,uShadowDir); float rim=length(d/vec3(vRad,vMid.w,vRad)); if(fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))<(1.-uLeaf)*mix(.66,1.,smoothstep(.35,1.,rim))) discard; } }', colorWrite: false,
 });
 /** One tree in full: trunk, limbs, twigs and clumps of leaves, in a crown one unit wide and high. Every tree is this one, turned and

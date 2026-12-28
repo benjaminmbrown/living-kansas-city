@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { CITY } from '../../../shared/city.ts';
 import { ACROSS, type Fields } from './crops-cut.ts';
+import { GROWN } from './part.ts';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 
 /** The day of the year of a "month-day". */
@@ -20,6 +21,8 @@ export const ROW = 1.0;
 export const CALENDAR = /* glsl */ `
 uniform float uFarmDay; uniform vec4 uCropDays[8], uCropLook[8]; uniform vec3 uCropTone[8];
 // Plants, rows and the closed canopy are drawn in three ways and have to look alike where one takes over. seen: 0 rows, 1 canopy; up: how steeply one looks down, since from low down one sees sunlit tips and no soil or shade
+// how much the plain ground, and the rows drawn on it, still differ from the single plants, measured at tilts of 20 to 88 degrees: the first of each is for a low view, the second what is added straight from above
+vec3 cropFrom(bool corn,float seen,float up,bool rows){ float t=clamp((up-.6)/.4,0.,1.); t*=t; return rows?(corn?vec3(.90,.88,.88)*mix(vec3(1.),mix(vec3(.60,.65,.67),vec3(.68,.80,.73),clamp(seen*1.6-.4,0.,1.)),t):vec3(1.25,.95,1.20)*mix(vec3(1.),vec3(1.13,1.08,1.15),t)):(corn?vec3(1.06,.90,.93)*mix(vec3(1.),vec3(.79,.755,.71),t):vec3(.76,.74,.59)*mix(vec3(1.),vec3(1.18,1.12,1.18),t)); }
 vec3 cropAlike(bool corn,float seen,float up){ int o=corn?0:1; float low=1.-clamp(up,0.,1.); return mix(mix(uCropTone[o],uCropTone[6+o],min(1.,seen*2.)),uCropTone[2+o],max(0.,seen*2.-1.))*mix(min(1.,1.42-.97*low),.82+low*low,min(1.,seen*2.)); }
 float cropRipe(bool rows,float ripe){ return rows?clamp(ripe*1.7-.35,0.,1.):ripe; } // the upper leaves, which one sees, dry last
 float own11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
@@ -41,15 +44,17 @@ export function stageOf(day: number, kind: number, num: number): { tall: number;
 /** Layers of plants by quality, the highest first, so that those below it are mostly hidden before they cost anything. */
 export const LAYERS_OF_PLANTS = 14;
 const layers = new Float32Array(LAYERS_OF_PLANTS).map((_, i) => 1 - (i + 0.35) / LAYERS_OF_PLANTS);
-const VERT = COMMON_VERT + CALENDAR + /* glsl */ `
-attribute vec4 pos4; attribute vec4 attr; attribute float layer; uniform float uLayers; varying vec3 vW; varying float vL; varying vec4 vA; varying vec3 vF; varying float vTall; varying vec2 vT;
+const VERT = COMMON_VERT + GROWN + CALENDAR + /* glsl */ `
+attribute vec4 pos4; attribute vec4 attr; attribute float layer; uniform float uLayers; varying vec3 vW; varying float vL; varying vec4 vA; varying vec3 vF; varying float vTall,vGrown; varying vec2 vT;
 void main(){ vT=pos4.xz*2.0479375+.5; vec4 A=floor(attr*255.+.5); int kind=int(A.z); vec4 w=modelMatrix*vec4(pos4.xyz,1.); vA=vec4(0.); vL=layer; vTall=0.; vF=vec3(A.y,A.z,A.w);
   if(kind<1||kind>8||uFarmDay<.5){ gl_Position=vec4(2.,2.,2.,1.); return; }
-  vA=cropAt(kind,A.w); vTall=cropTall(vA,uCropLook[kind-1].w); vL=1.-(1.-layer)*float(${LAYERS_OF_PLANTS})/uLayers; if(vTall<.04){ gl_Position=vec4(2.,2.,2.,1.); return; }
-  w.y+=vTall*vL+.03; vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
+  vA=cropAt(kind,A.w); vTall=cropTall(vA,uCropLook[kind-1].w); vGrown=grown(w.xyz,uSmallR.z)*2.; float tallNow=vTall*clamp(vGrown-1.,0.,1.); vL=1.-(1.-layer)*float(${LAYERS_OF_PLANTS})/uLayers; if(vTall<.04||(vGrown<1.4&&layer<${layers[0].toFixed(3)}-.01)){ /* the top one alone until they stand apart */ gl_Position=vec4(2.,2.,2.,1.); return; }
+  w.y+=tallNow*vL+.03; // first they cover the ground, lying flat, then they rise: half of them standing would look like holes to the shading of corners
+  vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
 const FRAG = COMMON_FRAG + CALENDAR + /* glsl */ `
-uniform float uStandR; uniform vec3 uStandEye; uniform sampler2D uOver; varying vec2 vT; varying vec3 vW; varying float vL; varying vec4 vA; varying vec3 vF; varying float vTall;
+uniform float uStandR; uniform vec3 uStandEye; uniform sampler2D uOver; varying vec2 vT; varying vec3 vW; varying float vL; varying vec4 vA; varying vec3 vF; varying float vTall,vGrown;
 void main(){
+  if(fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=vGrown) discard; // seen from far they mix with the ground, which has their colour, pixel by pixel
   if(texture2D(uOver,vT).r>.5) discard; int kind=int(vF.y+.5); vec4 K=uCropLook[kind-1]; if(vA.y<=200.&&distance(vW,uStandEye)<uStandR*(.62+.14*fract(sin(dot(floor(vW.xz*.7),vec2(12.99,78.23)))*43758.5))) discard; /* the layers begin under the last of the plants, so that no gap opens where those thin out */ float px=max(length(dFdx(vW.xz)),length(dFdy(vW.xz))), a=floor(vF.x+.5)*3.14159265/256.; vec2 across=vec2(-sin(a),cos(a)), along=vec2(cos(a),sin(a)); float u=dot(vW.xz,across), v=dot(vW.xz,along);
   bool corn=K.w>1.6, drilled=vA.y>200., cut=vA.x>=vA.y; float wide=drilled?.19:${ROW.toFixed(2)}, rowN=floor(u/wide), d=abs(fract(u/wide)-.5)*wide, step1=corn?.34:.22, cell=floor(v/step1+h11(rowN)*7.), h=h21(vec2(rowN,cell)), on=cropCover(vA), ripe=cropRipe(!drilled,smoothstep(vA.y-34.,vA.y-9.,vA.x));
   // how far from its row a plant reaches at this height: corn is widest at the middle and ends in a tassel, beans are round, stubble is bare stalks
@@ -61,7 +66,7 @@ void main(){
   float seen=smoothstep(.16,.5,px); if(!ear&&d*(1.-seen)>reach) discard; if(corn&&!cut&&vL>.86&&length(vec2(d,dv))*(1.-seen)>.055) discard; if(seen>.5&&h21(floor(vW.xz*1.3))>(cut?.4:smoothstep(.45,.9,on))) discard; // too far to tell rows apart, the canopy closes
   float s=noise(vW.xz*.0031)*.6+noise(vW.xz*.0137)*.4; vec3 green=${'cropGreen(corn,drilled,s)'}, c=mix(green,K.rgb,cut?1.:ripe); if(corn&&!cut&&vL>.86&&vA.x>66.) c=mix(c,vec3(.62,.52,.30),mix(.6,.12,seen));
   if(ear) c=mix(c*1.15,vec3(.82,.62,.24),ripe); else if(corn) c=mix(c,vec3(.78,.64,.26),.08*ripe);
-  if(cut&&!corn) c*=.72; c*=.78+.42*leaf; c*=1.-.42*(1.-seen)*smoothstep(.04,wide*.5,d); c*=.86+.28*noise(vW.xz*.083); c*=1.-.10*smoothstep(3.,.8,px)*step(.5,fract(u/12.2)); /* dark between the rows, clumps, and the passes of the machine */ c*=mix(.38+.62*vL,.9+.1*vL,seen); if(!cut&&!drilled) c*=mix(vec3(1.),cropAlike(corn,seen,normalize(cameraPosition-vW).y),on); c=mix(c,vec3(.86,.88,.92),clamp(uSnow*smoothstep(.55,1.,vL)*.7,0.,1.)); c*=1.-.25*uWet;
+  if(cut&&!corn) c*=.72; c*=.78+.42*leaf; c*=1.-.42*(1.-seen)*smoothstep(.04,wide*.5,d); c*=.86+.28*noise(vW.xz*.083); c*=1.-.10*smoothstep(3.,.8,px)*step(.5,fract(u/12.2)); /* dark between the rows, clumps, and the passes of the machine */ c*=mix(.38+.62*vL,.9+.1*vL,seen); if(!cut&&!drilled) c*=mix(vec3(1.),cropAlike(corn,seen,normalize(cameraPosition-vW).y)*mix(cropFrom(corn,seen,normalize(cameraPosition-vW).y,true),vec3(1.),ripe),on); c=mix(c,vec3(.86,.88,.92),clamp(uSnow*smoothstep(.55,1.,vL)*.7,0.,1.)); c*=1.-.25*uWet;
   vec3 N=normalize(vec3(across.x*(fract(u/wide)-.5)*.9*(1.-seen),1.,across.y*(fract(u/wide)-.5)*.9*(1.-seen))); gl_FragColor=vec4(fog(lit(c,N,vW,.55+.45*vL),vW,cameraPosition),1.); }`;
 /** The green of a crop, for the ground below and the plants on it: corn dark and bluish, beans light, wheat in between. */
 export const GREENS = /* glsl */ `vec3 cropGreen(bool corn,bool drilled,float s){ return corn?mix(vec3(.115,.205,.085),vec3(.15,.245,.10),s):drilled?mix(vec3(.19,.31,.13),vec3(.23,.35,.15),s):mix(vec3(.215,.315,.095),vec3(.255,.355,.12),s); }`;

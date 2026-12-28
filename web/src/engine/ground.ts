@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PART_GLSL, partUniforms } from './part.ts';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 import { CITY } from '../../../shared/city.ts';
 import { YARD_GLSL } from './yards.ts';
@@ -31,7 +32,7 @@ uniform float uGlow,uLampKinds; uniform vec3 uPal[44]; uniform float uLotKinds,u
 // the kinds' colours, mixed over a soft edge where four cells meet; rgb is the colour times a, a how much of the spot has a kind
 vec4 areaAt(vec2 xz,float px){ vec2 g=(xz-uAreaBox.xy)/uAreaBox.z-.5, f=fract(g); ivec2 i=ivec2(floor(g)), n=textureSize(uAreaMap,0); f=clamp((f-.5)/clamp(px/uAreaBox.z,.18,1.)+.5,0.,1.); vec4 s=vec4(0.);
   for(int k=0;k<4;k++){ ivec2 o=ivec2(k&1,k>>1), p=i+o; if(p.x<0||p.y<0||p.x>=n.x||p.y>=n.y) continue; int c=int(texelFetch(uAreaMap,p,0).r*255.+.5); if(c>0&&c<24) s+=vec4(uAreaPal[c],1.)*(o.x==1?f.x:1.-f.x)*(o.y==1?f.y:1.-f.y); }
-  return s; } uniform float uMode; uniform vec2 uFarO; uniform float uMaskLo;
+  return s; } uniform float uMode; uniform vec2 uFarO; ${PART_GLSL}
 uniform float uLawn; uniform sampler2D uCanopy; uniform vec4 uCanopyBox; uniform float uCanopyOn,uTreeR,uTreesIn,uGlowOn,uLampR; uniform sampler2D uCityGlow; uniform vec4 uGlowBox; ${TREE_KEEP} uniform float uStandR; uniform vec3 uStandEye;
 ${CALENDAR}
 ${GREENS}
@@ -50,7 +51,7 @@ vec3 fieldAt(vec2 xz,int kind,float turn,float num,float rough,float px){
     return c*(.95+.10*noise(xz*.9)*fine+.05*rough); }
   vec4 K=uCropLook[kind-1], A=cropAt(kind,num); float cover=cropCover(A), ripe=smoothstep(A.y-34.,A.y-9.,A.x), cut=step(A.y,A.x), tilled=cropTilled(A); bool corn=K.w>1.6;
   vec3 soil=mix(vec3(.172,.140,.102),vec3(.236,.196,.146),s)*(.92+.16*r), leaf=cropGreen(corn,A.y>200.,s), stub=corn?mix(soil,K.rgb*1.1,.75):mix(soil,K.rgb*.85,.5); // corn leaves a pale litter of stalks, beans next to nothing
-  leaf=mix(leaf,K.rgb,cropRipe(A.y<=200.,ripe)); float v=smoothstep(.42,.14,px), pass=smoothstep(2.6,.9,px), row=abs(fract(u/${ROW.toFixed(2)})-.5)*2., on=cover*(1.-cut); if(A.y<=200.) leaf*=mix(vec3(1.),cropAlike(corn,1.,normalize(cameraPosition-vW).y),on);
+  leaf=mix(leaf,K.rgb,cropRipe(A.y<=200.,ripe)); float v=smoothstep(.42,.14,px), pass=smoothstep(2.6,.9,px), row=abs(fract(u/${ROW.toFixed(2)})-.5)*2., on=cover*(1.-cut); if(A.y<=200.) leaf*=mix(vec3(1.),cropAlike(corn,1.,normalize(cameraPosition-vW).y)*mix(cropFrom(corn,1.,normalize(cameraPosition-vW).y,false),vec3(1.),ripe),on);
   vec3 bare=mix(stub,soil,tilled); bare*=1.+(row-.5)*mix(.30,.62,tilled)*v+(step(.5,fract(u/12.2))-.5)*.07*pass; // furrows, and the passes of the machine
   float plant=mix(on,1.-smoothstep(on*1.15-.12,on*1.15+.02,row),v*(1.-smoothstep(.86,1.,on))*step(.02,on)); vec3 c=mix(bare,leaf*(1.-.2*v*row*on),plant);
   if(A.y<=200.&&distance(vW,uStandEye)<uStandR) c=mix(c,mix(bare*mix(1.,.45,on),cropGreen(corn,false,s)*(corn?.30:.62),(corn?.35:.85)*on*on*(1.-ripe)),.9*(1.-cut)); // soil in the shade of the plants that stand here
@@ -60,7 +61,7 @@ void main(){
   int m=int(vMat+.5);
   ${'' /* far tiles give way, cell by cell, to loaded near tiles */}
   REFLCLIP
-  if(uMode>1.5&&farMasked(vL,uMaskLo)) discard;
+  if(uMode>1.5&&notHere(vW,vL,true)) discard;
   float px=max(length(dFdx(vW)),length(dFdy(vW)));
   vec3 alb=uPal[m]; vec3 N=terrainN(vW.xz,2.1); float rough=noise(vW.xz*.011)*.6+noise(vW.xz*.0017)*.4; vec3 emit=vec3(0.); float road=0.;
   bool veg=(m>=1&&m<=6)||m==8||m==18||m==24||m==25;
@@ -197,7 +198,9 @@ void main(){
     float far=mix(1.,smoothstep(uLampR*.4,uLampR*.97,distance(cameraPosition,vW)),uTreesIn); if(far>.002){ vec3 g=texture2D(uCityGlow,(vW.xz-uGlowBox.xy)/uGlowBox.zw).rgb; emit+=g*g*(.5+.7*road)*uLamps*far*1.1; } }
   c+=emit;
   if(uXray>.01){ float g=max(0.,1.-abs(fract(vW.x/200.)-.5)*200./max(px*1.2,.6))*0.; c=mix(c,c*.32+vec3(.012,.018,.026),uXray); }
-  gl_FragColor=vec4(fog(c,vW,cameraPosition),1.);
+  // what the plain ground of the far squares lacks fades out toward them
+  float small=uMode<.5&&(m==4||(m>=16&&m<=30&&m!=24)||m==35)?1.:0.;
+  gl_FragColor=vec4(fog(c,vW,cameraPosition),mix(1.,partOf(vW)*uPart.y,small));
 }`;
 
 /** metres: the ground stands less than this above what lies on it at 998 of 1000 places on the streets (measured over twelve tiles of one hilly city) */
@@ -205,9 +208,10 @@ const LIFT = 0.8;
 export function groundMaterial(mode: 'base' | 'overlay' | 'structure' | 'far' | 'faroverlay') {
   const far = mode.startsWith('far'), ov = mode === 'overlay' || mode === 'faroverlay';
   const m = new THREE.ShaderMaterial({
-    uniforms: { ...U, uLift: { value: ov ? (far ? 2.5 : LIFT) : 0 }, uLampKinds: mode === 'overlay' ? U.uLampKinds : { value: 0 } /* the pools lie on the ground, so a bridge keeps its pattern, but for the light map, which falls on it too */, uPal: { value: col }, uLotKinds: { value: CITY.stalls ? 1 : 0 }, uEarth: { value: CITY.earthworks ? 1 : 0 }, uTracks: { value: CITY.tracks ? 1 : 0 }, ...cropUniforms, uLawn: lawn, uLots: { value: null }, uHomes: { value: null }, uHasLots: { value: 0 }, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 }, /** how far the single trees of this square have come in */ uTreesIn: { value: 0 }, uFarO: { value: new THREE.Vector2() } },
+    uniforms: { ...U, uLift: { value: ov ? (far ? 2.5 : LIFT) : 0 }, uLampKinds: mode === 'overlay' ? U.uLampKinds : { value: 0 } /* the pools lie on the ground, so a bridge keeps its pattern, but for the light map, which falls on it too */, uPal: { value: col }, uLotKinds: { value: CITY.stalls ? 1 : 0 }, uEarth: { value: CITY.earthworks ? 1 : 0 }, uTracks: { value: CITY.tracks ? 1 : 0 }, ...cropUniforms, uLawn: lawn, uLots: { value: null }, uHomes: { value: null }, uHasLots: { value: 0 }, uMode: { value: far ? 2 : 0 }, ...partUniforms(), /** how far the single trees of this square have come in */ uTreesIn: { value: 0 }, uFarO: { value: new THREE.Vector2() } },
     vertexShader: VERT, fragmentShader: FRAG, side: mode === 'structure' || mode === 'base' || mode === 'far' ? THREE.DoubleSide : THREE.FrontSide,
   });
+  if (mode === 'overlay') { /* mixed with the ground under it, yet drawn with the solid things: before trees, water and glass */ m.blending = THREE.CustomBlending; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor; }
   if (ov) { m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -1.5; m.polygonOffsetUnits = -6; }
   else if (mode === 'structure') { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -1600; }
   else { m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 4; }

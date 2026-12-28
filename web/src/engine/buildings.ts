@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PART_GLSL, partUniforms } from './part.ts';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 import { AWAKE_GLSL } from './lamps.ts';
 
@@ -11,11 +12,11 @@ void main(){ vec4 w=modelMatrix*vec4(pos4.xyz,1.); vW=w.xyz; vP=pos4.xyz*2047.93
 // styles: 0 wood 1 brick 2 brownstone 3 stone 4 concrete 5 glass 6 industrial 7 civic 8 structure 9 modern
 // tints, for named landmarks: 1 gilded dome 2 mirror glass 3 white steeple 4 white shells, glass south front 5 ballpark green 6 lit sign 7 no windows 8 tall arched windows 9 white structure 10 a barn: red boards, a metal roof, few windows
 const FRAG = COMMON_FRAG + AWAKE_GLSL + /* glsl */ `
-varying vec3 vW; varying vec3 vP; varying vec3 vR; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uMode,uMaskLo;
+varying vec3 vW; varying vec3 vP; varying vec3 vR; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uMode; ${PART_GLSL}
 vec3 pick(vec3 a,vec3 b,vec3 c,vec3 d,float r){return r<.25?a:r<.5?b:r<.75?c:d;}
 void main(){
   REFLCLIP
-  if(uMode>1.5&&farMasked(vL,uMaskLo)) discard;
+  if(notHere(vW,vL,uMode>1.5)) discard;
   ${'' /* the way a wall faces, from the change between pixels: of the place seen from the camera, whose numbers are small close up, so that little is lost in rounding and windows do not speckle */}
   vec3 N=normalize(cross(dFdx(vR),dFdy(vR))); vec3 V=normalize(cameraPosition-vW); if(dot(N,V)<0.) N=-N;
   int st=int(vA.x+.5); float r=floor(vA.y+.5)/255., H=floor(vA.z+.5); int tint=int(vA.w+.5); float r2=fract(r*7.31+.13), r3=fract(r*17.7+.41); float px=max(length(dFdx(vP)),length(dFdy(vP)));
@@ -93,7 +94,7 @@ void main(){
   gl_FragColor=vec4(fog(c,vW,cameraPosition),1.);
 }`;
 export function buildingMaterial(far: boolean) {
-  return new THREE.ShaderMaterial({ uniforms: { ...U, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide });
+  return new THREE.ShaderMaterial({ uniforms: { ...U, uMode: { value: far ? 2 : 0 }, ...partUniforms() }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide });
 }
 
 /** Depth-only material used by the shadow pass for static meshes. */

@@ -7,6 +7,9 @@
 
     ... trees.py dry TILES NEW_TILES LAYERS         then takes out of a copy those that stand in water
 
+    ... trees.py again OUT_DIR AGAIN_DIR            looks once more, in the kept height maps, at the squares whose survey gave few echoes; `plant` then takes
+                                                    AGAIN_DIR, and with a fourth argument, a file of sites as cleared.py has, leaves those and the masts free
+
 Works on one 1 km map square at a time and writes OUT_DIR/<tx>_<ty>.npy: rows of [east, north, height, crown radius] in decimetres from the
 square's south-west corner, tallest first. Squares already written are skipped, so a stopped run goes on where it was. Points are read from
 the public copy of the survey on AWS (see roofs/ept_fetch.py) and not kept; OUT_DIR/heights keeps each square's 1 m height map, so that
@@ -68,6 +71,25 @@ def tops(H, multi, mask, dense=1.0):
     keep = ~((size < 1.7) & (wall < 3.5) & (h > 7))  # a tall sliver against a wall is the wall
     return np.column_stack([r, c, h, size])[keep]
 
+USUAL, FEW = .78, .57  # the middle share of echoes over things as tall as trees: in a good survey, and below this the survey is one with few
+def rule(echo):
+    """How much a cell must be seen through to be a tree, and whether gaps between its few points have to be closed first, for a square's own share of echoes.
+    A survey of bare trees with one or two echoes a pulse fails the usual rule nearly everywhere, and whole counties came out with a third of their trees."""
+    return .42 * min(1, echo / USUAL), echo < FEW
+def _kept(f):
+    z = np.load(f); H, q = z['h'] / 4., z['echo'] / 250.; return H, q, np.unpackbits(z['building'])[:H.size].reshape(H.shape).astype(bool)
+def _echo(f):
+    H, q, b = _kept(f); up = (H > 5) & (H < HIGH) & ~b; return float(np.median(q[up])) if up.sum() > 500 else np.nan
+def _again(job):
+    from scipy import ndimage as ndi
+    f, echo, out = job; H, q, b = _kept(f); need, close = rule(echo); p = tops(ndi.grey_closing(H, 3) if close else H, q * (.42 / need), b); W = H.shape[0]; e, n = p[:, 1] + .5 - PAD, W - p[:, 0] - .5 - PAD; ok = (e >= 0) & (e < 1000) & (n >= 0) & (n < 1000)
+    r = np.round(np.column_stack([e, n, p[:, 2], p[:, 3]])[ok] * 10).astype('u2'); np.save(out, r[np.argsort(-r[:, 2].astype(int), kind='stable')]); return len(r), float((np.pi * (p[:, 3] ** 2)).sum() / H.size)
+def again(src, out, jobs=6):
+    src, out = Path(src), Path(out); out.mkdir(parents=True); files = sorted((src / 'heights').glob('*.npz')); at = [tuple(map(int, f.stem.split('_'))) for f in files]
+    with ProcessPoolExecutor(jobs) as p:
+        e = dict(zip(at, p.map(_echo, files, chunksize=20))); near = {(x, y): np.nanmedian([e.get((x + a, y + b), np.nan) for a in (-1, 0, 1) for b in (-1, 0, 1)] or [np.nan]) for x, y in at}  # a square alone is no survey
+        todo = [(f, near[q], out / f'{q[0]}_{q[1]}.npy') for f, q in zip(files, at) if near[q] < FEW]; print(len(todo), 'squares of', len(files), flush=True); got = list(p.map(_again, todo, chunksize=10))
+    was = sum(len(np.load(src / t[2].name)) for t in todo); print('done:', sum(g[0] for g in got), 'trees where there were', was, '; crowns over', f'{np.mean([g[1] for g in got]):.0%}')
 def heights(tx, ty):
     """The 1 m map of height above ground, how much of each cell is seen through, and the building mask, with PAD metres round the square."""
     import geo, shapely
@@ -138,7 +160,15 @@ def _cleared(f):
     import shapely
     tx, ty = map(int, f.stem.split('_')); r = np.load(f).astype('f8') / 10; return f, clear(r, tx, ty, R[T.query(shapely.box(tx * 1000 - 20, ty * 1000 - 20, tx * 1000 + 1020, ty * 1000 + 1020))])
 
-def plant(src, old, new, paved=None):
+def _free(r, tx, ty, rings, masts):
+    """Without the trees where building has begun, and the tall thin things that are masts."""
+    import shapely
+    e, n = r[:, 0] + tx * 1000, r[:, 1] + ty * 1000; out = np.zeros(len(r), bool)
+    for g in rings: out |= shapely.contains_xy(g, e, n)
+    for x, y in masts[(abs(masts[:, 0] - tx * 1000 - 500) < 510) & (abs(masts[:, 1] - ty * 1000 - 500) < 510)]: out |= (np.hypot(e - x, n - y) < 7) & (r[:, 2] >= 20)
+    return r[~out]
+
+def plant(src, old, new, paved=None, sites=None):
     """Copy the tiles OLD to NEW with the surveyed trees in place of the scattered ones. Squares not surveyed keep theirs."""
     import codec, gzip, json, shutil, struct, hashlib
     src, old, new = Path(src), Path(old), Path(new); shutil.copytree(old, new, copy_function=os.link); meta = json.load(open(old / 'meta.json')); raw = gzip.open(old / 'height.bin.gz').read(); gw, gh = meta['gw'], meta['gh']; n = gw * gh
@@ -146,10 +176,14 @@ def plant(src, old, new, paved=None):
     def ground(x, y):
         fx, fy = np.clip((x - meta['gx0']) / meta['cell'], 0, gw - 1.001), np.clip((y - meta['gn0']) / meta['cell'], 0, gh - 1.001); i, j = fx.astype(int), fy.astype(int); u, v = fx - i, fy - j
         return (G[j, i] * (1 - u) + G[j, i + 1] * u) * (1 - v) + (G[j + 1, i] * (1 - u) + G[j + 1, i + 1] * u) * v
+    rings = []
+    if sites:
+        import geo, shapely
+        rings = [geo.to_local(shapely.Polygon([(b, a) for a, b in m['ring']])) for m in json.load(open(sites, encoding='utf8'))]; masts = np.array(json.load(open(Path(__file__).parent / 'masts.json')))[:, :2]
     have = {tuple(t) for t in meta['tiles']['t']}; count = squares = moved = gone = 0
     files = sorted(src.glob('*.npy')); pool = ProcessPoolExecutor(10, initializer=_paved, initargs=(paved,)) if paved else None
     for f, (r, a, z0) in pool.map(_cleared, files, chunksize=4) if pool else ((f, (np.load(f).astype('f8') / 10, 0, 0)) for f in files):
-        moved += a; gone += z0; tx, ty = map(int, f.stem.split('_'))
+        moved += a; gone += z0; tx, ty = map(int, f.stem.split('_')); r = _free(r, tx, ty, rings, masts) if sites and len(r) else r
         to = new / 't' / f'{tx}_{ty}.bin'; keep = None; gz = Path(str(to) + '.gz')
         if gz.exists():
             b = gzip.open(gz).read(); h = json.loads(b[8:8 + struct.unpack_from('<I', b, 4)[0]]); at = 8 + struct.unpack_from('<I', b, 4)[0]
@@ -186,12 +220,13 @@ def _dried(f):
         if d > WET or not (abs(x - tx * 1000 - 500) < 500 and abs(y - ty * 1000 - 500) < 500) or len(AT.query(shapely.Point(x, y), predicate='intersects')): keep[a] = False; continue
         t[a, 0], t[a, 2], t[a, 1] = round((x - tx * 1000 - 500) * 16), round(-(y - ty * 1000 - 500) * 16), round(float(_ground(x, y)) * 16); moved += 1
     S['t'], S['c'] = (t[keep], S['c'][keep]) if keep.any() else (None, None); relight.save(f, h, S); return moved, int((~keep).sum())
-def dry(old, new, layers):
-    """Copy the tiles OLD to NEW without trees that stand in water. LAYERS is the osm/layers.pkl that the tiles were baked from."""
+def dry(old, new, layers, only=None):
+    """Copy the tiles OLD to NEW without trees that stand in water. LAYERS is the osm/layers.pkl that the tiles were baked from. ONLY: a folder of the squares
+    planted since the tiles were last gone over, the only ones to look at."""
     import codec, gzip, hashlib, json, pickle, shutil, tempfile
     old, new = Path(old), Path(new); assert not new.exists(), f'{new} is already there'; meta = json.load(open(old / 'meta.json')); W = [r[0] for r in pickle.load(open(layers, 'rb'))['water'] if r[0].area > 200 and r[1] != 'wastewater']
     shutil.copytree(old, new, copy_function=os.link, ignore=shutil.ignore_patterns('meta.json*')); tmp = tempfile.mkdtemp(); pickle.dump(W, open(f'{tmp}/w', 'wb')); np.save(f'{tmp}/g.npy', codec.heights(old / 'height.bin.gz', meta['gh'], meta['gw']) / 16)
-    with ProcessPoolExecutor(10, initializer=_waters, initargs=(f'{tmp}/w', f'{tmp}/g.npy', {k: meta[k] for k in ('gx0', 'gn0', 'cell', 'gw', 'gh')})) as pool: n = np.array(list(pool.map(_dried, [str(f) for f in sorted((new / 't').glob('*.gz'))], chunksize=16)))
+    with ProcessPoolExecutor(10, initializer=_waters, initargs=(f'{tmp}/w', f'{tmp}/g.npy', {k: meta[k] for k in ('gx0', 'gn0', 'cell', 'gw', 'gh')})) as pool: n = np.array(list(pool.map(_dried, [str(f) for f in sorted((new / 't').glob('*.gz')) if not only or (Path(only) / (f.name[:-7] + '.npy')).exists()], chunksize=4)))
     shutil.rmtree(tmp); H = hashlib.sha256(meta['v'].encode())
     for f in sorted((new / 't').glob('*.gz')): H.update(f.name.encode()); H.update(f.read_bytes())
     meta['v'] = H.hexdigest()[:10]; d = json.dumps(meta, separators=(',', ':')).encode(); (new / 'meta.json').write_bytes(d); (new / 'meta.json.gz').write_bytes(gzip.compress(d, 9, mtime=0))
@@ -200,8 +235,9 @@ def dry(old, new, layers):
 def main():
     a = sys.argv[1:]
     if a[0] == 'roads': return roads(*a[1:3])
-    if a[0] == 'dry': return dry(*a[1:4])
-    if a[0] == 'plant': return plant(*a[1:5])
+    if a[0] == 'dry': return dry(*a[1:5])
+    if a[0] == 'plant': return plant(*a[1:6])
+    if a[0] == 'again': return again(*a[1:3])
     jobs = 6
     if '--jobs' in a: i = a.index('--jobs'); jobs = int(a[i + 1]); del a[i:i + 2]
     import geo

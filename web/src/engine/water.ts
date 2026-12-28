@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { CITY } from '../../../shared/city.ts';
+import { PART_GLSL, partUniforms } from './part.ts';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 
 const FRAG = COMMON_FRAG + /* glsl */ `
 varying vec3 vW; varying vec2 vL;
-uniform float uMode,uMaskLo,uInland; uniform vec3 uLake; uniform sampler2D uShore,uReflTex; uniform vec4 uShoreBox; uniform vec2 uRes;
+uniform float uMode,uInland; ${PART_GLSL} uniform vec3 uLake; uniform sampler2D uShore,uReflTex; uniform vec4 uShoreBox; uniform vec2 uRes;
 
 // Surface slope from three drifting octaves of the shared noise.
 vec2 slope(vec2 p,float t){
@@ -15,7 +16,7 @@ vec2 slope(vec2 p,float t){
   return s*2.;
 }
 void main(){
-  if(uMode>1.5&&farMasked(vL,uMaskLo)) discard;
+  if(uMode>1.5&&notHere(vW,vL,true)) discard;
   vec3 V=normalize(cameraPosition-vW); float dist=distance(cameraPosition,vW), px=max(length(dFdx(vW)),length(dFdy(vW)));
   float calm=uInland>.5?.55:1., chop=mix(.5,1.7,uWave)*calm, fade=1./(1.+px*.09);
   vec2 sl=slope(vW.xz,uTime*.012)*chop*(.25+.75*fade)*1.7; vec3 N=normalize(vec3(-sl.x,1.,-sl.y));
@@ -69,7 +70,7 @@ export function hasSea(raster: Uint8Array | null): boolean {
 /** What lakes, ponds, creeks and rivers look like from above (city.json "lakeColor"); below 0 where a city does not say. */
 const lake = CITY.lakeColor ? new THREE.Vector3(...new THREE.Color(CITY.lakeColor).toArray()) : new THREE.Vector3(-1, -1, -1);
 export function waterMaterial(kind: 'sea' | 'inland' | 'far') {
-  const m = new THREE.ShaderMaterial({ uniforms: { ...U, ...shore, uInland: { value: kind === 'sea' ? 0 : 1 }, uLake: { value: lake }, uMode: { value: kind === 'far' ? 2 : 0 }, uMaskLo: { value: 0 } }, vertexShader: VERT, fragmentShader: FRAG });
+  const m = new THREE.ShaderMaterial({ uniforms: { ...U, ...shore, uInland: { value: kind === 'sea' ? 0 : 1 }, uLake: { value: lake }, uMode: { value: kind === 'far' ? 2 : 0 }, ...partUniforms() }, vertexShader: VERT, fragmentShader: FRAG });
   if (kind === 'sea') { m.polygonOffset = true; m.polygonOffsetFactor = 2.5; m.polygonOffsetUnits = 16; } else m.side = THREE.DoubleSide;
   return m;
 }

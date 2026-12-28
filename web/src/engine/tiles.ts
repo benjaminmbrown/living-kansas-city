@@ -8,7 +8,8 @@ import { groundMaterial, lawn } from './ground.ts';
 import { buildingMaterial, depthMaterial } from './buildings.ts';
 import { hasSea, waterMaterial, shore } from './water.ts';
 import { decodeHeight, type Sections } from './codec.ts';
-import { TREE_GROW, treeKeep, boughDepth, boughMaterial, foliageGeometry, foliageMaterial, lampMaterial, treeDepth, treeGeometry, treeMaterial, treeUniforms } from './trees.ts';
+import { INNER, done, swap, type Swap } from './part.ts';
+import { castR, TREE_GROW, treeKeep, boughDepth, boughMaterial, foliageGeometry, foliageMaterial, lampMaterial, treeDepth, treeGeometry, treeMaterial, treeUniforms } from './trees.ts';
 import { lampKind, LAMPS } from './lamps.ts';
 import { lampsOf, shadeMesh, shades } from './lightmap.ts';
 import { poleMesh } from './poles.ts';
@@ -66,7 +67,7 @@ const MID_TREE = 2200, SHADE_TREE = 800;
 export const treeReach = (reach: number) => ({ near: 1 + (reach - 1) * 0.9, most: 1 + (reach - 1) * 2.5, mid: 1 + (reach - 1) * 0.4 });
 /** The trees nearest the eye, gathered out of the tiles each time the view changes and drawn in full. The tiles' own copies fade out in the
  * same ring (uNearR). When more stand within reach than the tier allows, the ring closes in. */
-const MOST = treeReach(4).most;
+const MOST = treeReach(4).most, NONE = new Float32Array(16), /** metres: how far off driveways are laid out, and where they, and the small streets, have faded */ DRIVES = 2300, YARD = { x: 1e9, y: 1e9 }, ALL = [0, 1];
 export class CloseTrees {
   mesh: THREE.Mesh; private g = new THREE.InstancedBufferGeometry(); private inst = new Int16Array(NEAR_MOST * MOST * 4); private crown = new Uint8Array(NEAR_MOST * MOST); private org = new Float32Array(NEAR_MOST * MOST * 3); private key = '';
   constructor() {
@@ -175,15 +176,19 @@ export class City {
   /** The stalls of car parks in the loaded tiles around a place, as middles() in stalls.ts gives them, and the ways out to a street, as waysOut() in drives.ts does. */
   *stalls(x: number, z: number, r: number): Generator<{ cx: number; cz: number; at: Float32Array; out?: Float32Array }> { for (const t of this.tiles.values()) { const at = (t as any).stalls as Float32Array | undefined; if (at && t.kind === 'g' && t.state === 2 && Math.abs(t.cx - x) < r + 500 && Math.abs(t.cz - z) < r + 500) yield { cx: t.cx, cz: t.cz, at, out: (t as any).out }; } }
   /** 0 to 1: how far a square that has just arrived has faded in. */
+  private floors = new Map<string, Swap<Tile>>(); private houses = new Map<string, Swap<Tile>>();
+  /** Tells the shaders, before an object is drawn, what share of its square it has: see part.ts. */
+  private parted(o: THREE.Mesh, t: Tile) { const own = o.onBeforeRender; o.onBeforeRender = (r, s, c, g, mat: any, k) => { own.call(o, r, s, c, g, mat, k); const u = mat.uniforms?.uPart; if (!u) return; const [a, b] = o.userData.yard ? [0, done(o.userData.yard, performance.now())] : ((t as any).part ?? ALL) as [number, number], band = o.userData.yard ? YARD.x : YARD.y; if (mat === this.mats.overlay && mat.uniforms.uBand.value !== band) { mat.uniforms.uBand.value = band; mat.uniformsNeedUpdate = true; } if (u.value.x !== a || u.value.y !== b) { u.value.set(a, b); mat.uniformsNeedUpdate = true; } }; }
   private come(t: Tile) { return t.state === 2 ? Math.min(1, (performance.now() - ((t as any).born ?? 0)) / 900) : 0; }
   private build(t: Tile, d: Decoded) {
     (t as any).born = this.loadedOnce ? performance.now() : 0;
     const { head, s } = d; t.bytes = d.bytes;
     const add = (o: THREE.Mesh, order: number, cast = false) => {
       o.position.set(t.cx, 0, t.cz); o.scale.setScalar(SC); o.renderOrder = order; o.matrixAutoUpdate = false; o.updateMatrix(); o.visible = false; if (cast) { o.userData.cast = true; o.userData.depth = depthMaterial; }
+      if (t.kind !== 'f' && t.kind !== 'l') this.parted(o, t);
       this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true);
     };
-    const masked = (o: THREE.Mesh, which: 'gmask' | 'bmask') => { o.onBeforeRender = (_r, _s, _c, _g, mat: any) => { if (!mat.uniforms?.uMaskLo) return; mat.uniforms.uMaskLo.value = (t as any)[which] ?? 0; mat.uniformsNeedUpdate = true; }; };
+    const masked = (o: THREE.Mesh, which: 'gcell' | 'bcell') => { o.onBeforeRender = (_r, _s, _c, _g, mat: any) => { if (!mat.uniforms?.uCell) return; mat.uniforms.uCell.value = (t as any)[which] ?? NONE; mat.uniformsNeedUpdate = true; }; };
     const R = t.kind === 'f' || t.kind === 'l' ? 2900 : 740;
     if (t.kind === 'g') {
       (t as any).streets = s.streets; (t as any).under = s.under; (t as any).stalls = s.stalls; (t as any).out = s.ways_out; (t as any).masts = s.masts; t.lanes = [...(s.lane ? [{ at: s.lane, ways: s.ways }] : []), ...(s.span ? [{ at: s.span, ways: s.spans }] : [])] as unknown as Lanes[];
@@ -195,15 +200,15 @@ export class City {
       if (s.fp) { const f = { p: s.fp, a: s.fa, i: s.fi, over: s.fo } as unknown as Fields; (t as any).fields = f; add(cropMesh(f, this.mats.crops, R / SC), 5); }
       if (s.sp) add(new THREE.Mesh(geom(s.sp, s.sa, s.si, R + 500), this.mats.structure), 6, true);
     } else if (t.kind === 'f') {
-      if (s.bp) { const o = new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.far); masked(o, 'gmask'); add(o, 0); }
-      if (s.wp) { const o = new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.waterFar); masked(o, 'gmask'); add(o, 4); }
-      if (s.op) { const o = new THREE.Mesh(geom(s.op, s.oa, s.oi, R), this.mats.farov); masked(o, 'gmask'); add(o, 1); }
+      if (s.bp) { const o = new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.far); masked(o, 'gcell'); add(o, 0); }
+      if (s.wp) { const o = new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.waterFar); masked(o, 'gcell'); add(o, 4); }
+      if (s.op) { const o = new THREE.Mesh(geom(s.op, s.oa, s.oi, R), this.mats.farov); masked(o, 'gcell'); add(o, 1); }
     } else if (t.kind === 'b' || t.kind === 'm') {
       const o = new THREE.Mesh(geom(s.p, s.a, s.i, R + 200), this.mats.bld); add(o, 7, true); if (t.kind === 'b') {
         if (s.bulbs) { const b = bulbs({ at: s.bulbs, upto: head.upto }, new THREE.Vector3(t.cx, 0, t.cz), R + 200); if (b) { this.group.add(b); t.objs.push(b); b.updateMatrixWorld(true); } }
         if (s.wound) { const b = bulbs({ at: s.wound, upto: head.wound }, new THREE.Vector3(t.cx, 0, t.cz), R + 200); if (b) { b.userData.tree = true; this.group.add(b); t.objs.push(b); b.updateMatrixWorld(true); } }
         t.info = s.info.slice(); t.names = head.names; (t as any).walls = s.walls; } (t as any).bmesh = o; (t as any).dated = false; if (this.yearOn) void this.dated(t);
-    } else if (t.kind === 'l') { const o = new THREE.Mesh(geom(s.p, s.a, s.i, R), this.mats.bldFar); masked(o, 'bmask'); add(o, 7, true); (t as any).bmesh = o; (t as any).dated = false; if (this.yearOn) void this.dated(t); }
+    } else if (t.kind === 'l') { const o = new THREE.Mesh(geom(s.p, s.a, s.i, R), this.mats.bldFar); masked(o, 'bcell'); add(o, 7, true); (t as any).bmesh = o; (t as any).dated = false; if (this.yearOn) void this.dated(t); }
     else if (t.kind === 't') {
       if (s.t) {
         const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.treeGeo[0].getAttribute('position')); g.setAttribute('inst', new THREE.InstancedBufferAttribute(s.t, 4, true)); /* kept on this side too: CloseTrees picks from it */ if (s.c) g.setAttribute('crown', new THREE.InstancedBufferAttribute(s.c, 1, false)); { const n = s.t.length / 4, rank = new Uint8Array(n); for (let i = 0; i < n; i++) rank[i] = (i * 255) / n; g.setAttribute('rank', new THREE.InstancedBufferAttribute(rank, 1, true)); } /* they are stored in no order, so the first of them are a fair sample */ g.instanceCount = s.t.length / 4; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 20, 0), R);
@@ -254,7 +259,7 @@ export class City {
   private spans(t: Tile): number[][] | undefined { if (t.kind !== 'g') return undefined; const l = this.decks.filter((q) => Math.abs(q[0] - t.cx) < 700 && Math.abs(q[1] - t.cz) < 700); return l.length ? l.map((q) => q.map((v, i) => v - (i % 2 ? t.cz : t.cx))) : undefined; }
   /** Circles in which the tiles' own buildings and trees, or only its trees, are left out, as something better is drawn there. Tiles that are in already are fetched again. */
   clearAt(c: Circle[]) { this.clear.push(...c); for (const t of this.tiles.values()) if (t.state === 2 && this.within(t)) this.drop(t); }
-  private drop(t: Tile) { for (const o of t.objs) { this.group.remove(o); if (o.userData.boughs) for (const k of ['position', 'off', 'leaf']) (o as THREE.Mesh).geometry.deleteAttribute(k); /* every tile's boughs share these */ (o as THREE.Mesh).geometry.dispose(); (o.userData.over as THREE.Texture | undefined)?.dispose(); } (t as any).lots?.forEach((x: THREE.Texture) => x.dispose()); for (const k of ['homes', 'edges', 'beside', 'lots', 'under', 'walls', 'paved', 'lit', 'lampAt', 'shaded', 'masts', 'masted']) (t as any)[k] = undefined; t.objs = []; t.state = 0; t.info = undefined; }
+  private drop(t: Tile) { const at = `${t.tx}_${t.ty}`; if (this.floors.get(at)?.now === t) this.floors.delete(at); if (this.houses.get(at)?.now === t || this.houses.get(at)?.was === t) this.houses.delete(at); for (const o of t.objs) { this.group.remove(o); if (o.userData.boughs) for (const k of ['position', 'off', 'leaf']) (o as THREE.Mesh).geometry.deleteAttribute(k); /* every tile's boughs share these */ (o as THREE.Mesh).geometry.dispose(); (o.userData.over as THREE.Texture | undefined)?.dispose(); } (t as any).lots?.forEach((x: THREE.Texture) => x.dispose()); for (const k of ['homes', 'edges', 'beside', 'lots', 'under', 'walls', 'paved', 'lit', 'lampAt', 'shaded', 'masts', 'masted']) (t as any)[k] = undefined; t.objs = []; t.state = 0; t.info = undefined; }
   private near(t: Tile, [x, z, r]: Circle) { const h = (t.kind === 'f' || t.kind === 'l' ? 2000 : 500) + r + 30; return Math.abs(x - t.cx) < h && Math.abs(z - t.cz) < h; }
   private within(t: Tile): Circle[] | undefined { if (!'bmlt'.includes(t.kind)) return undefined; const l = this.clear.filter((q) => this.near(t, q)); return l.length ? l.map(([x, z, r, trees]) => [x - t.cx, z - t.cz, r, trees]) : undefined; }
   private show(t: Tile | null, on: boolean) { if (t && t.state === 2) for (const o of t.objs) o.visible = on; }
@@ -266,7 +271,7 @@ export class City {
     const pxScale = Math.tan((cam.fov * Math.PI) / 360) * 2, q = this.quality, far = q * this.reach, sph = new THREE.Sphere();
     const NEAR_G = (3300 * far) / pxScale, FULL = (2100 * far) / pxScale, MID = (6400 * far) / pxScale, TREE = (2700 * far) / pxScale, TREE1 = (1000 * far) / pxScale, more = treeReach(this.reach), MIDT = q >= 0.7 ? MID_TREE * q * more.mid : 0; let water = false;
     for (const t of this.tiles.values()) if (t.state === 2) for (const o of t.objs) o.visible = false;
-    const gmask = new Map<string, number>(), bmask = new Map<string, number>(); this.casters.length = 0; this.lights.length = 0; this.pools.length = this.strings.length = 0; const wood: THREE.Mesh[] = [];
+    const gcell = new Map<string, Float32Array>(), bcell = new Map<string, Float32Array>(), t0 = performance.now(), cell = (m: Map<string, Float32Array>, k: string, i: number, v: number) => { let a = m.get(k); if (!a) m.set(k, (a = new Float32Array(16))); a[i] = v; }, BG = Math.max(500, NEAR_G - 300), BB = Math.max(500, MID - 300);  for (const k of ['bld', 'bldFar'] as const) this.mats[k].uniforms.uBand.value = BB; this.casters.length = 0; this.lights.length = 0; this.pools.length = this.strings.length = 0; const wood: THREE.Mesh[] = [];
     const cp = cam.position; let miss = 0, specks = 0;
     const X0 = this.meta.gx0 / 1000, X1 = X0 + (this.meta.gw - 1) / 32, Y0 = this.meta.gn0 / 1000, Y1 = Y0 + (this.meta.gh - 1) / 32;
     // near tiles in a window around the focus
@@ -276,12 +281,12 @@ export class City {
       if (d > MID) continue;
       sph.center.set(cx, 60, cz); sph.radius = 800; const vis = frustum.intersectsSphere(sph); sph.radius = 1500; const nearVis = vis || frustum.intersectsSphere(sph);
       if (!nearVis) continue;
-      const pk = `${Math.floor(tx / 4)}_${Math.floor(ty / 4)}`, bit = 2 ** ((((ty % 4) + 4) % 4) * 4 + (((tx % 4) + 4) % 4)), pri = d + (vis ? 0 : 1e5);
-      if (d < NEAR_G) { const g = this.get('g', tx, ty); if (g) { this.want(g, pri); if (g.state === 2) { if (vis) { this.show(g, true); for (const o of g.objs) if (o.userData.crops) { const n = q < 0.7 ? 6 : LAYERS_OF_PLANTS; o.visible = d < 1500 * far && U.uFarmDay.value > 0.5; (o as any).geometry.instanceCount = n; this.mats.crops.uniforms.uLayers.value = n; } for (const o of g.objs) if (o.userData.shrub) { o.visible = d < SHRUBS * q * this.more; plainer(o as THREE.Mesh, d > 280 || cp.y - this.height(cp.x, cp.z) > 60); } if ((g as any).wet) water = true; } gmask.set(pk, (gmask.get(pk) ?? 0) + bit); } else if (vis) miss++; } }
+      const pk = `${Math.floor(tx / 4)}_${Math.floor(ty / 4)}`, bit = (((ty % 4) + 4) % 4) * 4 + (((tx % 4) + 4) % 4), pri = d + (vis ? 0 : 1e5);
+      if (d < NEAR_G) { const g = this.get('g', tx, ty); if (g) { this.want(g, pri); if (g.state === 2) { if (vis) { this.show(g, true); for (const o of g.objs) if (o.userData.crops) { const n = q < 0.7 ? 6 : LAYERS_OF_PLANTS; o.visible = d < 1500 * far && U.uFarmDay.value > 0.5; (o as any).geometry.instanceCount = n; this.mats.crops.uniforms.uLayers.value = n; } for (const o of g.objs) if (o.userData.shrub) { o.visible = d < SHRUBS * q * this.more; plainer(o as THREE.Mesh, d > 280 || cp.y - this.height(cp.x, cp.z) > 60); } if ((g as any).wet) water = true; } { const s = swap(this.floors, `${tx}_${ty}`, g, t0, !this.loadedOnce), k = done(s, t0); (g as any).part = [0, k]; cell(gcell, pk, bit, 1); } } else if (vis) miss++; } }
       const full = d < FULL, b = full ? this.get('b', tx, ty) : null, m = this.get('m', tx, ty); this.want(b, pri + 50); let shown: Tile | null = null;
       if (b && b.state === 2) shown = b; else { this.want(m, pri + 20); if (m && m.state === 2) shown = m; else if (full === false) { const b2 = this.tiles.get(`b${tx}_${ty}`); if (b2?.state === 2) shown = b2; } if (vis && (full ? b : m && !shown)) miss++; }
-      if (shown) { shown.used = this.frame; bmask.set(pk, (bmask.get(pk) ?? 0) + bit); for (const o of shown.objs) { if (o.userData.yard) { o.visible = vis && lawn.value > 0; continue; } if (o.userData.shrub) { o.visible = vis && lawn.value > 0 && d < SHRUBS * q * this.more; plainer(o as THREE.Mesh, d > 280 || cp.y - this.height(cp.x, cp.z) > 60); continue; } if (o.userData.glow) { o.visible = vis && glowOn(); continue; } if (o.userData.upto) { o.visible = vis && this.showDecor && U.uLamps.value > 0.02 && (!o.userData.tree || (this.showTrees && treeUniforms.uKeep.value >= 1)); const s = (d * pxScale) / q; (o as THREE.Points).geometry.setDrawRange(0, o.userData.upto[s < 260 ? 3 : s < 520 ? 2 : s < 1000 ? 1 : 0]); continue; } o.visible = vis; this.casters.push(o); } }
-      if (lawn.value && d < 1600 * q) { const b = this.tiles.get(`b${tx}_${ty}`), g = this.tiles.get(`g${tx}_${ty}`); if (b?.state === 2 && g?.state === 2) this.drivesOf(b, g); if (b?.state === 2 && (b as any).edges) this.edgesOf(b); }
+      if (shown) { shown.used = this.frame; { const s = swap(this.houses, `${tx}_${ty}`, shown, t0, !this.loadedOnce), k = done(s, t0); (shown as any).part = [0, k]; cell(bcell, pk, bit, s.was && s.was.state === 2 ? 1 : k); if (s.was && k < 1 && s.was.state === 2) { s.was.used = this.frame; (s.was as any).part = [k, 1]; const w = (s.was as any).bmesh as THREE.Mesh; if (w) w.visible = vis; } else s.was = null; } for (const o of shown.objs) { if (o.userData.yard) { o.visible = vis && lawn.value > 0; continue; } if (o.userData.shrub) { o.visible = vis && lawn.value > 0 && d < SHRUBS * q * this.more; plainer(o as THREE.Mesh, d > 280 || cp.y - this.height(cp.x, cp.z) > 60); continue; } if (o.userData.glow) { o.visible = vis && glowOn(); continue; } if (o.userData.upto) { o.visible = vis && this.showDecor && U.uLamps.value > 0.02 && (!o.userData.tree || (this.showTrees && treeUniforms.uKeep.value >= 1)); const s = (d * pxScale) / q; (o as THREE.Points).geometry.setDrawRange(0, o.userData.upto[s < 260 ? 3 : s < 520 ? 2 : s < 1000 ? 1 : 0]); continue; } o.visible = vis; this.casters.push(o); } }
+      if (lawn.value && d < DRIVES * q) { const b = this.tiles.get(`b${tx}_${ty}`), g = this.tiles.get(`g${tx}_${ty}`); if (b?.state === 2 && g?.state === 2) this.drivesOf(b, g); if (b?.state === 2 && (b as any).edges) this.edgesOf(b); }
       if (glowOn() && d < POOLS) for (const kind of ['b', 't']) { const p = this.tiles.get(`${kind}${tx}_${ty}`); if (p?.state !== 2) continue; if (kind === 't') this.shadeOf(p); else this.porchesOf(p); for (const o of p.objs) if (o.userData.upto) { if (this.showDecor && (!o.userData.tree || this.showTrees)) this.strings.push(o as THREE.Points); } else if (o.userData.glow || (o.userData.shade && this.showTrees)) this.pools.push(o as THREE.Mesh); }
       const gt = this.tiles.get(`g${tx}_${ty}`); if (gt?.state === 2 && d < NEAR_G) for (const o of gt.objs) if (o.userData.cast) this.casters.push(o);
       if (d < TREE) { const t = this.get('t', tx, ty); this.want(t, pri + 400); if (t?.state === 2 && gt?.state === 2) this.mastsOf(t, gt); if (t?.state === 2) for (const o of t.objs) { if (o.userData.glow) { o.visible = vis && glowOn(); continue; } if (o.userData.pole) { o.visible = vis && d < POLES * q * this.more; continue; } if (o.userData.boughs || o.userData.shade) continue; if (o.userData.lamp) { o.visible = vis && U.uLamps.value > 0.02; if (U.uLamps.value > 0.02) this.lights.push(o); } else if (!this.showTrees) o.visible = false; else { o.visible = vis; const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry, src = this.treeGeo[d < (g.getAttribute('crown') ? TREE1 * 0.32 : TREE1) ? 0 : 1] /* surveyed woods are dense: the plain shape sooner */.getAttribute('position'); if (g.getAttribute('position') !== src) g.setAttribute('position', src); const k = Math.min(1, treeKeep(Math.max(0, d - 210), TREE) * (1 + TREE_GROW)); g.instanceCount = Math.ceil(o.userData.n * k * (0.4 + 0.6 * Math.min(1, q))); if (d < (TREE / this.reach) * 0.6) this.casters.push(o); if (vis && d < (q < 0.7 ? SLOW_TREE : NEAR_TREE) * q * more.near) wood.push(o as THREE.Mesh);
@@ -289,9 +294,9 @@ export class City {
     }
     for (const kind of ['f', 'l'] as const) for (const k of this.have[kind] ?? []) {
       const [tx, ty] = k.split('_').map(Number), cx = tx * 4000 + 2000, cz = -(ty * 4000 + 2000); sph.center.set(cx, 60, cz); sph.radius = 3000;
-      const full = (kind === 'f' ? gmask : bmask).get(k) ?? 0; if (!frustum.intersectsSphere(sph)) continue;
-      const d = Math.hypot(cp.x - cx, cp.y, cp.z - cz), t = this.get(kind, tx, ty)!; this.want(t, d * 0.5 + (kind === 'l' ? 3000 : 0)); (t as any).gmask = (t as any).bmask = full;
-      if (t.state === 2 && full < 65535) { for (const o of t.objs) { o.visible = true; if (kind === 'l' && d < MID * 1.6) this.casters.push(o); } } else if (t.state !== 2) { miss++; if (kind === 'l' && tooSmall(d, pxScale, innerHeight)) specks++; }
+      const near = (kind === 'f' ? gcell : bcell).get(k); if (!frustum.intersectsSphere(sph)) continue;
+      const d = Math.hypot(cp.x - cx, cp.y, cp.z - cz), t = this.get(kind, tx, ty)!; this.want(t, d * 0.5 + (kind === 'l' ? 3000 : 0)); (t as any).gcell = (t as any).bcell = near; const covered = !!near && near.every((v) => v >= 1) && (kind === 'f' || d + 2900 < BB * 0.68);
+      if (t.state === 2 && !covered) { for (const o of t.objs) { o.visible = true; if (kind === 'l' && d < MID * 1.6) this.casters.push(o); } } else if (t.state !== 2) { miss++; if (kind === 'l' && tooSmall(d, pxScale, innerHeight)) specks++; }
     }
     // Distant terrain and skyline: once the first view is in, fetch what lies around it too, nearest first, so that no flight outruns the ground. Not the whole city:
     // that is most of what a visit would download, for ground most visitors never see. What is there already stays.
@@ -301,7 +306,7 @@ export class City {
     this.pending = miss + this.ready.length; if (this.frame > 5) { if (miss === specks) this.whole = true; if (miss === 0) this.loadedOnce = true; if (this.rough && (this.whole || (this.opened ??= performance.now()) < performance.now() - 15000)) this.fill(); }
     this.pump(); if (this.frame % 120 === 0) this.evict();
     this.sea?.position.set(0, U.uTide.value, 0); // not there yet when looking ahead
-    U.uTreeR.value = this.showTrees ? TREE : 0; U.uLampR.value = TREE; treeUniforms.uMidR.value = MIDT; treeUniforms.uShadR.value = MIDT ? SHADE_TREE * q * this.more : 0; treeUniforms.uKeep.value = 1; if (!this.close.mesh.parent) this.group.add(this.close.mesh); this.close.pick(cam, frustum, wood, this.quality, this.built, this.reach);
+    U.uTreeR.value = this.showTrees ? TREE : 0; castR.value = (TREE / this.reach) * 0.6 - INNER; YARD.x = DRIVES * q - INNER; YARD.y = BG; U.uSmallR.value.set(SHRUBS * q * this.more - INNER, POLES * q * this.more - INNER, 1500 * far - INNER); U.uLampR.value = TREE; treeUniforms.uMidR.value = MIDT; treeUniforms.uShadR.value = MIDT ? SHADE_TREE * q * this.more : 0; treeUniforms.uKeep.value = 1; if (!this.close.mesh.parent) this.group.add(this.close.mesh); this.close.pick(cam, frustum, wood, this.quality, this.built, this.reach);
   }
   /** Pools of light and shade around the view, for the light map. */ readonly pools: THREE.Mesh[] = []; /** Holiday lights there. */ readonly strings: THREE.Points[] = [];
   /** Lamps, their light on the ground and their posts, on a tile of trees: x, height of the ground and z over SC, and the kind. */
@@ -348,7 +353,7 @@ export class City {
       (t as any).homes = y.homes; this.lotsOf(t, y.lots); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const n = this.tiles.get(`b${t.tx + a}_${t.ty + b}`) as any; if (n?.homes) n.edges = true; }
       const high = (x: number, z: number) => this.height(x + t.cx, z + t.cz); for (const s of [shrubMesh(y.garden.plants, high), doorMesh(y.garden.doors, high)]) if (s) { s.position.set(t.cx, 0, t.cz); s.renderOrder = 8; s.visible = false; s.matrixAutoUpdate = false; s.updateMatrix(); this.group.add(s); t.objs.push(s); s.updateMatrixWorld(true); }
       const q = paving(y.drives, high, y.garden.strips); if (!q) return;
-      const o = new THREE.Mesh(geom(q.p, q.a, q.i, 740), this.mats.overlay); o.userData.yard = true; o.position.set(t.cx, 0, t.cz); o.scale.setScalar(SC); o.renderOrder = 2; o.matrixAutoUpdate = false; o.updateMatrix(); o.visible = false; this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true); this.built++;
+      const o = new THREE.Mesh(geom(q.p, q.a, q.i, 740), this.mats.overlay); o.userData.yard = { at: performance.now() }; this.parted(o, t); o.position.set(t.cx, 0, t.cz); o.scale.setScalar(SC); o.renderOrder = 2; o.matrixAutoUpdate = false; o.updateMatrix(); o.visible = false; this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true); this.built++;
     })).catch(() => { /* the houses stay without */ });
   }
   /** The outside lights of a tile's houses, which need its streets to know the front. Like the shade: at night, once, one tile at a time. */
