@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Lanes } from '../web/src/engine/roads.ts';
 import { type Hold, spots, type Spot } from '../web/src/live/cars.ts';
-import { type Line, linesOn } from '../web/src/live/queues.ts';
+import { clear, Lane, type Line, linesOn } from '../web/src/live/queues.ts';
 import { lampOn, SIGNAL, STOP, type Sign } from '../web/src/live/signs.ts';
 
 const AVENUE = 31, PACE = 10, LONG = 5, long = (seed: number) => (seed < 0.1 ? 20 : LONG), sig = (across: number, own: number, heads = 2) => across | (own << 1) | ((heads - 1) << 6);
@@ -20,6 +20,15 @@ describe('cars at a red light', () => {
   it('come through in the same number as without a light', () => { const pass = (L: Line[]) => { const by = new Set<number>(); run(L, 1000, 900, 1, (_, cars) => { for (const c of cars) if (c.dir > 0 && c.at > 950) by.add(c.seed); }); return by.size; }; expect(pass(one) / pass([])).toBeGreaterThan(0.94); expect(pass(one) / pass([])).toBeLessThan(1.03); });
   it('each stand at a stop sign before they pass it, and go on', () => { const was = new Map<number, number>(), slow = new Map<number, number>(); let passed = 0; run([{ s: 600, kind: STOP, value: 0 }], 1000, 300, 0.1, (_, cars) => { for (const c of cars) { if (c.dir < 0) continue; const nose = c.at + long(c.seed) / 2, p = was.get(c.seed); if (p != null && nose > 596 && nose < 600) slow.set(c.seed, Math.min(slow.get(c.seed) ?? 99, (nose - p) / 0.1)); if (p != null && p < 600 && nose >= 600) { passed++; expect(slow.get(c.seed) ?? 99).toBeLessThan(0.5); } was.set(c.seed, nose); } }, 0.15); expect(passed).toBeGreaterThan(10); });
   it('leave a road without signals as it was', () => { const a: Spot[] = [], b: Spot[] = []; spots(AVENUE, 60, 4, 9, 0, 1000, [0, 777, 0], () => 0.7, a); spots(AVENUE, 60, 4, 9, 0, 1000, [0, 777, 0], () => 0.7, b, { lines: () => [], now: 5, pace: 10, long, lanes: new Map() }); expect(b).toEqual(a); });
+});
+describe('giving way after a stop sign', () => {
+  // one stands at 0,0 and wants to go north (z falls); the street ahead runs east and west some 12 m on
+  const sign: Line = { s: 0, kind: STOP, value: 0, at: { x: 0, z: 0, ux: 0, uz: -1 } }, go = (...o: [number, number, number, number][]) => clear(sign, o.map(([x, z, vx, vz]) => ({ x, z, vx, vz })));
+  it('waits for whoever is about to come by, from either side', () => { expect(go([-30, -12, 10, 0])).toBe(false); expect(go([25, -9, -10, 0])).toBe(false); });
+  it('goes when they are far off, gone by, standing, driving away, or on another street further on', () => { expect(go([-80, -12, 10, 0])).toBe(true); expect(go([9, -12, 10, 0])).toBe(true); expect(go([-12, -12, 0.2, 0])).toBe(true); expect(go([-20, -12, -10, 0])).toBe(true); expect(go([-20, -60, 10, 0])).toBe(true); expect(go([-20, 15, 10, 0])).toBe(true); });
+  it('does not mind those who go the same way or come towards them', () => { expect(go([0, 12, 0, -8], [4, -40, 0, 8])).toBe(true); });
+  const left = (free: () => boolean) => { const lane = new Lane([{ ...sign, s: 100 }], 0, 200), feed = { place: (c: number) => (c === 0 ? 60 : null), number: () => 0, long: () => 5 }; for (let t = 0; t < 60; t += 0.1) { lane.run(1000 + t, 0.001, feed, 0, free); if (!t) { lane.cars.splice(0, 9, { s: 97.5, v: 0, long: 5, c: 0 }); } if (lane.cars[0]?.ok) return t; } return Infinity; };
+  it('stands for as long as the street is busy, but not for ever', () => { expect(left(() => true)).toBeLessThan(2); const long = left(() => false); expect(long).toBeGreaterThan(10); expect(long).toBeLessThan(20); });
 });
 describe('where the line is', () => {
   // an avenue east through 0,0, 15 m wide, and a cross street 10 m wide; both cut in the middle of the crossing or not

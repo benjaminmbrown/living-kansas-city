@@ -7,10 +7,18 @@ import { lampOn, SIGNAL, STOP, type Sign } from './signs.ts';
  */
 export interface Piece { from: number; to: number; mat: number; wide: number; info: number; a: number; b: number }
 /** A line to stop at: metres along the road, counted the way one drives on it (so against a road that is drawn the other way they are negative). */
-export interface Line { s: number; kind: number; value: number }
+export interface Line { s: number; kind: number; value: number; /** of a stop sign: where it is on the map, and the way one drives there */ at?: { x: number; z: number; ux: number; uz: number } }
+/** One on the road as others see them: where, and metres a second each way. */
+export interface Mover { x: number; z: number; vx: number; vz: number }
 
-const /** m/s² to get away and to brake with */ AWAY = 2.2, BRAKE = 2.6, /** the hardest one brakes for a yellow light */ HARD = 3.4, /** metres left between two that stand, and seconds between two that drive */ ROOM = 2.4, APART = 1.1, /** seconds in one step, and in one of those that go before the first picture */ STEP = 0.1, FIRST = 0.4, WARM = 100, /** seconds one stands at a stop sign */ DWELL = 1.2;
+const /** m/s² to get away and to brake with */ AWAY = 2.2, BRAKE = 2.6, /** the hardest one brakes for a yellow light */ HARD = 3.4, /** metres left between two that stand, and seconds between two that drive */ ROOM = 2.4, APART = 1.1, /** seconds in one step, and in one of those that go before the first picture */ STEP = 0.1, FIRST = 0.4, WARM = 100, /** seconds one stands at a stop sign */ DWELL = 1.2, /** and at most, however busy the street ahead is */ PATIENCE = 14, /** metres past the line that count as the crossing, and seconds one looks ahead */ DEEP = 30, AHEAD = 3.8;
 interface Car { /** its nose */ s: number; v: number; long: number; c: number; /** the stop sign it has stood at, and for how long */ ok?: Line; stood?: number }
+/** May one who has stood at a stop sign go? Not while the way of somebody who is moving crosses theirs in the next few seconds. */
+export function clear(l: Line, others: Iterable<Mover>): boolean {
+  const a = l.at; if (!a) return true;
+  for (const o of others) { const v = Math.hypot(o.vx, o.vz); if (v < 1) continue; const D = a.ux * o.vz - a.uz * o.vx; if (Math.abs(D) < 0.5 * v) continue; const x = o.x - a.x, z = o.z - a.z, on = (x * o.vz - z * o.vx) / D, t = (x * a.uz - z * a.ux) / D; if (on > 0 && on < DEEP && t > -5 / v && t < AHEAD) return false; }
+  return true;
+}
 /** What the lane is fed from: the place of the car of number `c` if none ever waited, at the time of the call, or null for a gap; the numbers fall from the front to the back. */
 export interface Feed { place: (c: number) => number | null; number: (s: number) => number; long: (c: number) => number }
 
@@ -21,17 +29,17 @@ export class Lane {
   constructor(private lines: readonly Line[], a: number, private b: number) { this.a = Math.min(a, ...lines.map((l) => l.s - 45)); }
   private a: number;
   /** Brings it to the time `now`. Seen for the first time, or again after a while, it begins some way back, so that the queues are there. */
-  run(now: number, v: number, feed: Feed, gone: number) {
+  run(now: number, v: number, feed: Feed, gone: number, /** whether the street ahead of a stop sign is free */ free: (l: Line) => boolean = () => true) {
     let past = now - this.t; if (past < -3500) past += 3600; const same = past >= 0 && past < 4 && Math.abs(gone - this.was - v * past) < 20; this.was = gone; this.t = now;
     if (!same) { this.cars = []; const back = WARM * v; for (let c = feed.number(this.b + back); ; c--) { const s = feed.place(c); if (s != null && s - back < this.a) { this.next = c; break; } if (s == null) { if (c < feed.number(this.a + back) - 2) { this.next = c; break; } continue; } if (s - back <= this.b) this.cars.push({ s: s - back, v, long: feed.long(c), c }); } for (let left = WARM; left > 1e-6; left -= FIRST) this.step(now - left + FIRST, FIRST, v, feed, left - FIRST); return; }
-    for (let left = past; left > 1e-6; left -= STEP) { const dt = Math.min(STEP, left); this.step(now - left + dt, dt, v, feed, left - dt); }
+    for (let left = past; left > 1e-6; left -= STEP) { const dt = Math.min(STEP, left); this.step(now - left + dt, dt, v, feed, left - dt, free); }
   }
   /** To the time `t`, which is `ago` seconds before the feed's. */
-  private step(t: number, dt: number, v0: number, feed: Feed, ago: number) {
+  private step(t: number, dt: number, v0: number, feed: Feed, ago: number, free: (l: Line) => boolean = () => true) {
     let tail = Infinity, fast = 0;
     for (const q of this.cars) {
       const room = (gap: number, dv: number) => { const want = ROOM + Math.max(0, q.v * APART + (q.v * dv) / (2 * Math.sqrt(AWAY * BRAKE))); return (want / Math.max(0.1, gap)) ** 2; }; let r = tail < Infinity ? room(tail - q.s, q.v - fast) : 0;
-      for (const l of this.lines) if (l.s > q.s) { if (l.kind === STOP) { if (q.ok === l) continue; const gap = l.s - q.s; if (gap < 80) r = Math.max(r, room(gap + 1.6, q.v)); if (gap < 3 && q.v < 0.4 && (q.stood = (q.stood ?? 0) + dt) > DWELL) { q.ok = l; q.stood = 0; } break; } const gap = l.s - q.s; if (gap < 120 && lampOn(l.value, (t + 3600) % 3600) !== 2 && (q.v * q.v) / (2 * HARD) < gap) r = Math.max(r, room(gap + 1.6, q.v)); break; }
+      for (const l of this.lines) if (l.s > q.s) { if (l.kind === STOP) { if (q.ok === l) continue; const gap = l.s - q.s; if (gap < 80) r = Math.max(r, room(gap + 1.6, q.v)); if (gap < 3 && q.v < 0.4 && (q.stood = (q.stood ?? 0) + dt) > DWELL && (q.stood > PATIENCE || free(l))) { q.ok = l; q.stood = 0; } break; } const gap = l.s - q.s; if (gap < 120 && lampOn(l.value, (t + 3600) % 3600) !== 2 && (q.v * q.v) / (2 * HARD) < gap) r = Math.max(r, room(gap + 1.6, q.v)); break; }
       const pull = AWAY * (1 - (q.v / v0) ** 4 - r); q.v = Math.min(v0, Math.max(0, q.v + Math.max(-7, pull) * dt)); q.s = Math.max(q.s, Math.min(q.s + q.v * dt, tail - 1.2)); tail = q.s - q.long; fast = q.v;
     }
     while (this.cars.length && this.cars[0].s - this.cars[0].long > this.b) this.cars.shift();
@@ -50,7 +58,7 @@ export function linesOn(l: Lanes, w: Piece, dir: 1 | -1, signs: Iterable<Sign>, 
       const on = ((X - P[i]) * dx + (Z - P[i + 2]) * dz) / L, lo = k === w.from ? -NEAR : -1, hi = k + 2 === w.to ? L + NEAR : L + 1; if (on < lo || on > hi) continue;
       const x = P[i] + (dx / L) * on, z = P[i + 2] + (dz / L) * on, off = (Z - z) * ux - (X - x) * uz; if (off < half - 2 || off > half + 7 || (best && best.off < off)) continue; best = { s: dir * (P[i + 3] + ((P[i + 7] - P[i + 3]) * on) / L), off, ux, uz, x, z };
     }
-    if (!best) continue; const a = dir > 0 ? w.a : -w.b, b = dir > 0 ? w.b : -w.a; if (g.kind === STOP) { if (best.s > a + 6 && best.s < b + 2) out.push({ s: Math.min(b, best.s), kind: STOP, value: 0 }); continue; }
+    if (!best) continue; const a = dir > 0 ? w.a : -w.b, b = dir > 0 ? w.b : -w.a; if (g.kind === STOP) { if (best.s > a + 6 && best.s < b + 2) out.push({ s: Math.min(b, best.s), kind: STOP, value: 0, at: { x: best.x + cx, z: best.z + cz, ux: best.ux, uz: best.uz } }); continue; }
     // the streets crossed before the pole: the nearest one, and those within a carriageway of it
     const hits: [number, number][] = []; for (const [m, o] of others) {
       if (o === w) continue; const r = o.wide / 8; for (let k = o.from; k + 1 < o.to; k++) {
