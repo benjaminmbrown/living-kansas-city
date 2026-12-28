@@ -4,7 +4,7 @@
 
 BUILDINGS.parquet has Overture's id, class, height and wkb; what is mapped as a roof, a carport or a pavilion is open. HEIGHTS are the squares of a laser survey as tools/bake/trees.py keeps them, for how high each roof
 is; without a survey of it a roof gets the height of its kind. ids.json is a list of ids of others that are open, where you know it. With --fuel the roofs at OpenStreetMap's filling stations have
-their lamps on at night. OUT.json: {"asOf", "from", "roofs": [[eaves in 1/10 m, outline, posts, 1 if lit, else 0, ground], ..]}, x, z, x, z, .. in 1/10 m.
+their lamps on at night. OUT.json: {"asOf", "from", "lit" (the same for a lit one), "roofs": [[eaves in 1/10 m, outline, posts, 1 if lit, else 0, ground], ..]}, x, z, x, z, .. in 1/10 m.
 With --land (a folder with the map's meta.json and height.bin.gz) `ground` is how high the land lies at the first post and, for each post, how much higher
 than there, in 1/10 m; without it there is none, and a roof is taken to stand on level ground.
 Where posts stand is a guess: in rows along the roof, the middle row left out under narrow ones.
@@ -75,6 +75,6 @@ def main():
         if h > HIGH: tally['too high, left'] += 1; continue
         P = posts(g)
         tally[how] += 1; r = np.asarray(g.buffer(.3, join_style=2).simplify(.15).exterior.coords)[:-1]; out.append([round(max(h, 2.2) * 10), np.round(r * [10, -10]).astype(int).ravel().tolist(), np.round(P * [10, -10]).astype(int).ravel().tolist()] + [int(lit(g, stations, spots))] + ([lie(at, P)] if at else [])); tally['at filling stations'] += out[-1][3]
-    os.makedirs(os.path.dirname(dest), exist_ok=True); json.dump({'asOf': datetime.date.today().isoformat(), 'from': 'An open roof, as mapped in OpenStreetMap; its posts, pumps and lamps are ours', 'roofs': out}, open(dest, 'w'), separators=(',', ':')); print(len(out), 'roofs,', os.path.getsize(dest) // 1024, 'KB;', tally)
+    os.makedirs(os.path.dirname(dest), exist_ok=True); json.dump({'asOf': datetime.date.today().isoformat(), 'from': 'An open roof, as mapped in OpenStreetMap; its posts are ours', 'lit': 'The canopy of a filling station, as mapped in OpenStreetMap; its posts, pumps and lamps are ours', 'roofs': out}, open(dest, 'w'), separators=(',', ':')); print(len(out), 'roofs,', os.path.getsize(dest) // 1024, 'KB;', tally)
 
 if __name__ == '__main__': sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); main()

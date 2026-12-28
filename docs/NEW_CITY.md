@@ -112,7 +112,7 @@ There is nothing to set up for walks, bike rides and drives (`web/src/live/outin
 - **`works`.** The open tanks, basins and lagoons of water and sewage works, from OpenStreetMap: `CITY=<id> python tools/bake/works.py region.osm.pbf` makes the file. Their outlines are mapped; walls and
   water are drawn the usual way.
 - **`listings`.** What someone knows of a single place, such as an apartment complex, that the map data lacks: how its buildings look, open carports, young trees, a pool deck. One small file for each
-  place in `cities/<id>/bake/listings/`, as described at the top of `tools/bake/listings.py`, which makes the file named here. The map puts it into the tiles as they load, so it needs no new bake.
+  place in `cities/<id>/bake/listings/`, as described at the top of `tools/bake/listings.py`, which makes the file named here. The map puts it into the tiles as they load, so it needs no new bake. The card of a building changed this way says where its look comes from and when it was last updated.
 - **`masses`.** Tall buildings with their setbacks and crowns. The bake makes a block of a tall building, or a base with one tower; with a laser survey, `CITY=<id> python tools/bake/masses.py BUILDINGS.json POINTS.npz
   cities/<id>/static/masses/index.json --list` cuts each into the storeys it has and keeps only those that fit the survey clearly better than before. `cities/kansas-city/bake/masses.py` shows how to make the two input files from
   Overture and the USGS. No new bake is needed. `python tools/bake/test_masses.py` checks the rule.

@@ -1,0 +1,48 @@
+{
+ "name": "City Market",
+ "town": "Kansas City, Missouri",
+ "updated": "2026-12-28",
+ "from": "Brick walls as on photos of 2013 and 2022 from Wikimedia Commons, which show the west wing and the corner building east of Walnut Street; the east and south wings are assumed to match",
+ "buildings": [
+  {
+   "at": [
+    -94.583034,
+    39.10961
+   ],
+   "wall": "brick",
+   "shade": 0.88
+  },
+  {
+   "at": [
+    -94.58143,
+    39.109446
+   ],
+   "wall": "brick",
+   "shade": 0.88
+  },
+  {
+   "at": [
+    -94.582167,
+    39.108687
+   ],
+   "wall": "brick",
+   "shade": 0.88
+  },
+  {
+   "at": [
+    -94.581346,
+    39.108749
+   ],
+   "wall": "brick",
+   "shade": 0.12
+  },
+  {
+   "at": [
+    -94.582947,
+    39.109023
+   ],
+   "wall": "brick",
+   "shade": 0.88
+  }
+ ]
+}
