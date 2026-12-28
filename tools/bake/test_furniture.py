@@ -1,0 +1,20 @@
+"""Tests of furniture.py: python tools/bake/test_furniture.py, with CITY set."""
+import math
+from shapely import LineString as Line
+from furniture import BENCH, BOARD, FLAG, HYDRANT, RACK, beside, faces, kind, outdoors, turn
+
+# what is drawn, and what is not: a pipe under the pavement or a bicycle shed has no post or hoop to show
+assert kind({'amenity': 'bench', 'backrest': 'no'}) == (BENCH, 1) and kind({'amenity': 'bench', 'material': 'stone'}) == (BENCH, 2)
+assert kind({'emergency': 'fire_hydrant', 'fire_hydrant:type': 'underground'}) is None and kind({'emergency': 'fire_hydrant', 'colour': 'yellow'}) == (HYDRANT, 1)
+assert kind({'amenity': 'bicycle_parking', 'bicycle_parking': 'lockers'}) is None and kind({'amenity': 'bicycle_parking', 'capacity': '10'}) == (RACK, 5)
+assert kind({'tourism': 'information', 'information': 'office'}) is None and kind({'tourism': 'information', 'information': 'map'}) == (BOARD, 0)
+# only a pole that is mapped as flying the nation's flag gets one
+assert kind({'man_made': 'flagpole'}) == (FLAG, 0) and kind({'man_made': 'flagpole', 'flag:type': 'national'}) == (FLAG, 1) and kind({'man_made': 'flagpole', 'flag:type': 'national', 'country': 'MX'}) == (FLAG, 0)
+assert not outdoors({'level': '2'}) and not outdoors({'indoor': 'yes'}) and outdoors({'level': '0'})
+# the map draws with x east and z south, and a thing's front at (sin, cos) of its turn
+for d in ('N', 'E', '200'):
+    e, n = faces({'direction': d}); a = math.radians(turn(e, n)); assert abs(math.sin(a) - e) < .02 and abs(math.cos(a) + n) < .02
+assert faces({'direction': 'forward'}) is None
+# off the pavement on the side it is on, and left alone where it stands clear
+street = Line([(0, 0), (100, 0)]); assert beside(50, 1, street, 4) == (50, 4.5) and beside(50, -2, street, 4) == (50, -4.5) and beside(50, 9, street, 4) == (50, 9); x, n = beside(50, 0, street, 4); assert abs(abs(n) - 4.5) < 1e-9
+print('ok')

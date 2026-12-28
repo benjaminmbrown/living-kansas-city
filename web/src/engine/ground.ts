@@ -26,7 +26,7 @@ void main(){ vRoad=road; vec4 A=floor(attr*255.+.5); vec4 w=modelMatrix*vec4(pos
   if(uLift>0.){ vec3 e=cameraPosition-w.xyz; float l=max(length(e),.01); vec4 q=projectionMatrix*viewMatrix*vec4(w.xyz+e*min(uLift/max(e.y,l*.12),.4),1.); if(gl_Position.w>.5&&q.w>.1) gl_Position.z=q.z/q.w*gl_Position.w; } }`
   ;
 
-const FRAG = COMMON_FRAG + /* glsl */ `
+const FRAG = '#define FINE_SHADE\n' + COMMON_FRAG + /* glsl */ `
 varying float vRoad; varying vec3 vW; varying float vAlong; varying float vMat; varying float vW8; varying float vInfo; varying float vAcross; varying vec2 vL;
 uniform float uGlow,uLampKinds; uniform vec3 uPal[44]; uniform float uLotKinds,uEarth,uTracks; uniform float uArea; uniform sampler2D uAreaMap; uniform vec4 uAreaBox; uniform vec3 uAreaPal[24];
 // the kinds' colours, mixed over a soft edge where four cells meet; rgb is the colour times a, a how much of the spot has a kind

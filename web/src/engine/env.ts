@@ -9,7 +9,7 @@ export const U = {
   /** the sky as it is looked at, over the one that is mirrored */ uSkySee: v3(1, 1, 1),
   /** what sunlit green is multiplied by, and how much of that: see daylight in sky.ts */ uGreen: { value: new THREE.Vector4(1, 1, 1, 0) },
   uYear: f(9999), uNight: f(0), uLamps: f(0), /** light on the ground at night, the visitor's setting */ uGlow: f(0), /** the light of the lamps around the view, from above (lightmap.ts), and where it lies: x, z, size, 1 when it is there */ uLightMap: { value: null as THREE.Texture | null }, uLightBox: { value: new THREE.Vector4(0, 0, 1, 0) }, /** 1 where the tiles know each lamp's kind (lamps.ts): the lamps' own pools then light a road seen close, and not a pattern painted along it */ uLampKinds: f(0), uTime: f(0), uHour: f(12), uWet: f(0), uSnow: f(0), uLeaf: f(1), uAutumn: f(0), uSpring: f(0), uGrass: f(1), /** the day of the year the fields are at (sky.ts), 0 to draw them as grass */ uFarmDay: f(0),
-  uShadowMap: { value: null as THREE.Texture | null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: f(1), uShadowTexel: f(1 / 4096), uShadowWorld: f(1),
+  uShadowMap: { value: null as THREE.Texture | null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: f(1), uShadowTexel: f(1 / 4096), uShadowWorld: f(1), /** how much nearer to the light something has to be to shade the ground, in depths of the shadow map */ uShadowFine: f(0.0006),
   uNoise: { value: null as THREE.Texture | null }, uHeight: { value: null as THREE.Texture | null }, uHeightBox: { value: new THREE.Vector4(0, 0, 1, 1) },
   uCloudOff: { value: new THREE.Vector2() }, uSat: f(0), uSatMap: { value: null as THREE.Texture | null }, /** how much of the ground is under trees, see canopy.ts */ uCanopy: { value: null as THREE.Texture | null }, uCanopyBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uCanopyOn: f(0), /** metres from the eye at which the last single trees are gone, see TREE_KEEP; 0 where none are shown */ /** metres from the eye at which the last plants of gardens, lamp posts and rows of crops are gone */ uSmallR: { value: new THREE.Vector3(1e6, 1e6, 1e6) }, uTreeR: f(0), /** the light of the street lamps from afar, and its box; see canopy.ts */ uCityGlow: { value: null as THREE.Texture | null }, uGlowBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uGlowOn: f(0), /** metres from the eye at which single lamps have given way to it; 0 for never */ uLampR: f(0), uSatBox: { value: new THREE.Vector4(0, 0, 1, 1) }, /** the radar drape is showing: storms let it through */ uDrape: f(0), /** a map of kinds over the ground, see live/areas.ts: how strongly it shows, its grid, where it lies and its colours */ uArea: f(0), uAreaMap: { value: null as THREE.Texture | null }, uAreaBox: { value: new THREE.Vector4(0, 0, 1, 0) }, uAreaPal: { value: Array.from({ length: 24 }, () => new THREE.Color()) }, uCloud: f(0.2), uWind: { value: new THREE.Vector2(1, 0) }, uTide: f(0), /** how hard the wind blows just now, 0 still to 1 a gale */ uBlow: f(0.1), uWave: f(0.4),
   uRefl: f(0), uReflOn: f(0), uReflTex: { value: null as THREE.Texture | null }, uRes: { value: new THREE.Vector2(1, 1) }, uTraffic: f(0.5), uTrafficOn: f(1), /** 1 when most drive towards the middle of the city, -1 when away from it */ uLean: f(0), /** x and z of the middle and the radius in which the traffic is drawn as models (live/cars.ts), not painted on the road */ uCars: { value: new THREE.Vector3() }, /** metres driven so far on side streets, avenues and highways */ uDrive: v3(0, 0, 0), uXray: f(0), uPx: f(0.001), uMoonDir: v3(-0.4, 0.5, 0.2), uMoon: f(0), /** the way from the Moon to the Sun, its radius in the sky, how well it shows, and how far its shadows are in */ uMoonSun: v3(0, 1, 0), uMoonRad: f(0.0045), uMoonUp: f(0), uMoonSh: f(0), /** the way to whichever of the two casts the shadows, and 1 if that is the Moon */ uShadowDir: v3(0.4, 0.7, 0.3), uShadowMoon: f(0), uFlash: f(0), uPlain: f(0),
@@ -18,7 +18,7 @@ export const U = {
 export const COMMON_FRAG = /* glsl */ `
 precision highp float; precision highp sampler2D; precision highp sampler2DShadow;
 uniform vec3 uSunDir,uSunCol,uSkyCol,uGndCol,uHorizon,uZenith,uFogCol,uMoonDir,uShadowDir;
-uniform vec4 uGreen; uniform vec3 uDrive,uCars; uniform float uFogDen,uHaze,uFocusDist,uNight,uLamps,uTime,uHour,uWet,uSnow,uLeaf,uAutumn,uSpring,uGrass,uShadowOn,uShadowTexel,uShadowWorld,uCloud,uXray,uPx,uMoon,uFlash,uPlain,uTraffic,uTrafficOn,uLean,uTide,uWave,uRefl,uReflOn,uMoonSh,uShadowMoon;
+uniform vec4 uGreen; uniform vec3 uDrive,uCars; uniform float uFogDen,uHaze,uFocusDist,uNight,uLamps,uTime,uHour,uWet,uSnow,uLeaf,uAutumn,uSpring,uGrass,uShadowOn,uShadowTexel,uShadowWorld,uCloud,uXray,uPx,uMoon,uFlash,uPlain,uTraffic,uTrafficOn,uLean,uTide,uWave,uRefl,uReflOn,uMoonSh,uShadowMoon,uShadowFine;
 uniform float uSat,uDrape,uDusk; uniform sampler2D uSatMap; uniform vec4 uSatBox; uniform vec2 uCloudOff,uWind; uniform vec4 uHeightBox;
 uniform sampler2DShadow uShadowMap; uniform sampler2D uNoise,uHeight; uniform mat4 uShadowMat;
 // the mirrored pass for water reflections keeps only what stands above the water
@@ -34,7 +34,13 @@ float shadowAt(vec3 wp, vec3 N){
   vec4 c=uShadowMat*vec4(p,1.); vec3 s=c.xyz/c.w*.5+.5;
   if(s.z>1.||s.x<0.||s.x>1.||s.y<0.||s.y>1.) return 1.;
   float e=min(min(s.x,1.-s.x),min(s.y,1.-s.y)); float fade=smoothstep(0.,.06,e);
-  s.z-=.0006; float a=h21(gl_FragCoord.xy)*6.283; mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a)); float r=0.;
+
+#ifdef FINE_SHADE
+  s.z-=uShadowFine;
+#else
+  s.z-=.0006;
+#endif
+  float a=h21(gl_FragCoord.xy)*6.283; mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a)); float r=0.;
   for(int i=0;i<7;i++){float t=(float(i)+.5)/7.;vec2 o=R*(vec2(cos(float(i)*2.4),sin(float(i)*2.4))*sqrt(t)*2.1);r+=texture(uShadowMap,vec3(s.xy+o*uShadowTexel,s.z));}
   return mix(1.,r/7.,fade);
 }

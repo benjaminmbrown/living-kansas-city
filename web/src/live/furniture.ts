@@ -1,0 +1,59 @@
+import * as THREE from 'three';
+import type { Engine } from '../engine/engine.ts';
+import { gear, Kit, kitShade, type P3, type RGB } from './pitches.ts';
+
+/**
+ * The small things that stand outdoors: benches, picnic tables, bins, grills, bicycle racks, boards, flagpoles, bleachers, hydrants, from a file of tools/bake/furniture.py.
+ * That one is there, and where, is OpenStreetMap's; what it looks like is the usual for its kind. Put together by squares of the map when the camera is close enough to see them.
+ */
+export interface FurnitureFile { asOf: string; /** kind, x, z in tenths of a metre, the way it faces in degrees, variant, and for bleachers their length and depth in tenths of a metre */ things: number[][] }
+type Up = (x: number, z: number) => number;
+const STEEL: RGB = [0.3, 0.31, 0.32], DARK: RGB = [0.05, 0.055, 0.06], WOOD: RGB = [0.27, 0.2, 0.13], GRAY: RGB = [0.36, 0.33, 0.29], STONE: RGB = [0.42, 0.41, 0.38], GREEN: RGB = [0.05, 0.12, 0.08], RED: RGB = [0.24, 0.035, 0.03], YELLOW: RGB = [0.4, 0.28, 0.05], BLUE: RGB = [0.05, 0.1, 0.26], PAPER: RGB = [0.44, 0.45, 0.4], WHITE: RGB = [0.6, 0.6, 0.58], ALU: RGB = [0.46, 0.47, 0.48];
+export const KINDS = ['bench', 'table', 'bin', 'recycling', 'grill', 'drink', 'rack', 'fire', 'board', 'guidepost', 'flag', 'bleachers', 'hydrant', 'post box', 'nest box'];
+
+/** One thing. Its front is at +v; `own` picks among the usual looks. */
+export function thing(kit: Kit, r: number[], up: Up) {
+  const [k, X, Z, turn, how] = r, x = X / 10, z = Z / 10, base = up(x, z), a = (turn * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), own = Math.abs(X * 7 + Z * 13) % 97, at = (u: number, v: number, y: number): P3 => [x + u * c + v * s, base + y, z - u * s + v * c];
+  /** a block from u0 to u1 across, v0 to v1 deep and y0 to y1 high */
+  const block = (u0: number, u1: number, v0: number, v1: number, y0: number, y1: number, t: RGB) => { const q = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], side = t.map((n) => n * 0.85) as RGB; kit.board(q.map(([u, v]) => at(u, v, y1)), t); for (let i = 0; i < 4; i++) { const [p, o] = [q[i], q[(i + 1) % 4]]; kit.board([at(p[0], p[1], y0), at(o[0], o[1], y0), at(o[0], o[1], y1), at(p[0], p[1], y1)], side); } };
+  const post = (u: number, v: number, top: number, t: RGB, w = 0.03, sides = 5) => kit.bar(at(u, v, -0.15), at(u, v, top), w, t, sides), can = (v: number, w: number, y0: number, y1: number, t: RGB) => { kit.bar(at(0, v, y0), at(0, v, y1), w, t, 9); const n = 9; for (let i = 0; i < n; i++) { const p = (j: number) => at(Math.cos((j / n) * 6.2832) * w, v + Math.sin((j / n) * 6.2832) * w, y1); kit.board([p(i), p(i + 1), at(0, v, y1), at(0, v, y1)], t); } };
+  switch (k) {
+    case 0: {
+      const stone = how >= 2, slat = stone ? STONE : [WOOD, GRAY, GREEN, WOOD][own % 4], w = 0.85; if (stone) { block(-w, w, -0.22, 0.22, 0.36, 0.46, slat); for (const u of [-0.6, 0.6]) block(u - 0.09, u + 0.09, -0.18, 0.18, -0.1, 0.36, slat); } else { for (const v of [-0.16, 0, 0.16]) block(-w, w, v - 0.065, v + 0.065, 0.42, 0.46, slat); for (const u of [-0.7, 0.7]) { post(u, 0.17, 0.42, DARK); post(u, -0.17, 0.42, DARK); kit.bar(at(u, -0.2, 0.41), at(u, 0.2, 0.41), 0.025, DARK, 4); } }
+      if (how % 2 === 0) { for (const [y, v] of [[0.6, -0.27], [0.76, -0.32]]) kit.board([at(-w, v, y), at(w, v, y), at(w, v - 0.04, y + 0.12), at(-w, v - 0.04, y + 0.12)], slat); for (const u of [-0.7, 0.7]) kit.bar(at(u, -0.2, 0.42), at(u, -0.36, 0.86), 0.025, stone ? slat : DARK, 4); } break;
+    }
+    case 1: { const t = how ? STONE : [WOOD, GRAY, GRAY][own % 3]; block(-0.92, 0.92, -0.37, 0.37, 0.71, 0.76, t); for (const v of [-0.7, 0.7]) block(-0.92, 0.92, v - 0.14, v + 0.14, 0.42, 0.46, t); if (how) block(-0.5, 0.5, -0.2, 0.2, -0.1, 0.71, t); for (const u of [-0.62, 0.62]) { if (!how) for (const e of [-1, 1]) kit.bar(at(u, e * 0.66, -0.05), at(u, e * 0.2, 0.71), 0.035, t, 4); kit.bar(at(u, -0.7, 0.4), at(u, 0.7, 0.4), 0.03, t, 4); } break; }
+    case 2: can(0, 0.27, -0.05, 0.86, [DARK, GREEN, DARK, STEEL][own % 4]); can(0, 0.19, 0.86, 0.95, DARK); break;
+    case 3: can(0, 0.27, -0.05, 0.9, BLUE); can(0, 0.17, 0.9, 0.97, DARK); break;
+    case 4: post(0, 0, 0.72, DARK, 0.045); block(-0.26, 0.26, -0.2, 0.2, 0.7, 0.74, DARK); block(-0.26, 0.26, -0.2, -0.17, 0.74, 0.95, DARK); for (const u of [-0.25, 0.25]) block(u - 0.015, u + 0.015, -0.2, 0.2, 0.74, 0.95, DARK); for (const v of [-0.08, 0, 0.08, 0.16]) kit.bar(at(-0.25, v, 0.88), at(0.25, v, 0.88), 0.012, STEEL, 3); break;
+    case 5: block(-0.15, 0.15, -0.15, 0.15, -0.1, 0.86, own % 2 ? GREEN : STONE); block(-0.17, 0.17, -0.16, 0.26, 0.86, 0.93, ALU); break;
+    case 6: { const n = Math.max(1, how); for (let i = 0; i < n; i++) { const u = (i - (n - 1) / 2) * 0.8, p = (j: number) => { const t = (j / 6) * Math.PI; return at(u, Math.cos(t) * 0.35, 0.5 + Math.sin(t) * 0.35); }; for (const e of [-0.35, 0.35]) post(u, e, 0.5, own % 3 ? STEEL : DARK, 0.026); for (let j = 0; j < 6; j++) kit.bar(p(j), p(j + 1), 0.026, own % 3 ? STEEL : DARK, 5); } break; }
+    case 7: { const n = 10; for (let i = 0; i < n; i++) { const p = (j: number, w: number, y: number) => at(Math.cos((j / n) * 6.2832) * w, Math.sin((j / n) * 6.2832) * w, y), t = i % 2 ? STONE : (STONE.map((v) => v * 0.8) as RGB); kit.board([p(i, 0.62, -0.1), p(i + 1, 0.62, -0.1), p(i + 1, 0.62, 0.3), p(i, 0.62, 0.3)], t); kit.board([p(i, 0.62, 0.3), p(i + 1, 0.62, 0.3), p(i + 1, 0.46, 0.3), p(i, 0.46, 0.3)], t); kit.board([p(i, 0.46, 0.08), p(i + 1, 0.46, 0.08), at(0, 0, 0.08), at(0, 0, 0.08)], DARK); } break; }
+    case 8: { const w = how ? 0.4 : 0.6, lo = how ? 0.9 : 0.95, hi = how ? 1.45 : 1.85; for (const u of [-w - 0.05, w + 0.05]) post(u, 0, hi + 0.12, WOOD, 0.05); block(-w, w, -0.03, 0.03, lo, hi, own % 2 ? GREEN : WOOD); kit.board([at(-w + 0.06, 0.04, lo + 0.07), at(w - 0.06, 0.04, lo + 0.07), at(w - 0.06, 0.04, hi - 0.07), at(-w + 0.06, 0.04, hi - 0.07)], PAPER); if (!how) for (const e of [-1, 1]) kit.board([at(-w - 0.15, e * 0.26, hi + 0.08), at(w + 0.15, e * 0.26, hi + 0.08), at(w + 0.15, 0, hi + 0.24), at(-w - 0.15, 0, hi + 0.24)], WOOD); break; }
+    case 9: post(0, 0, 1.5, WOOD, 0.06, 4); for (const [y, e] of [[1.36, 1], [1.16, -1]]) kit.board([at(0, 0.07, y - 0.07), at(e * 0.5, 0.07, y - 0.07), at(e * 0.5, 0.07, y + 0.07), at(0, 0.07, y + 0.07)], GRAY); break;
+    case 10: { const h = 7.6; kit.bar(at(0, 0, -0.1), at(0, 0, h), 0.05, ALU, 6); can(0, 0.08, h, h + 0.12, YELLOW); if (!how) break; // the flag in a light wind, the same way everywhere
+      const L = 1.9, H = 1, N = 6, p = (i: number, y: number): P3 => { const t = (i / N) * L; return [x + 0.05 + t * 0.96, base + h - 0.15 - y - t * 0.1, z + Math.sin((i / N) * 7) * 0.1 * (i / N + 0.3)]; }; for (let i = 0; i < N; i++) for (let j = 0; j < 13; j++) { const star = i < 2.4 * (N / 6) && j < 7; kit.board([p(i, (j / 13) * H), p(i + 1, (j / 13) * H), p(i + 1, ((j + 1) / 13) * H), p(i, ((j + 1) / 13) * H)], star ? [0.05, 0.06, 0.17] : j % 2 ? WHITE : RED); } break; }
+    case 11: { const L = r[5] / 10, D = r[6] / 10, n = Math.max(2, Math.min(12, Math.round(D / 0.75))), d = D / n; for (let i = 0; i < n; i++) { const v = D / 2 - (i + 0.5) * d, y = 0.42 + i * 0.24; block(-L / 2, L / 2, v - 0.14, v + 0.14, y - 0.05, y, ALU); if (i) block(-L / 2, L / 2, v + 0.18, v + Math.min(0.5, d * 0.7), y - 0.44, y - 0.4, STEEL); } const top = 0.42 + (n - 1) * 0.24, m = Math.max(1, Math.round(L / 2.4)); for (let i = 0; i <= m; i++) { const u = ((i / m) * 2 - 1) * (L / 2 - 0.1); kit.bar(at(u, D / 2 - d / 2, 0.36), at(u, -D / 2 + d / 2, top - 0.06), 0.035, STEEL, 4); for (const t of [0.15, 0.55, 0.97]) post(u, D / 2 - d / 2 - t * (D - d), 0.36 + t * (top - 0.42), STEEL, 0.03, 4); if (n > 4) post(u, -D / 2, top + 0.95, STEEL, 0.025, 4); } if (n > 4) for (const y of [0.5, 0.95]) kit.bar(at(-L / 2, -D / 2, top + y), at(L / 2, -D / 2, top + y), 0.025, STEEL, 4); break; }
+    case 12: { const t = how ? YELLOW : RED; can(0, 0.17, -0.05, 0.06, t); can(0, 0.11, 0.06, 0.6, t); can(0, 0.14, 0.58, 0.63, t); can(0, 0.08, 0.63, 0.74, t); kit.bar(at(-0.2, 0, 0.45), at(0.2, 0, 0.45), 0.055, t, 6); kit.bar(at(0, 0, 0.42), at(0, 0.21, 0.42), 0.07, t, 6); break; }
+    case 13: { for (const u of [-0.2, 0.2]) for (const v of [-0.18, 0.18]) post(u, v, 0.2, BLUE, 0.03, 4); block(-0.26, 0.26, -0.24, 0.24, 0.15, 1.05, BLUE); const n = 6, p = (i: number, u: number) => { const q = (i / n) * Math.PI; return at(u, Math.cos(q) * 0.24, 1.05 + Math.sin(q) * 0.24); }; for (let i = 0; i < n; i++) { kit.board([p(i, -0.26), p(i, 0.26), p(i + 1, 0.26), p(i + 1, -0.26)], BLUE); for (const u of [-0.26, 0.26]) kit.board([p(i, u), p(i + 1, u), at(u, 0, 1.05), at(u, 0, 1.05)], BLUE); } break; }
+    case 14: post(0, 0, 1.5, GRAY, 0.04, 4); block(-0.09, 0.09, -0.08, 0.1, 1.45, 1.72, WOOD); break;
+  }
+}
+
+const /** side of a square that is put together at once, metres */ SQUARE = 250, /** how far off they are still seen */ FAR = 520, KEPT = 70;
+export class Furniture {
+  group = new THREE.Group(); private squares = new Map<string, number[][]>(); private built = new Map<string, { mesh: THREE.Mesh; used: number }>(); private frame = 0; private mat: THREE.Material | null = null; private shade: THREE.Material | null = null;
+  constructor(private en: Engine, private on: () => boolean) { this.group.visible = false; en.scene.add(this.group); }
+  load(f: FurnitureFile) { for (const r of f.things) { const k = `${Math.floor(r[1] / 10 / SQUARE)},${Math.floor(r[2] / 10 / SQUARE)}`, l = this.squares.get(k); if (l) l.push(r); else this.squares.set(k, [r]); } }
+  private make(l: number[][]) {
+    const kit = new Kit(), g = new THREE.BufferGeometry(), up: Up = (x, z) => this.en.city.height(x, z); for (const r of l) thing(kit, r, up);
+    for (const [k, v] of [['position', kit.pos], ['normal', kit.nor], ['tone', kit.col]] as const) g.setAttribute(k, new THREE.Float32BufferAttribute(v, 3)); g.setIndex(kit.idx); g.computeBoundingSphere(); this.mat ??= gear()[0]; const o = new THREE.Mesh(g, this.mat); o.renderOrder = 7; o.matrixAutoUpdate = false; o.userData.depth = this.shade ??= kitShade(); this.en.casters.push(o); this.group.add(o); return o;
+  }
+  update() {
+    this.frame++; const p = this.en.rig.pose, e = this.en.rig.cam.position, far = FAR * this.en.city.more, show = this.on() && this.squares.size > 0 && !!this.en.city.heightData && e.y - Math.max(0, this.en.city.height(e.x, e.z)) < far; this.group.visible = show; if (!show) return;
+    for (const b of this.built.values()) b.mesh.visible = false; const end = performance.now() + 2, close: [number, string][] = [], x = p.dist < far ? p.x : e.x, z = p.dist < far ? p.z : e.z, R = far + SQUARE;
+    for (let i = Math.floor((x - R) / SQUARE); i <= Math.floor((x + R) / SQUARE); i++) for (let j = Math.floor((z - R) / SQUARE); j <= Math.floor((z + R) / SQUARE); j++) { const k = `${i},${j}`; if (!this.squares.has(k)) continue; const cx = (i + 0.5) * SQUARE, cz = (j + 0.5) * SQUARE, d = Math.hypot(Math.max(0, Math.abs(cx - e.x) - SQUARE / 2), e.y - Math.max(0, this.en.city.height(cx, cz)), Math.max(0, Math.abs(cz - e.z) - SQUARE / 2)); if (d < far) close.push([d, k]); }
+    close.sort((a, b) => a[0] - b[0]); for (const [, k] of close) { let b = this.built.get(k); if (!b) { if (performance.now() > end) continue; b = { mesh: this.make(this.squares.get(k)!), used: 0 }; this.built.set(k, b); } b.used = this.frame; b.mesh.visible = true; }
+    if (this.built.size > KEPT) for (const [k, b] of [...this.built].sort((a, c) => a[1].used - c[1].used).slice(0, this.built.size - KEPT)) { if (b.used === this.frame) break; this.group.remove(b.mesh); this.en.casters.splice(this.en.casters.indexOf(b.mesh), 1); b.mesh.geometry.dispose(); this.built.delete(k); }
+  }
+}

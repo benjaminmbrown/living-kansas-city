@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Engine } from '../engine/engine.ts';
 import type { Listing } from '../engine/listings.ts';
-import { gear, Kit, type P3, type RGB } from './pitches.ts';
+import { gear, Kit, kitShade, type P3, type RGB } from './pitches.ts';
 import { fence } from './zoo.ts';
 import { B, Batch } from './models.ts';
 
@@ -90,7 +90,7 @@ export function playRows(r: PlayRow, metric: boolean): [string, string][] {
 const /** side of a square of the map that is put together at once, metres */ SQUARE = 400, /** how far off docks and roofs are still seen, and the smaller things */ FAR = 2600, NEAR = 700, KEPT = 90;
 type Thing = { far?: (far: Kit, near: Kit, up: Up) => void; /** the posts of a roof that is a building of the map: they stay when the layer is off, or it would hang in the air */ kept?: (kit: Kit, up: Up) => void; near?: (near: Kit, up: Up) => void }; interface Built { kept: THREE.Mesh | null; far: THREE.Mesh | null; near: THREE.Mesh | null; net: THREE.Mesh | null; used: number }
 export class Parkland {
-  group = new THREE.Group(); private squares = new Map<string, Thing[]>(); private built = new Map<string, Built>(); private frame = 0; private mats: THREE.ShaderMaterial[] | null = null; private file: ParklandFile | null = null; private grounds: { r: PlayRow; x: number; z: number; reach: number }[] = [];
+  group = new THREE.Group(); private squares = new Map<string, Thing[]>(); private built = new Map<string, Built>(); private frame = 0; private mats: THREE.ShaderMaterial[] | null = null; private shade: THREE.Material | null = null; private file: ParklandFile | null = null; private grounds: { r: PlayRow; x: number; z: number; reach: number }[] = [];
   /** how far a seat is swung out now, in radians, by the playground, the piece in its row and the seat; people.ts knows who sits there */ sways: (id: number, at: number, seat: number) => number = () => 0; private swings: { id: number; i: number; x: number; z: number; a: number }[] = []; private seats: Batch | null = null; private M = new THREE.Matrix4(); private white = new THREE.Color(1, 1, 1);
   constructor(private en: Engine, private on: () => boolean) { this.group.visible = false; en.scene.add(this.group); }
   load(f: ParklandFile) {
@@ -111,7 +111,8 @@ export class Parkland {
   private make(l: Thing[]): Built {
     this.mats ??= gear(); const up: Up = (x, z) => this.en.city.height(x, z), far = new Kit(), near = new Kit(), kept = new Kit(); for (const t of l) { t.kept?.(kept, up); t.far?.(far, near, up); t.near?.(near, up); }
     const mesh = (m: THREE.Material, idx: number[], order: number, a: Record<string, [number[], number]>) => { if (!idx.length) return null; const g = new THREE.BufferGeometry(); for (const [k, [v, n]] of Object.entries(a)) g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); g.setIndex(idx); g.computeBoundingSphere(); const o = new THREE.Mesh(g, m); o.renderOrder = order; o.matrixAutoUpdate = false; o.visible = false; this.group.add(o); return o; }, solid = (k: Kit) => mesh(this.mats![0], k.idx, 7, { position: [k.pos, 3], normal: [k.nor, 3], tone: [k.col, 3] });
-    return { kept: solid(kept), far: solid(far), near: solid(near), net: mesh(this.mats[1], near.nidx, 9, { position: [near.net, 3], weave: [near.uv, 4] }), used: this.frame };
+    const small = solid(near); if (small) { small.userData.depth = this.shade ??= kitShade(); this.en.casters.push(small); }
+    return { kept: solid(kept), far: solid(far), near: small, net: mesh(this.mats[1], near.nidx, 9, { position: [near.net, 3], weave: [near.uv, 4] }), used: this.frame };
   }
   update() {
     this.frame++; const on = this.on(), show = !!this.file && this.en.rig.pose.dist < FAR * 1.4 && !!this.en.city.heightData; this.group.visible = show; if (!show) return; this.sway(on);
@@ -119,6 +120,6 @@ export class Parkland {
     for (let i = Math.floor((f.x - FAR) / SQUARE); i <= Math.floor((f.x + FAR) / SQUARE); i++) for (let j = Math.floor((f.z - FAR) / SQUARE); j <= Math.floor((f.z + FAR) / SQUARE); j++) { const k = `${i},${j}`; if (this.squares.has(k)) close.push([Math.hypot((i + 0.5) * SQUARE - e.x, e.y, (j + 0.5) * SQUARE - e.z), k]); }
     close.sort((a, b) => a[0] - b[0]); for (const b of this.built.values()) for (const m of [b.kept, b.far, b.near, b.net]) if (m) m.visible = false;
     for (const [d, k] of close) { if (d > FAR + SQUARE) break; let b = this.built.get(k); if (!b) { if (performance.now() > end) continue; b = this.make(this.squares.get(k)!); this.built.set(k, b); } b.used = this.frame; const g = on && d < NEAR + SQUARE * 0.7; if (b.kept) b.kept.visible = true; if (b.far) b.far.visible = on; if (b.near) b.near.visible = g; if (b.net) b.net.visible = g; }
-    if (this.built.size > KEPT) for (const [k, b] of [...this.built].sort((a, c) => a[1].used - c[1].used).slice(0, this.built.size - KEPT)) { if (b.used === this.frame) break; for (const m of [b.kept, b.far, b.near, b.net]) if (m) { this.group.remove(m); m.geometry.dispose(); } this.built.delete(k); }
+    if (this.built.size > KEPT) for (const [k, b] of [...this.built].sort((a, c) => a[1].used - c[1].used).slice(0, this.built.size - KEPT)) { if (b.used === this.frame) break; const cast = b.near ? this.en.casters.indexOf(b.near) : -1; if (cast >= 0) this.en.casters.splice(cast, 1); for (const m of [b.kept, b.far, b.near, b.net]) if (m) { this.group.remove(m); m.geometry.dispose(); } this.built.delete(k); }
   }
 }

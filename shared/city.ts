@@ -184,6 +184,8 @@ export interface City {
   lakeColor?: string;
   /** A file among the static files with the fences, docks, open shelters and playgrounds of the parks (see web/src/live/parkland.ts), made by tools/bake/parkland.py. */
   parkland?: string;
+  /** A file among the static files with benches, picnic tables, racks, hydrants and the like (see web/src/live/furniture.ts), made by tools/bake/furniture.py. Drawn with the layer of `parkland`, which it needs. */
+  furniture?: string;
   /** A file among the static files with fountains (see web/src/live/fountains.ts), made by tools/bake/fountains.py. */
   fountains?: string;
   /** A file among the static files with where made-up people walk, go in and mow (see web/src/live/people.ts), made by tools/bake/people.py. With `parkland` and `pitches` they also play there. */

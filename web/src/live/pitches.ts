@@ -170,6 +170,8 @@ export function sheet(l: Lay, up: (x: number, z: number) => number, r: PitchRow,
 
 const /** side of a square of the map whose fields are put together, metres */ SQUARE = 500, /** how far off the camera still sees the lines, and the equipment */ LINES = 2600, GEAR = 800, KEPT = 90;
 /** What a Kit is drawn with: its solid parts, and its netting. */
+/** What a mesh of a kit is drawn with where only its shadow counts: `userData.depth` of something among the engine's `casters`. */
+export const kitShade = () => new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: 'void main(){ gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', fragmentShader: 'void main(){ gl_FragColor=vec4(1.); }' });
 export const gear = () => [new THREE.ShaderMaterial({ uniforms: { ...U }, vertexShader: KIT_VERT, fragmentShader: KIT_FRAG, side: THREE.DoubleSide }), new THREE.ShaderMaterial({ uniforms: { ...U }, vertexShader: NET_VERT, fragmentShader: NET_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide })];
 interface Built { paint: THREE.Mesh; solid: THREE.Mesh | null; net: THREE.Mesh | null; used: number }
 export class Pitches {
