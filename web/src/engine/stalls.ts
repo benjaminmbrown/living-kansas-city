@@ -68,7 +68,8 @@ export function stalls(p: Int16Array, a: Uint8Array, i: ArrayLike<number>, /** s
         const r = run as (Row & { off: number }) | null; if (r) tries.unshift([r.off, r.deep]); let hit = 0, off = 0, deep = 0; for (const [o, d] of tries) { hit = fits(x + ox * o, z + oz * o, ox, oz, d); if (hit) { off = o; deep = d; break; } }
         if (!hit) { end(); continue; } if (r && (r.off !== off || r.deep !== deep || r.lot !== hit)) end();
         const line = (w: number): [[number, number, number], [number, number, number]] => { const [qx, qy, qz, ex, ez] = place(l, s + w), nx = -ez * side, nz = ex * side; return [[qx + nx * off, qy, qz + nz * off], [qx + nx * (off + deep), qy, qz + nz * (off + deep)]]; };
-        if (!run) { const [u, v] = line(-WIDE / 2); run = { near: [u], far: [v], lot: hit, deep, off }; } const [u, v] = line(WIDE / 2); run.near.push(u); run.far.push(v); hold(x + ox * off, z + oz * off, ox, oz, deep);
+        /* in a bend it would be a wedge */ const [u0, v0] = line(-WIDE / 2), [u, v] = line(WIDE / 2); if ([[u0, u], [v0, v]].some(([a, b]) => Math.abs(Math.hypot(a[0] - b[0], a[2] - b[2]) - WIDE) > 0.45)) { end(); continue; }
+        if (!run) run = { near: [u0], far: [v0], lot: hit, deep, off }; run.near.push(u); run.far.push(v); hold(x + ox * off, z + oz * off, ox, oz, deep);
       }
       end();
     }

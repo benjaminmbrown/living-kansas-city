@@ -31,6 +31,12 @@ describe('car parks', () => {
     /* a lane of parked cars between the two */ const b = ground([lot, { m: 16, info: 8, box: [40.5, -30, 45.9, 30] }], [street]); expect(b.rows.some((r) => r.lot === 8)).toBe(true); expect(Math.max(...b.aisles.filter((q) => q.x.some((x) => x < 0)).flatMap((q) => q.x))).toBeLessThan(41);
     /* nor to one that is far off */ expect(Math.max(...ground([lot], [{ ...street, at: [70, -60, 70, 60] }]).aisles[0].x)).toBeLessThan(41);
   });
+  it('are never wedges where an aisle bends', () => {
+    const lot = { from: 0, to: 0, half: 1.5, walk: 0, mat: 29, link: false, one: false, lamps: 0 }, X: number[] = [], Z: number[] = []; for (let k = 0; k <= 30; k++) { const w = (k / 30) * Math.PI / 2; X.push(Math.sin(w) * 14); Z.push(-Math.cos(w) * 14); }
+    X.unshift(-40); Z.unshift(-14); X.push(14); Z.push(40); const s = [0]; for (let k = 1; k < X.length; k++) s.push(s[k - 1] + Math.hypot(X[k] - X[k - 1], Z[k] - Z[k - 1]));
+    const p = [-60, -60, 60, -60, -60, 60, 60, 60].flatMap((v, k, l) => (k % 2 ? [] : [v * 16, 80, l[k + 1] * 16, 0])), r = stalls(Int16Array.from(p), Uint8Array.from([0, 1, 2, 3].flatMap(() => [16, 128, 0, 7])), [0, 2, 1, 1, 2, 3], [{ ...lot, x: X, y: X.map(() => 5), z: Z, s }]); expect(count(r)).toBeGreaterThan(30);
+    for (const w of r.rows) for (const l of [w.near, w.far]) for (let k = 1; k < l.length; k++) expect(Math.abs(Math.hypot(l[k][0] - l[k - 1][0], l[k][2] - l[k - 1][2]) - 2.75)).toBeLessThan(0.5);
+  });
   it('beside a street have their stalls start at the kerb, as where a lot runs along an apartment street', () => {
     const r = ground([{ m: 16, box: [-30, 4, 30, 9.4] }], [{ m: 30, w: 8, at: [-60, 0, 60, 0] }]); expect(r.rows).toHaveLength(1); expect(count(r)).toBeGreaterThan(18);
   });
