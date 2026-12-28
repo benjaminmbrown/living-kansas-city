@@ -223,6 +223,7 @@
   ] },
   "listings": "/listings/index.json",
   "masses": "/masses/index.json",
+  "shelters": "/shelters/index.json",
   "tanks": "/tanks/index.json",
   "signs": "/signs/kc.bin",
   "power": "/power/index.json",

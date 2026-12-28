@@ -26,6 +26,12 @@ describe('what is known of one place', () => {
     const top = [...s.i.slice(3)].map((v) => [s.p[v * 4] / 16, s.p[v * 4 + 1] / 16]); expect(Math.max(...top.map((q) => q[1]))).toBe(330); expect(top.filter((q) => q[1] > 310).every((q) => q[0] >= 5 && q[0] <= 15)).toBe(true);
     expect([...s.a.slice(64, 68)]).toEqual([9, 9, 30, 9]); expect(s.info[5] / 4).toBe(330); expect(s.p[37] / 16).toBe(308);
   });
+  it('opens a roof on posts: nothing between the ground and its edge but posts, an underside, and the building next to it as it was', () => {
+    const s = { p: new Int16Array([...block(0), ...block(40)]), a: new Uint8Array(16 * 4).fill(9).fill(7, 32), i: new Uint16Array([1, 3, 5, 9, 11, 13]) }; enrich(s, { looks: [{ ring, open: 4, posts: [50, 50, 150, 150], style: 6, tint: 7 }] });
+    expect(s.p[5] / 16).toBe(304); expect(s.p[1] / 16).toBeCloseTo(303.7, 1); expect(s.p[37] / 16).toBe(308); const at = [...s.i].filter((v) => v >= 16).map((v) => [s.p[v * 4] / 16, s.p[v * 4 + 1] / 16]); /* what was added */
+    expect(at.some((q) => q[1] < 300)).toBe(true); expect(at.filter((q) => q[1] < 303).every((q) => Math.abs(q[0] - 5) < 0.3 || Math.abs(q[0] - 15) < 0.3)).toBe(true); expect(at.filter((q) => Math.abs(q[1] - 303.7) < 0.1).length).toBeGreaterThanOrEqual(3); expect([...s.i.slice(3, 6)]).toEqual([9, 11, 13]);
+  });
+  it('gives no posts to a roof that something else draws already', () => { const s = { p: new Int16Array(block(0)), a: new Uint8Array(32), i: new Uint16Array([0, 1, 2]) }; enrich(s, { looks: [{ ring, gone: 1 }, { ring, open: 4, posts: [50, 50] }] }); expect(s.i.length).toBe(0); });
   it('leaves a square alone that does not have the building', () => { const s = { p: new Int16Array(block(40)), a: new Uint8Array(32), i: new Uint16Array([0, 1, 2]) }; enrich(s, { looks: [{ ring, mass: tower }] }); expect(s.p.length).toBe(32); expect([...s.i]).toEqual([0, 1, 2]); });
   it('raises walls that face outward and go into sloping ground', () => {
     const { p, i } = raised([tower[0]]); expect(Math.min(...p.filter((_, k) => k % 3 === 1))).toBeLessThan(0);

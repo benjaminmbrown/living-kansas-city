@@ -206,6 +206,8 @@ export interface City {
   listings?: string;
   /** A file among the static files with better shapes for tall buildings: setbacks and crowns, as tools/bake/masses.py cuts them from a laser survey. */
   masses?: string;
+  /** Another with the roofs that stand on posts, which the tiles have as buildings with walls: canopies, carports, shelters (tools/bake/shelters.py). */
+  shelters?: string;
   /** A file among the static files with the city's water towers, { tanks: [...] } (see web/src/live/tanks.ts). */
   tanks?: string;
   /** a racetrack to draw, with a made-up race on it (see web/src/live/race.ts), marked as simulated: the middle of the racing surface as

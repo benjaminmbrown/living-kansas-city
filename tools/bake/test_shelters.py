@@ -1,0 +1,13 @@
+"""python tools/bake/test_shelters.py"""
+import sys, tempfile, numpy as np, shapely
+from shapely.affinity import rotate
+from shelters import PAD, posts, surveyed
+
+for w, d, rows in ((20, 6, 2), (6, 20, 2), (12, 2, 1), (40, 24, 4)): # posts stand under the roof, in rows along its longer side, and are not far apart
+    g = rotate(shapely.box(0, 0, w, d), 30); p = posts(g); assert shapely.contains_xy(g, p[:, 0], p[:, 1]).all(); assert len(p) % rows == 0 and len(p) >= 2 * rows, (w, d, len(p))
+    near = np.sort(np.hypot(*(p[:, None] - p[None]).transpose(2, 0, 1)), 1)[:, 1]; assert near.max() < 12 and near.min() > 1
+bent = shapely.Polygon([(0, 0), (30, 0), (30, 8), (8, 8), (8, 30), (0, 30)]); p = posts(bent); assert len(p) and shapely.contains_xy(bent, p[:, 0], p[:, 1]).all() # none in the yard of a bent one
+with tempfile.TemporaryDirectory() as t: # the survey says how high; row 0 is north
+    h = np.zeros((1030, 1030), 'u1'); h[1000 + PAD - 220:1000 + PAD - 200, 100 + PAD:130 + PAD] = 18; np.savez(f'{t}/2_3.npz', h=h)
+    assert surveyed(t, shapely.box(2100, 3200, 2130, 3220)) == 4.5; assert surveyed(t, shapely.box(2100, 3300, 2130, 3320)) is None; assert surveyed(t, shapely.box(9100, 3300, 9130, 3320)) is None
+print('ok')

@@ -1,0 +1,54 @@
+"""Roofs on posts: canopies of filling stations, carports, picnic shelters, market sheds. The bake draws every building with walls; the map opens these as their tiles load.
+
+    CITY=<id> python tools/bake/shelters.py BUILDINGS.parquet HEIGHTS OUT.json [--more ids.json]
+
+BUILDINGS.parquet has Overture's id, class, height and wkb; what is mapped as a roof, a carport or a pavilion is open. HEIGHTS are the squares of a laser survey as tools/bake/trees.py keeps them, for how high each roof
+is; without a survey of it a roof gets the height of its kind. ids.json is a list of ids of others that are open, where you know it. OUT.json: {"asOf", "from", "roofs": [[eaves in 1/10 m, outline, posts], ..]}, x, z, x, z, .. in 1/10 m.
+Where posts stand is a guess: in rows along the roof, the middle row left out under narrow ones.
+"""
+import datetime, json, os, sys
+import numpy as np, shapely
+
+OPEN = ('roof', 'carport', 'pavilion'); LEAST, MOST, HIGH = 9, 3000, 14 # square metres; metres: what is higher is part of something else
+PAD = 15
+
+def posts(g):
+    """[(x, n)] of the posts under a roof: rows along its longer side, about 6 m from one to the next, a little in from the edge."""
+    c = shapely.get_coordinates(g.minimum_rotated_rectangle)[:4]; e, f = c[1] - c[0], c[3] - c[0]
+    if np.hypot(*e) < np.hypot(*f): c = np.roll(c, -1, 0); e, f = c[1] - c[0], c[3] - c[0]
+    a, b = np.hypot(*e), np.hypot(*f); e, f = e / a, f / b; side = min(.9, b * .15); end = min(.9, a * .15); rows = [b / 2] if b < 2.4 else np.linspace(side, b - side, max(2, int(np.ceil((b - 2 * side) / 11)) + 1)); along = np.linspace(end, a - end, max(2, int(round((a - 2 * end) / 6.)) + 1))
+    p = np.array([c[0] + e * s + f * t for t in rows for s in along]); q = g.buffer(-.15)
+    return p[shapely.contains_xy(q, p[:, 0], p[:, 1])]
+
+def surveyed(folder, g, kept={}):
+    """The height of the eaves, or None where the survey saw no roof."""
+    x, n = shapely.get_coordinates(g.centroid)[0]; k = (int(x // 1000), int(n // 1000))
+    if k not in kept:
+        if len(kept) > 8: kept.clear()
+        f = f'{folder}/{k[0]}_{k[1]}.npz'; kept[k] = np.load(f)['h'] if os.path.exists(f) else None
+    h = kept[k]
+    if h is None: return None
+    b = g.bounds; u0, u1 = int(b[0] - k[0] * 1000 + PAD), int(b[2] - k[0] * 1000 + PAD) + 1; v0, v1 = int(k[1] * 1000 + 1000 + PAD - b[3]), int(k[1] * 1000 + 1000 + PAD - b[1]) + 1; u0, v0 = max(0, u0), max(0, v0); w = h[v0:v1, u0:u1]
+    if not w.size: return None
+    cx, cy = np.meshgrid(np.arange(w.shape[1]) + u0 + .5 - PAD + k[0] * 1000, k[1] * 1000 + 1000 + PAD - (np.arange(w.shape[0]) + v0 + .5)); m = shapely.contains_xy(g.buffer(-.5), cx, cy)
+    if m.sum() < 4: m = shapely.contains_xy(g, cx, cy)
+    if m.sum() < 3: return None
+    z = w[m] / 4.; return float(np.quantile(z, .3)) if np.median(z) > 1.9 else None
+
+def main():
+    import duckdb
+    from geo import fwd
+    a = sys.argv[1:]; more = set(json.load(open(a[a.index('--more') + 1]))) if '--more' in a else set(); src, heights, dest = a[:3]; out, tally = [], {'surveyed': 0, 'mapped': 0, 'by kind': 0, 'too high, left': 0, 'too small or large, left': 0, 'odd outline, left': 0}
+    for i, cls, high, wkb in sorted(duckdb.connect().execute(f"select id, class, height, wkb from '{src}'").fetchall()):
+        if cls not in OPEN and i not in more: continue
+        g = shapely.transform(shapely.from_wkb(bytes(wkb)), lambda p: np.column_stack(fwd(*p.T)))
+        if g.geom_type != 'Polygon' or not g.is_valid: tally['odd outline, left'] += 1; continue
+        if not LEAST <= g.area <= MOST: tally['too small or large, left'] += 1; continue
+        h, how = surveyed(heights, g), 'surveyed'
+        if h is None: h, how = (float(high), 'mapped') if high and high < HIGH else (2.8 if cls == 'carport' or g.area < 60 else 4.4, 'by kind')
+        if h > HIGH: tally['too high, left'] += 1; continue
+        P = posts(g)
+        tally[how] += 1; r = np.asarray(g.buffer(.3, join_style=2).simplify(.15).exterior.coords)[:-1]; out.append([round(max(h, 2.2) * 10), np.round(r * [10, -10]).astype(int).ravel().tolist(), np.round(P * [10, -10]).astype(int).ravel().tolist()])
+    os.makedirs(os.path.dirname(dest), exist_ok=True); json.dump({'asOf': datetime.date.today().isoformat(), 'from': 'An open roof, as mapped in OpenStreetMap; its posts are ours', 'roofs': out}, open(dest, 'w'), separators=(',', ':')); print(len(out), 'roofs,', os.path.getsize(dest) // 1024, 'KB;', tally)
+
+if __name__ == '__main__': sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); main()
