@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Kit } from '../web/src/live/pitches.ts';
-import { KINDS, thing } from '../web/src/live/furniture.ts';
+import { fence } from '../web/src/live/zoo.ts';
+import { KINDS, line, thing } from '../web/src/live/furniture.ts';
 
 const drawn = (r: number[]) => { const k = new Kit(); thing(k, r, () => 240); const of = (n: number) => k.pos.filter((_, i) => i % 3 === n); return { k, x: of(0), y: of(1), z: of(2) }; };
 describe('benches, racks and the like', () => {
@@ -13,4 +14,9 @@ describe('benches, racks and the like', () => {
   });
   it('raises the rows of bleachers away from the field', () => { const { y, z } = drawn([11, 0, 0, 0, 0, 100, 40]), mean = (f: (v: number) => boolean) => { const l = y.filter((_, i) => f(z[i])); return l.reduce((a, b) => a + b, 0) / l.length; }; expect(mean((v) => v < -1)).toBeGreaterThan(mean((v) => v > 1) + 0.5); });
   it('knows the kinds in the order the bake numbers them', () => { const s = readFileSync(new URL('../tools/bake/furniture.py', import.meta.url), 'utf8').match(/^(BENCH.*) = range\((\d+)\)/m)!; expect(s[1].split(', ')).toHaveLength(KINDS.length); expect(+s[2]).toBe(KINDS.length); });
+});
+describe('fences and walls outside the parks', () => {
+  it('reads a line as steps from its first point', () => { expect(line([0, 18, 100, -200, 20, 0, 0, -55])).toEqual([[10, -20], [12, -20], [12, -25.5]]); });
+  it('draws each kind on the ground along its line, as high as it is said to be', () => { for (const kind of [0, 1, 3, 4, 7, 8, 9, 10, 11]) { const k = new Kit(); fence(k, kind, [[0, 0], [30, 0]], () => 240, 1.5); const y = k.pos.filter((_, i) => i % 3 === 1), x = k.pos.filter((_, i) => i % 3 === 0); expect(k.pos.every(Number.isFinite), String(kind)).toBe(true); expect(Math.min(...y), String(kind)).toBeLessThan(240.2); expect(Math.max(...y), String(kind)).toBeGreaterThan(241.4); expect(Math.max(...y), String(kind)).toBeLessThan(241.7); expect(Math.min(...x)).toBeLessThan(0.1); expect(Math.max(...x)).toBeGreaterThan(29.9); } });
+  it('has the numbers that the bake gives the kinds', () => { const s = readFileSync(new URL('../tools/bake/barriers.py', import.meta.url), 'utf8'); expect(s).toMatch(/^LINK, RAILS, WALL, STONE, HEDGE, BLOCK, STEEL, BOARDS, RAILING = 0, 1, 3, 4, 7, 8, 9, 10, 11/m); });
 });

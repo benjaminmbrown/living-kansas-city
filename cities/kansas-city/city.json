@@ -205,6 +205,7 @@
   "pitches": "/pitches/index.json",
   "parkland": "/parkland/index.json",
   "furniture": "/furniture/index.json",
+  "barriers": "/barriers/index.json",
   "fountains": "/fountains/index.json",
   "people": "/people/index.json",
   "lawns": true,

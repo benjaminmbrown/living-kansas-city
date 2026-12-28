@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Engine } from '../engine/engine.ts';
 import { gear, Kit, kitShade, type P3, type RGB } from './pitches.ts';
+import { fence } from './zoo.ts';
 
 /**
  * The small things that stand outdoors: benches, picnic tables, bins, grills, bicycle racks, boards, flagpoles, bleachers, hydrants, from a file of tools/bake/furniture.py.
@@ -41,19 +42,41 @@ export function thing(kit: Kit, r: number[], up: Up) {
 }
 
 const /** side of a square that is put together at once, metres */ SQUARE = 250, /** how far off they are still seen */ FAR = 520, KEPT = 70;
-export class Furniture {
-  group = new THREE.Group(); private squares = new Map<string, number[][]>(); private built = new Map<string, { mesh: THREE.Mesh; used: number }>(); private frame = 0; private mat: THREE.Material | null = null; private shade: THREE.Material | null = null;
-  constructor(private en: Engine, private on: () => boolean) { this.group.visible = false; en.scene.add(this.group); }
-  load(f: FurnitureFile) { for (const r of f.things) { const k = `${Math.floor(r[1] / 10 / SQUARE)},${Math.floor(r[2] / 10 / SQUARE)}`, l = this.squares.get(k); if (l) l.push(r); else this.squares.set(k, [r]); } }
+/** Things put together by squares of the map while the camera is near them. */
+abstract class Near {
+  group = new THREE.Group(); private squares = new Map<string, number[][]>(); private built = new Map<string, { mesh: THREE.Mesh; used: number }>(); private frame = 0; private mats: THREE.Material[] | null = null; private shade: THREE.Material | null = null;
+  constructor(protected en: Engine, protected on: () => boolean) { this.group.visible = false; en.scene.add(this.group); }
+  protected abstract draw(kit: Kit, r: number[], up: Up): void;
+  /** Keeps a row that stands at x, z, in tenths of a metre. */
+  protected keep(x: number, z: number, r: number[]) { const k = `${Math.floor(x / 10 / SQUARE)},${Math.floor(z / 10 / SQUARE)}`, l = this.squares.get(k); if (l) l.push(r); else this.squares.set(k, [r]); }
   private make(l: number[][]) {
-    const kit = new Kit(), g = new THREE.BufferGeometry(), up: Up = (x, z) => this.en.city.height(x, z); for (const r of l) thing(kit, r, up);
-    for (const [k, v] of [['position', kit.pos], ['normal', kit.nor], ['tone', kit.col]] as const) g.setAttribute(k, new THREE.Float32BufferAttribute(v, 3)); g.setIndex(kit.idx); g.computeBoundingSphere(); this.mat ??= gear()[0]; const o = new THREE.Mesh(g, this.mat); o.renderOrder = 7; o.matrixAutoUpdate = false; o.userData.depth = this.shade ??= kitShade(); this.en.casters.push(o); this.group.add(o); return o;
+    const kit = new Kit(), g = new THREE.BufferGeometry(), up: Up = (x, z) => this.en.city.height(x, z); for (const r of l) this.draw(kit, r, up); this.mats ??= gear();
+    for (const [k, v] of [['position', kit.pos], ['normal', kit.nor], ['tone', kit.col]] as const) g.setAttribute(k, new THREE.Float32BufferAttribute(v, 3)); g.setIndex(kit.idx); g.computeBoundingSphere(); const o = new THREE.Mesh(g, this.mats[0]); o.renderOrder = 7; o.matrixAutoUpdate = false; o.userData.depth = this.shade ??= kitShade(); this.en.casters.push(o); this.group.add(o);
+    if (kit.nidx.length) { const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.Float32BufferAttribute(kit.net, 3)); w.setAttribute('weave', new THREE.Float32BufferAttribute(kit.uv, 4)); w.setIndex(kit.nidx); w.computeBoundingSphere(); const n = new THREE.Mesh(w, this.mats[1]); n.renderOrder = 9; n.matrixAutoUpdate = false; o.add(n); } return o;
   }
   update() {
     this.frame++; const p = this.en.rig.pose, e = this.en.rig.cam.position, far = FAR * this.en.city.more, show = this.on() && this.squares.size > 0 && !!this.en.city.heightData && e.y - Math.max(0, this.en.city.height(e.x, e.z)) < far; this.group.visible = show; if (!show) return;
     for (const b of this.built.values()) b.mesh.visible = false; const end = performance.now() + 2, close: [number, string][] = [], x = p.dist < far ? p.x : e.x, z = p.dist < far ? p.z : e.z, R = far + SQUARE;
     for (let i = Math.floor((x - R) / SQUARE); i <= Math.floor((x + R) / SQUARE); i++) for (let j = Math.floor((z - R) / SQUARE); j <= Math.floor((z + R) / SQUARE); j++) { const k = `${i},${j}`; if (!this.squares.has(k)) continue; const cx = (i + 0.5) * SQUARE, cz = (j + 0.5) * SQUARE, d = Math.hypot(Math.max(0, Math.abs(cx - e.x) - SQUARE / 2), e.y - Math.max(0, this.en.city.height(cx, cz)), Math.max(0, Math.abs(cz - e.z) - SQUARE / 2)); if (d < far) close.push([d, k]); }
     close.sort((a, b) => a[0] - b[0]); for (const [, k] of close) { let b = this.built.get(k); if (!b) { if (performance.now() > end) continue; b = { mesh: this.make(this.squares.get(k)!), used: 0 }; this.built.set(k, b); } b.used = this.frame; b.mesh.visible = true; }
-    if (this.built.size > KEPT) for (const [k, b] of [...this.built].sort((a, c) => a[1].used - c[1].used).slice(0, this.built.size - KEPT)) { if (b.used === this.frame) break; this.group.remove(b.mesh); this.en.casters.splice(this.en.casters.indexOf(b.mesh), 1); b.mesh.geometry.dispose(); this.built.delete(k); }
+    if (this.built.size > KEPT) for (const [k, b] of [...this.built].sort((a, c) => a[1].used - c[1].used).slice(0, this.built.size - KEPT)) { if (b.used === this.frame) break; this.group.remove(b.mesh); this.en.casters.splice(this.en.casters.indexOf(b.mesh), 1); b.mesh.geometry.dispose(); for (const c of b.mesh.children) (c as THREE.Mesh).geometry.dispose(); this.built.delete(k); }
+  }
+}
+export class Furniture extends Near {
+  load(f: FurnitureFile) { for (const r of f.things) this.keep(r[1], r[2], r); }
+  protected draw(kit: Kit, r: number[], up: Up) { thing(kit, r, up); }
+}
+export interface BarrierIndex { asOf: string; /** how wide a square of the files is, in metres */ cell: number; /** which there are, as x_z.json beside the index */ cells: string[] }
+/** The points of a row of tools/bake/barriers.py: what it is (fence() in zoo.ts), how high in tenths of a metre or 0, x, z, then steps, all in tenths of a metre. */
+export function line(r: number[]): [number, number][] { let x = r[2], z = r[3]; const out: [number, number][] = [[x / 10, z / 10]]; for (let i = 4; i + 1 < r.length; i += 2) { x += r[i]; z += r[i + 1]; out.push([x / 10, z / 10]); } return out; }
+/** Fences, walls, hedges and guard rails outside the parks, whose files are fetched when the camera comes near. */
+export class Barriers extends Near {
+  private cell = 0; private left = new Set<string>();
+  constructor(en: Engine, on: () => boolean, private get: (cell: string) => Promise<number[][]>) { super(en, on); }
+  load(f: BarrierIndex) { this.cell = f.cell; this.left = new Set(f.cells); }
+  protected draw(kit: Kit, r: number[], up: Up) { fence(kit, r[0], line(r), up, r[1] / 10); }
+  update() {
+    const p = this.en.rig.pose, e = this.en.rig.cam.position; if (this.left.size && this.on() && p.dist < FAR * 3) for (const [x, z] of [[p.x, p.z], [e.x, e.z]]) for (const a of [-FAR, FAR]) for (const b of [-FAR, FAR]) { const k = `${Math.floor((x + a) / this.cell)}_${Math.floor((z + b) / this.cell)}`; if (this.left.delete(k)) void this.get(k).then((l) => { for (const r of l) this.keep(r[2], r[3], r); }).catch(() => { setTimeout(() => this.left.add(k), 20e3); }); }
+    super.update();
   }
 }

@@ -51,7 +51,7 @@ import { lawn } from './engine/ground.ts';
 import { Herds, type HerdFile } from './live/herds.ts';
 import { Fountains, type FountainsFile } from './live/fountains.ts';
 import { Parkland, type ParklandFile } from './live/parkland.ts';
-import { Furniture, type FurnitureFile } from './live/furniture.ts';
+import { Barriers, type BarrierIndex, Furniture, type FurnitureFile } from './live/furniture.ts';
 import { type Now, People, type PeopleFile } from './live/people.ts';
 import { Parked } from './live/parked.ts';
 import { Pitches, type PitchFile } from './live/pitches.ts';
@@ -289,6 +289,7 @@ const people: People | null = CITY.people ? new People(en, () => layer('people')
 const fountains = CITY.fountains ? new Fountains(en, () => layer('fountains')?.on === true, () => { const n = moment(); return n.month * 100 + n.date; }) : null; app.fountains = fountains;
 if (fountains) { en.onFrame.push(() => fountains.update()); void patiently<FountainsFile>(CITY.fountains!).then((d) => fountains.load(d)).catch(() => {}); }
 if (CITY.furniture) { const small = new Furniture(en, () => layer('parkland')?.on === true); en.onFrame.push(() => small.update()); void patiently<FurnitureFile>(CITY.furniture).then((d) => { small.load(d); people?.seats(d.things); }).catch(() => {}); }
+if (CITY.barriers) { const at = CITY.barriers.replace(/[^/]*$/, ''), lines = new Barriers(en, () => layer('parkland')?.on === true, (k) => fetched<number[][]>(`${at}${k}.json`)); en.onFrame.push(() => lines.update()); void patiently<BarrierIndex>(CITY.barriers).then((d) => lines.load(d)).catch(() => {}); }
 const parkland = CITY.parkland ? new Parkland(en, () => layer('parkland')?.on === true) : null;
 if (parkland) { en.onFrame.push(() => parkland.update()); void patiently<ParklandFile>(CITY.parkland!).then((d) => { parkland.load(d); people?.playgrounds(d); if (people) parkland.sways = (id, at, seat) => people.sway(id, at, seat); en.city.known([{ looks: d.looks }]); }).catch(() => {}); }
 const pitches = CITY.pitches ? new Pitches(en, () => layer('pitches')?.on === true) : null;

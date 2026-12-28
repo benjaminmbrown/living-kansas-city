@@ -15,6 +15,8 @@ export class SoftwareOnly extends Error {}
 /** Another window has the keyboard and nobody has touched the map for a while: it is left open beside something else, a game perhaps, and thirty frames a second will do. Quality is not judged then. */
 export const resting = (focused: boolean, still: number) => !focused && still > 4000;
 /** Renderer, shadow pass and frame loop. Knows nothing about data. */
+/** After how many frames the shadows are drawn again while the camera rests. Seen from close by, the shadow of a car on a highway would trail meters behind it: so each frame, or on a weak or busy computer every fourth. */
+export const stale = (dist: number, tier: string, fps: number) => (dist > 700 ? 24 : (tier === 'high' || tier === 'ultra') && fps > 45 ? 1 : 4);
 export class Engine {
   r: THREE.WebGLRenderer; scene = new THREE.Scene(); city = new City(); rig: CameraRig; post: Post;
   private lightMap!: LightMap;
@@ -82,9 +84,9 @@ export class Engine {
   sDirty = true; private sKey = ''; private sAge = 0; private rTick = 0;
   private shadow() {
     const bySun = (U.uSunCol.value.x + U.uSunCol.value.y) * 0.5 > 0.06, on = bySun || (U.uMoonSh.value > 0 && U.uMoon.value > 0.03); U.uShadowOn.value = on ? 1 : 0; U.uShadowMoon.value = on && !bySun ? 1 : 0; if (!on) return; U.uShadowDir.value.copy(bySun ? U.uSunDir.value : moonShadow);
-    // The map is fixed in the world, so it is redrawn only when the view, the sun or moon, or the loaded city changes, and now and then for moving vehicles.
+    // The map is fixed in the world, so it is redrawn only when the view, the sun or moon, or the loaded city changes, and for what moves: see stale().
     const p = this.rig.pose, L = U.uShadowDir.value, key = `${Math.round(p.x / (p.dist * 0.02))},${Math.round(p.z / (p.dist * 0.02))},${Math.round(Math.log(p.dist) * 30)},${Math.round(p.az / 3)},${Math.round(p.tilt / 3)},${L.x.toFixed(3)},${L.y.toFixed(3)},${this.city.casters.length},${this.city.built}`;
-    if (key === this.sKey && !this.sDirty && ++this.sAge < 24) return; this.sKey = key; this.sDirty = false; this.sAge = 0;
+    if (key === this.sKey && !this.sDirty && ++this.sAge < stale(this.rig.free ? 0 : p.dist, this.tier, this.fps)) return; this.sKey = key; this.sDirty = false; this.sAge = 0;
     const R = Math.min(Math.max(this.rig.free ? 420 : Math.min(420, p.dist * 1.9), p.dist * 0.44), 14000) * Math.max(1, this.rig.cam.aspect * 0.62), c = this.sCam, f = this.rig.focus;
     // bias coverage away from the camera, where a tilted view sees more ground
     const a = (p.az * Math.PI) / 180, k = Math.cos((p.tilt * Math.PI) / 180) * R * 0.3, cx = f.x + Math.sin(a) * k, cz = f.z - Math.cos(a) * k, cy = Math.max(0, this.city.height(f.x, f.z)); /* the ground there, not the sea: a slanting light would miss what is up close in a city that lies high */ c.left = c.bottom = -R; c.right = c.top = R; c.near = 10; c.far = R * 6 + 4000; c.position.set(cx + L.x * (R * 3 + 1000), cy + L.y * (R * 3 + 1000), cz + L.z * (R * 3 + 1000)); c.up.set(0, 1, 0); c.lookAt(cx, cy, cz); c.updateMatrixWorld(true); c.updateProjectionMatrix();
