@@ -78,7 +78,7 @@ export class Engine {
   /** One line for the settings panel and bug reports. */
   diag() { return `${this.gpu.replace(/^ANGLE \((.*)\)$/, '$1').replace(/ \(0x[0-9A-Fa-f]+\)/g, '').replace(/Direct3D11 vs_\S+ ps_\S+,?\s*/, 'D3D11 ').slice(0, 90)} · ${this.tier}${this.auto ? ' (auto)' : ''} · ${this.post.w}×${this.post.h} → ${this.post.ow}×${this.post.oh} · ${Math.round(this.fps)} fps`; }
   /** metres per CSS pixel at the focus */
-  get mpp() { return (this.rig.pose.dist * 2 * Math.tan((this.rig.cam.fov * Math.PI) / 360)) / this.canvas.clientHeight; }
+  get mpp() { return (this.rig.pose.dist * 2 * Math.tan((this.rig.cam.fov * Math.PI) / 360)) / (this.tall ||= this.canvas.clientHeight); }
   sDirty = true; private sKey = ''; private sAge = 0; private rTick = 0;
   private shadow() {
     const bySun = (U.uSunCol.value.x + U.uSunCol.value.y) * 0.5 > 0.06, on = bySun || (U.uMoonSh.value > 0 && U.uMoon.value > 0.03); U.uShadowOn.value = on ? 1 : 0; U.uShadowMoon.value = on && !bySun ? 1 : 0; if (!on) return; U.uShadowDir.value.copy(bySun ? U.uSunDir.value : moonShadow);
@@ -108,10 +108,11 @@ export class Engine {
   /** Move the camera and choose what the city shows from there, asking for what is not here yet. */
   private look(dt: number) { this.rig.update(dt); const cam = this.rig.cam; this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); U.uFocusDist.value = Math.max(this.rig.free ? 1500 : 0, this.rig.pose.dist); /* haze begins past what is looked at; looking around, past the street one is in */ U.uPx.value = (2 * Math.tan((cam.fov * Math.PI) / 360)) / U.uRes.value.y; this.city.update(cam, this.frustum, this.rig.reach); return cam; }
   private taken = false;
+  /** The map's height on the page, asked for once a frame: some fifty things want to know the scale. */ private tall = 0;
   /** Large shapes are built one a frame: several in the same one add up to a page that stands still. True for the first to ask. */
   turn(): boolean { return !this.taken && (this.taken = true); }
   /** Advance and draw one frame. `manual` is used by the media recorder for deterministic capture. */
-  frame(dt: number, now: number) { this.taken = false; this.time += dt; U.uTime.value = this.time % 3600; this.r.info.reset(); const cam = this.look(dt); for (const f of this.onFrame) f(dt, now); if (!this.manual) this.arrivals.look(this.scene); this.lightMap.update(U.uLamps.value > 0.02 && U.uGlow.value > 0 && U.uLampKinds.value > 0 && this.tier !== 'mini' && this.tier !== 'low', this.floods.length ? [...this.city.pools, ...this.floods] : this.city.pools, this.rig.focus, this.rig.pose, this.city.built, this.city.strings); this.shadow(); this.reflect(); this.post.render(this.scene, cam, { night: this.night, soft: this.soft, dist: this.rig.pose.dist, sharp: this.rig.free, time: now / 1000, expo: this.exposure, flash: this.flash, lift: this.lift }); }
+  frame(dt: number, now: number) { this.taken = false; this.tall = 0; this.time += dt; U.uTime.value = this.time % 3600; this.r.info.reset(); const cam = this.look(dt); for (const f of this.onFrame) f(dt, now); if (!this.manual) this.arrivals.look(this.scene); this.lightMap.update(U.uLamps.value > 0.02 && U.uGlow.value > 0 && U.uLampKinds.value > 0 && this.tier !== 'mini' && this.tier !== 'low', this.floods.length ? [...this.city.pools, ...this.floods] : this.city.pools, this.rig.focus, this.rig.pose, this.city.built, this.city.strings); this.shadow(); this.reflect(); this.post.render(this.scene, cam, { night: this.night, soft: this.soft, dist: this.rig.pose.dist, sharp: this.rig.free, time: now / 1000, expo: this.exposure, flash: this.flash, lift: this.lift }); }
   manual = false;
   start() {
     let last = performance.now(), acc = 0, n = 0, moved = last; for (const e of ['pointermove', 'pointerdown', 'wheel', 'keydown'] as const) addEventListener(e, () => { moved = performance.now(); }, { passive: true, capture: true }); const loop = () => {
