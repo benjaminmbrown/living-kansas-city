@@ -5,7 +5,7 @@ counted, and of every word it may use, is `web/src/ui/counted.ts`. Anything that
 fails when the code and the list disagree.
 
 It never counts what someone typed, the name or address of a place, or where on the map someone looks. Nothing is counted from a
-browser that sends Global Privacy Control, or on `localhost`. Each event is counted at most 100 times on one page; `enough` says
+browser that sends Global Privacy Control, or on `localhost`. Each event, and each control, is counted at most 100 times on one page; `enough` says
 when that happened.
 
 ## The events
@@ -23,6 +23,11 @@ when that happened.
 | `share` | `how`, `of` | a link shared, of the `view`, an `item` or a set of `layers` |
 | `ride`, `outing`, `tour`, `tour-end` | `kind`, `mode`, `tour`, `stop` | rides, walks and drives, tours and where they were left |
 | `sound`, `freelook`, `underground`, `radio`, `explore`, `play-years`, `ambient`, `feedback` | `on`, `kind` | these features |
+
+One press can give two events: `use` says which control, and `select`, `open`, `tour` or `explore` what came of it. So do not add
+the events up.
+
+To leave your own browser out of all of it, run `localStorage.setItem('umami.disabled', 1)` in its console on the site.
 
 ## How a visit went
 

@@ -9,14 +9,14 @@ import { allowed } from './counted.ts';
 export type Facts = Record<string, string | number | boolean>;
 type Umami = { track: (name: string, data?: Facts) => unknown };
 const waiting: [string, Facts][] = [], sent = new Map<string, number>(), told: ((name: string) => void)[] = [];
-/** how often one event may be counted on one page, so that a busy one never crowds out the rest */
+/** how often one event, or one control, may be counted on one page, so that a busy one never crowds out the rest */
 const MOST = 100;
 /** Hear of each event as it is counted. */
 export const onTrack = (f: (name: string) => void) => { told.push(f); };
 
 export function track(name: string, data: Facts = {}) {
   if (typeof window === 'undefined' || (navigator as any).globalPrivacyControl === true) return; const d = allowed(name, data); if (!d) return;
-  const n = (sent.get(name) ?? 0) + 1; sent.set(name, n); if (n > MOST) { if (n === MOST + 1 && name !== 'enough') track('enough', { of: name }); return; }
+  const key = `${name} ${d.control ?? ''}`, n = (sent.get(key) ?? 0) + 1; sent.set(key, n); if (n > MOST) { if (n === MOST + 1 && name !== 'enough') track('enough', { of: name }); return; }
   try { const u = (window as any).umami as Umami | undefined; if (u) void u.track(name, d); else waiting.push([name, d]); for (const f of told) f(name); } catch { /* counting must never break the map */ }
 }
 /** Umami's script has arrived: send what happened before it did. */

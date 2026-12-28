@@ -27,6 +27,7 @@ import { startAnalytics, consentCard } from './ui/analytics.ts';
 import { track } from './ui/actions.ts';
 import { watchUse } from './ui/usage.ts';
 import { countTours } from './ui/counted.ts';
+import { cutOff } from './ui/steady.ts';
 import { visitReady, visitsOn } from './ui/visits.ts';
 import { Clock } from './ui/clock.ts';
 import { Golf } from './live/golf.ts';
@@ -85,6 +86,7 @@ function fallback(why: string, retry: string, short = 'no-webgl'): never {
   f.querySelector('video')!.muted = true; document.body.append(f); boot.remove(); (window as any).lb = { fallback: why }; throw new Error(why);
 }
 const sess = (k: string) => { try { return sessionStorage.getItem('lb.' + k); } catch { return null; } };
+if (matchMedia('(pointer: coarse)').matches && cutOff(() => sessionStorage, window, document)) try { sessionStorage.setItem('lb.lost', String(+(sess('lost') ?? 0) + 1)); sessionStorage.removeItem('lb.force'); } catch { /* ignore */ }
 if (+(sess('lost') ?? 0) >= 2 && !sess('force')) fallback('This device ran out of graphics memory. Here is a short film of the city instead.', 'Try it anyway', 'memory');
 const pref = (k: string, d: any) => { try { return JSON.parse(localStorage.getItem('lb.' + k) ?? 'null') ?? d; } catch { return d; } };
 const canvas = document.getElementById('city') as HTMLCanvasElement;

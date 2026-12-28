@@ -37,7 +37,7 @@ const AREA = new Map(Object.entries(CONTROLS).flatMap(([area, l]) => Object.entr
 const CARDS = ['building', 'obs', 'event', 'other', 'place', 'street', 'neighborhood', 'subdivision', 'complex', 'water', 'golf', 'district', 'tower', 'race', 'train', 'water-tower', 'power-line', 'highway', 'railway', 'sign', 'sod-farm', 'farmland', 'farm-field', 'fountain', 'playground', 'sports-field', 'animals', 'grounds', 'moving', 'kind-of-place'];
 const MOVERS: readonly string[] = [...MOVING];
 const PANELS = ['search', 'layers', 'places', 'time', 'sources', 'settings', 'activity', 'about'];
-const AREAS = [...Object.keys(CONTROLS), 'search', 'about', 'feature', 'title', 'other'];
+const AREAS = [...Object.keys(CONTROLS), 'search', 'about', 'sources', 'activity', 'kind', 'feature', 'title', 'other'];
 
 type Say = readonly string[] | 'yes-no' | 'count' | 'layer' | 'card' | 'tour' | 'control' | 'choice';
 /** Every event and what it may say. */
@@ -89,7 +89,7 @@ function may(s: Say, v: unknown, all: Record<string, unknown>): boolean {
 /** What may be sent of this event: only what is in the list. Null when the event itself is not, or this city does not count it. */
 export function allowed(name: string, data: Record<string, unknown>): Record<string, string | number | boolean> | null {
   const says = Object.hasOwn(EVENTS, name) ? EVENTS[name] : null; if (!says || (VISITS.has(name) && CITY.analytics?.umami?.visits !== true)) return null;
-  const out: Record<string, string | number | boolean> = {}; for (const [k, v] of Object.entries(data)) if (Object.hasOwn(says, k) && may(says[k], v, data)) out[k] = v as string; return out;
+  const out: Record<string, string | number | boolean> = {}; for (const [k, v] of Object.entries(data)) if (Object.hasOwn(says, k) && may(says[k], v, data)) out[k] = v as string; else if (typeof location !== 'undefined' && location.hostname === 'localhost') console.warn(`not in counted.ts: ${name} ${k}`, v); return out;
 }
 export const areaOf = (control: string) => AREA.get(control)?.area;
 
