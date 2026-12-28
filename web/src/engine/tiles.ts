@@ -1,3 +1,4 @@
+import { say, sayAll } from './say.ts';
 import { loosely, near, vanished, type Listing } from './listings.ts';
 import type { Lanes } from './roads.ts';
 import { heightFile, shoreFile, tileList, tilesVersion } from '../../../shared/tilefiles.ts';
@@ -187,11 +188,11 @@ export class City {
       if (t.kind !== 'f' && t.kind !== 'l') this.parted(o, t);
       this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true);
     };
-    const masked = (o: THREE.Mesh, which: 'gcell' | 'bcell') => { o.onBeforeRender = (_r, _s, _c, _g, mat: any) => { if (!mat.uniforms?.uCell) return; mat.uniforms.uCell.value = (t as any)[which] ?? NONE; mat.uniformsNeedUpdate = true; }; };
+    const masked = (o: THREE.Mesh, which: 'gcell' | 'bcell') => { o.onBeforeRender = (_r, _s, _c, _g, mat: any) => { if (mat.uniforms?.uCell) sayAll(mat, 'uCell', (t as any)[which] ?? NONE); }; };
     const R = t.kind === 'f' || t.kind === 'l' ? 2900 : 740;
     if (t.kind === 'g') {
       t.feet = s.feet as unknown as Float32Array | undefined; (t as any).streets = s.streets; (t as any).under = s.under; (t as any).stalls = s.stalls; (t as any).out = s.ways_out; (t as any).masts = s.masts; t.lanes = [...(s.lane ? [{ at: s.lane, ways: s.ways }] : []), ...(s.span ? [{ at: s.span, ways: s.spans }] : [])] as unknown as Lanes[]; t.paths = [...(s.trod ? [{ at: s.trod, ways: s.trods }] : []), ...(s.over ? [{ at: s.over, ways: s.overs }] : [])] as unknown as Lanes[];
-      const yards = (o: THREE.Mesh) => { o.onBeforeRender = (_r, _s, _c, _g, mat: any) => { const u = mat.uniforms, l = (this.tiles.get(`b${t.tx}_${t.ty}`) as any)?.lots; if (!u?.uHasLots) return; { const w = this.tiles.get(`t${t.tx}_${t.ty}`); u.uTreesIn.value = w ? this.come(w) : this.have.t?.has(`${t.tx}_${t.ty}`) ? 0 : 1; } u.uHasLots.value = l ? 1 : 0; if (l) { u.uLots.value = l[0]; u.uHomes.value = l[1]; } mat.uniformsNeedUpdate = true; }; return o; };
+      const yards = (o: THREE.Mesh) => { o.onBeforeRender = (_r, _s, _c, _g, mat: any) => { const u = mat.uniforms, l = (this.tiles.get(`b${t.tx}_${t.ty}`) as any)?.lots; if (!u?.uHasLots) return; { const w = this.tiles.get(`t${t.tx}_${t.ty}`); say(mat, 'uTreesIn', w ? this.come(w) : this.have.t?.has(`${t.tx}_${t.ty}`) ? 0 : 1); } say(mat, 'uHasLots', l ? 1 : 0); if (l) { say(mat, 'uLots', l[0]); say(mat, 'uHomes', l[1]); } }; return o; };
       if (s.bp) add(yards(new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.base)), 0);
       if (s.wp) { add(new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.water), 4); (t as any).wet = this.atSea(t); }
       if (s.op) { const g = geom(s.op, s.oa, s.oi, R); if (s.road) g.setAttribute('road', once(new THREE.BufferAttribute(s.road, 1))); add(yards(new THREE.Mesh(g, this.mats.overlay)), 1); }

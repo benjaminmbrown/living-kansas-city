@@ -2,6 +2,7 @@
  * What stands in the fields (tools/bake/farms.py tells them from grass, city.json "farms" names the crops). The plants are drawn as see-through layers above the ground,
  * as high as the crop is on the day: rows with depth close up, and one raised canopy from further off. The card of a field reads the same day.
  */
+import { say } from './say.ts';
 import * as THREE from 'three';
 import { CITY } from '../../../shared/city.ts';
 import { ACROSS, type Fields } from './crops-cut.ts';
@@ -81,6 +82,6 @@ export function cropMaterial() { return new THREE.ShaderMaterial({ uniforms: { .
 export function cropMesh(f: Fields, mat: THREE.Material, reach: number) {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('pos4', new THREE.BufferAttribute(f.p, 4, true)); g.setAttribute('attr', new THREE.BufferAttribute(f.a, 4, true)); g.setAttribute('layer', new THREE.InstancedBufferAttribute(layers, 1)); g.setIndex(new THREE.BufferAttribute(f.i, 1)); g.instanceCount = LAYERS_OF_PLANTS; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), reach);
   const o = new THREE.Mesh(g, mat); o.userData.crops = true;
-  const over = new THREE.DataTexture(f.over ?? new Uint8Array(ACROSS * ACROSS), ACROSS, ACROSS, THREE.RedFormat); over.needsUpdate = true; o.userData.over = over; o.onBeforeRender = (_r, _s, _c, _g, m) => { const u = (m as THREE.ShaderMaterial).uniforms; u.uOver.value = over; (m as THREE.ShaderMaterial).uniformsNeedUpdate = true; };
+  const over = new THREE.DataTexture(f.over ?? new Uint8Array(ACROSS * ACROSS), ACROSS, ACROSS, THREE.RedFormat); over.needsUpdate = true; o.userData.over = over; o.onBeforeRender = (_r, _s, _c, _g, m) => say(m as THREE.ShaderMaterial, 'uOver', over);
   return o;
 }
