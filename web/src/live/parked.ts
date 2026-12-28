@@ -29,7 +29,7 @@ export function fullBy(kind: number, n: Now, own: number): number {
 const FAR = 0.6, MOST = 2600, CELL = 8, /** seconds until a stall may change hands */ TURN = 3000;
 interface Mover { o: Trip; cx: number; cz: number; x: number; z: number; head: number; k: string; coat: THREE.Color; seed: number; comes: boolean; /** when it starts, in seconds */ from: number }
 export class Parked {
-  group = new THREE.Group(); count = 0; private batch = new Map<string, Batch>(); private at = { x: 0, z: 0, dist: 0, slot: -1, tiles: 0, hour: -1 }; private shown = new Map<number, [number, number][]>(); private taken = new Set<number>(); private M = new THREE.Matrix4(); private drawn = false;
+  group = new THREE.Group(); count = 0; private batch = new Map<string, Batch>(); private at = { x: 0, z: 0, dist: 0, slot: -1, tiles: 0, hour: -1, day: -1 }; private shown = new Map<number, [number, number][]>(); private taken = new Set<number>(); private M = new THREE.Matrix4(); private drawn = false;
   /** how many drive now */ going = 0; private moving: Mover[] = []; private trips = new Map<number, Trip | null>(); private wheels = new Map<string, Batch>(); private E = new THREE.Euler(0, 0, 0, 'YXZ');
   constructor(private en: Engine, private on: () => boolean, private clock: () => number, private now: () => Now, /** what is behind the door nearest to a place */ private kind: (x: number, z: number) => number | null = () => null, /** is something else going on there at that time, such as a market? */ private busy: (x: number, z: number, n: Now) => boolean = () => false) { this.group.visible = false; en.scene.add(this.group); }
   /** A place where something else stands, such as a police car of a station's lot. */
@@ -45,7 +45,7 @@ export class Parked {
   update() {
     const en = this.en, p = en.rig.pose, more = en.city.more, show = this.on() && !!en.city.heightData && en.mpp < FAR * more; this.group.visible = show; if (!show) { this.clear(); return; }
     const reach = Math.min(900 * more, p.dist * 1.4 + 120), slot = Math.floor(this.clock() / 60000), n0 = this.now(), { hour, day } = n0, tiles = [...en.city.stalls(p.x, p.z, reach)], was = this.at;
-    if (was.slot === slot && was.tiles === tiles.length && Math.abs(was.hour - hour) < 0.2 && Math.hypot(p.x - was.x, p.z - was.z) < was.dist * 0.12 && Math.abs(p.dist / was.dist - 1) < 0.15) { this.move(); return; } this.at = { x: p.x, z: p.z, dist: p.dist, slot, tiles: tiles.length, hour };
+    if (was.slot === slot && was.tiles === tiles.length && Math.abs(was.hour - hour) < 0.2 && was.day === day && Math.hypot(p.x - was.x, p.z - was.z) < was.dist * 0.12 && Math.abs(p.dist / was.dist - 1) < 0.15) { this.move(); return; } this.at = { x: p.x, z: p.z, dist: p.dist, slot, tiles: tiles.length, hour, day };
     this.count = 0; this.shown.clear(); this.drawn = true; let far = reach * 1.15; const most = MOST * more; /* too many: only the nearest */ { const steps = 24, n = new Array<number>(steps).fill(0); for (const { cx, cz, at } of tiles) for (let i = 0; i < at.length; i += 5) { const d = Math.max(Math.abs(cx + at[i] - p.x), Math.abs(cz + at[i + 2] - p.z)); if (d < far) n[Math.floor((d / far) * steps)]++; } let sum = 0; for (let k = 0; k < steps; k++) if ((sum += n[k] * 0.6) > most) { far *= Math.max(1, k) / steps; break; } }
     const sec = this.clock() / 1000, rest = day === 0 || day === 6, n1 = { ...n0 }, old = this.trips; this.trips = new Map(); this.moving.length = 0;
     for (const { cx, cz, at, out } of tiles) for (let i = 0; i < at.length; i += 5) {
