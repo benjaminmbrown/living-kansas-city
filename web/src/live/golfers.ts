@@ -1,0 +1,133 @@
+import * as THREE from 'three';
+import type { Engine } from '../engine/engine.ts';
+import { h21 } from './cars.ts';
+import { ANKLE, bend, HIP } from './gait.ts';
+import { type CourseFile, unpack } from './golf.ts';
+import { Figures, PAINT, type Part } from './figures.ts';
+import { Seen } from './movers.ts';
+import { type Now, outside } from './people.ts';
+
+/**
+ * Made-up golfers on real courses. Holes, from tee to green, are those of live/golf.ts; who plays is not: groups of two to four go from hole to hole by the clock, so that everyone sees the same ones. Each
+ * drives, walks to the ball, plays it on to the green and putts, and now and then a shot is good enough to cheer. How many are out is assumed from the light, the hour, the day and the weather. No tee times are used.
+ */
+type P2 = [number, number];
+/** One hole as it is played. */
+export interface Hole { q: P2[]; L: number; par: number }
+export interface Shot { /** who */ p: number; /** seconds into the hole at which the ball is hit, and for how long it goes */ t: number; fly: number; putt: boolean; from: P2; to: P2; /** it drops into the cup */ in: boolean; /** the others cheer when it comes to rest */ good: boolean }
+/** A stay at one place: from, until, where, and where one looks. `bag` is where the bag stands meanwhile; without one it is carried from here on. */
+export interface Post { a: number; b: number; x: number; z: number; look: P2; bag?: P2 }
+export interface Plan { n: number; shots: Shot[]; posts: Post[][]; /** when the last ball is in */ done: number }
+
+export const /** seconds between a group and the next one */ TURN = 600, /** metres from the ball to the player */ OFF = 0.8; const /** seconds to get ready for a shot, and until the next one gets ready */ READY = 5, AFTER = 3.5, WALK = 1.42;
+const dist = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+export const parOf = (par: number | null, L: number) => par ?? (L < 215 ? 3 : L < 430 ? 4 : 5);
+export function hole(line: number[], par: number | null): Hole { const q = unpack(line), L = q.reduce((s, p, i) => (i ? s + dist(p, q[i - 1]) : 0), 0); return { q, L, par: parOf(par, L) }; }
+function at(h: Hole, s: number, side = 0): P2 { let left = Math.max(0, Math.min(h.L, s)); for (let i = 1; i < h.q.length; i++) { const a = h.q[i - 1], b = h.q[i], d = dist(a, b); if (left <= d || i === h.q.length - 1) { const k = d ? left / d : 0, ux = (b[0] - a[0]) / (d || 1), uz = (b[1] - a[1]) / (d || 1); return [a[0] + (b[0] - a[0]) * k - uz * side, a[1] + (b[1] - a[1]) * k + ux * side]; } left -= d; } return h.q[0]; }
+/** Where one stands who hits a ball: a right-handed player has the target on the left. */
+export function stance(ball: P2, to: P2, off = OFF): P2 { const d = dist(ball, to) || 1; return [ball[0] + ((to[1] - ball[1]) / d) * off, ball[1] - ((to[0] - ball[0]) / d) * off]; }
+
+/** How many seconds behind the others a group is, all the way round, so that no two of them hit at once. */
+export const late = (group: number) => h21(group % 9973, 78) * 100;
+/** How a group plays a hole. The same group and hole always make the same round; `next` is where it goes afterwards, if there is another hole. */
+export function plan(h: Hole, group: number, no: number, next: P2 | null): Plan {
+  const id = (group % 9973) * 37 + no * 131 + 7, r = (p: number, k: number) => h21(id + p * 17, k + 1), n = 2 + Math.floor(h21((group % 9973) + 3, 5) * 2.99), cup = h.q[h.q.length - 1], full = h.L < 135 ? 1 : Math.max(1, Math.min(3, h.par - 2)), tee = h.q[0], aim = at(h, Math.min(h.L, 60));
+  const B: P2[][] = Array.from({ length: n }, (_, p) => { const l: P2[] = [[tee[0] + (r(p, 1) - 0.5) * 1.6, tee[1] + (r(p, 2) - 0.5) * 1.6]]; for (let s = 1; s < full; s++) l.push(at(h, ((h.L * s) / full) * (0.93 + r(p, s * 5) * 0.12), (((p + s) % n) - (n - 1) / 2) * 6.5 + (r(p, s * 5 + 1) - 0.5) * 4)); const a = r(p, 30) * 6.283, d = 1.3 + r(p, 31) ** 1.5 * 8.5; l.push([cup[0] + Math.cos(a) * d, cup[1] + Math.sin(a) * d]); return l; });
+  const shots: Shot[] = [], posts: Post[][] = B.map(() => []), out: P2 = next && dist(next, cup) < 400 ? next : at(h, h.L - 60, 30), od = dist(out, cup) || 1, edge = (p: number): P2 => [cup[0] + ((out[0] - cup[0]) / od) * 11 + (p - 1.5) * 1.4 * (-(out[1] - cup[1]) / od), cup[1] + ((out[1] - cup[1]) / od) * 11 + (p - 1.5) * 1.4 * ((out[0] - cup[0]) / od)];
+  const order = (s: number) => B.map((_, p) => p).sort((a, b) => (s ? dist(B[b][s], cup) - dist(B[a][s], cup) : a - b)), far = B[0].slice(1).reduce((s, _, k) => s + Math.max(...B.map((l) => dist(l[k], l[k + 1]))), 0);
+  /* they step out where the way is long, so that the group behind does not catch them */ const still = 30 + full * (n * (READY + AFTER) + 7) + n * 26, v = Math.max(WALK, Math.min(2.3, far / Math.max(60, TURN - 45 - still)));
+  let t = 4; const face = Math.atan2(aim[0] - tee[0], tee[1] - aim[1]), wait = (p: number): P2 => { const c = Math.cos(face), s = Math.sin(face), u = 3.4 + (p % 2) * 1.5, w = 0.6 + p * 1.3; return [tee[0] + c * u - s * w, tee[1] + s * u + c * w]; };
+  const beside = (a: P2): P2 => [a[0] + 1.1, a[1] + 0.7];
+  for (let s = 0; s < full; s++) {
+    const l = order(s);
+    for (const p of l) { const hit = t + READY, d = dist(B[p][s], B[p][s + 1]), fly = 1.9 + d / 48, near = dist(B[p][s + 1], cup), good = s === full - 1 ? near < 2.4 : r(p, 40 + s) < 0.1; shots.push({ p, t: hit, fly, putt: false, from: B[p][s], to: B[p][s + 1], in: false, good }); t = hit + Math.max(AFTER, good ? fly + 3 : 0); }
+    if (!s) l.forEach((p) => { const w = wait(p), q = shots.find((o) => o.p === p)!, [x, z] = stance(q.from, q.to), bag: P2 = beside(w); posts[p].push({ a: 0, b: q.t - 6.6, x: w[0], z: w[1], look: tee, bag }, { a: q.t - 3.2, b: q.t + 2.4, x, z, look: q.from, bag }, { a: q.t + 6, b: Math.max(q.t + 6.2, t), x: w[0], z: w[1], look: aim }); });
+    else for (const p of l) { const q = shots.filter((o) => o.p === p).at(-1)!, [x, z] = stance(q.from, q.to), last = posts[p].at(-1)!; posts[p].push({ a: Math.min(q.t - 2, last.b + dist([last.x, last.z], [x, z]) / v), b: t, x, z, look: q.from }); posts[p].at(-1)!.bag = undefined; }
+    t += Math.max(...B.map((b, p) => { const o = posts[p].at(-1)!; return dist([o.x, o.z], s === full - 1 ? edge(p) : b[s + 1]); })) / v + (s === full - 1 ? 12 : 1);
+  }
+  /* they wait beside the green, where the bags are, and come up to their balls in turn, the farthest first */
+  const come = B.map((_, p) => { const e = edge(p), o = posts[p].at(-1)!; o.bag = undefined; return o.b + dist([o.x, o.z], e) / v; }), free: number[] = []; const rest = (p: number, a: number, b: number, look: P2) => { const e = edge(p); posts[p].push({ a, b, x: e[0], z: e[1], look, bag: beside(e) }); };
+  for (const p of order(full)) {
+    const from = B[p][full], d = dist(from, cup), one = r(p, 50) < 1.15 - d * 0.11, miss: P2 = [cup[0] + (r(p, 51) - 0.5) * 1.1 + 0.25, cup[1] + (r(p, 52) - 0.5) * 1.1], to = one ? cup : miss, e = edge(p), [x, z] = stance(from, to), go = Math.max(come[p] + 1.5, t - 1), bag = beside(e), hit = go + dist(e, [x, z]) / 1.3 + READY - 1.4, fly = 1.1 + d * 0.22, good = one && d > 3;
+    rest(p, come[p], go, cup); posts[p].push({ a: go + dist(e, [x, z]) / 1.3, b: hit + (good ? fly + 3.1 : one ? 2 : fly * 0.7), x, z, look: from, bag }); shots.push({ p, t: hit, fly, putt: true, from, to, in: one, good }); t = hit + fly + (good ? 3.5 : 1);
+    if (!one) { const [u, w] = stance(miss, cup), g = posts[p].at(-1)!, a = g.b + dist([g.x, g.z], [u, w]) / 1.2 + 0.2, tap = Math.max(a + 3, hit + fly + 1); posts[p].push({ a, b: tap + 1.6, x: u, z: w, look: miss, bag }); shots.push({ p, t: tap, fly: 0.7, putt: true, from: miss, to: cup, in: true, good: false }); t = tap + 2; }
+    const g = posts[p].at(-1)!; free[p] = g.b + dist([g.x, g.z], e) / 1.3;
+  }
+  const done = Math.max(t, ...free) + 1; free.forEach((a, p) => rest(p, a, done + p * 0.4, cup)); return { n, shots, posts, done };
+}
+/** Someone at `t` seconds into a hole: where they are, whether they stand, and which way they face. */
+export interface Place { x: number; z: number; head: number; /** metres gone on foot since the last stay, or null while standing */ gone: number | null; /** how long that way is */ far: number; bag: P2 | null; post: number }
+const bearing = (a: P2, b: P2) => Math.atan2(b[0] - a[0], a[1] - b[1]);
+export function where(l: Post[], t: number): Place {
+  let k = 0; while (k + 1 < l.length && t >= l[k + 1].a) k++; const p = l[k], here: P2 = [p.x, p.z]; if (t <= p.b || k + 1 === l.length) return { x: p.x, z: p.z, head: bearing(here, p.look), gone: null, far: 0, bag: p.bag ?? [p.x + 1.1, p.z + 0.7], post: k };
+  const q = l[k + 1], far = Math.hypot(q.x - p.x, q.z - p.z), u = Math.min(1, (t - p.b) / Math.max(0.1, q.a - p.b)), long = p.bag && q.bag ? p.bag : null; if (far < 0.05) return { x: q.x, z: q.z, head: bearing([q.x, q.z], q.look), gone: null, far: 0, bag: long, post: k }; return { x: p.x + (q.x - p.x) * u, z: p.z + (q.z - p.z) * u, head: bearing(here, [q.x, q.z]), gone: far * u, far, bag: long, post: k };
+}
+/** Where a ball is `s` seconds after it was hit: how far on its way, 0 to 1, and its height as a share of the way's length. A ball that flies lands before the end and rolls on. */
+export function flight(s: number, q: Shot): [number, number] { const u = Math.min(1, Math.max(0, s / q.fly)); if (q.putt) return [1 - (1 - u) ** 1.8, 0]; const land = 0.8; return u < land ? [(u / land) * 0.94, 0.19 * 4 * (u / land) * (1 - u / land)] : [0.94 + 0.06 * (1 - (1 - (u - land) / (1 - land)) ** 2), 0]; }
+
+const key = (l: number[][], t: number) => { if (t <= l[0][0]) return l[0][1]; for (let i = 1; i < l.length; i++) if (t < l[i][0]) { const [a, p] = l[i - 1], [b, q] = l[i], k = (t - a) / (b - a); return p + (q - p) * k * k * (3 - 2 * k); } return l[l.length - 1][1]; };
+const ARM = [[-1.25, 0], [-0.34, -2.05], [-0.26, -2.05], [0, 0], [0.2, 1.5], [0.5, 2.35], [1.9, 2.35], [2.6, 0.2]], CLUB = [[-1.25, 0], [-0.9, -0.35], [-0.34, -1.5], [-0.14, -1.2], [0, 0], [0.22, 0.5], [0.55, 1.6], [1.9, 1.6], [2.6, 0]], PUTT = [[-1.1, 0], [-0.45, -0.26], [0, 0], [0.4, 0.34], [1.4, 0.34], [2, 0]];
+/** Angles of the arms in the plane of the swing, 0 at the ball and above 0 towards the target, and of the club against the arms, `t` seconds after the ball is hit. */
+export const swing = (t: number, putt: boolean): [number, number] => (putt ? [key(PUTT, t), 0] : [key(ARM, t), key(CLUB, t)]);
+
+/** metres per pixel beyond which a golfer is too small to draw */ const SMALL = 0.3; const Y = new THREE.Vector3(), X = new THREE.Vector3(), Z = new THREE.Vector3(), A = new THREE.Vector3(), H = new THREE.Vector3(), C = new THREE.Vector3(), D = new THREE.Vector3(), E1 = new THREE.Vector3(), S1 = new THREE.Vector3();
+const BAGS = ['#2b3a55', '#5a2a2a', '#2f4636', '#3a3b3e', '#7a6a4a'].map((c) => new THREE.Color(c)), FLAG = new THREE.Color('#b8322c'), WHITE = new THREE.Color('#e8e8e2');
+interface Course { id: string; box: [number, number, number, number]; status?: string }
+interface Played { holes: Hole[]; /** by hole, the number of the round it belongs to and its place in it */ part: [number, number][]; box: [number, number, number, number][] }
+export type Heard = 'drive' | 'putt' | 'cup' | 'cheer';
+export class Golfers extends Figures {
+  movers = new Seen('people'); private files = new Map<string, Played | null>(); private plans = new Map<string, Plan>(); private last = 0;
+  constructor(en: Engine, private on: () => boolean, clock: () => number, private now: () => Now, private courses: () => readonly Course[], private get: (id: string) => Promise<CourseFile>, /** told of what is to be heard, and where */ private heard: (what: Heard, x: number, z: number) => void = () => {}) { super(en, clock); this.group.visible = false; en.scene.add(this.group); }
+  /** The share of the groups that are out. */
+  static out(n: Now) { const soft = (a: number, b: number) => Math.min(1, Math.max(0, Math.min((n.hour - a) / 1.5, (b - n.hour) / 1.5))); return n.snow > 0.05 ? 0 : outside(n) * soft(6, 21) * (n.day === 0 || n.day === 6 ? 0.95 : 0.7); }
+  private file(c: Course): Played | null {
+    const f = this.files.get(c.id); if (f !== undefined) return f; this.files.set(c.id, null);
+    void this.get(c.id).then((d) => { const rows = d.holes.filter((h) => h[5].length >= 4), names = [...new Set(rows.map((h) => h[1] ?? ''))], seen = names.map(() => 0), sorted = rows.map((h, i) => [h, i] as const).filter(([h]) => h[0] !== null).sort(([a], [b]) => names.indexOf(a[1] ?? '') - names.indexOf(b[1] ?? '') || a[0]! - b[0]!); const holes = sorted.map(([h]) => hole(h[5], h[2]));
+      this.files.set(c.id, { holes, part: sorted.map(([h]) => { const k = names.indexOf(h[1] ?? ''); return [k, seen[k]++]; }), box: holes.map(({ q }) => [Math.min(...q.map((p) => p[0])), Math.min(...q.map((p) => p[1])), Math.max(...q.map((p) => p[0])), Math.max(...q.map((p) => p[1]))]) }); }).catch(() => {}); return null;
+  }
+  update() {
+    const en = this.en, p = en.rig.pose, show = this.on() && !!en.city.heightData && en.mpp < SMALL * en.city.more; this.count = 0; this.movers.clear(); this.group.visible = show; const t = this.clock() / 1000, was = this.last; this.last = t; if (!show) { for (const b of this.batch.values()) b.flush(); return; }
+    const n = this.now(), share = Golfers.out(n), R = (this.reach = Math.min(700, p.dist * 1.2 + 80)), slot = Math.floor(t / TURN); this.warm = n.temp > 15; if (this.plans.size > 160) this.plans.clear();
+    for (const c of this.courses()) {
+      if (c.status || p.x < c.box[0] - R - 300 || p.x > c.box[2] + R + 300 || p.z < c.box[1] - R - 300 || p.z > c.box[3] + R + 300) continue; const f = this.file(c); if (!f) continue; const own = [...c.id].reduce((s, q) => (s * 31 + q.charCodeAt(0)) % 9973, 7);
+      f.holes.forEach((h, i) => {
+        const b = f.box[i]; if (p.x < b[0] - R - 60 || p.x > b[2] + R + 60 || p.z < b[1] - R - 60 || p.z > b[3] + R + 60) return; this.pin(h.q[h.q.length - 1], h.q[0]);
+        const [part, k] = f.part[i], next = f.part[i + 1]?.[0] === part ? f.holes[i + 1].q[0] : null;
+        /* the one that has just come, and before that the one that is about to leave */ for (const come of [slot, slot - 1]) { const crew = own + part * 101 + ((((come - k) % 9973) + 9973) % 9973) * 7, start = come * TURN + late(crew); if (t < start || t >= start + TURN || h21(crew % 9973, 77) >= share) continue; const name = `${c.id}/${i}/${crew}`; let q = this.plans.get(name); if (!q) this.plans.set(name, (q = plan(h, crew, i, next))); this.play(q, t - start, was - start, crew * 5 + 400009, h, next); }
+      });
+    }
+    for (const b of this.batch.values()) b.flush();
+  }
+  /** on the grass that golf.ts lays, which is a little above the ground */ protected stand(x: number, z: number, head: number, size: number, up = 0) { super.stand(x, z, head, size, up + 0.04); }
+  private far(x: number, z: number) { const p = this.en.rig.pose; return Math.abs(x - p.x) > this.reach || Math.abs(z - p.z) > this.reach; }
+  private pin([x, z]: P2, [a, b]: P2) { if (this.far(x, z)) return; const wind = (this.clock() / 1000) * 1.3; this.stand(x, z, Math.atan2(a - x, z - b) + 1.9 + Math.sin(wind) * 0.18 + Math.sin(wind * 2.3) * 0.08, 1); this.put('pin', this.base, WHITE); this.put('flag', this.base, FLAG); }
+  private play(q: Plan, t: number, was: number, id: number, h: Hole, next: P2 | null) {
+    const glad = q.shots.find((s) => s.good && t > s.t + s.fly && t < s.t + s.fly + 3), cup = h.q[h.q.length - 1];
+    for (const s of q.shots) for (const [what, at, x, z] of [[s.putt ? 'putt' : 'drive', s.putt ? s.t : s.t - 0.3, ...s.from], ...(s.in ? [['cup', s.t + s.fly, ...s.to]] : []), ...(s.good ? [['cheer', s.t + s.fly + 0.1, ...(s.putt ? s.to : s.from)]] : [])] as [Heard, number, number, number][]) if (was < at && t >= at && t - was < 1) this.heard(what, x, z);
+    for (let p = 0; p < q.n; p++) {
+      const w = where(q.posts[p], t), last = q.posts[p].at(-1)!, me = id + p * 100003; let { x, z, head, gone, far, bag } = w;
+      if (t > last.b) { /* on to the next hole */ if (!next || Math.hypot(next[0] - last.x, next[1] - last.z) > 420) continue; const to: P2 = [next[0] + 3 + (p % 2) * 1.5, next[1] + p * 1.3], d = Math.hypot(to[0] - last.x, to[1] - last.z), g = Math.min(d, (t - last.b) * Math.max(WALK, d / Math.max(20, TURN - last.b - 3))), u = g / (d || 1); x = last.x + (to[0] - last.x) * u; z = last.z + (to[1] - last.z) * u; far = d; gone = g < d ? g : null; head = gone === null ? bearing([x, z], next) : bearing([last.x, last.z], to); bag = gone === null ? [x + 1.1, z + 0.7] : null; }
+      const mine = q.shots.filter((s) => s.p === p), s = mine.find((o) => t > o.t - 3.4 && t < o.t + (o.putt ? 2 : 2.6) && gone === null), ball = [...mine].reverse().find((o) => t >= o.t), lie = ball ?? mine[0];
+      if (!this.far(x, z)) {
+        if (s) this.striker(x, z, bearing([x, z], s.from), me, s, t - s.t); else if (gone !== null) this.person(x, z, head, me, false, { step: 0.42, gone, stride: far / Math.max(1, Math.round(far / 1.5)), wave: 0.6 });
+        else { const up = glad && (glad.p === p || h21(me, 60) < 0.6), beat = up ? Math.sin((t - glad!.t) * (glad!.p === p ? 7 : 21) + p) : 0; const d = ball && t < ball.t + ball.fly + 1 ? bearing([x, z], ball.to) : head; this.person(x, z, glad ? bearing([x, z], glad.p === p || glad.putt ? cup : [q.posts[glad.p][1].x, q.posts[glad.p][1].z]) : d, me, false, { arms: up ? (glad!.p === p ? 2.7 + beat * 0.2 : 1.25 + beat * 0.1) : 0.12 }); }
+        this.movers.add(me, x, Math.max(0, this.en.city.height(x, z)) + 0.9, z, 1.8, 'Golfer');
+        const bc = BAGS[Math.floor(h21(me, 61) * BAGS.length)]; if (bag) { this.stand(bag[0], bag[1], h21(me, 62) * 6, 1); this.J.makeRotationX(0.28).setPosition(0, 0.02, 0); this.put('bag', this.M.multiplyMatrices(this.base, this.J), bc); } else { this.stand(x, z, head, 1); this.J.makeRotationZ(0.95).setPosition(0.34, 0.86, 0.2); this.put('bag', this.M.multiplyMatrices(this.base, this.J), bc); }
+      }
+      if (!ball && t < lie.t - READY) continue; if (ball?.in && t > ball.t + ball.fly) continue; const o = ball ?? lie, [u, up] = ball ? flight(t - ball.t, ball) : [0, 0], bx = o.from[0] + (o.to[0] - o.from[0]) * u, bz = o.from[1] + (o.to[1] - o.from[1]) * u; if (this.far(bx, bz)) continue; const eye = this.en.rig.cam.position, y = up * Math.hypot(o.to[0] - o.from[0], o.to[1] - o.from[1]) , away = Math.hypot(bx - eye.x, y - eye.y + this.en.city.height(bx, bz), bz - eye.z), r = Math.max(0.0215, Math.min(up > 0 ? 0.3 : 0.06, away * (this.en.mpp / this.en.rig.pose.dist) * 1.3)); this.stand(bx, bz, 0, r, y + r - 0.02); this.put('ball', this.base, WHITE);
+    }
+  }
+  /** A part that hangs `len` metres down, laid from one point of the figure to another. */
+  private span(k: Part, a: THREE.Vector3, b: THREE.Vector3, len: number, c: THREE.Color) { Y.subVectors(a, b); const l = Y.length() || 1; Y.divideScalar(l); X.set(1, 0, 0).addScaledVector(Y, -Y.x); if (X.lengthSq() < 0.01) X.set(0, 0, 1).addScaledVector(Y, -Y.z); X.normalize(); Z.crossVectors(X, Y); this.J.makeBasis(X, S1.copy(Y).multiplyScalar(l / len), Z).setPosition(a); this.put(k, this.M.multiplyMatrices(this.base, this.J), c); }
+  /** Someone with a club at the ball, `t` seconds after hitting it. */
+  private striker(x: number, z: number, head: number, id: number, s: Shot, t: number) {
+    if (this.count++ > 250) return; const of = (l: THREE.Color[], j: number) => l[Math.floor(h21(id, j) * l.length)], top = of(this.warm ? PAINT.shirts : PAINT.coats, 3), skin = of(PAINT.skin, 4), legs = of(PAINT.legs, 5), hair = of(PAINT.hair, 7), size = 0.92 + h21(id, 6) * 0.13, near = this.near(x, z), [arm, cock] = swing(t, s.putt), ready = Math.min(1, Math.max(0, (t + 3.4) / 1.2)) * (1 - Math.min(1, Math.max(0, (t - (s.putt ? 1.4 : 1.9)) / 0.6)));
+    this.stand(x, z, head, size); const own = this.O.copy(this.base), rise = s.putt ? 0 : Math.min(1, Math.max(0, arm / 2.35)), lean = -(s.putt ? 0.55 : 0.42) * ready * (1 - rise * 0.8), turn = arm * (s.putt ? 0.15 : 0.55), hip = HIP - 0.03 * ready, wide = 0.1 + 0.07 * ready;
+    for (const e of [-1, 1]) if (near) this.leg(e * wide, hip, 0, [...bend(0.02, hip - ANKLE), 0], legs); else this.joint('leg', e * wide, 0.84, 0, legs);
+    const lie = (y: number, a: number) => { this.J.makeRotationFromEuler(this.E.set(a, y, 0)); const e = this.J.elements; e[12] = -e[4] * HIP; e[13] = hip - e[5] * HIP; e[14] = -e[6] * HIP; this.base.multiplyMatrices(own, this.J); };
+    if (near) { lie(turn * 0.4, 0); this.put('seat', this.base, legs); } lie(turn, lean); if (near) this.trunk(top, skin, hair); else { this.put('body', this.base, top); this.put('head', this.base, skin); this.put('hair', this.base, hair); } this.base.copy(own);
+    /* arms and club turn about the middle of the chest, in the plane through it and the ball */ C.set(0, hip + 0.5 * Math.cos(lean), 0.5 * Math.sin(lean) - 0.02); D.set(0, 0.02, -OFF / size).sub(C).normalize(); const reach = 0.57; H.copy(C).addScaledVector(D, Math.cos(arm) * reach); H.x -= Math.sin(arm) * reach; const c = arm + cock; A.copy(D).multiplyScalar(Math.cos(c)); A.x -= Math.sin(c);
+    H.lerp(S1.set(0.12, 0.86, -0.18), 1 - Math.max(ready, t > -1.3 && t < 1.9 ? 1 : 0)); const sleeve = this.warm ? skin : top; for (const e of [-1, 1]) { const a = E1.set(e * 0.2 * Math.cos(turn), C.y, C.z - e * 0.2 * Math.sin(turn)).clone(); if (near) { const m = a.clone().lerp(H, 0.5); m.y -= 0.02; this.span('sleeve', a, m, 0.28, top); this.span('fore', m, H, 0.25, sleeve); } else this.span('arm', a, H, 0.56, sleeve); }
+    const club = Math.max(0.6, C.distanceTo(S1.set(0, 0.02, -OFF / size)) - reach); if (near) this.span('hand', S1.copy(H).addScaledVector(A, -0.29).clone(), S1.copy(H).addScaledVector(A, 0.1).clone(), 0.41, skin); this.span('club', H.clone(), S1.copy(H).addScaledVector(A, club).clone(), 0.9, PAINT.as);
+  }
+}

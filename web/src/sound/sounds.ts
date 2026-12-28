@@ -13,7 +13,7 @@ import type { World } from '../live/world.ts';
 import type { Clock } from '../ui/clock.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
 import type { Player } from './player.ts';
-import { type Air, type Ear, type Kind, type Thing, hear } from './scene.ts';
+import { type Air, carries, type Ear, type Kind, side, type Thing, hear } from './scene.ts';
 
 export interface Sources { rides?: Rides; raceway?: Raceway | null; sites?: Sites | null; parkland?: Parkland | null; fountains?: Fountains | null; trains?: Trains | null; crossbucks?: Crossbucks | null; parks?: Districts }
 /** seconds between two looks at what is around */ const EVERY = 0.1;
@@ -45,6 +45,12 @@ export class Sounds {
     if (parkland && day > 0.5 && this.warm() > 2 && this.weather.rain < 0.1) for (const q of parkland.near(e.x, e.z, 700)) out.push({ id: 'play' + q.id, kind: 'play', x: q.x, y: up(q.x, q.z), z: q.z, own: (q.id * 0.618) % 1 });
     for (const [k, evs] of this.world.activeVenues) { const v = this.world.venues.get(k), kind = evs.map((q) => EVENTS[q.kind]).find(Boolean); if (!v || !kind) continue; const x = toX(v.lon), z = toZ(v.lat); if (Math.abs(x - e.x) < 6000 && Math.abs(z - e.z) < 6000) out.push({ id: 'venue' + k, kind, x, y: up(x, z), z, own: ([...k].reduce((s, c) => s + c.charCodeAt(0), 0) * 0.137) % 1, indoors: !OUTSIDE.test(String(v.props?.kind ?? '')) }); }
     if (this.was.size > 400) this.was.clear(); return out;
+  }
+  /** Sounds that are likely soon. */
+  soon(clips: [string, number, ...unknown[]][]) { if (this.on) for (const [clip, many] of clips) this.player?.ready(clip, many); }
+  /** Something that is heard once, just as it is seen: how loud it is close by, and at how many metres a fifth of that is left. */
+  once(clip: string, many: number, gain: number, reach: number, x: number, z: number) {
+    if (!this.on || !this.player || !this.en.city.heightData) return; const e = this.ear(), y = Math.max(0, this.en.city.height(x, z)) + 1, d = Math.hypot(e.x - x, e.y - y, e.z - z), g = gain * carries(d, reach); if (g > 0.012) this.player.strike(clip, many, g, side(e, x, z, d), 300 + 11000 * Math.exp(-d / 650));
   }
   private warm() { return this.clock.season ? { winter: -2, spring: 15, summer: 28, autumn: 13 }[this.clock.season as string] ?? 15 : this.clock.weather()?.tempC ?? 12; }
   update(now = performance.now() / 1000) {

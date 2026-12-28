@@ -30,7 +30,8 @@ import { countTours } from './ui/counted.ts';
 import { cutOff } from './ui/steady.ts';
 import { visitReady, visitsOn } from './ui/visits.ts';
 import { Clock } from './ui/clock.ts';
-import { Golf } from './live/golf.ts';
+import { type CourseFile, Golf } from './live/golf.ts';
+import { Golfers, type Heard } from './live/golfers.ts';
 import { Pins } from './live/kinds.ts';
 import { Districts, cover as cover3 } from './live/districts.ts';
 import { fillWay, strip, wayMesh } from './live/ways.ts';
@@ -291,6 +292,8 @@ const dated = () => { const t = performance.now(); if (t > calendar.till) { cons
 const moment = (): Now => { const d = dated(), s = clock.season as string | null; return { hour: clock.lightHour(), day: d.day, month: s ? { winter: 1, spring: 4, summer: 7, autumn: 10 }[s] ?? 4 : d.month, date: s ? 15 : d.date, light: U.uLamps.value < 0.35, temp: s ? { winter: 1, spring: 16, summer: 27, autumn: 14 }[s] ?? 15 : clock.day != null ? 13 - 14 * Math.cos(((clock.day - 20) / 365) * 6.283) : clock.weather()?.tempC ?? 12, rain: weather.rain, snow: U.uSnow.value }; };
 const parked: Parked | null = CITY.stalls ? new Parked(en, () => layer('parked')?.on === true, () => clock.now(), () => moment(), (x, z) => people?.kind(x, z) ?? null, (x, z, n) => layer('people')?.on === true && people?.trades(x, z, n) === true) : null; if (parked) en.onFrame.push(() => parked.update());
 const people: People | null = CITY.people ? new People(en, () => layer('people')?.on === true, () => clock.now(), () => moment(), { play: () => layer('parkland')?.on === true, pitch: () => layer('pitches')?.on === true }, (x, z) => parked?.near(x, z) ?? null) : null;
+const SHOT: Record<Heard, [string, number, number, number]> = { drive: ['drive', 6, 0.6, 130], putt: ['putt', 4, 0.35, 45], cup: ['cup', 3, 0.4, 45], cheer: ['yell', 8, 0.6, 150] };
+const golfers = CITY.golf && golf ? new Golfers(en, () => layer('people')?.on === true, () => clock.now(), () => moment(), () => golf.courses, (id) => fetched<CourseFile>(`${CITY.golf}/${id}.json`), (what, x, z) => { const [clip, many, gain, reach] = SHOT[what]; app.sounds?.once(clip, many, gain, reach, x, z); }) : null; if (golfers) en.onFrame.push(() => { golfers.update(); if (golfers.count) app.sounds?.soon(Object.values(SHOT)); });
 /* their places only matter from close by, so they are fetched when someone first looks from there */ if (people) { let asked = false; en.onFrame.push(() => { if (!asked && en.mpp < 0.7) { asked = true; void patiently<PeopleFile>(CITY.people!).then((d) => { people.load(d); parked?.again(); layer('people')!.asOf = d.asOf; }).catch(() => {}); } people.update(); }); }
 const fountains = CITY.fountains ? new Fountains(en, () => layer('fountains')?.on === true, () => { const n = moment(); return n.month * 100 + n.date; }) : null; app.fountains = fountains;
 if (fountains) { en.onFrame.push(() => fountains.update()); void patiently<FountainsFile>(CITY.fountains!).then((d) => fountains.load(d)).catch(() => {}); }
@@ -327,4 +330,4 @@ if (CITY.works) { const works = new Works(en); en.onFrame.push(() => works.updat
 const dumps = CITY.waste?.sites ? new Sites(en, () => layer('waste')?.on === true, () => clock.now(), undefined, 'waste') : null;
 if (dumps) { en.onFrame.push(() => dumps.update()); void patiently<SiteFile>(CITY.waste!.sites!).then((d) => { dumps.load(d); dumps.each((x, z) => parked?.keepOff(x, z)); if (d.bare) { const bare = new Bare(en, () => layer('waste')?.on === true); bare.load(d.bare); en.onFrame.push(() => bare.update()); } layer('waste')!.asOf ??= d.asOf; }).catch(() => {}); }
 const rounds = CITY.waste?.rounds ? new Rounds(en, CITY.waste.rounds, () => layer('waste')?.on === true, () => clock.now(), (asOf) => { layer('waste')!.asOf = asOf; }) : null; if (rounds) en.onFrame.push(() => rounds.update());
-en.warm(); en.start(); (window as any).lb = { people, parked, rounds, dumps, fleets, sites, ramps, herds, e: en, U, live, fleet, cars, boats, world, app, clock, labels, weather, crossbucks };
+en.warm(); en.start(); (window as any).lb = { people, parked, rounds, dumps, fleets, sites, ramps, herds, e: en, U, live, fleet, cars, boats, world, app, clock, labels, weather, crossbucks, golfers };

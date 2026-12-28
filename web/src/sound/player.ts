@@ -14,6 +14,9 @@ export class Player {
   volume(v: number) { const t = this.ctx.currentTime; if (v) void this.ctx.resume(); this.out.gain.cancelScheduledValues(t); this.out.gain.setTargetAtTime(v, t, 0.25); if (!v) setTimeout(() => { if (this.out.gain.value < 0.02) void this.ctx.suspend(); }, 1500); }
   private get(name: string) { const b = this.kept.get(name); if (b === undefined) { this.kept.set(name, null); this.worker.postMessage(name); } return b; }
   private chain(gain: number, pan: number, cut: number) { const g = this.ctx.createGain(), f = this.ctx.createBiquadFilter(), p = this.ctx.createStereoPanner(); g.gain.value = gain; f.type = 'lowpass'; f.frequency.value = cut; p.pan.value = pan; g.connect(f).connect(p).connect(this.out); return { g, f, p }; }
+  /** Has three of a sound made, so that one is at hand when it is due. */ ready(clip: string, many: number) { for (let k = 0; k < Math.min(3, many); k++) this.get(clip + k); }
+  /** One of `many` like it, now, and another one is made for the next time; false if none is made yet. */
+  strike(clip: string, many: number, gain: number, pan: number, cut: number): boolean { const made = Array.from({ length: many }, (_, k) => this.kept.get(clip + k)).filter((q) => q), b = made[Math.floor(Math.random() * made.length)]; this.get(clip + Math.floor(Math.random() * many)); if (!b || this.ctx.state !== 'running') return false; const src = this.ctx.createBufferSource(), c = this.chain(gain, pan, cut); src.buffer = b; src.connect(c.g); src.start(); src.onended = () => c.p.disconnect(); this.shots++; return true; }
   play({ loops, shots }: { loops: Loop[]; shots: Shot[] }) {
     if (this.ctx.state !== 'running') return; const t = this.ctx.currentTime, dt = Math.min(0.5, t - this.last), want = new Set<string>(); this.last = t;
     for (const l of loops) {

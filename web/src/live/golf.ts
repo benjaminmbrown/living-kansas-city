@@ -52,7 +52,7 @@ export function round(q: P2[], times = 2): P2[] {
 }
 /** The same outline, so many metres farther out from its middle. */
 export function wider(q: P2[], by: number): P2[] { const x = q.reduce((s, p) => s + p[0], 0) / q.length, z = q.reduce((s, p) => s + p[1], 0) / q.length; return q.map(([a, b]) => { const r = Math.hypot(a - x, b - z) || 1; return [a + ((a - x) / r) * by, b + ((b - z) / r) * by]; }); }
-const FAIRWAY = [0.225, 0.315, 0.105, 0.94], GREEN = [0.255, 0.365, 0.145, 1], COLLAR = [0.17, 0.26, 0.085, 1], TEE = [0.21, 0.31, 0.105, 1], CART = [0.56, 0.52, 0.45, 1];
+const FAIRWAY = [0.225, 0.315, 0.105, 0.94], GREEN = [0.255, 0.365, 0.145, 1], COLLAR = [0.17, 0.26, 0.085, 1], TEE = [0.21, 0.31, 0.105, 1], CART = [0.565, 0.5, 0.4, 1];
 /** metres per pixel up to which the holes are numbered */
 const NAMED = 2.6;
 interface Ground { height(x: number, z: number): number }
@@ -68,7 +68,7 @@ export class Golf {
   /** Call each frame: metres per pixel, and where the view looks, in metres. */
   update(now: number, mpp: number, x: number, z: number, dist: number) {
     const show = this.on() && mpp < 9; this.group.visible = show; const on = this.on(); if (on !== this.named) { this.named = on; for (const n of this.names) n.hi = on ? NAMED : -1; } if (!show) return;
-    this.lit.material.uniforms.uMpp.value = this.guide.material.uniforms.uMpp.value = mpp; this.light();
+    this.lit.material.uniforms.uMpp.value = this.guide.material.uniforms.uMpp.value = mpp; this.light(); this.guide.visible = mpp > 0.12;
     const near = (c: Course, r: number) => x > c.box[0] - r && x < c.box[2] + r && z > c.box[1] - r && z < c.box[3] + r, r = Math.min(dist * 1.2, 9000);
     for (const c of this.courses) if (c.group) c.group.visible = near(c, Math.max(r, 3000));
     if (mpp < 6 && !this.busy && now > this.wait) { const c = this.courses.find((q) => !q.items && near(q, r)); if (c) void this.open(c, now); }
@@ -82,15 +82,15 @@ export class Golf {
     } catch { this.wait = now + 30000; } finally { this.busy = false; }
   }
   private build(c: Course, d: CourseFile) {
-    const P: number[] = [], C: number[] = [], O: number[] = [], M: number[] = [];
-    const area = (l: number[][], col: number[], max: number, up: number, mown: number, by = 0) => { for (const s of l) { const q = round(unpack(s)); for (const t of tiles(by ? wider(q, by) : q, max)) for (const [x, z] of t) { P.push(x, this.ground.height(x, z) + up, z); C.push(...col); O.push(0, 0, 0); M.push(mown); } } };
-    area(d.fairways, FAIRWAY, 30, 1, 1); for (const s of d.carts) strip(this.laid(unpack(s), 1.2), CART as [number, number, number, number], 2.6, P, C, O); while (M.length < P.length / 3) M.push(0); area(d.tees, TEE, 30, 1.3, 3); area(d.greens, COLLAR, 30, 1.25, 2.5, 1.6); area(d.greens, GREEN, 30, 1.3, 2);
-    const g = new THREE.BufferGeometry(); for (const [n, a, k] of [['position', P, 3], ['col', C, 4], ['off', O, 3], ['mown', M, 1]] as const) g.setAttribute(n, new THREE.Float32BufferAttribute(a, k)); c.group = new THREE.Group(); this.group.add(c.group); if (!P.length) return;
+    const P: number[] = [], C: number[] = [], O: number[] = [], M: number[] = [], F: number[] = [];
+    const area = (l: number[][], col: number[], max: number, up: number, mown: number, by = 0) => { for (const s of l) { const q = round(unpack(s)); for (const t of tiles(by ? wider(q, by) : q, max)) for (const [x, z] of t) { P.push(x, this.ground.height(x, z) + up, z); C.push(...col); O.push(0, 0, 0); M.push(mown); F.push(up); } } };
+    area(d.fairways, FAIRWAY, 12, 1, 1); for (const s of d.carts) strip(this.laid(unpack(s), 1.2, 8), CART as [number, number, number, number], 2.6, P, C, O); while (M.length < P.length / 3) { M.push(0); F.push(1.2); } area(d.tees, TEE, 6, 1.3, 3); area(d.greens, COLLAR, 6, 1.25, 2.5, 1.6); area(d.greens, GREEN, 6, 1.3, 2);
+    const g = new THREE.BufferGeometry(); for (const [n, a, k] of [['position', P, 3], ['col', C, 4], ['off', O, 3], ['mown', M, 1], ['lift', F, 1]] as const) g.setAttribute(n, new THREE.Float32BufferAttribute(a, k)); c.group = new THREE.Group(); this.group.add(c.group); if (!P.length) return;
     g.computeBoundingSphere(); const m = new THREE.Mesh(g, this.mat); m.renderOrder = 1.4; c.group.add(m);
   }
-  /** On the ground, with a point at least every 25 m so that it follows the slope. */
-  private laid(q: P2[], up: number): [number, number, number][] {
-    const out: [number, number, number][] = []; q.forEach(([x, z], i) => { if (i) { const [a, b] = q[i - 1], n = Math.min(40, Math.ceil(Math.hypot(x - a, z - b) / 25)); for (let k = 1; k < n; k++) { const u = a + ((x - a) * k) / n, v = b + ((z - b) * k) / n; out.push([u, this.ground.height(u, v) + up, v]); } } out.push([x, this.ground.height(x, z) + up, z]); }); return out;
+  /** On the ground, with a point at least every `step` metres so that it follows the slope. */
+  private laid(q: P2[], up: number, step = 25): [number, number, number][] {
+    const out: [number, number, number][] = []; q.forEach(([x, z], i) => { if (i) { const [a, b] = q[i - 1], n = Math.min(60, Math.ceil(Math.hypot(x - a, z - b) / step)); for (let k = 1; k < n; k++) { const u = a + ((x - a) * k) / n, v = b + ((z - b) * k) / n; out.push([u, this.ground.height(u, v) + up, v]); } } out.push([x, this.ground.height(x, z) + up, z]); }); return out;
   }
   /** A faint line down each hole, from tee to green. */
   private lines(cs: Course[]) { const P: number[] = [], C: number[] = [], O: number[] = []; for (const c of cs) for (const i of c.items ?? []) if (i.kind === 'Golf hole') strip(this.laid(i.lines[0].q, 2.6), [1, 1, 0.94, 0.3], 1.2, P, C, O); fillWay(this.guide, P, C, O); }

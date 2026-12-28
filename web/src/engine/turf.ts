@@ -4,13 +4,13 @@ import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 /**
  * Mown grass and paths laid over the ground: greens, tees, fairways and cart paths, each vertex in its own colour (`col`), under the same sun,
  * shadows and haze as the ground. `off` pushes a ribbon's vertex sideways by a width in metres; it is zero for areas. `mown` is how it is
- * cut: 0 not at all, 1 a fairway, 2 a green, 3 a tee, and half more for the collar around a green. Greens stay green all winter. No depth is written, and
+ * cut: 0 not at all, 1 a fairway, 2 a green, 3 a tee, and half more for the collar around a green. Greens stay green all winter. `lift` is how many metres a vertex is above the ground: seen from near it comes down to it. No depth is written, and
  * it is drawn after the ground and before bridges, as creeks are.
  */
 export function turfMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: { ...U }, side: THREE.DoubleSide, depthWrite: false, transparent: true,
-    vertexShader: COMMON_VERT + 'attribute vec4 col; attribute vec3 off; attribute float mown; varying vec3 vW; varying vec4 vC; varying float vM; void main(){ vC=col; vM=mown; vec4 p=modelMatrix*vec4(position,1.); p.xz+=off.xy*off.z*.5; vW=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; gl_Position.z-=.0014*gl_Position.w; }',
+    vertexShader: COMMON_VERT + 'attribute vec4 col; attribute vec3 off; attribute float mown,lift; varying vec3 vW; varying vec4 vC; varying float vM; void main(){ vC=col; vM=mown; vec4 p=modelMatrix*vec4(position,1.); p.xz+=off.xy*off.z*.5; float far=smoothstep(70.,900.,distance(p.xyz,cameraPosition)); p.y-=(lift-.06)*(1.-far); vW=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; gl_Position.z-=.0014*far*gl_Position.w; }',
     fragmentShader: COMMON_FRAG + `
 varying vec3 vW; varying vec4 vC; varying float vM;
 void main(){
