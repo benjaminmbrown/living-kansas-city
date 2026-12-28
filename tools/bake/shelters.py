@@ -1,10 +1,12 @@
 """Roofs on posts: canopies of filling stations, carports, picnic shelters, market sheds. The bake draws every building with walls; the map opens these as their tiles load.
 
-    CITY=<id> python tools/bake/shelters.py BUILDINGS.parquet HEIGHTS OUT.json [--more ids.json] [--fuel region.osm.pbf]
+    CITY=<id> python tools/bake/shelters.py BUILDINGS.parquet HEIGHTS OUT.json [--more ids.json] [--fuel region.osm.pbf] [--land TILES]
 
 BUILDINGS.parquet has Overture's id, class, height and wkb; what is mapped as a roof, a carport or a pavilion is open. HEIGHTS are the squares of a laser survey as tools/bake/trees.py keeps them, for how high each roof
 is; without a survey of it a roof gets the height of its kind. ids.json is a list of ids of others that are open, where you know it. With --fuel the roofs at OpenStreetMap's filling stations have
-their lamps on at night. OUT.json: {"asOf", "from", "roofs": [[eaves in 1/10 m, outline, posts, 1 if lit], ..]}, x, z, x, z, .. in 1/10 m.
+their lamps on at night. OUT.json: {"asOf", "from", "roofs": [[eaves in 1/10 m, outline, posts, 1 if lit, else 0, ground], ..]}, x, z, x, z, .. in 1/10 m.
+With --land (a folder with the map's meta.json and height.bin.gz) `ground` is how high the land lies at the first post and, for each post, how much higher
+than there, in 1/10 m; without it there is none, and a roof is taken to stand on level ground.
 Where posts stand is a guess: in rows along the roof, the middle row left out under narrow ones.
 """
 import datetime, json, os, sys
@@ -14,12 +16,16 @@ OPEN = ('roof', 'carport', 'pavilion'); LEAST, MOST, HIGH = 9, 3000, 14 # square
 PAD = 15
 
 def posts(g):
-    """[(x, n)] of the posts under a roof: rows along its longer side, about 6 m from one to the next, a little in from the edge."""
+    """[(x, n)] of the posts under a roof: rows along its longer side, about 6 m from one to the next, a little in from the edge; at its own corners where a bent or narrow roof has room for less than two."""
     c = shapely.get_coordinates(g.minimum_rotated_rectangle)[:4]; e, f = c[1] - c[0], c[3] - c[0]
     if np.hypot(*e) < np.hypot(*f): c = np.roll(c, -1, 0); e, f = c[1] - c[0], c[3] - c[0]
     a, b = np.hypot(*e), np.hypot(*f); e, f = e / a, f / b; side = min(.9, b * .15); end = min(.9, a * .15); rows = [b / 2] if b < 2.4 else np.linspace(side, b - side, max(2, int(np.ceil((b - 2 * side) / 11)) + 1)); along = np.linspace(end, a - end, max(2, int(round((a - 2 * end) / 6.)) + 1))
     p = np.array([c[0] + e * s + f * t for t in rows for s in along]); q = g.buffer(-.15)
-    return p[shapely.contains_xy(q, p[:, 0], p[:, 1])]
+    p = p[shapely.contains_xy(q, p[:, 0], p[:, 1])]
+    if len(p) > 1: return p
+    for inset in (.4, .15, 0):
+        q = g.buffer(-inset).simplify(.5)
+        if q.area > 0: return np.concatenate([shapely.get_coordinates(k.exterior)[:-1] for k in shapely.get_parts(q)])
 
 def surveyed(folder, g, kept={}):
     """The height of the eaves, or None where the survey saw no roof."""
@@ -40,6 +46,17 @@ def lit(g, stations, spots):
     """Is it the canopy of a filling station? One that lies on its land, or close to where it is marked."""
     return g.area >= 60 and (len(stations.query(g, 'intersects')) > 0 or len(spots.query(g, 'dwithin', distance=25)) > 0)
 
+def land(tiles):
+    """The height of the ground at any place, from the map's own terrain."""
+    import codec
+    m = json.load(open(f'{tiles}/meta.json')); G = codec.heights(f'{tiles}/height.bin.gz', m['gh'], m['gw']) / 16
+    def at(x, n):
+        fx, fy = np.clip((np.asarray(x) - m['gx0']) / m['cell'], 0, m['gw'] - 1.001), np.clip((np.asarray(n) - m['gn0']) / m['cell'], 0, m['gh'] - 1.001); i, j = fx.astype(int), fy.astype(int); u, v = fx - i, fy - j
+        return (G[j, i] * (1 - u) + G[j, i + 1] * u) * (1 - v) + (G[j + 1, i] * (1 - u) + G[j + 1, i + 1] * u) * v
+    return at
+def lie(at, P):
+    h = np.round(at(P[:, 0], P[:, 1]) * 10).astype(int); return [int(h[0]), *(h - h[0]).tolist()]
+
 def main():
     import duckdb, geo
     from geo import fwd
@@ -47,7 +64,7 @@ def main():
     if '--fuel' in a:
         from osm_cut import areas
         nodes, shapes = areas([a[a.index('--fuel') + 1]], (geo.S, geo.W, geo.N, geo.E), ['amenity=fuel']); stations = shapely.STRtree([shapely.make_valid(geo.to_local(q[2])) for q in shapes]); spots = shapely.STRtree([shapely.Point(*map(float, fwd(lon, lat))) for lon, lat, _ in nodes.values()])
-    out, tally = [], {'surveyed': 0, 'mapped': 0, 'by kind': 0, 'too high, left': 0, 'too small or large, left': 0, 'odd outline, left': 0, 'at filling stations': 0}
+    at = land(a[a.index('--land') + 1]) if '--land' in a else None; out, tally = [], {'surveyed': 0, 'mapped': 0, 'by kind': 0, 'too high, left': 0, 'too small or large, left': 0, 'odd outline, left': 0, 'at filling stations': 0}
     for i, cls, high, wkb in sorted(duckdb.connect().execute(f"select id, class, height, wkb from '{src}'").fetchall()):
         if cls not in OPEN and i not in more: continue
         g = shapely.transform(shapely.from_wkb(bytes(wkb)), lambda p: np.column_stack(fwd(*p.T)))
@@ -57,7 +74,7 @@ def main():
         if h is None: h, how = (float(high), 'mapped') if high and high < HIGH else (2.8 if cls == 'carport' or g.area < 60 else 4.4, 'by kind')
         if h > HIGH: tally['too high, left'] += 1; continue
         P = posts(g)
-        tally[how] += 1; r = np.asarray(g.buffer(.3, join_style=2).simplify(.15).exterior.coords)[:-1]; out.append([round(max(h, 2.2) * 10), np.round(r * [10, -10]).astype(int).ravel().tolist(), np.round(P * [10, -10]).astype(int).ravel().tolist()] + ([1] if lit(g, stations, spots) else [])); tally['at filling stations'] += len(out[-1]) > 3
+        tally[how] += 1; r = np.asarray(g.buffer(.3, join_style=2).simplify(.15).exterior.coords)[:-1]; out.append([round(max(h, 2.2) * 10), np.round(r * [10, -10]).astype(int).ravel().tolist(), np.round(P * [10, -10]).astype(int).ravel().tolist()] + [int(lit(g, stations, spots))] + ([lie(at, P)] if at else [])); tally['at filling stations'] += out[-1][3]
     os.makedirs(os.path.dirname(dest), exist_ok=True); json.dump({'asOf': datetime.date.today().isoformat(), 'from': 'An open roof, as mapped in OpenStreetMap; its posts, pumps and lamps are ours', 'roofs': out}, open(dest, 'w'), separators=(',', ':')); print(len(out), 'roofs,', os.path.getsize(dest) // 1024, 'KB;', tally)
 
 if __name__ == '__main__': sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); main()
