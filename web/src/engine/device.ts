@@ -6,14 +6,15 @@ export interface Settings {
   /** internal render budget in pixels; above it the scene renders smaller and is sharpened up to the display */ maxPx: number;
   minScale: number; ao: boolean; refl: boolean; samples: number; shadow: number; city: number; budget: number; drops: number; dof: number;
   /** least detail distance (City.reach) */ reach?: number; /** how much farther out cars, signs, power lines, boats and tree shadows are drawn */ more?: number;
+  /** background workers that unpack map squares, counted when the first one is asked for. Each takes some 100 MB, which a small phone does not have to spare. */ hands: number;
 }
 /** What each tier spends. Light, palette and motion are the same everywhere; density, reach and resolution change. */
 export const SETTINGS: Record<Tier, Settings> = {
-  ultra: { dpr: 2, maxPx: 8.4e6, minScale: 1, ao: true, refl: true, samples: 4, shadow: 8192, city: 1, budget: 640e6, drops: 9000, dof: 1, reach: 4, more: 2 },
-  high: { dpr: 2, maxPx: 4.2e6, minScale: 0.72, ao: true, refl: true, samples: 4, shadow: 4096, city: 1, budget: 640e6, drops: 9000, dof: 1 },
-  medium: { dpr: 2, maxPx: 3.0e6, minScale: 0.7, ao: true, refl: true, samples: 4, shadow: 2048, city: 0.72, budget: 320e6, drops: 6000, dof: 1 },
-  low: { dpr: 1.5, maxPx: 2.1e6, minScale: 0.65, ao: false, refl: false, samples: 2, shadow: 2048, city: 0.5, budget: 160e6, drops: 3500, dof: 0.8 },
-  mini: { dpr: 1.5, maxPx: 1.5e6, minScale: 0.55, ao: false, refl: false, samples: 0, shadow: 1024, city: 0.36, budget: 80e6, drops: 1800, dof: 0 },
+  ultra: { dpr: 2, maxPx: 8.4e6, minScale: 1, ao: true, refl: true, samples: 4, shadow: 8192, city: 1, budget: 640e6, drops: 9000, dof: 1, reach: 4, more: 2, hands: 3 },
+  high: { dpr: 2, maxPx: 4.2e6, minScale: 0.72, ao: true, refl: true, samples: 4, shadow: 4096, city: 1, budget: 640e6, drops: 9000, dof: 1, hands: 3 },
+  medium: { dpr: 2, maxPx: 3.0e6, minScale: 0.7, ao: true, refl: true, samples: 4, shadow: 2048, city: 0.72, budget: 320e6, drops: 6000, dof: 1, hands: 3 },
+  low: { dpr: 1.5, maxPx: 2.1e6, minScale: 0.65, ao: false, refl: false, samples: 2, shadow: 2048, city: 0.5, budget: 160e6, drops: 3500, dof: 0.8, hands: 2 },
+  mini: { dpr: 1.5, maxPx: 1.5e6, minScale: 0.55, ao: false, refl: false, samples: 0, shadow: 1024, city: 0.36, budget: 80e6, drops: 1800, dof: 0, hands: 1 },
 };
 export const isPhone = () => matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820;
 /** A starting guess only; the frame loop corrects it within seconds. */

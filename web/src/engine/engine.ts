@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { U, makeNoise } from './env.ts';
+import { Arrivals } from './arrivals.ts';
 import { City } from './tiles.ts';
 import { CameraRig } from './camera.ts';
 import { Post } from './post.ts';
@@ -56,6 +57,7 @@ export class Engine {
    */
   private warming: Promise<unknown>[] = [];
   warm(scene: THREE.Scene = this.scene) { try { this.warming.push(this.r.compileAsync(scene, this.rig.cam).catch(() => {})); } catch { /* then the first frames build them, as before */ } }
+  /** what is new waits for its program, see arrivals.ts */ private arrivals = new Arrivals((o) => this.r.compileAsync(o, this.rig.cam, this.scene), () => { this.sDirty = true; });
   private warmCity() {
     // three.js builds a shader again for a shape with other attributes (normals, position), so each stand-in has just what the real shape has
     const s = new THREE.Scene(), one = (name: string) => new THREE.BufferGeometry().setAttribute(name, new THREE.Float32BufferAttribute(new Float32Array(12), 4)), sheet = new THREE.PlaneGeometry(2, 2), tile = one('pos4'), plant = one('position'), city = this.city.materials();
@@ -64,7 +66,7 @@ export class Engine {
   }
   private setShadow(n: number) { this.sRT?.dispose(); this.sRT = new THREE.WebGLRenderTarget(n, n, { depthBuffer: true }); const d = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; this.sRT.depthTexture = d; U.uShadowMap.value = d; U.uShadowTexel.value = 1 / n; /* allocate now: at night the shadow pass may never run, and an unallocated depth texture makes every draw invalid */ this.r.setRenderTarget(this.sRT); this.r.clear(); this.r.setRenderTarget(null); }
   setQuality(q: Tier | 'auto') { this.auto = q === 'auto'; const g = q === 'auto' ? guessTier(this.gpu) : q; this.ceiling = 3; this.apply(g === 'software' ? 'mini' : g); }
-  private apply(t: Tier) { const c = SETTINGS[t]; this.tier = t; this.post.aoOn = c.ao; this.post.reflOn = c.refl; this.post.dofMax = c.dof; this.city.quality = c.city; this.city.budget = c.budget; this.city.least = c.reach ?? 1; this.city.more = c.more ?? 1; const shadow = Math.min(c.shadow, this.r.capabilities.maxTextureSize); treeUniforms.uA2C.value = c.samples ? 1 : 0; if (this.sRT?.width !== shadow) this.setShadow(shadow); this.scale = 1; this.slow = this.fast = 0; this.settle = performance.now() + 2500; this.sDirty = true; this.resize(); }
+  private apply(t: Tier) { const c = SETTINGS[t]; this.tier = t; this.post.aoOn = c.ao; this.post.reflOn = c.refl; this.post.dofMax = c.dof; this.city.quality = c.city; this.city.budget = c.budget; this.city.hands = c.hands; this.city.least = c.reach ?? 1; this.city.more = c.more ?? 1; const shadow = Math.min(c.shadow, this.r.capabilities.maxTextureSize); treeUniforms.uA2C.value = c.samples ? 1 : 0; if (this.sRT?.width !== shadow) this.setShadow(shadow); this.scale = 1; this.slow = this.fast = 0; this.settle = performance.now() + 2500; this.sDirty = true; this.resize(); }
   /** overrides the tier's pixel budget, for stills */ pxBudget: number | null = null;
   /** The canvas always matches the display. The scene renders inside a pixel budget and is sharpened up to it. */
   resize() {
@@ -106,7 +108,7 @@ export class Engine {
   /** Move the camera and choose what the city shows from there, asking for what is not here yet. */
   private look(dt: number) { this.rig.update(dt); const cam = this.rig.cam; this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); U.uFocusDist.value = Math.max(this.rig.free ? 1500 : 0, this.rig.pose.dist); /* haze begins past what is looked at; looking around, past the street one is in */ U.uPx.value = (2 * Math.tan((cam.fov * Math.PI) / 360)) / U.uRes.value.y; this.city.update(cam, this.frustum, this.rig.reach); return cam; }
   /** Advance and draw one frame. `manual` is used by the media recorder for deterministic capture. */
-  frame(dt: number, now: number) { this.time += dt; U.uTime.value = this.time % 3600; this.r.info.reset(); const cam = this.look(dt); for (const f of this.onFrame) f(dt, now); this.lightMap.update(U.uLamps.value > 0.02 && U.uGlow.value > 0 && U.uLampKinds.value > 0 && this.tier !== 'mini' && this.tier !== 'low', this.floods.length ? [...this.city.pools, ...this.floods] : this.city.pools, this.rig.focus, this.rig.pose, this.city.built, this.city.strings); this.shadow(); this.reflect(); this.post.render(this.scene, cam, { night: this.night, soft: this.soft, dist: this.rig.pose.dist, sharp: this.rig.free, time: now / 1000, expo: this.exposure, flash: this.flash, lift: this.lift }); }
+  frame(dt: number, now: number) { this.time += dt; U.uTime.value = this.time % 3600; this.r.info.reset(); const cam = this.look(dt); for (const f of this.onFrame) f(dt, now); if (!this.manual) this.arrivals.look(this.scene, this.city.group); this.lightMap.update(U.uLamps.value > 0.02 && U.uGlow.value > 0 && U.uLampKinds.value > 0 && this.tier !== 'mini' && this.tier !== 'low', this.floods.length ? [...this.city.pools, ...this.floods] : this.city.pools, this.rig.focus, this.rig.pose, this.city.built, this.city.strings); this.shadow(); this.reflect(); this.post.render(this.scene, cam, { night: this.night, soft: this.soft, dist: this.rig.pose.dist, sharp: this.rig.free, time: now / 1000, expo: this.exposure, flash: this.flash, lift: this.lift }); }
   manual = false;
   start() {
     let last = performance.now(), acc = 0, n = 0, moved = last; for (const e of ['pointermove', 'pointerdown', 'wheel', 'keydown'] as const) addEventListener(e, () => { moved = performance.now(); }, { passive: true, capture: true }); const loop = () => {

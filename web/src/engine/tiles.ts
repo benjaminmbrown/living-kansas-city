@@ -109,11 +109,11 @@ export class City {
   quality = 1; /** off, only the trees go: the street lamps in the same tiles stay lit */ showTrees = true; frame = 0; /** counts tiles built, so dependants know the city changed */ built = 0; sea!: THREE.Mesh; loadedOnce = false; /** the first view has everything big enough to see, though specks on the horizon may still be on their way */ whole = false; pending = 0;
   casters: THREE.Object3D[] = []; /** street lamps, for the water to reflect */ lights: THREE.Object3D[] = [];
   /** bytes of decoded tiles kept on the GPU */
-  budget = 260e6;
+  budget = 260e6; /** most background workers */ hands = 3;
 
   private opened?: number; private workers: Worker[] = []; private jobs = new Map<number, { ok: (d: Decoded) => void; no: (e: unknown) => void }>(); private jid = 0;
   private decode(url: string, decor?: { share: number; trees?: { url: string; share: number }; all: number[][] }, clear?: Circle[], decks?: number[][], halls?: Hall[], flush?: number[][], known?: Listing, middle?: [number, number], feet?: { url: string; tx: number; ty: number }): Promise<Decoded> {
-    if (!this.workers.length) for (let i = 0; i < Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 1)); i++) { const w = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = (e) => { const j = this.jobs.get(e.data.id); this.jobs.delete(e.data.id); if (e.data.error) j?.no(e.data.error); else j?.ok(e.data); }; this.workers.push(w); }
+    if (!this.workers.length) for (let i = 0; i < Math.min(this.hands, Math.max(1, (navigator.hardwareConcurrency || 4) - 1)); i++) { const w = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = (e) => { const j = this.jobs.get(e.data.id); this.jobs.delete(e.data.id); if (e.data.error) j?.no(e.data.error); else j?.ok(e.data); }; this.workers.push(w); }
     return new Promise((ok, no) => { const id = ++this.jid; this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, url: new URL(url, location.href).href, decor, clear, decks, halls, flush, known, middle, feet, pavers: CITY.roundabouts === 'pavers', stalls: CITY.stalls, tracks: CITY.tracks }); });
   }
   /** Another job for one of the workers that fetch the tiles. */
