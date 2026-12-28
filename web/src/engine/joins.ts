@@ -5,6 +5,7 @@
  */
 import { circles, layout } from './circles.ts';
 import { crossings } from './crossings.ts';
+import { waysOut } from './drives.ts';
 import { PLAIN, sidewalks } from './sidewalks.ts';
 import { LOT, middles, STALLS, stalls } from './stalls.ts';
 import { stripsOf, type Strip } from './roads.ts';
@@ -136,7 +137,7 @@ function homesOf(p: Int16Array, a: Uint8Array, i: Uint16Array | Uint32Array): (x
 }
 
 /** The tile's ground with the sidewalks' shapes added, its first corners as they were, and the `n` shapes of road apart, to be drawn over it and over the tiles beside. */
-export function join(p: Int16Array, a: Uint8Array, i: Uint16Array | Uint32Array, /** roundabouts with pavers and plants, see circles.ts */ pavers = false, /** car parks with stalls, see stalls.ts */ marked = false, /** walks set back from the road but in these places, see sidewalks.ts */ flush: number[][] | null = null, /** the tile's middle in the world, for what the walks there are made of */ middle: readonly [number, number] = [0, 0], /** crossings for people on foot, see crossings.ts */ feet: number[][] = []): { p: Int16Array; a: Uint8Array; i: Uint16Array | Uint32Array; n: number; jp?: Int16Array; ja?: Uint8Array; ji?: Uint16Array | Uint32Array; /** at roundabouts, rows as gardens() gives them, and the height of each */ plants?: Float32Array; stand?: Float32Array; /** see middles() in stalls.ts */ cars?: Float32Array } {
+export function join(p: Int16Array, a: Uint8Array, i: Uint16Array | Uint32Array, /** roundabouts with pavers and plants, see circles.ts */ pavers = false, /** car parks with stalls, see stalls.ts */ marked = false, /** walks set back from the road but in these places, see sidewalks.ts */ flush: number[][] | null = null, /** the tile's middle in the world, for what the walks there are made of */ middle: readonly [number, number] = [0, 0], /** crossings for people on foot, see crossings.ts */ feet: number[][] = []): { p: Int16Array; a: Uint8Array; i: Uint16Array | Uint32Array; n: number; jp?: Int16Array; ja?: Uint8Array; ji?: Uint16Array | Uint32Array; /** at roundabouts, rows as gardens() gives them, and the height of each */ plants?: Float32Array; stand?: Float32Array; /** see middles() in stalls.ts */ cars?: Float32Array; /** the ways out, see drives.ts */ out?: Float32Array } {
   const lines = linesOf(p, a), joins = joinsOf(lines), from = lines.length, all = [...lines, ...linesOf(p, a, true)], ways = entrances(all, from); const cars = marked ? stalls(p, a, i, all) : null, walked = flush ? sidewalks(p, a, lines, all.slice(from), flush, middle, homesOf(p, a, i)) : null; if (!joins.length && !ways.length && !cars?.rows.length && !walked && !feet.length) return { p, a, i, n: 0 }; const P: number[] = [], A: number[] = [], under: number[] = [], flare: number[] = [], jp: number[] = [], ja: number[] = [], over: number[] = [], base = a.length / 4;
   const lay = (at: Point, ring: Point[], mat: number, lamps: number) => {
     const walk = mat < STREET, to = mat === SIDEWALK ? under : walk ? flare : over, first = walk ? base + P.length / 4 : jp.length / 4; for (const [x, y, z, own, light] of [at, ...ring]) { (walk ? P : jp).push(Math.max(-32767, Math.min(32767, Math.round(x * 16))), Math.round(y * 16), Math.max(-32767, Math.min(32767, Math.round(z * 16))), walk ? 6 : (lamps >> 6) * 4); (walk ? A : ja).push(mat, walk ? 128 : 60 + own * 140, walk ? 40 : JOIN, walk ? lamps : Math.round(light * 60)); }
@@ -168,5 +169,5 @@ export function join(p: Int16Array, a: Uint8Array, i: Uint16Array | Uint32Array,
   let lo = 0; while (lo < i.length && !(a[i[lo] * 4] > SIDEWALK && a[i[lo] * 4] <= HIGHWAY)) lo += 3; let mid = lo; while (mid < i.length && a[i[mid] * 4] < STREET) mid += 3;
   const Q = new Int16Array(p.length + P.length), B = new Uint8Array(a.length + A.length); Q.set(p); Q.set(P, p.length); B.set(a); B.set(A, a.length);
   const I = B.length / 4 > 65535 ? new Uint32Array(i.length + under.length + flare.length) : new Uint16Array(i.length + under.length + flare.length); I.set(i.subarray(0, lo)); I.set(under, lo); I.set(i.subarray(lo, mid), lo + under.length); I.set(flare, mid + under.length); I.set(i.subarray(mid), mid + under.length + flare.length);
-  return { p: Q, a: B, i: I, n: joins.length, jp: Int16Array.from(jp), ja: Uint8Array.from(ja), ji: Uint32Array.from(over), plants: Float32Array.from(plants), stand: Float32Array.from(stand), cars: cars ? middles(cars.rows) : undefined };
+  return { p: Q, a: B, i: I, n: joins.length, jp: Int16Array.from(jp), ja: Uint8Array.from(ja), ji: Uint32Array.from(over), plants: Float32Array.from(plants), stand: Float32Array.from(stand), cars: cars ? middles(cars.rows) : undefined, out: cars?.rows.length ? waysOut(all) : undefined };
 }
