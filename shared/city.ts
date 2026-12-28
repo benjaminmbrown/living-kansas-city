@@ -96,8 +96,10 @@ export interface City {
    * Visit analytics, off unless set. `umami` is a cookieless counter (its script address and website id) and loads for everyone.
    * `ga4` is a Google Analytics 4 measurement id; it loads only after a visitor accepts, never with Global Privacy Control, and
    * with Google signals and ad personalisation off. The page's security policy admits only the hosts these need.
+   * What is counted is listed in web/src/ui/counted.ts and explained in docs/COUNTING.md. `visits` adds how a visit went (time to
+   * open, smoothness, length of stay, why the map could not open): say so on the city's privacy page before turning it on.
    */
-  analytics?: { umami?: { script: string; website: string }; ga4?: string };
+  analytics?: { umami?: { script: string; website: string; visits?: boolean }; ga4?: string };
   /** saved views offered under Places */
   places?: [string, Partial<Pose>][];
   /** What the full screen tour circles, one after another: `dist` metres away, `tilt` degrees down, looking at a point `up` metres over the ground, such as halfway up a tower. `day` leaves it out after dark. Without this the tour goes to `places`. */
@@ -354,7 +356,7 @@ export function check(c: any, id: string): City {
   if (c.repo !== undefined && !web(c.repo)) bad('"repo" must be an https address');
   if (c.contribute !== undefined && (typeof c.contribute !== 'boolean' || (c.contribute && !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(c.repo ?? '')))) bad('"contribute" is true or false, and needs "repo" to be a GitHub repository');
   const an = c.analytics;
-  if (an !== undefined && (typeof an !== 'object' || (an.umami !== undefined && (!web(an.umami?.script) || !/^[0-9a-f-]{36}$/i.test(an.umami?.website ?? ''))) || (an.ga4 !== undefined && !/^G-[A-Z0-9]{6,12}$/.test(an.ga4))))
+  if (an !== undefined && (typeof an !== 'object' || (an.umami !== undefined && (!web(an.umami?.script) || !/^[0-9a-f-]{36}$/i.test(an.umami?.website ?? '') || (an.umami.visits !== undefined && typeof an.umami.visits !== 'boolean'))) || (an.ga4 !== undefined && !/^G-[A-Z0-9]{6,12}$/.test(an.ga4))))
     bad('"analytics" takes umami: { script: https address, website: id } and ga4: "G-..."');
   if (c.labels?.names !== undefined && !/^(\/[a-z0-9-]+)+$/.test(c.labels.names)) bad('"labels.names" is a folder among the city\'s static files, such as "/names"');
   if (c.text?.privacy !== undefined && !web(c.text.privacy)) bad('"text.privacy" is an https address');

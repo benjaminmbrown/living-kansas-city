@@ -36,6 +36,7 @@ export class CameraRig {
   onFree: ((on: boolean) => void) | null = null;
   focus = new THREE.Vector3(); private focusY = 10;
   follow: (() => THREE.Vector3 | null) | null = null;
+  /** told how the visitor moves the view: drag, turn, wheel, pinch, keys or look */ onWay: ((how: string) => void) | null = null;
   onUser: (() => void) | null = null; onFollowLost: (() => void) | null = null;
   private fly: { a: Pose; b: Pose; t: number; T: number; hop: number } | null = null;
   private ptr = new Map<number, { x: number; y: number }>(); private mode: 'pan' | 'rot' | null = null; private grab: THREE.Vector3 | null = null; private pinch = 0; private pinchAng = 0; private vel = { x: 0, z: 0 }; private moved = 0;
@@ -48,12 +49,12 @@ export class CameraRig {
     el.addEventListener('pointermove', (e) => {
       const p = this.ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; this.moved += Math.abs(dx) + Math.abs(dy);
       if (this.ride && this.ptr.size > 1) return;
-      if (this.ptr.size === 2) {
+      if (this.ptr.size === 2) { this.onWay?.('pinch');
         p.x = e.clientX; p.y = e.clientY; const [a, b] = [...this.ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y), ang = Math.atan2(b.y - a.y, b.x - a.x); this.user();
         if (this.aim) { if (this.pinch > 0) this.step((d - this.pinch) * 0.012, -dx * 0.004, dy * 0.004); this.pinch = d; this.pinchAng = ang; return; }
         if (this.pinch > 0) this.goal.dist = clamp(this.goal.dist * (this.pinch / Math.max(d, 1)), NEAREST, this.most); let da = ang - this.pinchAng; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; this.goal.az -= (da * 180) / Math.PI; this.goal.tilt = clamp(this.goal.tilt + dy * 0.06, lowest(this.goal.dist), 89); this.pinch = d; this.pinchAng = ang; return;
       }
-      if (this.moved < 4) return; p.x = e.clientX; p.y = e.clientY;
+      if (this.moved < 4) return; p.x = e.clientX; p.y = e.clientY; this.onWay?.(this.ride || this.aim ? 'look' : this.mode === 'rot' ? 'turn' : 'drag');
       if (this.ride) { this.user(); const k = (1.3 * this.cam.fov) / Math.max(1, this.el.clientHeight); this.turned.az -= dx * k; this.turned.pitch = clamp(this.turned.pitch + dy * k, -75, UP); return; }
       if (this.aim) { this.user(); const k = (1.3 * this.cam.fov) / Math.max(1, this.el.clientHeight); this.aim.az -= dx * k; this.aim.pitch = clamp(this.aim.pitch + dy * k, -89, UP); return; }
       if (this.mode === 'rot') { this.user(true); this.goal.az -= dx * 0.28; this.goal.tilt = clamp(this.goal.tilt + dy * 0.2, lowest(this.goal.dist), 89); }
@@ -62,10 +63,10 @@ export class CameraRig {
     const up = (e: PointerEvent) => { if (this.ptr.delete(e.pointerId) && this.mode === 'pan' && this.moved > 4 && !this.aim) { this.goal.x += this.vel.x * 7; this.goal.z += this.vel.z * 7; } this.mode = null; if (this.ptr.size === 1) { const [p] = this.ptr.values(); this.mode = 'pan'; this.grab = this.rayGround(p.x, p.y); } };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('wheel', (e) => {
-      e.preventDefault(); if (this.ride) return; if (this.aim) { this.user(); this.step(-clamp(e.deltaY * (e.deltaMode ? 18 : 1), -240, 240) * (e.ctrlKey ? 0.012 : 0.0035), 0, 0); return; } this.user(true); const k = Math.exp(clamp(e.deltaY * (e.deltaMode ? 18 : 1), -240, 240) * (e.ctrlKey ? 0.006 : 0.0016)), nd = clamp(this.goal.dist * k, NEAREST, this.most), f = nd / this.goal.dist;
+      e.preventDefault(); if (this.ride) return; this.onWay?.('wheel'); if (this.aim) { this.user(); this.step(-clamp(e.deltaY * (e.deltaMode ? 18 : 1), -240, 240) * (e.ctrlKey ? 0.012 : 0.0035), 0, 0); return; } this.user(true); const k = Math.exp(clamp(e.deltaY * (e.deltaMode ? 18 : 1), -240, 240) * (e.ctrlKey ? 0.006 : 0.0016)), nd = clamp(this.goal.dist * k, NEAREST, this.most), f = nd / this.goal.dist;
       if (!this.follow) { const g = this.rayGround(e.clientX, e.clientY); if (g && g.distanceTo(this.focus) < this.goal.dist * 1.5) { this.goal.x += (g.x - this.goal.x) * (1 - f); this.goal.z += (g.z - this.goal.z) * (1 - f); } } this.goal.dist = nd;
     }, { passive: false });
-    addEventListener('keydown', (e) => { if ((e.target as HTMLElement).closest?.('input,textarea')) return; if (!e.metaKey && !e.ctrlKey) this.keys.add(e.key.toLowerCase()); }); addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase())); addEventListener('blur', () => this.keys.clear());
+    addEventListener('keydown', (e) => { if ((e.target as HTMLElement).closest?.('input,textarea')) return; if (!e.metaKey && !e.ctrlKey) { this.keys.add(e.key.toLowerCase()); if (/^([wasdqerf]|arrow\w+)$/i.test(e.key)) this.onWay?.('keys'); } }); addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase())); addEventListener('blur', () => this.keys.clear());
   }
   get wasDrag() { return this.moved > 6; }
   get free() { return !!this.aim; }

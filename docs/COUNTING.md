@@ -1,0 +1,37 @@
+# What the map counts
+
+A city with Umami set in `city.json` (`analytics.umami`) counts which features are used. The list of everything that may be
+counted, and of every word it may use, is `web/src/ui/counted.ts`. Anything that is not in that list is not sent, and a test
+fails when the code and the list disagree.
+
+It never counts what someone typed, the name or address of a place, or where on the map someone looks. Nothing is counted from a
+browser that sends Global Privacy Control, or on `localhost`. Each event is counted at most 100 times on one page; `enough` says
+when that happened.
+
+## The events
+
+| Event | Says | Tells you |
+| --- | --- | --- |
+| `use` | `area`, `control`, `choice`, `on`, `card` | any button, box or slider: `area` is the part of the page, `control` which one, `choice` what was picked, such as `weather-fog` |
+| `open` | `panel` | which panels are opened |
+| `select` | `kind` | the kind of thing whose card was opened: a layer, or a word such as `building` |
+| `nothing` | | a press on the map that found nothing, with no card open |
+| `move` | `how` | how the view is moved, each way once a page: `drag`, `turn`, `wheel`, `pinch`, `keys`, `look` |
+| `search`, `search-end` | `result`, `kind`, `rank` | a search began; how it ended: `picked` (what kind, how far down the list), `none` (no match), `left` (matches, none taken) |
+| `link` | `to`, `area`, `card` | a link that leads out, by its kind; never its address |
+| `layer`, `layers`, `highlight`, `highlights` | `layer` or `count`, `on` | layers switched, one or many at once |
+| `share` | `how`, `of` | a link shared, of the `view`, an `item` or a set of `layers` |
+| `ride`, `outing`, `tour`, `tour-end` | `kind`, `mode`, `tour`, `stop` | rides, walks and drives, tours and where they were left |
+| `sound`, `freelook`, `underground`, `radio`, `explore`, `play-years`, `ambient`, `feedback` | `on`, `kind` | these features |
+
+## How a visit went
+
+With `"visits": true` beside Umami's settings, a city also counts `ready` (seconds until the city shows, quality, whether the visit
+came by a shared link), `first` (seconds until the first action, and which), `stay` (minutes looked at: 1, 3, 5, 10, 20, 40),
+`speed` (pictures a second, in bands) and `failed` (why the map could not open). It is off unless set. Say so on the city's
+privacy page first.
+
+## Adding something
+
+Put `'data-use': 'control'` or `'control:choice'` on the element, or call `track(event, facts)`, and add the words to
+`counted.ts`.

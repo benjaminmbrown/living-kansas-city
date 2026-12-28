@@ -1,26 +1,23 @@
 /**
  * Counts which features are used, in the city's own Umami (city.json "analytics"). Without Umami nothing is sent.
  *
- * Say what was used, never what it was about: no search words, no names or addresses, no positions. A value may only be a
- * fixed word of the page's own (a panel, a layer id, a kind of thing), which is what `clean` enforces. The privacy page
- * promises this. A browser that sends Global Privacy Control is not counted.
+ * Say what was used, never what it was about: no search words, no names or addresses, no positions. An event and each word it
+ * may use has to be in the list in counted.ts, or it is not sent. The privacy page promises this. A browser that sends Global
+ * Privacy Control is not counted.
  */
+import { allowed } from './counted.ts';
 export type Facts = Record<string, string | number | boolean>;
 type Umami = { track: (name: string, data?: Facts) => unknown };
-const waiting: [string, Facts][] = []; let sent = 0;
-const MAX = 300;
-
-/** Only short plain words, numbers and yes or no: a name, a sentence, an address or a coordinate does not pass. */
-export function clean(d: Facts): Facts {
-  const out: Facts = {};
-  for (const [k, v] of Object.entries(d)) if (typeof v === 'boolean' || (typeof v === 'number' && Number.isInteger(v) && Math.abs(v) < 1000) || (typeof v === 'string' && /^(\d{3}|[A-Za-z][\w-]{0,39})$/.test(v))) out[k] = v;
-  return out;
-}
+const waiting: [string, Facts][] = [], sent = new Map<string, number>(), told: ((name: string) => void)[] = [];
+/** how often one event may be counted on one page, so that a busy one never crowds out the rest */
+const MOST = 100;
+/** Hear of each event as it is counted. */
+export const onTrack = (f: (name: string) => void) => { told.push(f); };
 
 export function track(name: string, data: Facts = {}) {
-  if (typeof window === 'undefined' || (navigator as any).globalPrivacyControl === true || sent >= MAX) return; sent++;
-  const u = (window as any).umami as Umami | undefined, d = clean(data);
-  try { if (u) void u.track(name, d); else waiting.push([name, d]); } catch { /* counting must never break the map */ }
+  if (typeof window === 'undefined' || (navigator as any).globalPrivacyControl === true) return; const d = allowed(name, data); if (!d) return;
+  const n = (sent.get(name) ?? 0) + 1; sent.set(name, n); if (n > MOST) { if (n === MOST + 1 && name !== 'enough') track('enough', { of: name }); return; }
+  try { const u = (window as any).umami as Umami | undefined; if (u) void u.track(name, d); else waiting.push([name, d]); for (const f of told) f(name); } catch { /* counting must never break the map */ }
 }
 /** Umami's script has arrived: send what happened before it did. */
 export function flush() { for (const [n, d] of waiting.splice(0)) try { void (window as any).umami?.track(n, d); } catch { /* as above */ } }

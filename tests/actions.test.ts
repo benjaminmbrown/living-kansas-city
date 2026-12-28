@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clean, layerActions, layerState, plainUrl } from '../web/src/ui/actions.ts';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { layerActions, layerState, plainUrl } from '../web/src/ui/actions.ts';
+import { allowed, band, CONTROLS, EVENTS, partOfDay, placeKind, seasonOfDay, VISITS } from '../web/src/ui/counted.ts';
+import { CITY } from '../shared/city.ts';
 
 /** The privacy page promises that actions are counted without what they were about. These fail if that stops being true. */
 describe('counting actions', () => {
@@ -8,10 +12,45 @@ describe('counting actions', () => {
   afterEach(() => vi.unstubAllGlobals());
   const page = (gpc: boolean, ready = true) => { vi.stubGlobal('window', ready ? { umami: { track: (...a: any[]) => got.push(a) } } : {}); vi.stubGlobal('navigator', { globalPrivacyControl: gpc }); };
 
-  it('drops names, addresses, sentences and positions, and keeps fixed words', () => {
-    expect(clean({ a: '1200 Main St', b: 'Union Station', c: '39.0997,-94.5786', d: 39.0997, e: '', f: 'x'.repeat(60) })).toEqual({});
-    expect(clean({ panel: 'layers', layer: 'disc-golf', on: false, stop: 3 })).toEqual({ panel: 'layers', layer: 'disc-golf', on: false, stop: 3 });
-    expect(clean({ layer: '311' })).toEqual({ layer: '311' });
+  it('drops names, addresses, sentences and positions, and keeps the words in the list', () => {
+    expect(allowed('open', { panel: 'layers', q: 'pizza', at: 39.0997, name: 'Waldo' })).toEqual({ panel: 'layers' });
+    expect(allowed('open', { panel: 'Waldo' })).toEqual({});                       // one plain word, as a search or a name can be
+    expect(allowed('select', { kind: 'w499184644' })).toEqual({});                 // which building it was
+    expect(allowed('select', { kind: 'building' })).toEqual({ kind: 'building' });
+    expect(allowed('search-end', { result: 'none', kind: 'Unity Village', words: 'unity' })).toEqual({ result: 'none' });
+    expect(allowed('layer', { layer: 'venues', on: false })).toEqual({ layer: 'venues', on: false });
+    expect(allowed('layer', { layer: 'mysecret', on: 'yes' })).toEqual({});
+    expect(allowed('tour', { tour: 'Mainstreet', stop: 39.5 })).toEqual({});
+    expect(allowed('made-up', { panel: 'layers' })).toBeNull(); expect(allowed('constructor', {})).toBeNull();
+  });
+  it('takes a choice only with the control it belongs to', () => {
+    expect(allowed('use', { area: 'time', control: 'weather', choice: 'weather-fog' })).toEqual({ area: 'time', control: 'weather', choice: 'weather-fog' });
+    expect(allowed('use', { area: 'time', control: 'season', choice: 'weather-fog' })).toEqual({ area: 'time', control: 'season' });
+    expect(allowed('use', { area: 'time', control: 'weather', choice: 'weather-Waldo' })).toEqual({ area: 'time', control: 'weather' });
+  });
+  it('counts how a visit went only where the city says so', () => {
+    const was = CITY.analytics; try {
+      for (const visits of [undefined, false]) { (CITY as any).analytics = { umami: { script: 'https://a.example/s.js', website: 'x', visits } }; for (const n of VISITS) expect(allowed(n, {})).toBeNull(); }
+      (CITY as any).analytics = { umami: { script: 'https://a.example/s.js', website: 'x', visits: true } }; expect(allowed('stay', { minutes: '3' })).toEqual({ minutes: '3' });
+    } finally { (CITY as any).analytics = was; }
+  });
+  it('has every event and control the code uses in the list, and none that nothing uses', () => {
+    const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(join(d, f.name)) : f.name.endsWith('.ts') ? [join(d, f.name)] : []));
+    const src = files('web/src').filter((f) => !/counted\.ts$/.test(f)).map((f) => readFileSync(f, 'utf8')).join('\n');
+    const events = [...src.matchAll(/\btrack\('([\w-]+)'/g)].map((m) => m[1]); for (const e of events) expect(EVENTS, e).toHaveProperty(e);
+    for (const e of Object.keys(EVENTS)) if (!/^(layers?|highlights?)$/.test(e)) expect(events, e).toContain(e); // those four come from layerActions
+    const uses = [...src.matchAll(/'data-use': ['`]([\w-]+)|control: '([\w-]+)'|, '(names|trails|plain|ground-light|notifications)'[\])]/g)].map((m) => m[1] ?? m[2] ?? m[3]), known = Object.values(CONTROLS).flatMap((c) => Object.keys(c));
+    for (const u of uses) expect(known, u).toContain(u); for (const k of known) expect(uses, k).toContain(k); expect(new Set(known).size).toBe(known.length);
+  });
+  it('counts a busy event only so often, and says that it stopped', async () => {
+    const { track } = await import('../web/src/ui/actions.ts'); page(false);
+    for (let i = 0; i < 300; i++) track('select', { kind: 'building' }); track('share', { how: 'copy' });
+    expect(got.filter(([n]) => n === 'select')).toHaveLength(100); expect(got.filter(([n]) => n === 'enough')).toEqual([['enough', { of: 'select' }]]); expect(got.at(-1)[0]).toBe('share');
+  });
+  it('turns numbers into words', () => {
+    expect([0.4, 3, 9.9, 20, 400].map((v) => band(v, [3, 6, 10, 20]))).toEqual(['0-3', '3-6', '6-10', '20-plus', '20-plus']);
+    expect([3, 8, 13, 19, 23].map(partOfDay)).toEqual(['night', 'morning', 'midday', 'evening', 'night']); expect([1, 100, 200, 300, 360].map(seasonOfDay)).toEqual(['winter', 'spring', 'summer', 'autumn', 'winter']);
+    expect(placeKind({ kind: 'Main Street history · stop 3 of 9', text: 'x' })).toBe('place'); expect(placeKind({ kind: 'River', water: 'r1' })).toBe('water'); expect(placeKind({ kind: 'Subdivision', com: {} })).toBe('subdivision');
   });
   it('sends an action, but nothing from a browser with Global Privacy Control', async () => {
     const { track } = await import('../web/src/ui/actions.ts');

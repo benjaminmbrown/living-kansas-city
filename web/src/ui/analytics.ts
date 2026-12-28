@@ -6,7 +6,7 @@ import { flush, plainUrl } from './actions.ts';
  * Visit analytics, when a city turns them on in city.json ("analytics"). Off by default, and nothing here runs without it.
  *
  * - Umami is cookieless and records no personal data, so it loads straight away. It counts visits, and which features are used
- *   (see actions.ts).
+ *   (see actions.ts and counted.ts).
  * - Neither is told what a shared link opens or where its camera is: the address and title they get are the plain page's.
  * - Google Analytics 4 sets cookies, so it is not even requested until the visitor accepts. Reject, or no answer yet, means no
  *   request to Google at all. A browser sending Global Privacy Control counts as a rejection and is not asked.
@@ -35,8 +35,9 @@ function startGA() {
 /** Whether to show the consent card: only when GA4 is on, the browser sends no GPC, and the visitor has not chosen. */
 export const needsConsent = () => !!A?.ga4 && !gpc() && saved() === null;
 
+let begun = false;
 export function startAnalytics() {
-  if (!A) return;
+  if (!A || begun || /^(localhost|127\.|\[::1\])/.test(location.hostname)) return; begun = true; // a preview on one's own computer is not a visit
   if (A.umami) {
     (window as any).lbPlain = (_type: string, p: any) => ({ ...p, title: CITY.title, url: plainUrl(p.url ?? location.href, location.href), referrer: p.referrer ? plainUrl(p.referrer, location.href) : p.referrer });
     script(A.umami.script, { 'data-website-id': A.umami.website, 'data-exclude-hash': 'true', 'data-before-send': 'lbPlain' }, flush); // the map keeps its camera in the URL hash: do not count each move as a page

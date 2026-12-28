@@ -22,7 +22,7 @@ export class Outings {
   private draw() {
     const m = this.mode; this.el.classList.toggle('under', !!m);
     this.el.replaceChildren(...(Object.keys(LABEL) as Mode[]).map((k) => h('button', { class: 'go' + (k === m ? ' on' : ''), 'aria-pressed': String(k === m), title: LABEL[k], 'aria-label': LABEL[k], onclick: () => this.go(k) }, svg(ICON[k]), h('span', {}, k === m ? NOW[k] : LABEL[k]))),
-      ...(m ? [h('button', { class: 'turn', title: 'Turn left at the next corner', 'aria-label': 'Turn left at the next corner', onclick: () => this.turn(-1) }, '\u2190'), h('button', { class: 'turn', title: 'Turn right at the next corner', 'aria-label': 'Turn right at the next corner', onclick: () => this.turn(1) }, '\u2192'), h('button', { class: 'turn', onclick: () => this.en.rig.ahead() }, 'Look ahead')] : []), h('button', { class: 'turn end', onclick: () => this.toggle(false) }, m ? 'Stop' : 'Close'));
+      ...(m ? [h('button', { class: 'turn', 'data-use': 'turn:left', title: 'Turn left at the next corner', 'aria-label': 'Turn left at the next corner', onclick: () => this.turn(-1) }, '\u2190'), h('button', { class: 'turn', 'data-use': 'turn:right', title: 'Turn right at the next corner', 'aria-label': 'Turn right at the next corner', onclick: () => this.turn(1) }, '\u2192'), h('button', { class: 'turn', 'data-use': 'turn:ahead', onclick: () => this.en.rig.ahead() }, 'Look ahead')] : []), h('button', { class: 'turn end', 'data-use': 'outing-end', onclick: () => this.toggle(false) }, m ? 'Stop' : 'Close'));
   }
   turn(way: -1 | 1) { if (!this.out) return; this.out.turn(way); this.say(way < 0 ? 'Left at the next corner.' : 'Right at the next corner.', 1800); }
   /** Back to the view from above, over where one is. */
