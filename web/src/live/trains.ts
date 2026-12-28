@@ -126,5 +126,7 @@ export class Trains {
     const r = this.find(id); if (!r) return [['Now', 'It has left the map']]; const m = r.train, tr = this.table!.tracks[r.line], [ax, az] = tr.at(Math.min(tr.len, r.head)), [bx, bz] = tr.at(Math.min(tr.len, r.head) - 60), way = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round(((Math.atan2(ax - bx, -(az - bz)) * 180) / Math.PI + 360) / 45) % 8];
     return [['Carrying', m.kind[0].toUpperCase() + m.kind.slice(1)], ['Train', `${m.engines} locomotives and ${m.cars.length - m.engines} cars`], ['Length', METRIC ? `${(m.length / 1000).toFixed(1)} km` : `${Math.round((m.length * 3.28084) / 100) * 100} ft`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')], ['Now', `Heading ${way} at ${METRIC ? `${Math.round(r.speed * 3.6)} km/h` : `${Math.round(r.speed * 2.23694)} mph`}`], ['Real?', 'No. The track is real, but the train and its timetable are made up. We have no live source for freight trains.']];
   }
+  /** the timetable and the trains that are out, while they are shown */
+  get out() { return this.table && this.on() ? { table: this.table, runs: this.runs } : null; }
   get asOf() { return this.table?.file.asOf ?? null; }
 }

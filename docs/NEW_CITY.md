@@ -61,6 +61,8 @@ Then check what it guessed:
   layer all say they are simulated. `cities/kansas-city/bake/trains.py` makes one from OpenStreetMap extracts.
   `tools/bake/horns.py` adds the seconds at which trains come to roads that cross the track. With them, and sounds switched on, trains sound the horn there:
   from the front of the train as it is drawn, as loud as at that distance from the camera. Engine and wheels are heard close by, from the nearest car, with or without that file.
+- **`railCrossings`.** With `trains`: crossed boards, lights and gates where roads cross tracks, in the layer of `signs`: `CITY=<id> python tools/bake/railroad.py region.osm.pbf cities/<id>/static/trains/index.json cities/<id>/static/trains/crossings.json`.
+  What stands at a crossing is assumed from the road and the track unless OpenStreetMap says. The lights flash and the gates come down for the made-up trains, and the simulated traffic waits. Run it again whenever the trains are made anew.
 
 There is nothing to set up for walks, bike rides and drives (`web/src/live/outing.ts`): they find their way over the streets and sidewalks the ground is drawn from.
 - **`boats`.** Made-up boats on the city's lakes and large rivers: the path of a file among the static files, made by `tools/bake/boats.py` from the layers that

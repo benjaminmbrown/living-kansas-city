@@ -194,6 +194,7 @@
   ],
   "moreTowers": "/towers/index.json",
   "trains": "/trains/index.json",
+  "railCrossings": "/trains/crossings.json",
   "boats": "/boats/index.json",
   "sites": "/sites/index.json",
   "airports": "/airports/index.json",

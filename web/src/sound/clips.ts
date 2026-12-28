@@ -109,6 +109,8 @@ function band(seed: number) {
   return o;
 }
 
+/** The bell of a railroad crossing: four strokes a second and a half, each ringing on into the next, also from the end of the loop into its start. */
+function bell(seed: number) { const r = rng(seed), n = 4, o = buf(1.5), step = o.length / n, f = 760 + r() * 160, part = [[1, 0.5, 0.42], [1.52, 0.34, 0.3], [2.41, 0.3, 0.2], [3.3, 0.18, 0.11], [4.9, 0.1, 0.05]].map(([q, g, t]) => [2 * Math.PI * f * q / RATE, g, t * RATE]); for (let k = 0; k < n; k++) { const loud = 0.9 + r() * 0.1; for (let i = 0; i < 1.2 * RATE; i++) { let y = 0; for (const [w, g, t] of part) y += Math.sin(w * i) * g * Math.exp(-i / t); o[Math.round(k * step + i) % o.length] += y * loud * Math.min(1, i / 24); } } return o; }
 /** An air horn: five trumpets, each a little rough, in one of four tunings of our own. Every pitch goes into the loop a whole number of times. */
 function horn(seed: number) {
   const S = 4, o = buf(S), r = rng(seed), way = 0.86 * [1, 0.965, 1.03, 0.93][seed % 4], NOTES = [[311, 370, 415, 494, 622], [277, 330, 392, 440, 554], [311, 392, 440, 523, 622], [262, 330, 370, 440, 523]][seed % 4];
@@ -119,7 +121,7 @@ function horn(seed: number) {
 const MAKE: Record<string, (n: number) => Float32Array> = {
   scream: screams, laugh, kids: (n) => kids(n + 11), murmur: (n) => murmur(n + 21, 42),
   crowd: (n) => crowd(n + 51, (t) => 0.7 + 0.3 * Math.sin((TAU * t) / 14), 14, true), cheer: (n) => crowd(n + 61, (t) => rise(t, 5, 0.7, 3) ** 1.4, 5, false), clap: (n) => clap(n + 71),
-  race: (n) => race(n + 81), horn, diesel: (n) => diesel(n + 91), bang: (n) => bang(n + 101), hammer: (n) => hammer(n + 111), clank: (n) => clank(n + 191), drill: (n) => drill(n + 201), nails: (n) => nails(n + 211), words: (n) => words(n + 1), saw: (n) => saw(n + 121), roll: (n) => roll(n + 131), chain: (n) => chain(n + 141),
+  race: (n) => race(n + 81), horn, bell: (n) => bell(n + 221), diesel: (n) => diesel(n + 91), bang: (n) => bang(n + 101), hammer: (n) => hammer(n + 111), clank: (n) => clank(n + 191), drill: (n) => drill(n + 201), nails: (n) => nails(n + 211), words: (n) => words(n + 1), saw: (n) => saw(n + 121), roll: (n) => roll(n + 131), chain: (n) => chain(n + 141),
   wind: (n) => wind(n + 151), rain: (n) => rain(n + 161), hum: (n) => hum(n + 171), splash: (n) => splash(n + 191), bird, cricket: (n) => crickets(n + 181), band,
 };
 export const NAMES = Object.keys(MAKE);

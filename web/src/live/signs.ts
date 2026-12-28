@@ -8,8 +8,8 @@ import { COMMON_FRAG, COMMON_VERT, U } from '../engine/env.ts';
  * little with distance, like the other small things on the map, and a signal's lamp never gets smaller than a few pixels. When a signal is green is made up:
  * every place keeps its own time, and its two streets are never green together.
  */
-export const SIGNAL = 0, STOP = 1, YIELD = 2, LIMIT = 3;
-export interface Sign { x: number; z: number; /** the way its drivers are going, radians, 0 north, clockwise */ head: number; kind: number; /** not mapped, only expected here */ guess: boolean; value: number }
+export const SIGNAL = 0, STOP = 1, YIELD = 2, LIMIT = 3, /** not in the file: a railroad crossing, where one waits while a train is there (live/crossbucks.ts) */ RAIL = 4;
+export interface Sign { x: number; z: number; /** the way its drivers are going, radians, 0 north, clockwise */ head: number; kind: number; /** not mapped, only expected here */ guess: boolean; value: number; /** of a railroad crossing: is it closed? */ shut?: () => boolean }
 export interface SignFile { day: string; n: number; at(i: number): Sign }
 export function readSigns(b: ArrayBuffer): SignFile {
   const v = new DataView(b); if (v.getUint32(0, false) !== 0x4c425331) throw new Error('not a file of signs'); const d = String(v.getUint32(4, true)), n = v.getUint32(8, true); if (b.byteLength !== 12 + n * 8) throw new Error('a file of signs cut short');

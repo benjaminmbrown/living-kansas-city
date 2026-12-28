@@ -1,13 +1,13 @@
 import type { Lanes } from '../engine/roads.ts';
-import { lampOn, SIGNAL, STOP, type Sign } from './signs.ts';
+import { lampOn, RAIL, SIGNAL, STOP, type Sign } from './signs.ts';
 
 /**
- * How the simulated traffic waits at red lights and stop signs. On a road without signals a vehicle goes on at the pace of its lane for ever (live/cars.ts). On one that has some, each follows the one ahead, keeps
+ * How the simulated traffic waits at red lights, stop signs and closed railroad crossings. On a road without signals a vehicle goes on at the pace of its lane for ever (live/cars.ts). On one that has some, each follows the one ahead, keeps
  * its distance, stops for a light that is not green unless it is too near to, and for a moment at a stop sign. When a light is green is made up, as the lamps are (live/signs.ts). No browser parts in here. x is east, z south, in metres.
  */
 export interface Piece { from: number; to: number; mat: number; wide: number; info: number; a: number; b: number }
 /** A line to stop at: metres along the road, counted the way one drives on it (so against a road that is drawn the other way they are negative). */
-export interface Line { s: number; kind: number; value: number; /** of a stop sign: where it is on the map, and the way one drives there */ at?: { x: number; z: number; ux: number; uz: number } }
+export interface Line { s: number; kind: number; value: number; /** of a stop sign: where it is on the map, and the way one drives there */ at?: { x: number; z: number; ux: number; uz: number }; /** of a railroad crossing: is it closed? One that is open is as if it were not there */ shut?: () => boolean }
 /** One on the road as others see them: where, and metres a second each way. */
 export interface Mover { x: number; z: number; vx: number; vz: number }
 
@@ -39,7 +39,7 @@ export class Lane {
     let tail = Infinity, fast = 0;
     for (const q of this.cars) {
       const room = (gap: number, dv: number) => { const want = ROOM + Math.max(0, q.v * APART + (q.v * dv) / (2 * Math.sqrt(AWAY * BRAKE))); return (want / Math.max(0.1, gap)) ** 2; }; let r = tail < Infinity ? room(tail - q.s, q.v - fast) : 0;
-      for (const l of this.lines) if (l.s > q.s) { if (l.kind === STOP) { if (q.ok === l) continue; const gap = l.s - q.s; if (gap < 80) r = Math.max(r, room(gap + 1.6, q.v)); if (gap < 3 && q.v < 0.4 && (q.stood = (q.stood ?? 0) + dt) > DWELL && (q.stood > PATIENCE || free(l))) { q.ok = l; q.stood = 0; } break; } const gap = l.s - q.s; if (gap < 120 && lampOn(l.value, (t + 3600) % 3600) !== 2 && (q.v * q.v) / (2 * HARD) < gap) r = Math.max(r, room(gap + 1.6, q.v)); break; }
+      for (const l of this.lines) if (l.s > q.s) { if (l.shut && !l.shut()) continue; if (l.kind === STOP) { if (q.ok === l) continue; const gap = l.s - q.s; if (gap < 80) r = Math.max(r, room(gap + 1.6, q.v)); if (gap < 3 && q.v < 0.4 && (q.stood = (q.stood ?? 0) + dt) > DWELL && (q.stood > PATIENCE || free(l))) { q.ok = l; q.stood = 0; } break; } const gap = l.s - q.s; if (gap < 120 && (l.shut || lampOn(l.value, (t + 3600) % 3600) !== 2) && (q.v * q.v) / (2 * HARD) < gap) r = Math.max(r, room(gap + 1.6, q.v)); break; }
       const pull = AWAY * (1 - (q.v / v0) ** 4 - r); q.v = Math.min(v0, Math.max(0, q.v + Math.max(-7, pull) * dt)); q.s = Math.max(q.s, Math.min(q.s + q.v * dt, tail - 1.2)); tail = q.s - q.long; fast = q.v;
     }
     while (this.cars.length && this.cars[0].s - this.cars[0].long > this.b) this.cars.shift();
@@ -52,13 +52,13 @@ const NEAR = 48, /** metres from the edge of the street that is crossed to the l
 export function linesOn(l: Lanes, w: Piece, dir: 1 | -1, signs: Iterable<Sign>, others: readonly [Lanes, Piece][], cx: number, cz: number): Line[] {
   const out: Line[] = [], P = l.at, half = w.wide / 8;
   for (const g of signs) {
-    if (g.kind !== SIGNAL && g.kind !== STOP) continue; const X = g.x - cx, Z = g.z - cz, hx = Math.sin(g.head), hz = -Math.cos(g.head); let best: { s: number; off: number; ux: number; uz: number; x: number; z: number } | null = null;
+    if (g.kind !== SIGNAL && g.kind !== STOP && g.kind !== RAIL) continue; const X = g.x - cx, Z = g.z - cz, hx = Math.sin(g.head), hz = -Math.cos(g.head); let best: { s: number; off: number; ux: number; uz: number; x: number; z: number } | null = null;
     for (let k = w.from; k + 1 < w.to; k++) {
       const i = k * 4, dx = P[i + 4] - P[i], dz = P[i + 6] - P[i + 2], L = Math.hypot(dx, dz); if (L < 0.05) continue; const ux = (dx / L) * dir, uz = (dz / L) * dir; if (ux * hx + uz * hz < 0.86) continue;
       const on = ((X - P[i]) * dx + (Z - P[i + 2]) * dz) / L, lo = k === w.from ? -NEAR : -1, hi = k + 2 === w.to ? L + NEAR : L + 1; if (on < lo || on > hi) continue;
       const x = P[i] + (dx / L) * on, z = P[i + 2] + (dz / L) * on, off = (Z - z) * ux - (X - x) * uz; if (off < half - 2 || off > half + 7 || (best && best.off < off)) continue; best = { s: dir * (P[i + 3] + ((P[i + 7] - P[i + 3]) * on) / L), off, ux, uz, x, z };
     }
-    if (!best) continue; const a = dir > 0 ? w.a : -w.b, b = dir > 0 ? w.b : -w.a; if (g.kind === STOP) { if (best.s > a + 6 && best.s < b + 2) out.push({ s: Math.min(b, best.s), kind: STOP, value: 0, at: { x: best.x + cx, z: best.z + cz, ux: best.ux, uz: best.uz } }); continue; }
+    if (!best) continue; const a = dir > 0 ? w.a : -w.b, b = dir > 0 ? w.b : -w.a; if (g.kind === RAIL) { if (best.s > a + 1 && best.s < b + 2) out.push({ s: Math.min(b, best.s) - 1.8, kind: RAIL, value: 0, shut: g.shut }); continue; } if (g.kind === STOP) { if (best.s > a + 6 && best.s < b + 2) out.push({ s: Math.min(b, best.s), kind: STOP, value: 0, at: { x: best.x + cx, z: best.z + cz, ux: best.ux, uz: best.uz } }); continue; }
     // the streets crossed before the pole: the nearest one, and those within a carriageway of it
     const hits: [number, number][] = []; for (const [m, o] of others) {
       if (o === w) continue; const r = o.wide / 8; for (let k = o.from; k + 1 < o.to; k++) {

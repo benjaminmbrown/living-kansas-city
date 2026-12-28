@@ -4,7 +4,7 @@ import { type Air, carries, type Ear, hear, type Thing } from '../web/src/sound/
 
 const rms = (s: Float32Array, a = 0, b = s.length) => { let m = 0; for (let i = a; i < b; i++) m += s[i] * s[i]; return Math.sqrt(m / (b - a)); };
 /** how strong one pitch is */ const tone = (s: Float32Array, hz: number, a: number, n: number) => { let x = 0, y = 0; for (let i = 0; i < n; i++) { const p = (2 * Math.PI * hz * i) / RATE; x += s[a + i] * Math.cos(p); y += s[a + i] * Math.sin(p); } return Math.hypot(x, y) / n; };
-const LOOPS = ['splash', 'kids', 'murmur', 'crowd', 'race', 'diesel', 'roll', 'chain', 'wind', 'rain', 'hum', 'cricket', 'band'];
+const LOOPS = ['splash', 'kids', 'murmur', 'crowd', 'race', 'diesel', 'roll', 'chain', 'wind', 'rain', 'hum', 'cricket', 'band', 'bell'];
 describe('the sounds themselves', () => {
   const all = new Map(NAMES.map((n) => [n, clip(n)]));
   it('are all there: neither silent nor clipped nor broken', () => { for (const [n, s] of all) { expect(s.every(Number.isFinite), n).toBe(true); const peak = s.reduce((m, v) => Math.max(m, Math.abs(v)), 0); expect(peak, n).toBeCloseTo(0.9, 2); expect(rms(s), n).toBeGreaterThan(0.008); expect(Math.abs(s.reduce((a, v) => a + v, 0) / s.length), n + ' leans to one side').toBeLessThan(0.05); } }, 60000);
