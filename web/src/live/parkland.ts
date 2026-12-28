@@ -93,6 +93,8 @@ export class Parkland {
     for (const d of f.decks) put(d[3], d[4], { far: (kit) => dock(kit, d) }); for (const r of f.roofs) put(r[4], r[5], { far: (kit, near, up) => { shelter(kit, near, r, up, false); if (r[3] === 1) shelter(kit, near, r, up, true); }, ...(r[3] === 1 ? {} : { kept: (kit: Kit, up: Up) => shelter(kit, kit, r, up, true) }) });
     for (const r of f.play) { let x = 0, z = 0, n = 0; for (let i = HEAD; i < r.length; i += 4) { const [k, a, b, t] = r.slice(i, i + 4) as number[]; put(a, b, { near: (kit, up) => piece(kit, k, a / 10, b / 10, t, r[0], up) }); x += a / 10; z += b / 10; n++; } this.grounds.push({ r, x: x / n, z: z / n, reach: Math.sqrt(r[4] / Math.PI) + 4 }); }
   }
+  /** The playgrounds around a place, for the sounds. */
+  near(x: number, z: number, r: number) { return this.on() ? this.grounds.filter((g) => Math.abs(g.x - x) < r && Math.abs(g.z - z) < r).map((g) => ({ id: g.r[0], x: g.x, z: g.z })) : []; }
   /** The playground at a point of the map, while they are drawn: near its middle, or near any of its equipment, as some are long and bent. */
   at(x: number, z: number) { if (!this.group.visible || !this.on()) return null; let best: PlayRow | null = null, d = Infinity; for (const g of this.grounds) { let l = Math.hypot(g.x - x, g.z - z) / g.reach; if (l < 4) for (let i = HEAD; i < g.r.length; i += 4) l = Math.min(l, Math.hypot((g.r[i + 1] as number) / 10 - x, (g.r[i + 2] as number) / 10 - z) / 7); if (l < 1 && l < d) { best = g.r; d = l; } } return best; }
   private make(l: Thing[]): Built {

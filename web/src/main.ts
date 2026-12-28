@@ -11,6 +11,7 @@ import { isPhone } from './engine/device.ts';
 import { U } from './engine/env.ts';
 import { applySky, leaves, fieldDay, phenology } from './engine/sky.ts';
 import { Weather } from './engine/weather.ts';
+import { Sounds, type Sources } from './sound/sounds.ts';
 import { blowing, drops, falling, flakes, radarRate, snowTry, TRIES } from './live/falling.ts';
 import { agrees, cover, storm, usable, type CloudFeed, type Radar } from './live/clouds.ts';
 import { Live } from './live/store.ts';
@@ -229,6 +230,7 @@ const netAt = (e: MouseEvent, px: number) => { if (!rails && !grid) return null;
 const power = CITY.power ? new Power(en, () => layer('power')?.on !== false, CITY.power) : null; app.power = power; if (power) en.onFrame.push(() => power.update()); const powerAt = (e: MouseEvent, x: number, y: number, spare = 4) => { const hit = power?.pick(x, y, canvas.clientWidth, canvas.clientHeight, spare); if (!hit) return null; const ray = en.rig.ray(e.clientX, e.clientY), b = en.mpp < 5 ? en.city.pick(ray) : null; return b && ray.origin.distanceTo(b.point) < hit.away - 3 ? null : hit; };
 const towerAt = (x: number, y: number) => towers?.pick(x, y, canvas.clientWidth, canvas.clientHeight) ?? null, tankAt = (x: number, y: number) => tanks?.pick(x, y, canvas.clientWidth, canvas.clientHeight) ?? null;
 if (CITY.treeLayer) en.onFrame.push(() => { en.city.showTrees = layer('trees').on; });
+const heard: Sources = {};
 const raceway = CITY.raceway ? new Raceway(en, CITY.raceway, () => layer('race')?.on !== false) : null; app.raceway = raceway; if (raceway) en.onFrame.push((dt) => raceway.update(dt));
 const cars = new Cars(en, () => layer('traffic')?.on === true); en.onFrame.push(() => cars.update());
 const trains = CITY.trains ? new Trains(en, () => layer('trains')?.on !== false, () => clock.now()) : null; app.trains = trains;
@@ -238,7 +240,7 @@ if (boats) { en.onFrame.push(() => boats.update()); void patiently<BoatFile>(CIT
 const herds = CITY.herds || CITY.zoo ? new Herds(en, () => layer('herds')?.on === true, () => layer('zoolife')?.on === true, () => clock.now()) : null; app.herds = herds;
 if (herds) { en.onFrame.push(() => herds.update()); if (CITY.herds) void patiently<HerdFile>(CITY.herds).then((d) => herds.load(d)).catch(() => {}); }
 if (CITY.zoo) { const zoo = new Zoo(en, () => layer('zoolife')?.on === true, () => clock.now()); en.onFrame.push(() => zoo.update()); void patiently<ZooFile>(CITY.zoo).then((d) => { zoo.load(d); herds!.load(d); }).catch(() => {}); }
-if (CITY.rides) { const rides = new Rides(en, () => layer('rides')?.on === true, () => clock.now(), () => !!SEASON?.rides && layer('decor')?.on === true); en.onFrame.push(() => rides.update()); void patiently<RidesFile>(CITY.rides).then((d) => { en.city.clearAt(rides.load(d)); if (d.looks?.length) en.city.known([{ looks: d.looks }]); layer('rides')!.asOf = d.asOf; }).catch(() => {}); }
+if (CITY.rides) { const rides = new Rides(en, () => layer('rides')?.on === true, () => clock.now(), () => !!SEASON?.rides && layer('decor')?.on === true); heard.rides = rides; en.onFrame.push(() => rides.update()); void patiently<RidesFile>(CITY.rides).then((d) => { en.city.clearAt(rides.load(d)); if (d.looks?.length) en.city.known([{ looks: d.looks }]); layer('rides')!.asOf = d.asOf; }).catch(() => {}); }
 if (CITY.lots && CITY.lotLines) { const l = new LotLines(en, CITY.lots, () => layer('lotlines')?.on === true, (d) => { layer('lotlines')!.asOf = d; }); en.onFrame.push(() => l.update()); }
 const parkland = CITY.parkland ? new Parkland(en, () => layer('parkland')?.on === true) : null;
 if (parkland) { en.onFrame.push(() => parkland.update()); void patiently<ParklandFile>(CITY.parkland!).then((d) => { parkland.load(d); en.city.known([{ looks: d.looks }]); }).catch(() => {}); }
@@ -259,6 +261,7 @@ const sites = CITY.sites ? new Sites(en, () => layer('sites')?.on === true, () =
 if (sites) { en.onFrame.push(() => sites.update()); void patiently<SiteFile>(CITY.sites!).then((d) => { sites.load(d); layer('sites')!.asOf = d.asOf; }).catch(() => {}); }
 const ramps = CITY.airports ? new Sites(en, () => layer('airports')?.on === true, () => clock.now(), (x, z, r) => fleet.grounded(x, z, r)) : null;
 if (ramps) { en.onFrame.push(() => ramps.update()); void patiently<SiteFile>(CITY.airports!).then((d) => { ramps.load(d); layer('airports')!.asOf = d.asOf; if (d.halls?.length) en.city.heighten(d.halls.map(([r, y]) => [r.map((v) => v / 10), y])); const go = d.moves?.length ? new Pushbacks(en, () => layer('airports')?.on === true, () => clock.now(), (x, z, r) => fleet.grounded(x, z, r)) : null; if (go) { go.load(d as Moves); en.onFrame.push(() => go.update()); } if (d.bridges?.length) { const b = new Bridges(en, go ? () => go.away() : undefined); b.load(d.bridges); en.onFrame.push(() => b.update()); } }).catch(() => {}); }
+const sounds = new Sounds(en, world, weather, clock, Object.assign(heard, { raceway, sites, parkland, parks: outlines.find((o) => o.o.id === 'park-grounds')?.d })); app.sounds = sounds; en.onFrame.push(() => sounds.update());
 const fleets = CITY.fleets ? new Sites(en, () => layer('fleets')?.on === true, () => clock.now()) : null;
 if (fleets) { en.onFrame.push(() => fleets.update()); void patiently<SiteFile>(CITY.fleets!).then((d) => { fleets.load(d); layer('fleets')!.asOf = d.asOf; }).catch(() => {}); }
 if (CITY.works) { const works = new Works(en); en.onFrame.push(() => works.update()); void patiently<WorksFile>(CITY.works).then((d) => { works.load(d); en.city.clearAt(d.works.filter((w) => w[0] !== 2).flatMap(footprint)); }).catch(() => {}); }

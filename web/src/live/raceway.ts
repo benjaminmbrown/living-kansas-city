@@ -31,7 +31,7 @@ export class Oval {
 
 const LIFT = 1;
 export class Raceway {
-  group = new THREE.Group(); oval: Oval; race: Race; hover: string | null = null; selected: string | null = null; private batch = new Map<string, Batch>(); private seen: { m: Car | Crew; x: number; y: number; z: number }[] = []; private built = false; private mid: [number, number]; private reach: number;
+  group = new THREE.Group(); oval: Oval; race: Race; hover: string | null = null; selected: string | null = null; private batch = new Map<string, Batch>(); /** the cars and trucks as drawn */ seen: { m: Car | Crew; x: number; y: number; z: number }[] = []; private built = false; mid: [number, number]; private reach: number;
   private beams: THREE.InstancedMesh; private smoke: THREE.Points; private lamps: THREE.Points | null = null; private poles: { m: THREE.Matrix4 }[] = []; private puffs = Array.from({ length: PUFFS }, () => ({ x: 0, y: 0, z: 0, vx: 0, vz: 0, t: 9, life: 1, size: 1, dark: 0 })); private next = 0; private owed = 0;
   private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(0, 0, 0, 'YXZ'); private V = new THREE.Vector3(); private S = new THREE.Vector3(); private C = new THREE.Color();
   constructor(private en: Engine, private set: Setting, private on: () => boolean) {
