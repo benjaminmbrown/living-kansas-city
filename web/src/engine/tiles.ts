@@ -231,7 +231,7 @@ export class City {
         .finally(() => { this.inflight--; if (!this.loadedOnce) this.pump(); /* behind the loading screen frames can be far apart: do not wait for one to ask for the next */ });
     }
   }
-  private standing?: Standing;
+  standing?: Standing;
   private stand(cam: THREE.PerspectiveCamera, frustum: THREE.Frustum, q: number) {
     this.standing ??= new Standing((tx, ty) => { if (!this.have.g?.has(`${tx}_${ty}`)) return null; const t = this.tiles.get(`g${tx}_${ty}`); return t?.state === 2 ? ((t as any).fields as Fields | undefined) ?? null : undefined; }, (x, z) => this.height(x, z)); if (!this.standing.group.parent) this.group.add(this.standing.group); this.standing.update(cam, frustum, U.uFarmDay.value > 0.5, q);
   }

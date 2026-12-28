@@ -41,6 +41,8 @@ import { fit, type Kind, type Pins, plural, type Raw, sortKinds, type Spot, type
 import type { Car, Crew } from '../live/race.ts';
 import { airSpeed, altitude, areaSqFt, boatSpeed, height, LOCALE, METRIC, speed, temp } from '../../../shared/units.ts';
 import { ago, dayKey, fDay, fTime, fWhen, h, keepFocus, safeUrl, svg } from './dom.ts';
+import { standing } from '../engine/crops.ts';
+import { details } from './details.ts';
 import { amounts, EFFECTS, isOn, readChosen, strength, type Effect } from '../engine/effects.ts';
 import { sunDay, yearDay, type Clock } from './clock.ts';
 import type { Pose } from '../engine/camera.ts';
@@ -86,7 +88,7 @@ export class App {
   constructor(private en: Engine, private live: Live, private fleet: Fleet, private world: World, private clock: Clock, private hooks: { radar: () => void; drawHood: (r: [number, number][] | [number, number][][] | null) => void; plain: (on: boolean) => void; overlays?: () => void; past?: PastMaps; future?: Future; tours?: Tours }) {
     this.opts = new DisplayOptions(en, this.panel);
     const btn = (id: string, icon: string, label: string, fn?: () => void) => h('button', { class: 'ib', id: 'b-' + id, title: label, 'aria-label': label, onclick: fn ?? (() => this.toggle(id)) }, svg(icon));
-    this.root.append(...[CITY.featured ?? []].flat().map((f) => this.featuredBar(f)), h('header', { class: 'mast' }, h('h1', {}, CITY.title), this.byline(), h('p', {}, this.clockEl, this.dateEl), h('p', {}, this.wxEl)),
+    this.root.append(...[CITY.featured ?? []].flat().map((f) => this.featuredBar(f)), h('header', { class: 'mast' }, h('h1', {}, CITY.title), this.byline(), h('p', {}, this.clockEl, this.dateEl), h('p', {}, this.wxEl), details(en, clock, () => standing.uStandR.value, get('details', false), (v) => put('details', v))),
       h('nav', { class: 'rail', 'aria-label': 'Tools' }, btn('search', I.search, 'Search  /'), btn('layers', I.layers, 'Layers  L'), btn('places', I.places, 'Places & saved views  P'), btn('time', I.moon, 'Time of day & playback  T'), btn('look', I.eye, 'Free look  V', () => this.freeLook()), btn('sound', I.sound, 'City sounds  B', () => this.setSound(!this.sounds?.on)), btn('ambient', I.film, 'Ambient mode  M', () => this.setAmbient(!this.ambient)), btn('settings', I.cog, 'Settings'), btn('about', I.info, 'About  ?')),
       h('section', { class: 'feedbox', 'aria-label': 'City activity' }, h('button', { class: 'feedhead', 'aria-expanded': String(this.feedOpen), onclick: (e: Event) => { this.feedOpen = !this.feedOpen; put('feed', this.feedOpen); (e.currentTarget as HTMLElement).setAttribute('aria-expanded', String(this.feedOpen)); this.feedEl.hidden = !this.feedOpen; } }, 'City activity', h('i')), this.feedEl), this.drawer, this.panel, this.bar, this.status, this.shareBar(), ...(CITY.by?.footer ? [h('p', { class: 'foot' }, 'by ', this.maker(CITY.by))] : []), this.toast);
     void learnFeedback().then((on) => { if (!on) return; this.refreshPanel(true); if (this.open === 'about') this.renderAbout(); });

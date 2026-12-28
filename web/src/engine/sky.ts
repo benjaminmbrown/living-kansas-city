@@ -43,7 +43,7 @@ export function applySky(ms: number, w: WeatherLike, season: { leaf: number; aut
   const cl = Math.min(1, w.cloud ?? 0.25), ov = S(0.55, 1, cl), thick = Math.max(ov, Math.min(1, (w.precipMmH ?? 0) * 0.35)), s = mix('sun'), sk = mix('sky'), gd = mix('gnd'), ho = mix('hor'), ze = mix('zen');
   const day = S(-4, 10, a), lum = (c: number[]) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11, gray = (c: number[], k: number, m = 1) => { const l = lum(c); return c.map((v, j) => (v + (l * [0.96, 1, 1.05][j] - v) * k) * m); };
   // the visible disc shifts lower in the sky get a floor so shadows stay long but readable
-  dir(Math.max(a, 3.2), sun.az, U.uSunDir.value); const sunK = 1 - thick * 0.86; U.uSunCol.value.fromArray(gray(s, thick * 0.8, sunK));
+  dir(Math.max(a, 3.2), sun.az, U.uSunDir.value); dir(a, sun.az, U.uSunSee.value); U.uDusk.value = S(11, 1.5, a) * S(-8, -1.5, a) * (1 - thick * 0.8); const sunK = 1 - thick * 0.86; U.uSunCol.value.fromArray(gray(s, thick * 0.8, sunK));
   const skB = 1 + thick * 0.5 * day; U.uSkyCol.value.fromArray(gray(sk, thick * 0.75, skB)); U.uGndCol.value.fromArray(gray(gd, thick * 0.6, 1 + thick * 0.25)); U.uHorizon.value.fromArray(gray(ho, thick * 0.85, 1 - thick * 0.2)); U.uZenith.value.fromArray(gray(ze, thick * 0.85, 1 + thick * 0.2 * day));
   /* at twilight the distance goes blue, not pink, so warm light in the foreground stands against it */ const tw = 0.34 * S(9, 1, a) * S(-12, -4, a);
   const fogc = gray(ho, thick * 0.8 + 0.1, 0.92 - thick * 0.12).map((v, j) => v * (0.72 - tw) + ze[j] * (0.28 + tw)); U.uFogCol.value.fromArray(fogc);

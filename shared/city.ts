@@ -194,6 +194,8 @@ export interface City {
   power?: string;
   /** A file among the static files with the train tracks in use, drawn as lines at every zoom (see web/src/live/network.ts), made by tools/bake/rails.py. */
   rails?: string;
+  /** how much of the ground is under trees, for its colour from afar: a picture among the static files and the box it covers, as tools/bake/canopy.py prints it */
+  canopy?: { url: string; box: number[] };
   /** numbered highways to show with their shields, highlight and click (tools/bake/routes.py) */
   highways?: string;
   /** A file among the static files with what is known of single places beyond the map data: looks of buildings, carports, trees, paving (see web/src/engine/listings.ts), made by tools/bake/listings.py. */

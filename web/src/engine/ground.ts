@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 import { CITY } from '../../../shared/city.ts';
 import { YARD_GLSL } from './yards.ts';
-import { CALENDAR, cropUniforms, GREENS } from './crops.ts';
+import { CALENDAR, cropUniforms, GREENS, ROW } from './crops.ts';
 export { dayOf } from './crops.ts';
 
 // index order must match MAT in tools/bake/bake.py  [day colour]
@@ -31,7 +31,7 @@ uniform float uGlow,uLampKinds; uniform vec3 uPal[44]; uniform float uLotKinds,u
 vec4 areaAt(vec2 xz,float px){ vec2 g=(xz-uAreaBox.xy)/uAreaBox.z-.5, f=fract(g); ivec2 i=ivec2(floor(g)), n=textureSize(uAreaMap,0); f=clamp((f-.5)/clamp(px/uAreaBox.z,.18,1.)+.5,0.,1.); vec4 s=vec4(0.);
   for(int k=0;k<4;k++){ ivec2 o=ivec2(k&1,k>>1), p=i+o; if(p.x<0||p.y<0||p.x>=n.x||p.y>=n.y) continue; int c=int(texelFetch(uAreaMap,p,0).r*255.+.5); if(c>0&&c<24) s+=vec4(uAreaPal[c],1.)*(o.x==1?f.x:1.-f.x)*(o.y==1?f.y:1.-f.y); }
   return s; } uniform float uMode; uniform vec2 uFarO; uniform float uMaskLo;
-uniform float uLawn; uniform float uStandR; uniform vec3 uStandEye;
+uniform float uLawn; uniform sampler2D uCanopy; uniform vec4 uCanopyBox; uniform float uCanopyOn; uniform float uStandR; uniform vec3 uStandEye;
 ${CALENDAR}
 ${GREENS}
 ${YARD_GLSL}
@@ -49,7 +49,7 @@ vec3 fieldAt(vec2 xz,int kind,float turn,float num,float rough,float px){
     return c*(.95+.10*noise(xz*.9)*fine+.05*rough); }
   vec4 K=uCropLook[kind-1], A=cropAt(kind,num); float cover=cropCover(A), ripe=smoothstep(A.y-34.,A.y-9.,A.x), cut=step(A.y,A.x), tilled=cropTilled(A); bool corn=K.w>1.6;
   vec3 soil=mix(vec3(.172,.140,.102),vec3(.236,.196,.146),s)*(.92+.16*r), leaf=cropGreen(corn,A.y>200.,s), stub=corn?mix(soil,K.rgb*1.1,.75):mix(soil,K.rgb*.85,.5); // corn leaves a pale litter of stalks, beans next to nothing
-  leaf=mix(leaf,K.rgb,cropRipe(A.y<=200.,ripe)); float v=smoothstep(.42,.14,px), pass=smoothstep(2.6,.9,px), row=abs(fract(u/.76)-.5)*2., on=cover*(1.-cut); if(A.y<=200.) leaf*=mix(vec3(1.),cropAlike(corn,1.,normalize(cameraPosition-vW).y),on);
+  leaf=mix(leaf,K.rgb,cropRipe(A.y<=200.,ripe)); float v=smoothstep(.42,.14,px), pass=smoothstep(2.6,.9,px), row=abs(fract(u/${ROW.toFixed(2)})-.5)*2., on=cover*(1.-cut); if(A.y<=200.) leaf*=mix(vec3(1.),cropAlike(corn,1.,normalize(cameraPosition-vW).y),on);
   vec3 bare=mix(stub,soil,tilled); bare*=1.+(row-.5)*mix(.30,.62,tilled)*v+(step(.5,fract(u/12.2))-.5)*.07*pass; // furrows, and the passes of the machine
   float plant=mix(on,1.-smoothstep(on*1.15-.12,on*1.15+.02,row),v*(1.-smoothstep(.86,1.,on))*step(.02,on)); vec3 c=mix(bare,leaf*(1.-.2*v*row*on),plant);
   if(A.y<=200.&&distance(vW,uStandEye)<uStandR) c=mix(c,mix(bare*mix(1.,.45,on),cropGreen(corn,false,s)*(corn?.30:.62),(corn?.35:.85)*on*on*(1.-ripe)),.9*(1.-cut)); // soil in the shade of the plants that stand here
@@ -89,13 +89,17 @@ void main(){
     alb*=.86+.26*rough; if(m==4&&px<2.) alb*=.97+.06*step(.5,fract(dot(vW.xz,vec2(.7,.7))*.1));
     if(m==3&&vW8>.1&&uFarmDay>.5) alb=fieldAt(vW.xz,int(vW8*4.+.5),(vAcross+1.)*127.5,vInfo,rough,px);
   } else if(m==0||m==11||m==12||m==15||m==16) alb*=.93+.13*rough;
+  if(uCanopyOn>.5&&road<.5&&m!=26&&m!=37&&m!=20&&px>3.){ // from afar: the crowns of the trees that stand here, in the colour of the season
+    float cov=texture2D(uCanopy,(vW.xz-uCanopyBox.xy)/uCanopyBox.zw).r, a=noise(vW.xz*.0083), b=noise(vW.xz*.0021+9.), e=noise(vW.xz*.031);
+    vec3 crown=mix(vec3(.128,.180,.074),vec3(.172,.212,.090),a), fall=mix(mix(vec3(.62,.24,.07),vec3(.69,.42,.09),smoothstep(.3,.6,a)),vec3(.56,.42,.12),smoothstep(.45,.75,b)); crown=mix(crown,fall,uAutumn*.92); crown=mix(crown,vec3(.44,.50,.22),uSpring*.6); crown=mix(crown,vec3(.165,.132,.104),1.-uLeaf);
+    float k=clamp(cov*1.35,0.,1.); k=mix(k,smoothstep(.2,.8,k+e-.5),smoothstep(30.,8.,px)*.7)*mix(.55,1.,uLeaf); alb=mix(alb,crown*(.74+.24*e),k*smoothstep(3.,10.,px)); if(k>.5) veg=true; }
   if(m==20){ alb*=.9+.14*step(.5,fract(vW.x*.35+vW.z*.2))*smoothstep(1.5,.2,px); }
   if(m==15&&uEarth>.5){ // a building site: subsoil the machines have worked over, with their tracks, gravel, standing water, and grass where they have not been
     vec2 p=vW.xz; float big=noise(p*.0021+3.)*.8+noise(p*.0075+17.)*.2, mid=noise(p*.0052)*.55+noise(p*.021+5.)*.3+noise(p*.083)*.15, fine=noise(p*1.7)*.6+noise(p*5.3)*.4, near=smoothstep(1.6,.3,px);
-    alb=mix(vec3(.43,.30,.175),vec3(.56,.43,.28),smoothstep(.25,.75,mid)); alb=mix(alb,vec3(.40,.245,.14),.5*smoothstep(.55,.8,noise(p*.0038+21.)));
+    alb=mix(vec3(.31,.205,.125),vec3(.45,.325,.215),smoothstep(.25,.75,mid)); alb=mix(alb,vec3(.29,.165,.095),.5*smoothstep(.55,.8,noise(p*.0038+21.)));
     float way=noise(p*.0009+40.)*16.+noise(p*.0034)*1.6+dot(p,vec2(.24,.13)), pass=abs(fract(way)-.5)*2., rut=smoothstep(.55,.95,pass)*smoothstep(.3,.6,noise(p*.006+60.)*.7+noise(p*vec2(.03,.05))*.3); alb*=1.-.24*rut*smoothstep(3.,.8,px); alb*=1.+.08*(1.-smoothstep(.0,.3,pass))*near;
-    alb=mix(alb,vec3(.55,.53,.48)*(.92+.16*fine),.8*smoothstep(.70,.77,noise(p*.0032+80.)*.88+noise(p*.05)*.12));
-    float dip=noise(p*.0062+110.)*.94+noise(p*.06)*.06, wet=smoothstep(.80,.815,dip); alb=mix(alb,alb*.66,smoothstep(.75,.80,dip)); alb=mix(alb,vec3(.27,.215,.115),wet);
+    alb=mix(alb,vec3(.42,.39,.34)*(.92+.16*fine),.7*smoothstep(.70,.77,noise(p*.0032+80.)*.88+noise(p*.05)*.12));
+    float dip=noise(p*.0062+110.)*.94+noise(p*.06)*.06, wet=smoothstep(.80,.815,dip); alb=mix(alb,alb*.66,smoothstep(.75,.80,dip)); alb=mix(alb,vec3(.21,.16,.09),wet);
     float left=smoothstep(.60,.67,big+.10*(noise(p*.03+9.)-.5)+.08*(noise(p*.21)-.5)); alb=mix(alb,mix(vec3(.17,.21,.085),vec3(.27,.27,.12),mid)*(.85+.3*fine),left*.92); alb*=.93+.14*fine*near+.07*(1.-near); }
   if(m==17&&vInfo<63.5){ vec2 p=vW.xz; float own=noise(p*.045)*.6+noise(p*.19)*.4, near=1.-smoothstep(.08,.7,px), chip=noise(p*3.1)*.5+noise(p*7.7)*.5; // yards of gravel and heaps of broken concrete (listings.ts)
     if(vInfo<17.){ alb=mix(vec3(.43,.40,.345),vec3(.55,.525,.47),own)*(.9+.2*mix(.5,chip,near)); alb*=1.-.13*smoothstep(.55,.75,noise(p*vec2(.03,.4)+11.))*(1.-smoothstep(.4,1.6,px)); }

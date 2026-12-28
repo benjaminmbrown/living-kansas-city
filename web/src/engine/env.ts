@@ -5,12 +5,12 @@ const v3 = (x = 0, y = 0, z = 0) => ({ value: new THREE.Vector3(x, y, z) });
 const f = (v = 0) => ({ value: v });
 export const U = {
   uSunDir: v3(0.4, 0.7, 0.3), uSunCol: v3(2.6, 2.4, 2.1), uSkyCol: v3(0.5, 0.6, 0.75), uGndCol: v3(0.3, 0.28, 0.25),
-  uHorizon: v3(0.8, 0.85, 0.9), uZenith: v3(0.3, 0.5, 0.8), uFogCol: v3(0.8, 0.85, 0.9), uFogDen: f(0.00002), uHaze: f(0), uFocusDist: f(5000),
+  uHorizon: v3(0.8, 0.85, 0.9), uZenith: v3(0.3, 0.5, 0.8), uFogCol: v3(0.8, 0.85, 0.9), uFogDen: f(0.00002), uHaze: f(0), /** where the sun is seen, low as it may be; uSunDir stays a little above the horizon for the shadows */ uSunSee: v3(0, 1, 0), /** how much of a sunrise or sunset there is */ uDusk: f(0), uFocusDist: f(5000),
   /** what sunlit green is multiplied by, and how much of that: see daylight in sky.ts */ uGreen: { value: new THREE.Vector4(1, 1, 1, 0) },
   uYear: f(9999), uNight: f(0), uLamps: f(0), /** light on the ground at night, the visitor's setting */ uGlow: f(0), /** the light of the lamps around the view, from above (lightmap.ts), and where it lies: x, z, size, 1 when it is there */ uLightMap: { value: null as THREE.Texture | null }, uLightBox: { value: new THREE.Vector4(0, 0, 1, 0) }, /** 1 where the tiles know each lamp's kind (lamps.ts): the lamps' own pools then light a road seen close, and not a pattern painted along it */ uLampKinds: f(0), uTime: f(0), uHour: f(12), uWet: f(0), uSnow: f(0), uLeaf: f(1), uAutumn: f(0), uSpring: f(0), uGrass: f(1), /** the day of the year the fields are at (sky.ts), 0 to draw them as grass */ uFarmDay: f(0),
   uShadowMap: { value: null as THREE.Texture | null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: f(1), uShadowTexel: f(1 / 4096), uShadowWorld: f(1),
   uNoise: { value: null as THREE.Texture | null }, uHeight: { value: null as THREE.Texture | null }, uHeightBox: { value: new THREE.Vector4(0, 0, 1, 1) },
-  uCloudOff: { value: new THREE.Vector2() }, uSat: f(0), uSatMap: { value: null as THREE.Texture | null }, uSatBox: { value: new THREE.Vector4(0, 0, 1, 1) }, /** the radar drape is showing: storms let it through */ uDrape: f(0), /** a map of kinds over the ground, see live/areas.ts: how strongly it shows, its grid, where it lies and its colours */ uArea: f(0), uAreaMap: { value: null as THREE.Texture | null }, uAreaBox: { value: new THREE.Vector4(0, 0, 1, 0) }, uAreaPal: { value: Array.from({ length: 24 }, () => new THREE.Color()) }, uCloud: f(0.2), uWind: { value: new THREE.Vector2(1, 0) }, uTide: f(0), /** how hard the wind blows just now, 0 still to 1 a gale */ uBlow: f(0.1), uWave: f(0.4),
+  uCloudOff: { value: new THREE.Vector2() }, uSat: f(0), uSatMap: { value: null as THREE.Texture | null }, /** how much of the ground is under trees, see canopy.ts */ uCanopy: { value: null as THREE.Texture | null }, uCanopyBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uCanopyOn: f(0), uSatBox: { value: new THREE.Vector4(0, 0, 1, 1) }, /** the radar drape is showing: storms let it through */ uDrape: f(0), /** a map of kinds over the ground, see live/areas.ts: how strongly it shows, its grid, where it lies and its colours */ uArea: f(0), uAreaMap: { value: null as THREE.Texture | null }, uAreaBox: { value: new THREE.Vector4(0, 0, 1, 0) }, uAreaPal: { value: Array.from({ length: 24 }, () => new THREE.Color()) }, uCloud: f(0.2), uWind: { value: new THREE.Vector2(1, 0) }, uTide: f(0), /** how hard the wind blows just now, 0 still to 1 a gale */ uBlow: f(0.1), uWave: f(0.4),
   uRefl: f(0), uReflOn: f(0), uReflTex: { value: null as THREE.Texture | null }, uRes: { value: new THREE.Vector2(1, 1) }, uTraffic: f(0.5), uTrafficOn: f(1), /** 1 when most drive towards the middle of the city, -1 when away from it */ uLean: f(0), /** x and z of the middle and the radius in which the traffic is drawn as models (live/cars.ts), not painted on the road */ uCars: { value: new THREE.Vector3() }, /** metres driven so far on side streets, avenues and highways */ uDrive: v3(0, 0, 0), uXray: f(0), uPx: f(0.001), uMoonDir: v3(-0.4, 0.5, 0.2), uMoon: f(0), /** the way from the Moon to the Sun, its radius in the sky, how well it shows, and how far its shadows are in */ uMoonSun: v3(0, 1, 0), uMoonRad: f(0.0045), uMoonUp: f(0), uMoonSh: f(0), /** the way to whichever of the two casts the shadows, and 1 if that is the Moon */ uShadowDir: v3(0.4, 0.7, 0.3), uShadowMoon: f(0), uFlash: f(0), uPlain: f(0),
 };
 
@@ -18,7 +18,7 @@ export const COMMON_FRAG = /* glsl */ `
 precision highp float; precision highp sampler2D; precision highp sampler2DShadow;
 uniform vec3 uSunDir,uSunCol,uSkyCol,uGndCol,uHorizon,uZenith,uFogCol,uMoonDir,uShadowDir;
 uniform vec4 uGreen; uniform vec3 uDrive,uCars; uniform float uFogDen,uHaze,uFocusDist,uNight,uLamps,uTime,uHour,uWet,uSnow,uLeaf,uAutumn,uSpring,uGrass,uShadowOn,uShadowTexel,uShadowWorld,uCloud,uXray,uPx,uMoon,uFlash,uPlain,uTraffic,uTrafficOn,uLean,uTide,uWave,uRefl,uReflOn,uMoonSh,uShadowMoon;
-uniform float uSat,uDrape; uniform sampler2D uSatMap; uniform vec4 uSatBox; uniform vec2 uCloudOff,uWind; uniform vec4 uHeightBox;
+uniform float uSat,uDrape,uDusk; uniform sampler2D uSatMap; uniform vec4 uSatBox; uniform vec2 uCloudOff,uWind; uniform vec4 uHeightBox;
 uniform sampler2DShadow uShadowMap; uniform sampler2D uNoise,uHeight; uniform mat4 uShadowMat;
 // true where a 4 km far tile must give way to a loaded 1 km tile. Integer maths, because floating-point powers of two are not exact on every GPU.
 bool farMasked(vec2 L,float mask){ vec2 c=floor((vec2(L.x,-L.y)+2000.)/1000.); if(c.x<0.||c.x>3.||c.y<0.||c.y>3.) return false; int b=int(c.y)*4+int(c.x); return ((int(mask+.5)>>b)&1)==1; }
@@ -60,7 +60,8 @@ vec3 lampLight(vec3 wp, vec3 N){
   return c*k*mix(1.,mix(.6,.12,smoothstep(.5,.9,up)*smoothstep(2.,4.,h))*(1.-smoothstep(3.,13.,h)),1.-gGround);
 }
 // grass and leaves give back far less light than concrete does, and of a cooler green than a palette has it; what is dry or bare is left alone
-vec3 leafy(vec3 a){ float g=max(a.g,.001); return a*mix(vec3(1.),uGreen.rgb,uGreen.w*smoothstep(.02,.24,(a.g-a.r)/g)*smoothstep(.05,.30,(a.g-a.b)/g)); }
+// stone, concrete, roofs and bare soil are darker in the sun than a palette has them too, though what is white stays white
+vec3 leafy(vec3 a){ float g=max(a.g,.001); vec3 dry=vec3(mix(.64,.9,smoothstep(.45,.85,g))); return a*mix(vec3(1.),mix(dry,uGreen.rgb,smoothstep(.02,.24,(a.g-a.r)/g)*smoothstep(.05,.30,(a.g-a.b)/g)),uGreen.w); }
 vec3 lit(vec3 alb, vec3 N, vec3 wp, float ao){ alb=leafy(alb);
   float ndl=max(dot(N,uSunDir),0.); float sh=ndl>0.&&uShadowMoon<.5?shadowAt(wp,N)*cloudShadow(wp):0.;
   vec3 amb=mix(uGndCol,uSkyCol,N.y*.5+.5);

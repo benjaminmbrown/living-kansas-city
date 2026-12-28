@@ -86,7 +86,7 @@ void main(){
   vec3 fall=r3<.28?vec3(.62,.20,.07):r3<.55?vec3(.70,.40,.08):r3<.78?vec3(.66,.52,.12):vec3(.42,.30,.12); vec3 spr=mix(vec3(.42,.50,.20),vec3(.82,.55,.60),step(.9,r3));
   if(!con){ g=mix(g,fall,uAutumn*smoothstep(0.,.35,uAutumn+.35-r2*.5)); g=mix(g,spr,uSpring*.6); g=mix(g,mix(vec3(.140,.112,.089),vec3(.189,.152,.119),r2),bare); } /* as dark as the boughs that the haze stands for */
   float ao=mix(mix(.42,.8,vM.y),1.,smoothstep(.05,.85,vY)); vec3 alb=mix(g,vec3(.86,.89,.93),uSnow*smoothstep(.1,.8,N.y)*(con?.75:.5)); bool leafed=vRad>0.&&vLp.y>.17; alb*=leafed?mix(.76+.62*clump,.40+.88*clump,bare):1.; /* on average as bright as the clumps of leaves a nearer tree has, so that a wood keeps its color where one kind gives way to the other */
-  vec3 c=lit(alb,N,leafed?vW+uSunDir*vRad*.4:vW,ao); g=leafy(g); float back=pow(max(dot(normalize(vW-cameraPosition),uSunDir),0.),3.); c+=g*uSunCol*(back*.35+(leafed?.24*max(dot(-N,uSunDir),0.):0.))*(1.-bare);
+  vec3 c=lit(alb,N,leafed?vW+uSunDir*vRad*.4:vW,ao); g=leafy(g); float back=pow(max(dot(normalize(vW-cameraPosition),uSunDir),0.),3.); c+=g*uSunCol*(back*.35+(leafed?.24*max(dot(-N,uSunDir),0.):0.))*(1.-bare)*(1.-.8*uDusk);
   c+=vec3(1.,.72,.42)*alb*uLamps*.10*(1.-vY)*(1.-vM.y)*(1.-lightIn(vW.xz));
   if(uXray>.01) c=mix(c,c*.25,uXray);
   gl_FragColor=vec4(fog(c,vW,cameraPosition),alpha);
@@ -131,7 +131,7 @@ void main(){
   }
   float in_=clamp(length((vW-vC)/vec3(vRad,vRad*1.15,vRad)),0.,1.); float ao=mix(.38,1.,smoothstep(.35,1.,in_))*mix(.6,1.,smoothstep(.1,.8,vY));
   alb=mix(alb,vec3(.86,.89,.93),uSnow*smoothstep(.1,.8,N.y)*(con?.75:.45));
-  vec3 c=lit(alb,N,vW+uSunDir*vRad*.8,ao); alb=leafy(alb); float b=pow(max(dot(normalize(vW-cameraPosition),uSunDir),0.),3.); c+=alb*uSunCol*back*(b*.5+.10*max(dot(-N,uSunDir),0.))*ao;
+  vec3 c=lit(alb,N,vW+uSunDir*vRad*.8,ao); alb=leafy(alb); float b=pow(max(dot(normalize(vW-cameraPosition),uSunDir),0.),3.); c+=alb*uSunCol*back*(b*.5+.10*max(dot(-N,uSunDir),0.))*ao*(1.-.8*uDusk);
   c+=vec3(1.,.72,.42)*alb*uLamps*.10*(1.-vY);
   if(uXray>.01) c=mix(c,c*.25,uXray);
   gl_FragColor=vec4(fog(c,vW,cameraPosition),alpha);

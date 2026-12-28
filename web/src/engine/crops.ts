@@ -14,6 +14,8 @@ const crops = CITY.farms?.crops ?? [], eight = <T,>(f: (i: number) => T) => Arra
 export const cropDays = eight((i) => (crops[i] ? new THREE.Vector4(...crops[i].plant.map(dayOf), ...crops[i].harvest.map(dayOf)) : new THREE.Vector4()));
 export const cropLook = eight((i) => { const k = new THREE.Color(crops[i]?.ripe ?? '#000000'); return new THREE.Vector4(k.r, k.g, k.b, crops[i]?.height ?? 1); });
 
+/** Metres between two rows. They are sown 0.76 m (30 inches) apart; drawn a little wider, so that the dark lane between them shows from above as it does in photographs. */
+export const ROW = 1.0;
 /** The crop calendar in the shaders. `cropAt` gives the days since a field was sown, those from sowing to harvest, and its two own numbers. stageOf() is the same in script. */
 export const CALENDAR = /* glsl */ `
 uniform float uFarmDay; uniform vec4 uCropDays[8], uCropLook[8]; uniform vec3 uCropTone[8];
@@ -48,8 +50,8 @@ void main(){ vT=pos4.xz*2.0479375+.5; vec4 A=floor(attr*255.+.5); int kind=int(A
 const FRAG = COMMON_FRAG + CALENDAR + /* glsl */ `
 uniform float uStandR; uniform vec3 uStandEye; uniform sampler2D uOver; varying vec2 vT; varying vec3 vW; varying float vL; varying vec4 vA; varying vec3 vF; varying float vTall;
 void main(){
-  if(texture2D(uOver,vT).r>.5) discard; int kind=int(vF.y+.5); vec4 K=uCropLook[kind-1]; if(vA.y<=200.&&distance(vW,uStandEye)<uStandR*(.8+.2*fract(sin(dot(floor(vW.xz*.7),vec2(12.99,78.23)))*43758.5))) discard; /* one kind goes over into the other */ float px=max(length(dFdx(vW.xz)),length(dFdy(vW.xz))), a=floor(vF.x+.5)*3.14159265/256.; vec2 across=vec2(-sin(a),cos(a)), along=vec2(cos(a),sin(a)); float u=dot(vW.xz,across), v=dot(vW.xz,along);
-  bool corn=K.w>1.6, drilled=vA.y>200., cut=vA.x>=vA.y; float wide=drilled?.19:.76, rowN=floor(u/wide), d=abs(fract(u/wide)-.5)*wide, step1=corn?.34:.22, cell=floor(v/step1+h11(rowN)*7.), h=h21(vec2(rowN,cell)), on=cropCover(vA), ripe=cropRipe(!drilled,smoothstep(vA.y-34.,vA.y-9.,vA.x));
+  if(texture2D(uOver,vT).r>.5) discard; int kind=int(vF.y+.5); vec4 K=uCropLook[kind-1]; if(vA.y<=200.&&distance(vW,uStandEye)<uStandR*(.62+.14*fract(sin(dot(floor(vW.xz*.7),vec2(12.99,78.23)))*43758.5))) discard; /* the layers begin under the last of the plants, so that no gap opens where those thin out */ float px=max(length(dFdx(vW.xz)),length(dFdy(vW.xz))), a=floor(vF.x+.5)*3.14159265/256.; vec2 across=vec2(-sin(a),cos(a)), along=vec2(cos(a),sin(a)); float u=dot(vW.xz,across), v=dot(vW.xz,along);
+  bool corn=K.w>1.6, drilled=vA.y>200., cut=vA.x>=vA.y; float wide=drilled?.19:${ROW.toFixed(2)}, rowN=floor(u/wide), d=abs(fract(u/wide)-.5)*wide, step1=corn?.34:.22, cell=floor(v/step1+h11(rowN)*7.), h=h21(vec2(rowN,cell)), on=cropCover(vA), ripe=cropRipe(!drilled,smoothstep(vA.y-34.,vA.y-9.,vA.x));
   // how far from its row a plant reaches at this height: corn is widest at the middle and ends in a tassel, beans are round, stubble is bare stalks
   float reach=cut?.05+.03*h:corn?(vL>.86?.05:.07+.27*sin(3.14*min(1.,vL*.9+.06))):(.04+.38*on)*sqrt(max(0.,1.-vL*vL*.75)); if(corn&&!cut) reach*=(.10+.90*on*on*(3.-2.*on))*(1.-.38*ripe); // a thin green line on bare soil at first; the leaves hang when dry
   reach*=.55+.75*h;
