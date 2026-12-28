@@ -47,6 +47,7 @@ Then check what it guessed:
 - **`power`.** Overhead power lines with their towers and poles: the path of a file among the static files, made by `tools/bake/power.py` from OpenStreetMap
   extracts, with heights from a laser survey if you have one. Lines that are not mapped are not made up, and in many places that is most of the small ones.
   Once the layer is highlighted, the lines show at every zoom in the color of their voltage (`web/src/live/network.ts`).
+- **`pits`.** The ground inside quarries (`landuse=quarry`), which map data has as an outline alone: `CITY=<id> python tools/bake/pits.py region.osm.pbf cities/<id>/static/pits AERIAL_DIR` cuts it from aerial web map tiles that may be used for this, such as the public domain imagery of the USGS. `"/pits/index.json"`. Credit the source.
 - **`canopy`.** The colour of the trees from high up, where single trees are not drawn: `{ "url": "/canopy/cover.webp", "box": [west, north, width, height] }`. `python tools/bake/canopy.py TILES
   cities/<city>/static/canopy/cover.webp` makes the picture from the trees in the tiles and prints the box. Run it again when the trees change.
   It also writes `cover-small.webp`, half the size, for the lightest setting: name it as `"small"`.

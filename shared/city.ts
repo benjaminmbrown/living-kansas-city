@@ -200,6 +200,8 @@ export interface City {
   power?: string;
   /** A file among the static files with the train tracks in use, drawn as lines at every zoom (see web/src/live/network.ts), made by tools/bake/rails.py. */
   rails?: string;
+  /** what quarries look like from the air, rock, green banks and ponds: the index.json of a folder among the static files, made by tools/bake/pits.py */
+  pits?: string;
   /** how much of the ground is under trees, for its colour from afar: a picture among the static files and the box it covers, as tools/bake/canopy.py prints it */
   canopy?: { url: string; /** the same at half the size, for small phones */ small?: string; box: number[] };
   /** the light of the street lamps from afar at night: a picture and its box, as tools/bake/lampglow.py prints it */

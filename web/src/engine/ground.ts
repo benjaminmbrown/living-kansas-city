@@ -33,7 +33,7 @@ uniform float uGlow,uLampKinds; uniform vec3 uPal[44]; uniform float uLotKinds,u
 vec4 areaAt(vec2 xz,float px){ vec2 g=(xz-uAreaBox.xy)/uAreaBox.z-.5, f=fract(g); ivec2 i=ivec2(floor(g)), n=textureSize(uAreaMap,0); f=clamp((f-.5)/clamp(px/uAreaBox.z,.18,1.)+.5,0.,1.); vec4 s=vec4(0.);
   for(int k=0;k<4;k++){ ivec2 o=ivec2(k&1,k>>1), p=i+o; if(p.x<0||p.y<0||p.x>=n.x||p.y>=n.y) continue; int c=int(texelFetch(uAreaMap,p,0).r*255.+.5); if(c>0&&c<24) s+=vec4(uAreaPal[c],1.)*(o.x==1?f.x:1.-f.x)*(o.y==1?f.y:1.-f.y); }
   return s; } uniform float uMode; uniform vec2 uFarO; ${PART_GLSL}
-uniform float uLawn; uniform sampler2D uCanopy; uniform vec4 uCanopyBox; uniform float uCanopyOn,uTreeR,uTreesIn,uGlowOn,uLampR; uniform sampler2D uCityGlow; uniform vec4 uGlowBox; ${TREE_KEEP} uniform float uStandR; uniform vec3 uStandEye;
+uniform sampler2D uPits,uPitsAt; uniform vec4 uPitsBox; uniform vec2 uPitsCut; uniform float uLawn; uniform sampler2D uCanopy; uniform vec4 uCanopyBox; uniform float uCanopyOn,uTreeR,uTreesIn,uGlowOn,uLampR; uniform sampler2D uCityGlow; uniform vec4 uGlowBox; ${TREE_KEEP} uniform float uStandR; uniform vec3 uStandEye;
 ${CALENDAR}
 ${GREENS}
 ${YARD_GLSL}
@@ -96,6 +96,14 @@ void main(){
     alb*=.86+.26*rough; if(m==4&&px<2.) alb*=.97+.06*step(.5,fract(dot(vW.xz,vec2(.7,.7))*.1));
     if(m==3&&vW8>.1&&uFarmDay>.5) alb=fieldAt(vW.xz,int(vW8*4.+.5),(vAcross+1.)*127.5,vInfo,rough,px);
   } else if(m==0||m==11||m==12||m==15||m==16) alb*=.93+.13*rough;
+  if(m==9){ // rock, and quarries (canopy.ts): as they look from the air, with what is too fine for that picture made up
+    vec2 p=vW.xz; float near=smoothstep(2.6,.4,px), mid=noise(p*.021+5.)*.6+noise(p*.083)*.4, fine=noise(p*.9)*.5+noise(p*3.3)*.5; vec3 c=mix(alb*.86,alb*1.12,mid); float green=0.;
+    if(uPitsBox.w>.5){ vec2 k=(p-uPitsBox.xy)*.001; ivec2 q=ivec2(floor(k)), n=textureSize(uPitsAt,0); if(q.x>=0&&q.y>=0&&q.x<n.x&&q.y<n.y){ int s=int(texelFetch(uPitsAt,q,0).r*255.+.5)-1, row=int(uPitsBox.z+.5); if(s>=0){
+      float side=uPitsCut.x+2.*uPitsCut.y; vec2 o=vec2(float(s%row),float(s/row)), wob=((vec2(noise(p*.11),noise(p*.11+40.))-.5)*.008+(vec2(noise(p*.45+9.),noise(p*.45+70.))-.5)*.004)*near; vec2 at=(o*side+uPitsCut.y+clamp(fract(k)+wob,-.01,1.01)*uPitsCut.x)/vec2(textureSize(uPits,0)); float lod=clamp(log2(px*uPitsCut.x*.001),0.,2.); vec3 a=textureLod(uPits,at,lod).rgb, h=textureLod(uPits,at,max(lod,1.3)).rgb; /* hue is coarser in such a file than light is */
+      green=smoothstep(.03,.15,(h.g-h.b)/(h.g+.12))*smoothstep(-.025,.045,(h.g-h.r)/(h.g+.12)); float l=dot(a,vec3(.3,.6,.1)); c=pow(a,vec3(2.6))*.86; c=mix(vec3(1.03,1.,.94)*dot(c,vec3(.3,.6,.1)),c,smoothstep(-.02,.12,h.r-h.b)*.75+.1); /* its shadows are blue, and so are the seams between rock and green */ float t=noise(p*.0105)*.6+noise(p*.047)*.4; vec3 dorm=mix(vec3(.40,.37,.24),vec3(.34,.33,.21),t), turf=mix(vec3(.128,.182,.062),vec3(.196,.240,.092),t); c=mix(c,mix(dorm,turf,uGrass)*mix(.62,1.25,smoothstep(.2,.6,l)),green); } } }
+    float beds=smoothstep(.985,.93,N.y)*(1.-green); c*=1.-.20*beds*step(.55,fract(vW.y*.42+noise(p*.02)*.8)); // the layers of the rock show on its faces
+    float loose=smoothstep(.50,.74,noise(p*.13+13.)*.6+noise(p*.6+3.)*.4), block=smoothstep(.80,.88,noise(p*1.15+30.))*smoothstep(.45,.7,noise(p*.05+8.));
+    c*=1.+(1.-green)*(near*((fine-.5)*.40-.13*loose+.16*block))+green*near*(fine-.5)*.30; /* loose stone and blocks */ alb=c; veg=green>.5; }
   float bare=uCanopyOn>.5&&uTreeR>0.?1.-treeKeep(distance(cameraPosition,vW),uTreeR)*uTreesIn:0.; if(bare>.002&&road<.5&&m!=26&&m!=37&&m!=20){ // from afar: the crowns of the trees that stand here, in the colour of the season
     float cov=texture2D(uCanopy,(vW.xz-uCanopyBox.xy)/uCanopyBox.zw).r, a=noise(vW.xz*.0083), b=noise(vW.xz*.0021+9.), e=noise(vW.xz*.031);
     vec3 crown=mix(vec3(.128,.180,.074),vec3(.172,.212,.090),a), fall=mix(mix(vec3(.62,.24,.07),vec3(.69,.42,.09),smoothstep(.3,.6,a)),vec3(.56,.42,.12),smoothstep(.45,.75,b)); crown=mix(crown,fall,uAutumn*.92); crown=mix(crown,vec3(.44,.50,.22),uSpring*.6); crown=mix(crown,vec3(.165,.132,.104),1.-uLeaf);
