@@ -2,17 +2,17 @@ import type { Lanes } from '../engine/roads.ts';
 
 /**
  * A walk, a bike ride or a drive through the streets, starting anywhere. The way is not planned: at every corner the next street is drawn by lot, straight on more often than not and rather not where one has
- * just been. Someone on foot keeps to the sidewalk, crosses at corners, square to the street, after a look, and where there is no sidewalk goes along the edge of the road facing traffic. A bicycle keeps to
+ * just been. On foot or on a bicycle one also takes the paths through parks and along creeks, rather than a street where there is one. Someone on foot keeps to the sidewalk, crosses at corners, square to the street, after a look, and where there is no sidewalk goes along the edge of the road facing traffic. A bicycle keeps to
  * the right edge, a car to the right lane. It needs nothing but the streets and walks the ground is drawn from, so it works in every city. No browser parts in here. x is east, z south, in metres.
  */
 export type Mode = 'walk' | 'bike' | 'drive';
-const STREET = 30, AVENUE = 31, HIGHWAY = 32;
+const PATH = 28, STREET = 30, AVENUE = 31, HIGHWAY = 32;
 /** `v` m/s on a street, an avenue and a highway; `soft` metres over which corners are rounded; `ahead` how far the way is known; `eye` metres over the ground */
 export const MODES: Record<Mode, { v: [number, number, number]; soft: number; ahead: number; eye: number; gain: number; /** how quickly one turns to look where the way goes */ neck: number }> = {
   walk: { v: [1.4, 1.4, 1.4], soft: 1, ahead: 60, eye: 1.7, gain: 1.2, neck: 2.6 }, bike: { v: [5, 5.5, 5.5], soft: 2.6, ahead: 120, eye: 1.75, gain: 1, neck: 4 }, drive: { v: [10.5, 15.5, 26], soft: 5, ahead: 320, eye: 1.5, gain: 2.4, neck: 5 },
 };
-export interface Square { cx: number; cz: number; lanes: Lanes[]; /** rows of x, z: spots along the middle of every sidewalk */ feet?: Float32Array }
-export interface Road { x: number[]; y: number[]; z: number[]; s: number[]; half: number; mat: number; /** driven one way only, the way it is drawn */ one: boolean; lanes: number; box: [number, number, number, number] }
+export interface Square { cx: number; cz: number; lanes: Lanes[]; /** footpaths */ paths?: Lanes[]; /** rows of x, z: spots along the middle of every sidewalk */ feet?: Float32Array }
+export interface Road { x: number[]; y: number[]; z: number[]; s: number[]; half: number; mat: number; /** for feet and bicycles only */ path: boolean; /** driven one way only, the way it is drawn */ one: boolean; lanes: number; box: [number, number, number, number] }
 export interface Arm { r: Road; /** where on it, and which way it leads off */ s: number; dir: 1 | -1; /** the way it leads, as a unit */ ux: number; uz: number }
 interface Spot { x: number; y: number; z: number; /** metres from the start of the way */ d: number; mat: number }
 
@@ -24,18 +24,19 @@ const len = (r: Road) => r.s[r.s.length - 1];
 /** The streets round a spot, from the squares of the map that are there. */
 export class Streets {
   private roads = new WeakMap<Lanes, Road[]>(); private walks = new WeakMap<Float32Array, Map<number, number[]>>();
+  /** whether paths count: a driver sees none */ paths = true;
   constructor(private squares: (x: number, z: number, r: number) => Iterable<Square>) {}
   private of(l: Lanes, cx: number, cz: number): Road[] {
     let out = this.roads.get(l); if (out) return out; out = [];
     for (let k = 0; k < l.ways.length; k += 6) {
-      const [from, to, mat, wide, info] = l.ways.subarray(k, k + 6); if (mat < STREET || mat > HIGHWAY || wide >= 254) continue; const r: Road = { x: [], y: [], z: [], s: [], half: wide / 8, mat, one: (info & 16) > 0, lanes: Math.max(1, info % 16), box: [1e9, 1e9, -1e9, -1e9] };
+      const [from, to, mat, wide, info] = l.ways.subarray(k, k + 6); if ((mat < STREET && mat !== PATH) || mat > HIGHWAY || wide >= 254) continue; const r: Road = { x: [], y: [], z: [], s: [], half: wide / 8, mat, path: mat === PATH, one: mat !== PATH && (info & 16) > 0, lanes: Math.max(1, info % 16), box: [1e9, 1e9, -1e9, -1e9] };
       for (let v = from; v < to; v++) { const x = l.at[v * 4] + cx, z = l.at[v * 4 + 2] + cz, n = r.x.length, d = n ? Math.hypot(x - r.x[n - 1], z - r.z[n - 1]) : 0; if (n && d < 0.05) continue; r.x.push(x); r.y.push(l.at[v * 4 + 1]); r.z.push(z); r.s.push(n ? r.s[n - 1] + d : 0); r.box = [Math.min(r.box[0], x), Math.min(r.box[1], z), Math.max(r.box[2], x), Math.max(r.box[3], z)]; }
       if (r.x.length > 1) out.push(r);
     }
     this.roads.set(l, out); return out;
   }
   /** Roads whose box comes within `m` metres of another box. */
-  private *by(b: Road['box'], m: number): Generator<Road> { const x = (b[0] + b[2]) / 2, z = (b[1] + b[3]) / 2; for (const t of this.squares(x, z, Math.max(b[2] - b[0], b[3] - b[1]) / 2 + m)) for (const l of t.lanes) for (const r of this.of(l, t.cx, t.cz)) if (r.box[0] < b[2] + m && r.box[2] > b[0] - m && r.box[1] < b[3] + m && r.box[3] > b[1] - m) yield r; }
+  private *by(b: Road['box'], m: number): Generator<Road> { const x = (b[0] + b[2]) / 2, z = (b[1] + b[3]) / 2; for (const t of this.squares(x, z, Math.max(b[2] - b[0], b[3] - b[1]) / 2 + m)) for (const l of this.paths && t.paths ? [...t.lanes, ...t.paths] : t.lanes) for (const r of this.of(l, t.cx, t.cz)) if (r.box[0] < b[2] + m && r.box[2] > b[0] - m && r.box[1] < b[3] + m && r.box[3] > b[1] - m) yield r; }
   /** How far along a road the others meet it, in order. */
   meets(r: Road): number[] {
     const at: number[] = []; for (const o of this.by(r.box, TOUCH)) {
@@ -58,7 +59,7 @@ export class Streets {
   }
   /** The best street to set out on near a spot. */
   start(x: number, z: number, mode: Mode, reach = 700): Arm | null {
-    let best: Arm | null = null, least = 1e9; for (const r of this.by([x, z, x, z], reach)) { if (!allowed(r, mode)) continue; const n = nearest(r, x, z), d = n.d + (r.mat - STREET) * 60 + (len(r) < 30 ? 80 : 0); if (n.d > reach || d >= least) continue; const [, , , ux, uz] = along(r, n.s), dir = r.one || n.s < len(r) / 2 ? 1 : -1; least = d; best = { r, s: n.s, dir, ux: ux * dir, uz: uz * dir }; } return best;
+    let best: Arm | null = null, least = 1e9; for (const r of this.by([x, z, x, z], reach)) { if (!allowed(r, mode)) continue; const n = nearest(r, x, z), d = n.d + (r.path ? 0 : (r.mat - STREET) * 60) + (len(r) < 30 ? 80 : 0); if (n.d > reach || d >= least) continue; const [, , , ux, uz] = along(r, n.s), dir = r.one || n.s < len(r) / 2 ? 1 : -1; least = d; best = { r, s: n.s, dir, ux: ux * dir, uz: uz * dir }; } return best;
   }
 }
 const bearing = (x: number, z: number) => (Math.atan2(x, -z) + Math.PI * 2) % (Math.PI * 2);
@@ -70,11 +71,11 @@ export class Outing {
   way: Spot[] = []; /** metres along it */ at = 0; speed = 0; /** 1 or -1 to turn right or left at the next corner */ wish: -1 | 0 | 1 = 0; /** the way goes no farther */ over = false;
   /** metres to the next vehicle in the lane, if there is one */ gap = Infinity; private arm: Arm; private side: 1 | -1 = 1; private been: Road[] = []; private stops: { d: number; t: number }[] = []; /** where the way could still go otherwise: the state before each leg */ private corners: { d: number; n: number; arm: Arm; side: 1 | -1 }[] = []; private face: number | null = null; private late = 0; private from = 0;
   constructor(private st: Streets, public mode: Mode, start: Arm, private lot: () => number = Math.random) {
-    this.arm = start; if (mode === 'walk') this.side = this.pick(start, [0, 0]); const [x, y, z] = along(start.r, start.s), o = this.off(start, this.side, start.s); this.add(x - start.uz * o * this.side, y, z + start.ux * o * this.side, start.r.mat); this.extend();
+    st.paths = mode !== 'drive'; this.arm = start; if (mode === 'walk') this.side = this.pick(start, [0, 0]); const [x, y, z] = along(start.r, start.s), o = this.off(start, this.side, start.s); this.add(x - start.uz * o * this.side, y, z + start.ux * o * this.side, start.r.mat); this.extend();
   }
   /** Metres from the middle of the street to where one goes, on a side seen the way one goes. */
   private off(a: Arm, side: 1 | -1, s: number): number {
-    const r = a.r; if (this.mode === 'bike') return r.one && r.mat === STREET ? r.half - 0.9 : Math.max(0.5, r.half - 0.9); if (this.mode === 'drive') { const lw = (r.half * 2 - [2, 1.6, 2.4][r.mat - STREET]) / r.lanes; return r.lanes < 2 ? 0 : (r.lanes / 2 - 0.5) * lw; }
+    const r = a.r; if (r.path) return 0; if (this.mode === 'bike') return r.one && r.mat === STREET ? r.half - 0.9 : Math.max(0.5, r.half - 0.9); if (this.mode === 'drive') { const lw = (r.half * 2 - [2, 1.6, 2.4][r.mat - STREET]) / r.lanes; return r.lanes < 2 ? 0 : (r.lanes / 2 - 0.5) * lw; }
     for (const d of [0, 7, -7, 14, -14, 22, -22]) { const f = s + d >= 0 && s + d <= len(r) ? this.st.foot(r, s + d, (side * a.dir) as 1 | -1) : null; if (f != null) return f; } /* over a short gap one goes straight on */ return (r.mat === STREET ? Math.max(0.6, r.half - 0.7) : r.half + 1.4);
   }
   /** On which side of a street there is a sidewalk, less what it costs to get there. */
@@ -101,9 +102,9 @@ export class Outing {
     // a corner lies between each arm and the next one clockwise; the two sidewalks there meet in a point
     const gap = mod(side > 0 ? i - 1 : i), reach = (a: Arm, s: 1 | -1) => this.off(a, s, a.s + a.dir * Math.min(14, (a.dir > 0 ? len(a.r) - a.s : a.s) * 0.6));
     const corner = (k: number): [number, number] => { const a = arms[mod(k)], b = arms[mod(k + 1)], oa = reach(a, 1), ob = reach(b, -1), c = cross(a, oa, b, -ob), far = Math.max(oa, ob); if (c && Math.hypot(c[0], c[1]) < far * 2.6 + 4) return c; let turn = bearing(b.ux, b.uz) - bearing(a.ux, a.uz); if (turn <= 0.001) turn += Math.PI * 2; const m = bearing(a.ux, a.uz) + turn / 2; return [Math.sin(m) * far, -Math.cos(m) * far]; };
-    const price = (k: number) => [0.22, 0.45, 3][arms[mod(k)].r.mat - STREET], route = (g: number, to: number) => { const cw: number[] = [], ccw: number[] = []; for (let k = g; mod(k) !== to; k++) cw.push(mod(k + 1)); for (let k = g; mod(k) !== to; k--) ccw.push(mod(k)); const sum = (l: number[]) => l.reduce((q, k) => q + price(k), 0); return sum(cw) <= sum(ccw) ? { step: 1, over: cw, cost: sum(cw) } : { step: -1, over: ccw, cost: sum(ccw) }; };
+    const price = (k: number) => (arms[mod(k)].r.path ? 0 : [0.22, 0.45, 3][arms[mod(k)].r.mat - STREET]), route = (g: number, to: number) => { const cw: number[] = [], ccw: number[] = []; for (let k = g; mod(k) !== to; k++) cw.push(mod(k + 1)); for (let k = g; mod(k) !== to; k--) ccw.push(mod(k)); const sum = (l: number[]) => l.reduce((q, k) => q + price(k), 0); return sum(cw) <= sum(ccw) ? { step: 1, over: cw, cost: sum(cw) } : { step: -1, over: ccw, cost: sum(ccw) }; };
     const right = route(gap, j), left = route(gap, mod(j - 1)), out = this.pick(arms[j], [right.cost, left.cost]), go = out > 0 ? right : left; let g = gap, c = corner(g); const a = arms[i]; this.leg(next, Math.max(0, c[0] * a.ux + c[1] * a.uz) + 0.4); this.add(x + c[0], y, z + c[1], this.arm.r.mat);
-    for (const k of go.over) { const wide = arms[k].r.mat > STREET; this.stops.push({ d: this.end, t: wide ? 2.2 : 0.9 }); g = mod(g + go.step); c = corner(g); this.add(x + c[0], y, z + c[1], arms[k].r.mat); }
+    for (const k of go.over) { const wide = arms[k].r.mat > STREET; if (!arms[k].r.path) this.stops.push({ d: this.end, t: wide ? 2.2 : 0.9 }); g = mod(g + go.step); c = corner(g); this.add(x + c[0], y, z + c[1], arms[k].r.mat); }
     const b = arms[j]; this.side = out; this.arm = { ...b, s: b.s + b.dir * Math.min(Math.max(0, c[0] * b.ux + c[1] * b.uz) + 0.4, Math.max(1.6, (b.dir > 0 ? len(b.r) - b.s : b.s) - 2)) };
   }
   /** Which arm to take, coming in on arm `i`. */
@@ -111,7 +112,7 @@ export class Outing {
     const a = arms[i], ok = (b: Arm) => allowed(b.r, this.mode) && (this.mode === 'walk' || !b.r.one || b.dir > 0), turn = (b: Arm) => { let t = bearing(b.ux, b.uz) - bearing(-a.ux, -a.uz); if (t > Math.PI) t -= 2 * Math.PI; if (t < -Math.PI) t += 2 * Math.PI; return t; }; const can = arms.map((b, k) => k).filter((k) => k !== i && ok(arms[k]));
     if (!can.length) return ok(a) ? i : -1; if (can.length === 1) return can[0];
     if (this.wish) { const k = can.filter((q) => turn(arms[q]) * this.wish > 0.45).sort((p, q) => Math.abs(Math.abs(turn(arms[p])) - 1.57) - Math.abs(Math.abs(turn(arms[q])) - 1.57))[0]; if (k != null) { this.wish = 0; return k; } }
-    const w = can.map((k) => { const b = arms[k], t = Math.abs(turn(b)); let v = t < 0.5 ? 3 : t < 2.2 ? 1 : 0.1; if (this.been.includes(b.r)) v *= 0.15; if (b.r.mat === HIGHWAY) v *= 0.4; if (this.mode !== 'drive' && b.r.mat === AVENUE) v *= 0.45; /* rather not into a dead end */ const L = b.dir > 0 ? len(b.r) : 0, on = this.st.meets(b.r); if (!on.some((s) => (s - b.s) * b.dir > 2)) { const [x, , z] = along(b.r, L); if (![x, z].some((q) => Math.abs(q / 1000 - Math.round(q / 1000)) < 0.002)) v *= 0.08; } return v; });
+    const w = can.map((k) => { const b = arms[k], t = Math.abs(turn(b)); let v = t < 0.5 ? 3 : t < 2.2 ? 1 : 0.1; if (this.been.includes(b.r)) v *= 0.15; if (b.r.mat === HIGHWAY) v *= 0.4; if (this.mode !== 'drive' && b.r.mat === AVENUE) v *= 0.45; if (b.r.path) v *= Math.abs((b.dir > 0 ? len(b.r) : 0) - b.s) > 40 ? 3 : 0.5; /* rather not into a dead end */ const L = b.dir > 0 ? len(b.r) : 0, on = this.st.meets(b.r); if (!on.some((s) => (s - b.s) * b.dir > 2)) { const [x, , z] = along(b.r, L); if (![x, z].some((q) => Math.abs(q / 1000 - Math.round(q / 1000)) < 0.002)) v *= 0.08; } return v; });
     let r = this.lot() * w.reduce((p, q) => p + q, 0); for (let k = 0; k < can.length; k++) if ((r -= w[k]) < 0) return can[k]; return can[can.length - 1];
   }
   private raw(d: number): Spot { const W = this.way; let lo = Math.min(this.from, W.length - 1); while (lo > 0 && W[lo].d > d) lo--; while (lo + 2 < W.length && W[lo + 1].d <= d) lo++; const a = W[lo], b = W[lo + 1] ?? a, t = Math.min(1, Math.max(0, (d - a.d) / (b.d - a.d || 1))); return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t, d, mat: b.mat }; }

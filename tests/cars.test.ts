@@ -24,4 +24,8 @@ describe('simulated vehicles as models', () => {
     const p: number[] = [], a: number[] = []; for (let k = 0; k < 4; k++) { p.push(k * 160, 32, -60, k * 40, k * 160, 32, 60, k * 40); a.push(30, 0, 30, 2, 30, 255, 30, 2); }
     const l = lanesOf(new Int16Array(p), new Uint8Array(a), new Uint8Array(8).fill(5)); expect([...l.ways]).toEqual([0, 4, 30, 30, 2, 5]); expect([...l.at.slice(12)]).toEqual([30, 2, 0, 30]);
   });
+  it('hands footpaths over apart from the roads, so that no car ever gets one', () => {
+    const p: number[] = [], a: number[] = []; for (const [mat, z] of [[30, 0], [28, 320]]) for (let k = 0; k < 4; k++) { p.push(k * 160, 32, z - 16, k * 40, k * 160, 32, z + 16, k * 40); a.push(mat, 0, 10, 2, mat, 255, 10, 2); }
+    const roads = lanesOf(new Int16Array(p), new Uint8Array(a), new Uint8Array(16)), paths = lanesOf(new Int16Array(p), new Uint8Array(a)); expect([roads.ways.length, roads.ways[2]]).toEqual([6, 30]); expect([paths.ways.length, paths.ways[2], paths.at[2]]).toEqual([6, 28, 20]);
+  });
 });

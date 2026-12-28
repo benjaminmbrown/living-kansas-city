@@ -38,7 +38,7 @@ export interface CityMeta {
   tiles: Record<'g' | 'f' | 'b' | 'm' | 'l' | 't', [number, number][]>; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[]; styles: string[];
 }
 type Decoded = { head: any; s: Sections; bytes: number };
-interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; cz: number; state: 0 | 1 | 2 | 3; objs: THREE.Object3D[]; used: number; info?: Int16Array; names?: string[]; bytes: number; wantT: number; fails: number; lanes?: Lanes[]; feet?: Float32Array }
+interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; cz: number; state: 0 | 1 | 2 | 3; objs: THREE.Object3D[]; used: number; info?: Int16Array; names?: string[]; bytes: number; wantT: number; fails: number; lanes?: Lanes[]; /** footpaths */ paths?: Lanes[]; feet?: Float32Array }
 
 /** normalized int16 -> metres */
 const SC = 32767 / 16, /** the kind of lamp a car park has */ LOT_LIGHT = LAMPS.findIndex((l) => l.id === 'area'), /** a ball round a tile's lamps, metres */ LAMPS_IN = 740;
@@ -172,7 +172,7 @@ export class City {
   /** The loaded ground tiles with roads within `r` metres of a place. */
   /** The field, meadow or pasture at a place, where the ground is loaded in full. */
   fieldAt(x: number, z: number) { const t = this.tiles.get(`g${Math.floor(x / 1000)}_${Math.floor(-z / 1000)}`), f = (t as any)?.fields as Fields | undefined; return t?.state === 2 && f ? fieldIn(f, (x - t.cx) * 16, (z - t.cz) * 16) : null; }
-  *lanes(x: number, z: number, r: number): Generator<{ cx: number; cz: number; lanes: Lanes[]; feet?: Float32Array }> { for (const t of this.tiles.values()) if (t.kind === 'g' && t.state === 2 && t.lanes?.length && Math.abs(t.cx - x) < r + 700 && Math.abs(t.cz - z) < r + 700) yield { cx: t.cx, cz: t.cz, lanes: t.lanes, feet: t.feet }; }
+  *lanes(x: number, z: number, r: number): Generator<{ cx: number; cz: number; lanes: Lanes[]; paths?: Lanes[]; feet?: Float32Array }> { for (const t of this.tiles.values()) if (t.kind === 'g' && t.state === 2 && t.lanes && (t.lanes.length || t.paths?.length) && Math.abs(t.cx - x) < r + 700 && Math.abs(t.cz - z) < r + 700) yield { cx: t.cx, cz: t.cz, lanes: t.lanes, paths: t.paths, feet: t.feet }; }
   /** The stalls of car parks in the loaded tiles around a place, as middles() in stalls.ts gives them, and the ways out to a street, as waysOut() in drives.ts does. */
   *stalls(x: number, z: number, r: number): Generator<{ cx: number; cz: number; at: Float32Array; out?: Float32Array }> { for (const t of this.tiles.values()) { const at = (t as any).stalls as Float32Array | undefined; if (at && t.kind === 'g' && t.state === 2 && Math.abs(t.cx - x) < r + 500 && Math.abs(t.cz - z) < r + 500) yield { cx: t.cx, cz: t.cz, at, out: (t as any).out }; } }
   /** 0 to 1: how far a square that has just arrived has faded in. */
@@ -191,7 +191,7 @@ export class City {
     const masked = (o: THREE.Mesh, which: 'gcell' | 'bcell') => { o.onBeforeRender = (_r, _s, _c, _g, mat: any) => { if (!mat.uniforms?.uCell) return; mat.uniforms.uCell.value = (t as any)[which] ?? NONE; mat.uniformsNeedUpdate = true; }; };
     const R = t.kind === 'f' || t.kind === 'l' ? 2900 : 740;
     if (t.kind === 'g') {
-      t.feet = s.feet as unknown as Float32Array | undefined; (t as any).streets = s.streets; (t as any).under = s.under; (t as any).stalls = s.stalls; (t as any).out = s.ways_out; (t as any).masts = s.masts; t.lanes = [...(s.lane ? [{ at: s.lane, ways: s.ways }] : []), ...(s.span ? [{ at: s.span, ways: s.spans }] : [])] as unknown as Lanes[];
+      t.feet = s.feet as unknown as Float32Array | undefined; (t as any).streets = s.streets; (t as any).under = s.under; (t as any).stalls = s.stalls; (t as any).out = s.ways_out; (t as any).masts = s.masts; t.lanes = [...(s.lane ? [{ at: s.lane, ways: s.ways }] : []), ...(s.span ? [{ at: s.span, ways: s.spans }] : [])] as unknown as Lanes[]; t.paths = [...(s.trod ? [{ at: s.trod, ways: s.trods }] : []), ...(s.over ? [{ at: s.over, ways: s.overs }] : [])] as unknown as Lanes[];
       const yards = (o: THREE.Mesh) => { o.onBeforeRender = (_r, _s, _c, _g, mat: any) => { const u = mat.uniforms, l = (this.tiles.get(`b${t.tx}_${t.ty}`) as any)?.lots; if (!u?.uHasLots) return; { const w = this.tiles.get(`t${t.tx}_${t.ty}`); u.uTreesIn.value = w ? this.come(w) : this.have.t?.has(`${t.tx}_${t.ty}`) ? 0 : 1; } u.uHasLots.value = l ? 1 : 0; if (l) { u.uLots.value = l[0]; u.uHomes.value = l[1]; } mat.uniformsNeedUpdate = true; }; return o; };
       if (s.bp) add(yards(new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.base)), 0);
       if (s.wp) { add(new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.water), 4); (t as any).wet = this.atSea(t); }
