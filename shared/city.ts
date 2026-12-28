@@ -152,6 +152,8 @@ export interface City {
   stalls?: boolean;
   /** Draws train tracks as a bed of ballast, ties and steel rails (web/src/engine/tracks.ts) and not as a plain strip */
   tracks?: boolean;
+  /** true to light the day as photographs from the air have it: a nearly white sun, darker and cooler grass and leaves, and sunlit concrete near white */
+  daylight?: boolean;
   /** Draws building sites as worked earth with tracks, gravel, puddles and leftover grass, in place of one plain color; see docs/NEW_CITY.md */
   earthworks?: boolean;
   /** Sets sidewalks back from the road, but not within `flush`: rows of longitude, latitude and radius in metres; see docs/NEW_CITY.md */

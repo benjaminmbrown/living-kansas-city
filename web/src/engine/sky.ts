@@ -31,7 +31,12 @@ const KEYS: { a: number; sun: number[]; sky: number[]; gnd: number[]; hor: numbe
   { a: 28, sun: [2.95, 2.48, 1.92], sky: [0.38, 0.46, 0.56], gnd: [0.27, 0.245, 0.215], hor: [0.80, 0.85, 0.88], zen: [0.28, 0.51, 0.77] },
   { a: 60, sun: [2.7, 2.46, 2.1], sky: [0.45, 0.55, 0.66], gnd: [0.30, 0.28, 0.25], hor: [0.78, 0.86, 0.92], zen: [0.26, 0.50, 0.78] },
 ];
-export interface SkyState { alt: number; night: number; sunAlt: number; phase: number }
+/**
+ * For a city with "daylight" in its city.json: the light of a clear day as photographs from the air have it, held against them surface by surface. The sun high up is
+ * nearly white, the sky brighter than anything on the ground, grass and leaves darker than any pavement, and what is pale in the sun comes near white. By `k`, 0 at sunset and at night.
+ */
+export const DAYLIGHT = { green: [0.43, 0.49, 0.53], /** the sun's own colour */ sun: [1.05, 1, 0.92], white: 0.8, horizon: 1.0, zenith: 0.55, fog: 2.2, /** the exposure and the display curve */ expo: 1.06, lift: 0.55 };
+export interface SkyState { /** how far the light of day is in, see DAYLIGHT */ day: number; alt: number; night: number; sunAlt: number; phase: number }
 export function applySky(ms: number, w: WeatherLike, season: { leaf: number; autumn: number; spring: number; grass: number; snow: number; wet: number }, moonMs = ms): SkyState {
   const { sun } = sunMoon(ms), moon = moonAt(moonMs, CENTER.lat, CENTER.lon), a = sun.alt; let i = 0; while (i < KEYS.length - 2 && KEYS[i + 1].a < a) i++;
   const k0 = KEYS[i], k1 = KEYS[i + 1], t = Math.min(1, Math.max(0, (a - k0.a) / (k1.a - k0.a))), dark = 1 - (1 - (CITY.night ?? 1)) * S(-3, -13, a), mix = (n: 'sun' | 'sky' | 'gnd' | 'hor' | 'zen') => k0[n].map((v, j) => (v + (k1[n][j] - v) * t) * dark);
@@ -51,7 +56,12 @@ export function applySky(ms: number, w: WeatherLike, season: { leaf: number; aut
   const lampThr = S(3.5, -3.5, a + (thick > 0.6 ? -2.5 : 0)); /* the city lights up through sunset, earlier under heavy cloud */ U.uLamps.value = lampThr; U.uNight.value = S(0, -10, a); U.uCloud.value = cl;
   U.uLeaf.value = season.leaf; U.uAutumn.value = season.autumn; U.uSpring.value = season.spring; U.uGrass.value = season.grass; U.uSnow.value = season.snow; U.uWet.value = season.wet;
   U.uWave.value = Math.min(1, (w.windMps ?? 3) / 13); const wd = ((w.windDir ?? 230) + 180) * R; U.uWind.value.set(Math.sin(wd), -Math.cos(wd));
-  return { alt: a, night: U.uNight.value, sunAlt: a, phase: moon.elongation / 360 };
+  const full = CITY.daylight ? S(3, 22, a) * (1 - thick * 0.6) : 0, D = DAYLIGHT; if (full > 0) {
+    const c = U.uSunCol.value, l = c.x * 0.3 + c.y * 0.59 + c.z * 0.11, w = full * D.white; c.set(c.x + (l * D.sun[0] - c.x) * w, c.y + (l * D.sun[1] - c.y) * w, c.z + (l * D.sun[2] - c.z) * w);
+    U.uHorizon.value.multiplyScalar(1 + D.horizon * full); U.uZenith.value.multiplyScalar(1 + D.zenith * full); U.uFogCol.value.multiplyScalar(1 + D.zenith * full); U.uFogDen.value *= 1 + (D.fog - 1) * full;
+  }
+  U.uGreen.value.set(D.green[0], D.green[1], D.green[2], CITY.daylight ? S(-4, 8, a) : 0);
+  return { day: full, alt: a, night: U.uNight.value, sunAlt: a, phase: moon.elongation / 360 };
 }
 /**
  * Phenology for a northern temperate city (tuned on Boston) by day of year (leaf-out late April, peak colour ~Oct 20, bare by late November).
