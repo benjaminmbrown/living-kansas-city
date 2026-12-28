@@ -2,10 +2,14 @@ import { readFileSync, existsSync } from 'node:fs';
 import * as THREE from 'three';
 import { crewing, crowded, cycling, PARK, pass as passed, swinging, TOWN } from '../web/src/live/people.ts';
 import { describe, expect, it } from 'vitest';
-import { along, calling, hop, mowing, type Now, outside, People, playing, SCHOOL, SHOP, sporting, strolling, visit, WORSHIP, type PeopleFile } from '../web/src/live/people.ts';
+import { along, calling, hop, mowing, type Now, outside, People, playing, SCHOOL, SHOP, sporting, strolling, trading, visit, WORSHIP, type PeopleFile } from '../web/src/live/people.ts';
 import { CITY } from '../shared/city.ts';
 
 const noon: Now = { hour: 11, day: 6, month: 7, date: 15, light: true, temp: 24, rain: 0, snow: 0 };
+describe('a market', () => {
+  it('is held on weekend mornings only, with fewer tables in winter', () => { expect(trading(noon)).toBeGreaterThan(0.8); expect(trading({ ...noon, day: 3 })).toBe(0); expect(trading({ ...noon, hour: 20 })).toBe(0); expect(trading({ ...noon, hour: 3 })).toBe(0); expect(trading({ ...noon, month: 1, temp: 2 })).toBeLessThan(trading(noon)); });
+  it('has no cars where its tables stand while it is held, and leaves the rest of the lot alone', () => { const p = new People({ scene: new THREE.Scene(), casters: [] } as any, () => true, () => 0, () => noon, { play: () => false, pitch: () => false }); p.market([[1000, -2000, 90]]); expect(p.trades(101, -201, noon)).toBe(true); expect(p.trades(101, -201, { ...noon, day: 2 })).toBe(false); expect(p.trades(112, -201, noon)).toBe(false); });
+});
 describe('who is out', () => {
   it('nobody plays, walks for fun or mows in the dark, and hardly anyone in rain or deep cold', () => {
     for (const f of [outside, strolling, playing, mowing]) expect(f({ ...noon, light: false })).toBe(0);

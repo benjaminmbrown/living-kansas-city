@@ -31,7 +31,7 @@ interface Mover { o: Trip; cx: number; cz: number; x: number; z: number; head: n
 export class Parked {
   group = new THREE.Group(); count = 0; private batch = new Map<string, Batch>(); private at = { x: 0, z: 0, dist: 0, slot: -1, tiles: 0, hour: -1 }; private shown = new Map<number, [number, number][]>(); private taken = new Set<number>(); private M = new THREE.Matrix4(); private drawn = false;
   /** how many drive now */ going = 0; private moving: Mover[] = []; private trips = new Map<number, Trip | null>(); private wheels = new Map<string, Batch>(); private E = new THREE.Euler(0, 0, 0, 'YXZ');
-  constructor(private en: Engine, private on: () => boolean, private clock: () => number, private now: () => Now, /** what is behind the door nearest to a place */ private kind: (x: number, z: number) => number | null = () => null) { this.group.visible = false; en.scene.add(this.group); }
+  constructor(private en: Engine, private on: () => boolean, private clock: () => number, private now: () => Now, /** what is behind the door nearest to a place */ private kind: (x: number, z: number) => number | null = () => null, /** is something else going on there at that time, such as a market? */ private busy: (x: number, z: number, n: Now) => boolean = () => false) { this.group.visible = false; en.scene.add(this.group); }
   /** A place where something else stands, such as a police car of a station's lot. */
   keepOff(x: number, z: number) { for (const a of [-4, 0, 4]) for (const b of [-4, 0, 4]) this.taken.add(Math.floor((x + a) / 4) * 1e6 + Math.floor((z + b) / 4)); this.at.slot = -1; }
   /** Look again: more is known. */
@@ -39,7 +39,7 @@ export class Parked {
   private what(x: number, z: number) { const k = Math.floor(x / 24) * 1e6 + Math.floor(z / 24); let v = this.beside.get(k); if (v === undefined) this.beside.set(k, (v = this.kind(x, z))); return v; }
   /** The nearest car within `r` metres that is drawn now. */
   near(x: number, z: number, r = 9): [number, number] | null { if (!this.group.visible) return null; let best: [number, number] | null = null; const i = Math.floor(x / CELL), j = Math.floor(z / CELL), n = Math.ceil(r / CELL); for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) for (const q of this.shown.get((i + a) * 1e6 + j + b) ?? []) { const d = Math.hypot(q[0] - x, q[1] - z); if (d < r) { r = d; best = q; } } return best; }
-  private share(x: number, z: number, n: Now, weekend: boolean, own: number) { const k = this.what(x, z); return k === null ? full(n.hour, weekend, own) : fullBy(k, n, own); }
+  private share(x: number, z: number, n: Now, weekend: boolean, own: number) { if (this.busy(x, z, n)) return 0; const k = this.what(x, z); return k === null ? full(n.hour, weekend, own) : fullBy(k, n, own); }
   private put(k: string, c: THREE.Color, seed: number) { let b = this.batch.get(k); if (!b) this.batch.set(k, (b = new Batch(MODELS[k].geo, false, this.group, (o) => this.en.casters.push(o)))); b.add(this.M, c, seed, 0); }
   private clear() { if (!this.drawn) return; this.drawn = false; this.count = this.going = 0; this.moving.length = 0; this.shown.clear(); this.at.slot = -1; for (const m of [this.batch, this.wheels]) for (const b of m.values()) b.flush(); }
   update() {
