@@ -11,7 +11,7 @@ import { B, Batch } from './models.ts';
 import { layout, place, type PitchFile, type PitchRow } from './pitches.ts';
 import { hang, HEAD, type ParklandFile, type PlayRow, SWING } from './parkland.ts';
 
-export interface PeopleFile { asOf: string; /** tenths of a metre: a point, then steps from each to the next */ walks: number[][]; /** the same for busy places, after which (BUSY) and how many people on a kilometre when it is full */ busy?: number[][]; /** what is behind it (DOORS), the door, then places in its parking lot as seen from the door, in tenths */ doors: number[][]; /** lots with hours of their own: which, and a point in them, in tenths */ lots: number[][]; /** strips to mow: both ends, in tenths */ lawns: number[][] }
+export interface PeopleFile { asOf: string; /** tenths of a metre: a point, then steps from each to the next */ walks: number[][]; /** how many of the first of them are for bicycles too */ rides?: number; /** the same for busy places, after which (BUSY) and how many people on a kilometre when it is full */ busy?: number[][]; /** what is behind it (DOORS), the door, then places in its parking lot as seen from the door, in tenths */ doors: number[][]; /** lots with hours of their own: which, and a point in them, in tenths */ lots: number[][]; /** strips to mow: both ends, in tenths */ lawns: number[][] }
 /** in the order of tools/bake/people.py */
 export const WORSHIP = 0, SCHOOL = 1, SHOP = 2, CIVIC = 3, FOOD = 4, /** and of lots only: beside apartments, at parks one pays to enter, at stadiums */ HOMES = 5, SEASON = 6, EVENTS = 7;
 /** What the time and the weather are, as far as people care. */
@@ -23,6 +23,8 @@ export function outside(n: Now): number { if (!n.light) return 0; const t = n.te
 export const inTerm = (month: number, date: number) => month !== 6 && month !== 7 && !(month === 12 && date > 20) && !(month === 1 && date < 3);
 const weekend = (n: Now) => n.day === 0 || n.day === 6, term = (n: Now) => inTerm(n.month, n.date), lessons = (n: Now) => !weekend(n) && term(n) && n.hour >= 8.25 && n.hour < 15.25;
 /** The share of those who might walk a path. */
+/** The share of cyclists that are out: as walkers, but by day and on dry ground, and fewer when it is cold. */
+export const cycling = (n: Now) => (n.light && n.rain < 0.05 && n.snow < 0.05 ? strolling(n) * Math.min(1, Math.max(0, (n.temp + 2) / 16)) : 0);
 export const strolling = (n: Now) => outside(n) * between(n.hour, 5.5, 21.5, 2) * (weekend(n) ? 1 : n.hour > 16 && n.hour < 20 ? 0.8 : 0.45);
 /** The share of the children who might be at a playground: in the hours of lessons only the smallest, and those at recess. */
 export const playing = (n: Now) => outside(n) * between(n.hour, 8.5, 20.5, 1) * (lessons(n) ? (n.hour > 10 && n.hour < 13.5 ? 0.6 : 0.2) : 1);
@@ -67,6 +69,8 @@ const FORM = {
   arm: () => new B().box(0, -0.56, 0, 0.09, 0.58, 0.1, W, { tint: 1 }),
   dog: () => { const b = new B(); for (const x of [-0.08, 0.08]) for (const z of [-0.2, 0.22]) b.box(x, 0, z, 0.05, 0.28, 0.06, W, { tint: 1 }); return b.box(0, 0.26, 0, 0.2, 0.22, 0.58, W, { tint: 1 }).box(0, 0.42, -0.36, 0.15, 0.17, 0.26, W, { tint: 1 }).bar(0, [0.44, 0.28], [0.6, 0.46], 0.04, 0.05, W, 1); },
   mower: () => new B().box(0, 0.08, 0, 0.5, 0.16, 0.62, '#5a2723').box(0, 0.24, -0.04, 0.26, 0.14, 0.28, '#26282a').box(0, 0.2, 0.42, 0.42, 0.26, 0.3, '#2b2d2f').bar(-0.2, [0.2, 0.25], [0.98, 0.95], 0.03, 0.03, '#2b2d2f').bar(0.2, [0.2, 0.25], [0.98, 0.95], 0.03, 0.03, '#2b2d2f').box(0, 0.96, 0.95, 0.44, 0.03, 0.03, '#2b2d2f'),
+  bike: () => { const b = new B(), ink = '#1b1c1e'; for (const z of [-0.52, 0.52]) for (let i = 0; i < 10; i++) { const a = (i / 10) * 2 * Math.PI, c = ((i + 1) / 10) * 2 * Math.PI; b.bar(0, [0.34 + Math.cos(a) * 0.32, z + Math.sin(a) * 0.32], [0.34 + Math.cos(c) * 0.32, z + Math.sin(c) * 0.32], 0.04, 0.04, ink); }
+    for (const [p, q] of [[[0.28, 0.05], [0.9, 0.2]], [[0.8, 0.17], [0.84, -0.36]], [[0.28, 0.05], [0.78, -0.36]], [[0.28, 0.05], [0.34, 0.52]], [[0.34, 0.52], [0.8, 0.17]], [[0.34, -0.52], [0.98, -0.36]]] as [[number, number], [number, number]][]) b.bar(0, p, q, 0.04, 0.04, W, 1); return b.box(0, 0.9, 0.2, 0.14, 0.05, 0.26, ink).box(0, 0.98, -0.4, 0.5, 0.04, 0.05, ink); },
   ball: () => new B().tube(0, [[-1, 0.02, 0], [-0.6, 0.8, 0], [0, 1, 0], [0.6, 0.8, 0], [1, 0.02, 0]], 8, W, { tint: 1 }),
   rake: () => new B().bar(0, [1.25, 0.1], [0.05, -0.75], 0.03, 0.03, '#7a6244').box(0, 0.02, -0.78, 0.5, 0.05, 0.05, '#2f3a30'),
 };
@@ -81,7 +85,7 @@ interface Pose { step?: number; beat?: number; arms?: number; wave?: number }
 /** metres in a square of the table of places */ const SQUARE = 400;
 /** metres per pixel beyond which a person is too small to draw, and how many are drawn at most */ const SMALL = 0.3, MOST = 260;
 /** seconds for one round of a visitor: arriving, being inside, leaving, and a while without anybody */ const ROUND = 300, STAY = 110, /** and of a child on a swing */ SEAT = 80;
-interface Path { p: number[]; at: number[]; L: number; id: number; seen: number; /** which busy place, and how many on a kilometre */ busy?: [number, number] }
+interface Path { p: number[]; at: number[]; L: number; id: number; seen: number; /** may one ride there */ ride?: boolean; /** which busy place, and how many on a kilometre */ busy?: [number, number] }
 type Spot = { k: 'door' | 'play' | 'pitch' | 'lawn'; x: number; z: number; id: number; r: number[]; play?: PlayRow; pitch?: PitchRow };
 
 export class People {
@@ -93,7 +97,7 @@ export class People {
   private keep<T>(m: Map<string, T[]>, x: number, z: number, v: T) { const k = `${Math.floor(x / SQUARE)},${Math.floor(z / SQUARE)}`, l = m.get(k); if (!l) m.set(k, [v]); else if (l[l.length - 1] !== v) l.push(v); }
   load(f: PeopleFile) {
     for (const m of f.lots) { const k = `${Math.floor(m[1] / 1000)},${Math.floor(m[2] / 1000)}`, l = this.lots.get(k); if (l) l.push(m); else this.lots.set(k, [m]); }
-    const walk = (w: number[], id: number, busy?: [number, number]) => { const p: number[] = [], at: number[] = [0]; let x = 0, z = 0; for (let i = 0; i < w.length; i += 2) { x += w[i]; z += w[i + 1]; p.push(x / 10, z / 10); if (i) at.push(at[at.length - 1] + Math.hypot(w[i], w[i + 1]) / 10); } const q: Path = { p, at, L: at[at.length - 1], id, seen: 0, busy }; if (q.L < 1) return; for (let i = 0; i < p.length; i += 2) this.keep(this.paths, p[i], p[i + 1], q); }; f.walks.forEach((w, id) => walk(w, id)); f.busy?.forEach((w, id) => walk(w.slice(2), id + 20011, [w[0], w[1]]));
+    const walk = (w: number[], id: number, busy?: [number, number], ride = false) => { const p: number[] = [], at: number[] = [0]; let x = 0, z = 0; for (let i = 0; i < w.length; i += 2) { x += w[i]; z += w[i + 1]; p.push(x / 10, z / 10); if (i) at.push(at[at.length - 1] + Math.hypot(w[i], w[i + 1]) / 10); } const q: Path = { p, at, L: at[at.length - 1], id, seen: 0, busy, ride }; if (q.L < 1) return; for (let i = 0; i < p.length; i += 2) this.keep(this.paths, p[i], p[i + 1], q); }; f.walks.forEach((w, id) => walk(w, id, undefined, id < (f.rides ?? 0))); f.busy?.forEach((w, id) => walk(w.slice(2), id + 20011, [w[0], w[1]]));
     f.doors.forEach((r, i) => this.keep(this.spots, r[1] / 10, r[2] / 10, { k: 'door', x: r[1] / 10, z: r[2] / 10, id: i + 1, r })); f.lawns.forEach((r, i) => this.keep(this.spots, r[0] / 10, r[1] / 10, { k: 'lawn', x: (r[0] + r[2]) / 20, z: (r[1] + r[3]) / 20, id: i + 50021, r }));
   }
   /** The playgrounds, whose rows end in what stands there: piece, x, z, turn. */
@@ -109,7 +113,7 @@ export class People {
     this.stand(x, z, head, child ? 0.58 + h21(id, 6) * 0.2 : 0.92 + h21(id, 6) * 0.13, up + Math.abs(Math.cos(beat)) * step * 0.04); this.put('body', this.base, top); this.put('head', this.base, skin); this.put('hair', this.base, of(PAINT.hair, 7));
     this.joint('leg', -0.095, 0.84, swing, legs); this.joint('leg', 0.095, 0.84, -swing, legs); const sleeve = this.warm ? skin : top; this.joint('arm', -0.255, 1.4, arms - swing * wave, sleeve); this.joint('arm', 0.255, 1.4, arms + swing * wave, sleeve);
   }
-  private reach = 0;
+  private reach = 0; /** the share of cyclists that are out now */ private bikes = 0;
   /** Playgrounds near by with children at them now, and how many of their places are taken. */ private lively = new Map<number, number>();
   /** How far a seat of a swing is out, for parkland.ts, which draws it. */
   sway(id: number, at: number, seat: number): number { const k = this.lively.get(id); return (k && swinging(this.clock() / 1000, h21(id * 5 + at, seat + 1), k * 0.6)) || 0; }
@@ -127,11 +131,23 @@ export class People {
     const go = 3.2, [i, j, k] = hop(t, own, id, n, stay, go), a = at(i), b = at(j), far = Math.hypot(b[0] - a[0], b[1] - a[1]), s = k * k * (3 - 2 * k), x = a[0] + (b[0] - a[0]) * s, z = a[1] + (b[1] - a[1]) * s, moving = k > 0.02 && k < 0.98 && far > 0.5;
     this.person(x, z, moving ? Math.atan2(b[0] - a[0], a[1] - b[1]) : Math.atan2(look[0] - x, z - look[1]), id, child, moving ? { step: Math.min(0.8, (far / go) * 0.28), beat: t * v + own * 9 } : rest, 0, shirt); return [x, z];
   }
+  /** Where one is on a path who goes to and fro on it: x, z, which way (0 is north), or null when that is out of sight. */
+  private place(q: Path, s: number, back: boolean): [number, number, number] | null {
+    let j = 1; while (j < q.at.length - 1 && q.at[j] < s) j++; const k = (s - q.at[j - 1]) / (q.at[j] - q.at[j - 1] || 1), ax = q.p[j * 2 - 2], az = q.p[j * 2 - 1], bx = q.p[j * 2], bz = q.p[j * 2 + 1], x = ax + (bx - ax) * k, z = az + (bz - az) * k;
+    return Math.abs(x - this.en.rig.pose.x) > this.reach || Math.abs(z - this.en.rig.pose.z) > this.reach ? null : [x, z, Math.atan2(bx - ax, az - bz) + (back ? Math.PI : 0)];
+  }
+  /** Someone on a bicycle, who leans forward to the bar and turns the pedals. */
+  private cyclist(x: number, z: number, head: number, id: number, beat: number) {
+    if (this.count >= MOST) return; this.count++; const of = (l: THREE.Color[], j: number) => l[Math.floor(h21(id, j) * l.length)], top = of(this.warm ? PAINT.shirts : PAINT.coats, 3), skin = of(PAINT.skin, 4), legs = of(PAINT.legs, 5), lean = -0.6;
+    this.stand(x, z, head, 0.95 + h21(id, 6) * 0.1); this.put('bike', this.base, of(PAINT.shirts, 13)); const own = this.base.clone(), set = (y: number, zz: number, a: number, down: number) => { this.J.makeRotationX(a); this.J.setPosition(0, y - down * Math.cos(a), zz - down * Math.sin(a)); this.base.multiplyMatrices(own, this.J); };
+    set(0.98, 0.2, 0, 0); for (const e of [-1, 1]) this.joint('leg', e * 0.095, 0, 0.2 + Math.sin(beat) * e * 0.26, legs);
+    set(0.98, 0.2, lean, 0.84); this.put('body', this.base, top); this.put('head', this.base, skin); this.put('hair', this.base, of(PAINT.shirts, 14)); /* a helmet */ for (const e of [-0.235, 0.235]) this.joint('arm', e, 1.38, 1.24, this.warm ? skin : top);
+  }
   private walk(q: Path, t: number, share: number) {
+    if (q.ride && this.bikes) for (let i = 0, n = Math.floor(q.L / 300 + h21(q.id, 21)); i < n; i++) { if (h21(q.id + 5, i + 9) >= this.bikes) continue; const own = h21(q.id + 6, i + 1), v = 3.8 + own * 2, [s, back] = along(t + own * 5000, q.L, v), at = this.place(q, s, back); if (at) this.cyclist(at[0], at[1], at[2], q.id * 37 + i + 300007, t * 7 + own * 9); }
     const many = q.busy ? (q.L * q.busy[1]) / 1000 : 0, park = q.busy?.[0] === PARK, n = q.busy ? Math.floor(many + h21(q.id, 1)) : Math.max(1, Math.round(q.L / 110)); for (let i = 0; i < n; i++) {
-      const own = h21(q.id + 1, i + 1); if (h21(q.id + 3, i + 5) >= share) continue; const run = own > (park ? 1 : q.busy ? 0.97 : 0.78), v = run ? 2.6 + own * 0.6 : 1.15 + own * 0.35, [s, back] = along(t + own * 5000, q.L, v); let j = 1; while (j < q.at.length - 1 && q.at[j] < s) j++;
-      const k = (s - q.at[j - 1]) / (q.at[j] - q.at[j - 1] || 1), ax = q.p[j * 2 - 2], az = q.p[j * 2 - 1], bx = q.p[j * 2], bz = q.p[j * 2 + 1], x = ax + (bx - ax) * k, z = az + (bz - az) * k; if (Math.abs(x - this.en.rig.pose.x) > this.reach || Math.abs(z - this.en.rig.pose.z) > this.reach) continue;
-      const head = Math.atan2(bx - ax, az - bz) + (back ? Math.PI : 0), c = Math.cos(head), e = Math.sin(head), id = q.id * 31 + i, side = q.busy ? 0.1 + h21(id, 12) * 0.7 : 0.5, beat = t * (run ? 9 : v * 4.3) + own * 9, step = run ? 0.75 : 0.42; this.person(x + c * side, z + e * side, head, id, false, { step, beat, arms: run ? 0.5 : 0, wave: run ? 0.8 : 0.6 });
+      const own = h21(q.id + 1, i + 1); if (h21(q.id + 3, i + 5) >= share) continue; const run = own > (park ? 1 : q.busy ? 0.97 : 0.78), v = run ? 2.6 + own * 0.6 : 1.15 + own * 0.35, [s, back] = along(t + own * 5000, q.L, v), at = this.place(q, s, back); if (!at) continue;
+      const [x, z, head] = at, c = Math.cos(head), e = Math.sin(head), id = q.id * 31 + i, side = q.busy ? 0.1 + h21(id, 12) * 0.7 : 0.5, beat = t * (run ? 9 : v * 4.3) + own * 9, step = run ? 0.75 : 0.42; this.person(x + c * side, z + e * side, head, id, false, { step, beat, arms: run ? 0.5 : 0, wave: run ? 0.8 : 0.6 });
       if (own < 0.3) this.person(x + c * (side + 0.75), z + e * (side + 0.75), head, id + 7001, h21(id, 9) < (park ? 0.6 : 0.3), { step, beat: beat + 1, wave: 0.6 }); else if (own < (park ? 0 : q.busy ? 0.34 : 0.48) && this.count < MOST) { this.stand(x + c * (side + 0.7) + e * 1.1, z + e * (side + 0.7) - c * 1.1, head + Math.sin(t / 3 + own * 40) * 0.15, 0.8 + h21(id, 10) * 0.45); this.put('dog', this.base, PAINT.hair[Math.floor(h21(id, 11) * PAINT.hair.length)]); }
     }
   }
@@ -162,7 +178,7 @@ export class People {
   }
   update() {
     const en = this.en, p = en.rig.pose, more = en.city.more, show = this.on() && !!en.city.heightData && en.mpp < SMALL * more && (this.paths.size > 0 || this.spots.size > 0); this.count = 0; this.lively.clear(); this.group.visible = show; if (!show) { for (const b of this.batch.values()) b.flush(); return; }
-    this.frame++; const t = this.clock() / 1000, n = (this.n = this.now()); this.warm = n.temp > 15; this.reach = Math.min(700, p.dist * 1.2 + 80); const R = this.reach + 60, stroll = strolling(n), kids = this.drawn.play() ? playing(n) : 0, mow = U.uGrass.value > 0.5 ? mowing(n) : 0, field = this.drawn.pitch(), full = [crowded(TOWN, n), crowded(PARK, n)];
+    this.frame++; const t = this.clock() / 1000, n = (this.n = this.now()); this.warm = n.temp > 15; this.reach = Math.min(700, p.dist * 1.2 + 80); const R = this.reach + 60, stroll = (this.bikes = cycling(n), strolling(n)), kids = this.drawn.play() ? playing(n) : 0, mow = U.uGrass.value > 0.5 ? mowing(n) : 0, field = this.drawn.pitch(), full = [crowded(TOWN, n), crowded(PARK, n)];
     /* the nearest squares first, as there is a most */ const near: [number, string][] = []; for (let i = Math.floor((p.x - R) / SQUARE); i <= Math.floor((p.x + R) / SQUARE); i++) for (let j = Math.floor((p.z - R) / SQUARE); j <= Math.floor((p.z + R) / SQUARE); j++) near.push([Math.hypot((i + 0.5) * SQUARE - p.x, (j + 0.5) * SQUARE - p.z), `${i},${j}`]); near.sort((a, b) => a[0] - b[0]);
     for (const [, k] of near) {
       for (const s of this.spots.get(k) ?? []) { if (Math.abs(s.x - p.x) > R + 60 || Math.abs(s.z - p.z) > R + 60) continue; if (s.k === 'door') this.door(s, t, calling(s.r[0], n)); else if (s.k === 'play') { if (kids) this.play(s, t, kids * (0.35 + h21(s.id, 1) * 0.65)); } else if (s.k === 'lawn') { if (mow) this.lawn(s, t, mow); } else if (field && h21(s.id, (Math.floor(t / 3600) % 9973) + 1) < sporting(s.pitch![0], n)) this.game(s, t); }

@@ -38,7 +38,7 @@ def main():
     for k, (_, p, t) in ways.items():
         if t.get('highway') not in ('footway', 'path', 'cycleway', 'pedestrian') or t.get('access') in SHUT or t.get('foot') == 'no' or t.get('footway') in ('sidewalk', 'crossing', 'traffic_island') or t.get('indoor') == 'yes' or t.get('area') == 'yes' or t.get('tunnel') not in (None, 'no') or t.get('bridge') not in (None, 'no') or len(p) < 2: continue # on a bridge they would walk in the creek
         g = Line(local(p))
-        if parks.contains(g.interpolate(.5, normalized=True)) or t.get('highway') == 'cycleway' or 'trail' in t.get('name', '').lower(): lines.append(g)
+        if parks.contains(g.interpolate(.5, normalized=True)) or t.get('highway') == 'cycleway' or 'trail' in t.get('name', '').lower(): lines.append((g, t.get('bicycle') not in ('no', 'dismount') and (t.get('highway') == 'cycleway' or t.get('bicycle') in ('yes', 'designated', 'permissive') or 'mtb:scale' in t)))
     for _, p, t in ways.values(): # whoever has a ticket may walk there, so it does not matter that the paths are marked as private
         if len(p) < 2 or t.get('highway') not in ('footway', 'path', 'pedestrian') or t.get('area') == 'yes' or t.get('indoor') == 'yes' or t.get('access') == 'no' or t.get('tunnel') not in (None, 'no') or t.get('bridge') not in (None, 'no'): continue
         g = Line(local(p))
@@ -57,12 +57,12 @@ def main():
             if g.length < 25: continue
             n = max(1, math.ceil(g.length / 400))
             for s in range(n): q = shapely.ops.substring(g, s / n, (s + 1) / n, normalized=True); c = ten(q.coords); busy.append([k, many, c[0], c[1], *[v - w for v, w in zip(c[2:], c[:-2])]]); count['metres of ' + ('sidewalk', 'park path')[k]] += round(q.length)
-    lines = [g for g in lines if not inside.contains(g.interpolate(.5, normalized=True))]; walks = []
-    for g in shapely.get_parts(shapely.line_merge(shapely.union_all(lines))):
+    lines = [(g, b) for g, b in lines if not inside.contains(g.interpolate(.5, normalized=True))]; walks, rides = [], 0
+    for g, bikes in [(g, b) for b in (True, False) for g in shapely.get_parts(shapely.line_merge(shapely.union_all([l for l, c in lines if c == b])))]: # those for bicycles too come first
         g = g.simplify(.7)
         if g.length < 45: continue
         for s in range(max(1, math.ceil(g.length / 900))): # long ones in pieces, so that only what is near is looked at
-            n = max(1, math.ceil(g.length / 900)); q = shapely.ops.substring(g, s / n, (s + 1) / n, normalized=True); c = ten(q.coords); walks.append([c[0], c[1], *[v - w for v, w in zip(c[2:], c[:-2])]]); count['metres of path'] += round(q.length)
+            n = max(1, math.ceil(g.length / 900)); q = shapely.ops.substring(g, s / n, (s + 1) / n, normalized=True); c = ten(q.coords); walks.append([c[0], c[1], *[v - w for v, w in zip(c[2:], c[:-2])]]); count['metres of path'] += round(q.length); rides += bikes; count['metres for bicycles'] += round(q.length) * bikes
     # ---- doors
     lots = [g for _, t, g in G if t.get('amenity') == 'parking' and t.get('access') not in SHUT and t.get('parking', 'surface') == 'surface' and g.area > 150]; P = shapely.STRtree(lots); doors, used = [], set()
     want = [(i, kind(t), g) for i, t, g in G if kind(t) is not None and t.get('access') not in SHUT] + [(f'n{i}', kind(t), Point(*map(float, geo.fwd(lo, la)))) for i, (lo, la, t) in nodes.items() if kind(t) is not None]
@@ -98,7 +98,7 @@ def main():
             mid = m + w * (half + 5); e = o * min(along, 7); strip = Line([mid - e, mid + e]).buffer(2.8, cap_style='flat')
             if np.linalg.norm(e) < 4 or len(H.query(strip, 'intersects')) or len(R.query(strip, 'dwithin', 4)) or len(W.query(strip, 'intersects')): continue
             lawns.append(ten([mid - e, mid + e])); break
-    J = lambda v: json.dumps(v, separators=(',', ':')); open(out, 'w', encoding='utf8', newline='\n').write('{"asOf":%s,\n"walks":[%s],\n"busy":[%s],\n"doors":[%s],\n"lots":%s,\n"lawns":%s}\n' % (J(day(newest)), ',\n'.join(map(J, walks)), ',\n'.join(map(J, busy)), ',\n'.join(map(J, doors)), J(marks), J(lawns)))
+    J = lambda v: json.dumps(v, separators=(',', ':')); open(out, 'w', encoding='utf8', newline='\n').write('{"asOf":%s,\n"rides":%s,\n"walks":[%s],\n"busy":[%s],\n"doors":[%s],\n"lots":%s,\n"lawns":%s}\n' % (J(day(newest)), rides, ',\n'.join(map(J, walks)), ',\n'.join(map(J, busy)), ',\n'.join(map(J, doors)), J(marks), J(lawns)))
     print(len(walks), 'walks', len(doors), 'doors', len(lawns), 'lawns', dict(count), os.path.getsize(out) // 1024, 'KB')
 
 if __name__ == '__main__': main()

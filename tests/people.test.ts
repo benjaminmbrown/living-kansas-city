@@ -1,6 +1,6 @@
 import { readFileSync, existsSync } from 'node:fs';
 import * as THREE from 'three';
-import { crowded, PARK, pass as passed, swinging, TOWN } from '../web/src/live/people.ts';
+import { crowded, cycling, PARK, pass as passed, swinging, TOWN } from '../web/src/live/people.ts';
 import { describe, expect, it } from 'vitest';
 import { along, calling, hop, mowing, type Now, outside, People, playing, SCHOOL, SHOP, sporting, strolling, visit, WORSHIP, type PeopleFile } from '../web/src/live/people.ts';
 import { CITY } from '../shared/city.ts';
@@ -34,7 +34,7 @@ describe('on the map', () => {
 const file = new URL(`../cities/${CITY.id}/static${CITY.people}`, import.meta.url);
 describe.runIf(CITY.people && existsSync(file))('the file of the city', () => {
   const f: PeopleFile = CITY.people ? JSON.parse(readFileSync(file, 'utf8')) : { asOf: '', walks: [], doors: [], lots: [], lawns: [] };
-  it('holds places and nothing about anybody', () => { expect(Object.keys(f).sort()).toEqual(['asOf', 'busy', 'doors', 'lawns', 'lots', 'walks']); for (const l of [f.walks, f.doors, f.lots, f.lawns]) expect(l.flat().every((v) => Number.isInteger(v))).toBe(true); });
+  it('holds places and nothing about anybody', () => { expect(Object.keys(f).sort()).toEqual(['asOf', 'busy', 'doors', 'lawns', 'lots', 'rides', 'walks']); expect(f.rides).toBeGreaterThan(100); expect(f.rides).toBeLessThan(f.walks.length); for (const l of [f.walks, f.doors, f.lots, f.lawns]) expect(l.flat().every((v) => Number.isInteger(v))).toBe(true); });
   it('every door has a lot within a walk', () => { expect(f.doors.length).toBeGreaterThan(100); for (const d of f.doors) { expect(d.length).toBeGreaterThanOrEqual(7); for (let i = 3; i < d.length; i += 2) expect(Math.hypot(d[i], d[i + 1])).toBeLessThan(1101); } });
 });
 describe('swings and balls', () => {
@@ -46,3 +46,4 @@ describe('busy places', () => {
   it('town is fullest at noon and in the evening, lives on after dark, and is empty late at night', () => { expect(crowded(TOWN, n)).toBeGreaterThan(0.9); expect(crowded(TOWN, { ...n, hour: 9.5 })).toBeLessThan(0.5); expect(crowded(TOWN, { ...n, hour: 20, light: false, day: 6 })).toBeGreaterThan(0.9); expect(crowded(TOWN, { ...n, hour: 3.5, light: false })).toBe(0); expect(crowded(TOWN, { ...n, temp: -10 })).toBeLessThan(0.4); });
   it('parks one pays to enter have their crowds by day in the warm months only', () => { expect(crowded(PARK, { ...n, day: 6, hour: 14 })).toBe(1); expect(crowded(PARK, { ...n, hour: 23 })).toBe(0); expect(crowded(PARK, { ...n, month: 12 })).toBeLessThan(0.1); });
 });
+it('cyclists are out by day on dry ground, and few of them in the cold', () => { const n = { hour: 14, day: 6, month: 7, date: 15, light: true, temp: 24, rain: 0, snow: 0 }; expect(cycling(n)).toBeGreaterThan(0.5); expect(cycling({ ...n, light: false })).toBe(0); expect(cycling({ ...n, rain: 0.2 })).toBe(0); expect(cycling({ ...n, temp: -5 })).toBe(0); expect(cycling({ ...n, temp: 4 })).toBeLessThan(cycling(n) / 2); });
