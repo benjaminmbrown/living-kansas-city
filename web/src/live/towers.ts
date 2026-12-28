@@ -83,7 +83,7 @@ export class Towers {
     const A: number[] = [], B: number[] = [], L: number[] = [], F: number[] = [], T: number[] = [], M: number[] = [], I: number[] = [], P: number[] = [], K: number[] = []; let n = 0;
     this.set.forEach((t, who) => {
       const x = toX(t.lon), z = toZ(t.lat), y = Math.max(0, this.en.city.height(x, z)), flood = rgb(t.flood ?? '#000'), turn = t.turn ?? 0, put = (p: number[]) => { const q = turn ? turned(p, turn) : p; return [q[0] + x, q[1] + y, q[2] + z]; };
-      let k = 0; for (const m of members(t)) { const catches = 0.45 + 0.9 * (Math.abs(Math.sin(k * 12.9898) * 43758.5453) % 1), /* some bars face the lamps and some do not */ a = put(m.a), b = put(m.b), c = rgb(paintAt(t, (m.a[1] + m.b[1]) / 2)); k += 4; for (const [end, side] of [[0, -1], [0, 1], [1, -1], [1, 1]]) { A.push(...a); B.push(...b); L.push(end, side, m.w, m.k); const f = reach(t, end ? m.b[1] : m.a[1]) * catches; F.push(flood.r, flood.g, flood.b, f); T.push(c.r, c.g, c.b); M.push(x, z, t.base <= 5 ? 1 : 0, who); } I.push(n, n + 1, n + 2, n + 2, n + 1, n + 3); n += 4; }
+      let k = 0; for (const m of members(t)) { const catches = 0.45 + 0.9 * (Math.abs(Math.sin(k * 12.9898) * 43758.5453) % 1), /* some bars face the lamps and some do not */ a = put(m.a), b = put(m.b), c = rgb(paintAt(t, (m.a[1] + m.b[1]) / 2)); k += 4; for (const [end, side] of [[0, -1], [0, 1], [1, -1], [1, 1]]) { A.push(a[0], a[1], a[2]); B.push(b[0], b[1], b[2]); L.push(end, side, m.w, m.k); const f = reach(t, end ? m.b[1] : m.a[1]) * catches; F.push(flood.r, flood.g, flood.b, f); T.push(c.r, c.g, c.b); M.push(x, z, t.base <= 5 ? 1 : 0, who); } I.push(n, n + 1, n + 2, n + 2, n + 1, n + 3); n += 4; }
       // beacons, the small red lamps part way up, and the steady white lights people work by
       const from = K.length, lamp = (p: number[], kind: number) => { P.push(...put(p)); K.push(kind); };
       if (t.beacons) { for (const b of beacons(t)) lamp(b, 0); for (const h of t.beacons.side ?? []) for (const s of [-1, 1]) { const q = half(t, h) + 0.3; lamp([s * q, h, s * q], 2); } }
@@ -115,7 +115,7 @@ export class Towers {
     const l = new THREE.Points(lg, light); l.frustumCulled = false; l.renderOrder = 48; this.group.add(l); this.made = { steel, glow, kind: new Float32Array(K) };
   }
   update() {
-    if (this.built !== this.set.length) { if (!this.en.city.heightData) return; this.build(); }
+    if (this.built !== this.set.length) { if (!this.en.city.heightData || !this.en.turn()) return; this.build(); }
     this.group.visible = this.on(); const m = this.made; if (!m || !this.group.visible) return; const night = U.uLamps.value > 0.5, g = m.glow.array as Float32Array, s = U.uTime.value as number, who = (id: string | null) => (id === null ? -1 : this.own.findIndex((o) => key(o.t) === id));
     for (const o of this.own) { const c = colour(o.t, night), on = !c ? 0 : this.calm ? 0.4 : c === 'white' ? strobe(s + o.late * 1.5) : flash(s + o.late * 2, o.t.beacons!.perMinute); for (let i = o.from; i < o.to; i++) { g[i * 2] = m.kind[i] === 2 && c !== 'red' ? 0 : on; g[i * 2 + 1] = c === 'white' ? 1 : 0; } }
     m.glow.needsUpdate = true; (m.steel.uniforms.sel.value as THREE.Vector2).set(who(this.selected), who(this.hover));

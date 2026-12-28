@@ -60,7 +60,7 @@ export class Tanks {
     this.mesh = m; this.en.scene.add(m); this.en.casters.push(m); this.en.sDirty = true;
   }
   update() {
-    if (!this.mesh) { if (!this.set.length || !this.en.city.heightData) return; this.build(); }
+    if (!this.mesh) { if (!this.set.length || !this.en.city.heightData || !this.en.turn()) return; this.build(); }
     const m = this.mesh!, was = m.visible; m.visible = this.on(); if (was !== m.visible) this.en.sDirty = true; const who = (id: string | null) => (id === null ? -1 : this.own.findIndex((o) => o.t.id === id)); ((m.material as THREE.ShaderMaterial).uniforms.sel.value as THREE.Vector2).set(who(this.selected), who(this.hover));
   }
   find(id: string) { return this.own.find((o) => o.t.id === id) ?? null; }

@@ -21,8 +21,10 @@ export function insideWay(s: P2[], x: number, y: number): number {
 }
 /** Adds a ribbon along `q` to a mesh's position, colour and sideways offset lists. `w` is its width in metres; below zero it is a casing, a little wider than the ribbon over it. */
 export function strip(q: [number, number, number][], c: [number, number, number, number], w: number, P: number[], C: number[], O: number[]) {
-  const n = q.map((_, i) => { const a = q[Math.max(0, i - 1)], b = q[Math.min(q.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1; return [-(b[2] - a[2]) / L, (b[0] - a[0]) / L]; });
-  for (let i = 0; i + 1 < q.length; i++) for (const [k, s] of [[i, 1], [i, -1], [i + 1, 1], [i, -1], [i + 1, -1], [i + 1, 1]]) { P.push(...q[k]); O.push(n[k][0] * s, n[k][1] * s, w); C.push(...c); }
+  // plainly written, as a county of trails goes through here while the page opens
+  const N = q.length, nx = new Array<number>(N), nz = new Array<number>(N), [r, g, b, a] = c;
+  for (let i = 0; i < N; i++) { const s = q[Math.max(0, i - 1)], e = q[Math.min(N - 1, i + 1)], x = e[0] - s[0], z = e[2] - s[2], L = Math.sqrt(x * x + z * z) || 1; nx[i] = -z / L; nz[i] = x / L; }
+  for (let i = 0; i + 1 < N; i++) for (let v = 0; v < 6; v++) { const k = v === 2 || v > 3 ? i + 1 : i, s = v === 1 || v === 3 || v === 4 ? -1 : 1, p = q[k]; P.push(p[0], p[1], p[2]); O.push(nx[k] * s, nz[k] * s, w); C.push(r, g, b, a); }
 }
 
 /** A mesh for ribbons, `faint` times as strong as their colours: `min` is the least width in pixels, kept by setting uMpp, metres per pixel, each frame; from very near none is wider than some twelve pixels, or it would cover what it goes round. With uDay above 0 its colours go deeper and its casings (uCase) stronger, as pale ones are lost on sunlit ground. uDrop is how many metres lower it lies, and it is narrower, when seen from near: a line above the ground stands beside its path in a slanting view. */

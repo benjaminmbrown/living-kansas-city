@@ -112,7 +112,7 @@ export class World {
     this.cones.geometry.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(s.pos, 3)); g.setAttribute('col', new THREE.BufferAttribute(s.col, 4)); this.cones.geometry = g;
   }
   update(dt: number) {
-    if (this.ahead?.step(10)) this.ahead = null; if (this.dirty && !this.ahead) this.rebuild(); this.showFans();
+    if (this.ahead?.step(10)) this.ahead = null; if (this.dirty && !this.ahead && this.en.turn()) this.rebuild(); this.showFans();
     this.light(); for (const m of [this.ways, this.through, this.lit]) (m.material as THREE.ShaderMaterial).uniforms.uMpp.value = this.en.mpp;
     const mpp = this.en.mpp, fr = this.en.frustum, p = new THREE.Vector3(), cam = this.en.rig.cam, W = this.en.canvas.clientWidth, H = this.en.canvas.clientHeight; this.mat.uniforms.uRes.value.set(W, H); const A = this.geo.getAttribute('iPos') as THREE.InstancedBufferAttribute, B = this.geo.getAttribute('iCol') as THREE.InstancedBufferAttribute, I = this.geo.getAttribute('iInf') as THREE.InstancedBufferAttribute, sp = this.stem.geometry.getAttribute('position') as THREE.BufferAttribute, sc = this.stem.geometry.getAttribute('col') as THREE.BufferAttribute; let n = 0; this.shown.length = 0; const occ = new Map<number, Mark>();
     for (const m of this.order) {
