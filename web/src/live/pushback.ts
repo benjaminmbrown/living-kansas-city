@@ -4,6 +4,7 @@ import { U } from '../engine/env.ts';
 import { h21 } from './cars.ts';
 import { Batch, MODELS } from './models.ts';
 import { TINT, WHAT } from './sites.ts';
+import { Figures } from './figures.ts';
 
 /**
  * Made-up airliners that are pushed back from their gate, taxi round on the mapped lanes and come back to the same gate (city.json "airports", made by tools/bake/taxi.py, which
@@ -49,7 +50,8 @@ const FAR = 1.8, SMALL = 0.45;
 export class Pushbacks {
   group = new THREE.Group(); list: Move[] = []; private f: Moves | null = null; private batch = new Map<string, Batch>(); private P: Pose = [0, 0, 0];
   private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(0, 0, 0, 'YXZ'); private V = new THREE.Vector3(); private S = new THREE.Vector3(1, 1, 1); private C = new THREE.Color();
-  constructor(private en: Engine, private on: () => boolean, private clock: () => number, private live: (x: number, z: number, r: number) => boolean) { this.group.visible = false; en.scene.add(this.group); }
+  constructor(private en: Engine, private on: () => boolean, private clock: () => number, private live: (x: number, z: number, r: number) => boolean) { this.men = new Figures(en, clock, this.group); this.group.visible = false; en.scene.add(this.group); }
+  private men: Figures;
   load(f: Moves) { this.f = f; this.list = read(f); }
   /** For the jet bridges: which stand off now, and how far, 0 to 1. */
   away(): Map<number, number> { const out = new Map<number, number>(); if (this.f && this.on()) for (const m of this.list) { const k = undocked(m, since(m, this.f, this.clock() / 1000)); if (k > 0) out.set(m.bridge, k); } return out; }
@@ -66,8 +68,8 @@ export class Pushbacks {
       if (Math.abs(m.at[0][0] - p.x) > reach + 2500 || Math.abs(m.at[0][1] - p.z) > reach + 2500) return; const u = since(m, f, t), own = h21(i, 77), pick = (k: string, o: number) => { const l = TINT[k as keyof typeof TINT]; return l ? l[Math.floor(o * l.length)] : '#ffffff'; }, L = MODELS[m.kind].len;
       plane(m, f.step, f.hold, u, P); if (en.mpp < (L / 6) * more && !this.live(P[0], P[1], L)) this.put(/* with its lights on from the push until it stands */ dark && u > -20 && u < m.all + 15 ? m.kind.replace('parked', '') : m.kind, P[0], P[1], P[2], own, pick(m.kind, own), L * 0.2);
       if (!near) return; tug(m, f.step, f.hold, u, P); this.put('pushback', P[0], P[1], P[2], own, pick('pushback', h21(i, 78)), 2.5);
-      m.crew.forEach((c, j) => { if (c.k === 'worker' && en.mpp > SMALL * more) return; const o = h21(i, 80 + j), k = drawn(m, u, o), go = k > 0.02 && k < 0.98; this.put(c.k, c.x + (c.wx - c.x) * k, c.z + (c.wz - c.z) * k, /* it looks where it goes, there and back */ go ? Math.atan2(c.wx - c.x, c.z - c.wz) + (u > 0 ? Math.PI : 0) : c.head, o, pick(c.k, o), c.k === 'worker' ? 0 : 2.5); });
+      m.crew.forEach((c, j) => { if (c.k === 'worker' && en.mpp > SMALL * more) return; const o = h21(i, 80 + j), k = drawn(m, u, o), go = k > 0.02 && k < 0.98, x = c.x + (c.wx - c.x) * k, z = c.z + (c.wz - c.z) * k, head = /* it looks where it goes, there and back */ go ? Math.atan2(c.wx - c.x, c.z - c.wz) + (u > 0 ? Math.PI : 0) : c.head; if (c.k === 'worker' && this.men.worker(x, z, head, i * 97 + j, pick(c.k, o), { gone: go ? (u > 0 ? 1 - k : k) * Math.hypot(c.wx - c.x, c.wz - c.z) : undefined, much: Math.min(1, 8 * k * (1 - k)) })) return; this.put(c.k, x, z, head, o, pick(c.k, o), c.k === 'worker' ? 0 : 2.5); });
     });
-    for (const b of this.batch.values()) b.flush();
+    for (const b of this.batch.values()) b.flush(); this.men.flush();
   }
 }

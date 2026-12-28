@@ -10,6 +10,7 @@ import { U } from '../engine/env.ts';
 import { h21 } from './cars.ts';
 import { Batch, MODELS } from './models.ts';
 import { inTerm } from './people.ts';
+import { Figures } from './figures.ts';
 import type { BridgeRow } from './bridges.ts';
 import type { Moves } from './pushback.ts';
 
@@ -54,7 +55,8 @@ const FAR = 1.8, SMALL = 0.45;
 export class Sites {
   group = new THREE.Group(); count = 0; /** for the sounds: motors that run, and where the men are, once for each site */ noise: { id: string; x: number; z: number; own: number; men: boolean }[] = []; private file: SiteFile | null = null; private batch = new Map<string, Batch>();
   private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(0, 0, 0, 'YXZ'); private V = new THREE.Vector3(); private S = new THREE.Vector3(1, 1, 1); private C = new THREE.Color();
-  constructor(private en: Engine, private on: () => boolean, /** the time to show in ms */ private clock: () => number, /** is a live plane standing so near a place? */ private live: (x: number, z: number, r: number) => boolean = () => false) { this.group.visible = false; en.scene.add(this.group); }
+  constructor(private en: Engine, private on: () => boolean, /** the time to show in ms */ private clock: () => number, /** is a live plane standing so near a place? */ private live: (x: number, z: number, r: number) => boolean = () => false) { this.men = new Figures(en, clock, this.group); this.group.visible = false; en.scene.add(this.group); }
+  private men: Figures;
   load(f: SiteFile) { this.file = f; this.planes = f.sites.some((s) => s[3].some((k, i) => i % 5 === 0 && WHAT[k] in PLANES)); }
   /** Where things stand that may be in a car park. */
   each(f: (x: number, z: number) => void) { for (const [x, z, , l] of this.file?.sites ?? []) for (let i = 0; i < l.length; i += 5) f(x + l[i + 1] / 10, z + l[i + 2] / 10); }
@@ -67,7 +69,7 @@ export class Sites {
     this.E.set(pitch, -head, roll); this.Q.setFromEuler(this.E); if (turn) this.Q.multiply(TURN.setFromAxisAngle(UP, -turn)); this.M.compose(this.V.set(x, y + 0.03, z), this.Q, this.S); this.b(k).add(this.M, this.C.set(tint), own, 0); this.count++;
   }
   update() {
-    const en = this.en, p = en.rig.pose, more = en.city.more, show = !!this.file && this.on() && !!en.city.heightData && en.mpp < FAR * more * (this.planes ? 4 : 1), near = en.mpp < FAR * more; this.group.visible = show; this.count = this.noise.length = 0; if (!show) { for (const b of this.batch.values()) b.flush(); return; }
+    const en = this.en, p = en.rig.pose, more = en.city.more, show = !!this.file && this.on() && !!en.city.heightData && en.mpp < FAR * more * (this.planes ? 4 : 1), near = en.mpp < FAR * more; this.group.visible = show; this.count = this.noise.length = 0; this.men.count = 0; if (!show) { for (const b of this.batch.values()) b.flush(); this.men.flush(); return; }
     const t = this.clock() / 1000, reach = Math.min((this.planes ? 9000 : 4000) * more, p.dist * 1.6 + 300), people = en.mpp < SMALL * more, run = schoolRun(t * 1000), light = U.uNight.value < 0.3, /* golf is for when the grass grows */ green = U.uGrass.value > 0.5 && U.uSnow.value < 0.25;
     let men = -1; for (const [sx, sz, id, l] of this.file!.sites) {
       if (Math.abs(sx - p.x) > reach + 1500 || Math.abs(sz - p.z) > reach + 1500) continue;
@@ -77,12 +79,12 @@ export class Sites {
         const plane = PLANES[k]; if (plane) { if (en.mpp < (plane / 6) * more && !this.live(x, z, plane)) this.put(k, x, z, head, own, tint, plane * 0.2); continue; } if (!near) continue;
         const round = L ? LAPS[k] : undefined; if (round) { const s = Math.sin(head), n = Math.cos(head), way = (t + own * 700) * round[0]; [k, ...round[1]].forEach((q, j) => { const [a, r, turn] = lap(way - (j ? 0.2 + j * 3.5 : 0), L, 4.5); this.put(q, x + s * a + n * r, z - n * a + s * r, head + turn, own, tint, 1.2); }); continue; }
         if (k === 'worker' && men !== id) { men = id; this.noise.push({ id: `men${id}`, x, z, own: h21(id, 3), men: true }); }
-        if (k === 'worker') { if (!people) continue; if (own < 0.45) { const w = shuttle(t + own * 900, 7, [1.1, 1.1]), at = (t + own * 900) % (14 / 1.1 + 10); x += Math.sin(head) * w * 7; z -= Math.cos(head) * w * 7; if (at > 7 / 1.1 + 5) head += Math.PI; } else head += Math.sin(t / 9 + own * 40) * 0.5; this.put(k, x, z, head, own, tint, 0); continue; }
+        if (k === 'worker') { if (!people) continue; let gone: number | undefined, much = 1; if (own < 0.45) { const w = shuttle(t + own * 900, 7, [1.1, 1.1]), at = (t + own * 900) % (14 / 1.1 + 10); x += Math.sin(head) * w * 7; z -= Math.cos(head) * w * 7; const back = at > 7 / 1.1 + 5; if (back) head += Math.PI; if (Math.abs(w) < 0.5) { gone = (back ? 0.5 - w : w + 0.5) * 7; much = Math.min(1, (0.5 - Math.abs(w)) * 14); } } else head += Math.sin(t / 9 + own * 40) * 0.5; /* some stand and look, some have their hands full */ if (this.men.worker(x, z, head, id * 61 + i, tint, { gone, much, arms: own > 0.75 ? 0.95 + Math.sin(t * 4 + own * 60) * 0.22 : own > 0.45 ? 0.25 : 0 })) this.count++; else this.put(k, x, z, head, own, tint, 0); continue; }
         const pace = PACE[k]; if (pace) { const w = shuttle(t + own * 500, L, pace); x += Math.sin(head) * w * L; z -= Math.cos(head) * w * L; } if (pace || k === 'digger' || k === 'mixer') this.noise.push({ id: `${id}.${i}`, x, z, own, men: false });
         this.put(k, x, z, head, own, tint, k === 'toilet' || k === 'framed' || k === 'soil' || k === 'crane' || k === 'rolloff' || k === 'heap' || k === 'windrow' ? 0 : 2.5); if (k === 'digger') this.put('digarm', x, z, head, own, tint, 2.5, swing(t, own)); if (k === 'crane') this.put('cranetop', x, z, head, own, tint, 0, slew(t, own));
       }
     }
-    for (const b of this.batch.values()) b.flush();
+    for (const b of this.batch.values()) b.flush(); this.men.flush();
   }
 }
 const UP = new THREE.Vector3(0, 1, 0), TURN = new THREE.Quaternion();
