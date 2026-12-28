@@ -1,5 +1,6 @@
+import { Vector3 } from 'three';
 import { expect, it } from 'vitest';
-import { column, grow, hall, inside, same, rib, shaft, windows } from '../web/src/live/monuments.ts';
+import { column, grow, hall, inside, same, rib, shaft, sheet, slab, windows } from '../web/src/live/monuments.ts';
 import { enrich, near, vanished } from '../web/src/engine/listings.ts';
 import { toLat, toLon } from '../shared/geo.ts';
 
@@ -35,4 +36,14 @@ it('puts a roof of two slopes on a hall, with the ridge along its first side, ho
 it('sets windows just before the wall, on the right of who walks along it, facing out', () => {
   const w = windows({ line: [at(0, 0), at(30, 0)], count: 3, wide: 4, high: 9, sill: 2, round: 1 }, 100), y = w.p.filter((_, k) => k % 3 === 1), z = w.p.filter((_, k) => k % 3 === 2); expect(Math.min(...y)).toBeCloseTo(102); expect(Math.max(...y)).toBeCloseTo(111); for (const v of z) expect(v).toBeCloseTo(0.12, 1); // walking east, south is on the right
   const [a, b, c] = [0, 1, 2].map((j) => w.i[j] * 3); expect((w.p[b] - w.p[a]) * (w.p[c + 1] - w.p[a + 1]) - (w.p[b + 1] - w.p[a + 1]) * (w.p[c] - w.p[a])).toBeGreaterThan(0); expect(w.p.filter((_, k) => k % 3 === 0).reduce((s, v) => s + v, 0) / z.length).toBeCloseTo(15, 0);
+});
+
+const across = (o: { p: number[]; i: number[] }, k: number) => { const [a, b, c] = [0, 1, 2].map((j) => new Vector3(...(o.p.slice(o.i[k + j] * 3, o.i[k + j] * 3 + 3) as [number, number, number]))); return { n: b.clone().sub(a).cross(c.clone().sub(a)), mid: a.add(b).add(c).divideScalar(3) }; };
+it('closes a slab with a curved top on every side, facing out', () => {
+  const o = slab({ sides: [[at(0, 0), at(0, 30)], [at(5, 0), at(5, 30)]], top: [[0, 2], [0.2, 12], [0.6, 20], [1, 22]] }, 100, 22), seen = new Set<string>(); expect(o.top).toBe(8);
+  for (let k = 0; k < o.i.length; k += 3) { const { n, mid } = across(o, k); if (n.length() < 1e-6) continue; const roof = o.i[k] < o.top; if (roof) expect(n.y).toBeGreaterThan(0); else { expect(n.x * (mid.x - 2.5) + n.z * (mid.z - 15)).toBeGreaterThan(0); seen.add(Math.abs(n.x) > Math.abs(n.z) ? (n.x > 0 ? 'e' : 'w') : n.z > 0 ? 's' : 'n'); } } expect([...seen].sort().join('')).toBe('ensw');
+});
+it('lines the panes of a sheet up over each other, and faces it to who sees its rows run left to right', () => {
+  const row = (z: number, y: number, by: number) => [0, 1, 2].map((k): [number, number, number] => [...at(k * 10 + by, z), y]), o = sheet({ rows: [row(20, 0, 0), row(20, 10, 0), row(0, 14, 2)], of: 'glass' }, 100, 14); for (let k = 0; k < o.i.length; k += 3) { const { n } = across(o, k); expect(n.z + n.y).toBeGreaterThan(0); }
+  expect([0, 3, 6].map((k) => Math.round(o.g![(k + 1) * 2]))).toEqual([10, 10, 10]); expect(Math.round(o.g![3 * 2 + 1])).toBe(10);
 });
