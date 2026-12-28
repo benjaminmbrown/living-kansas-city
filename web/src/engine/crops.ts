@@ -45,15 +45,16 @@ export function stageOf(day: number, kind: number, num: number): { tall: number;
 export const LAYERS_OF_PLANTS = 14;
 const layers = new Float32Array(LAYERS_OF_PLANTS).map((_, i) => 1 - (i + 0.35) / LAYERS_OF_PLANTS);
 const VERT = COMMON_VERT + GROWN + CALENDAR + /* glsl */ `
-attribute vec4 pos4; attribute vec4 attr; attribute float layer; uniform float uLayers; varying vec3 vW; varying float vL; varying vec4 vA; varying vec3 vF; varying float vTall,vGrown; varying vec2 vT;
+attribute vec4 pos4; attribute vec4 attr; attribute float layer; uniform float uLayers; varying vec3 vW; varying float vL; varying vec4 vA; varying vec3 vF; varying float vTall,vGrown,vUnder; varying vec2 vT;
 void main(){ vT=pos4.xz*2.0479375+.5; vec4 A=floor(attr*255.+.5); int kind=int(A.z); vec4 w=modelMatrix*vec4(pos4.xyz,1.); vA=vec4(0.); vL=layer; vTall=0.; vF=vec3(A.y,A.z,A.w);
   if(kind<1||kind>8||uFarmDay<.5){ gl_Position=vec4(2.,2.,2.,1.); return; }
-  vA=cropAt(kind,A.w); vTall=cropTall(vA,uCropLook[kind-1].w); vGrown=2.-2.*smoothstep(uSmallR.z*.38,uSmallR.z,distance(cameraPosition,w.xyz)); /* over most of the way: a short hand-over shows as a line across the field */ float tallNow=vTall*clamp(vGrown-1.,0.,1.); vL=1.-(1.-layer)*float(${LAYERS_OF_PLANTS})/uLayers; if(vTall<.04||(vGrown<1.4&&layer<${layers[0].toFixed(3)}-.01)){ /* the top one alone until they stand apart */ gl_Position=vec4(2.,2.,2.,1.); return; }
+  vA=cropAt(kind,A.w); vTall=cropTall(vA,uCropLook[kind-1].w); vGrown=2.-2.*smoothstep(uSmallR.z*.38,uSmallR.z,distance(cameraPosition,w.xyz)); /* over most of the way: a short hand-over shows as a line across the field */ float tallNow=vTall*clamp(vGrown-1.,0.,1.); vL=1.-(1.-layer)*float(${LAYERS_OF_PLANTS})/uLayers; vUnder=layer<${layers[0].toFixed(3)}-.01?1.:0.; if(vTall<.04){ /* only what is the same for a whole field may be thrown away here: one corner of a triangle alone drags it across the sky */ gl_Position=vec4(2.,2.,2.,1.); return; }
   w.y+=tallNow*vL+.03; // first they cover the ground, lying flat, then they rise: half of them standing would look like holes to the shading of corners
   vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
 const FRAG = COMMON_FRAG + CALENDAR + /* glsl */ `
-uniform float uStandR; uniform vec3 uStandEye; uniform sampler2D uOver; varying vec2 vT; varying vec3 vW; varying float vL; varying vec4 vA; varying vec3 vF; varying float vTall,vGrown;
+uniform float uStandR; uniform vec3 uStandEye; uniform sampler2D uOver; varying vec2 vT; varying vec3 vW; varying float vL; varying vec4 vA; varying vec3 vF; varying float vTall,vGrown,vUnder;
 void main(){
+  if(vUnder>.5&&vGrown<1.4) discard; // the top one alone until they stand apart
   if(fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=vGrown) discard; // seen from far they mix with the ground, which has their colour, pixel by pixel
   if(texture2D(uOver,vT).r>.5) discard; int kind=int(vF.y+.5); vec4 K=uCropLook[kind-1]; if(vA.y<=200.){ float far=distance(vW,uStandEye)/max(uStandR,1.); if(far<1.&&(far<.22||vL>mix(.30,1.06,smoothstep(.30,.96,far))+.22*(fract(sin(dot(floor(vW.xz*.7),vec2(12.99,78.23)))*43758.5)-.5))) discard; } /* among the plants the layers stand low, and rise as those thin out: neither a gap nor an edge shows */ float px=max(length(dFdx(vW.xz)),length(dFdy(vW.xz))), a=floor(vF.x+.5)*3.14159265/256.; vec2 across=vec2(-sin(a),cos(a)), along=vec2(cos(a),sin(a)); float u=dot(vW.xz,across), v=dot(vW.xz,along);
   bool corn=K.w>1.6, drilled=vA.y>200., cut=vA.x>=vA.y; float wide=drilled?.19:${ROW.toFixed(2)}, rowN=floor(u/wide), d=abs(fract(u/wide)-.5)*wide, step1=corn?.34:.22, cell=floor(v/step1+h11(rowN)*7.), h=h21(vec2(rowN,cell)), on=cropCover(vA), ripe=cropRipe(!drilled,smoothstep(vA.y-34.,vA.y-9.,vA.x));
