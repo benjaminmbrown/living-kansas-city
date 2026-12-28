@@ -110,6 +110,9 @@ There is nothing to set up for walks, bike rides and drives (`web/src/live/outin
   water are drawn the usual way.
 - **`listings`.** What someone knows of a single place, such as an apartment complex, that the map data lacks: how its buildings look, open carports, young trees, a pool deck. One small file for each
   place in `cities/<id>/bake/listings/`, as described at the top of `tools/bake/listings.py`, which makes the file named here. The map puts it into the tiles as they load, so it needs no new bake.
+- **Lawns between shops, offices and works.** Map data gives such land one outline, lawns and car parks together, and the map paves all of it. With aerial pictures of your city that you may use,
+  `tools/bake/greens.py TILES OUT AERIAL [--heights HEIGHTS]` finds what is green in them and lays grass there. The top of the script says how the pictures are named. Run it after the farm fields and before the roofs.
+- **Trees on paths.** A survey from the air finds the top of a tree, and its foot may stand some metres off. `tools/bake/aside.py TILES OUT` moves those that ended up on a path or in a street to its edge. Run it after trees are planted.
 - **Pitched roofs on large buildings.** The bake gives pitched roofs to small, simple buildings. If your city has a laser survey, `tools/bake/pitch.py TILES OUT HEIGHTS` reads
   surveyed heights (one file for each square kilometre, described at the top of the script) and gives hipped, gabled or conical roofs to the apartments, schools and churches that have them. A building the survey does not clearly show stays flat. Run it last.
 - **`farms`.** What grows in the fields around the city: up to eight crops, each with the weeks it is planted and cut, its height and its ripe color, from the
