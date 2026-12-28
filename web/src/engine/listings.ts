@@ -6,6 +6,7 @@ export interface Listing {
   name?: string; town?: string; updated?: string; from?: string;
   /** buildings: an outline, x, z, x, z, .. in metres, and what is different: the style (see buildings.ts), the shade from 0 to 255, or for an open roof on posts the height of its top in metres; with `pitch` that roof keeps its slopes; `high` is how high the building is where the map's own guess is wrong */ looks?: { ring: number[]; style?: number; shade?: number; open?: number; pitch?: number; high?: number }[];
   /** trees, rows of 5: x, height of the ground, z, height and crown, in metres */ trees?: number[];
+  /** circles, x, z and radius, where trees that a survey saw are gone */ felled?: [number, number, number][];
   /** paving: the material (see MAT in tools/bake/bake.py), corners in rows of 3: x, height, z, and triangles */ paving?: { mat: number; /** a number of its own for the material, 64 if not given */ info?: number; /** for a strip of a farm field: which way its rows run and what grows there, as tools/bake/farms.py has them */ turn?: number; kind?: number; p: number[]; i: number[] }[];
   /** plants of garden beds, rows of 5: x, z, half the width in metres, the kind (gardens.ts) and a number of its own from 0 to 1 */ plants?: number[];
   /** farm fields the map knows no crop of: an outline, which way the rows run, what grows there and in what state */ fields?: { ring: number[]; turn: number; kind: number; num: number }[];

@@ -6,7 +6,7 @@ Reads every cities/<id>/bake/listings/*.json and writes cities/<id>/static/listi
 
     { "name": "..", "town": "..", "updated": "2026-12-27", "from": "what it was drawn from, shown to the public",
       "buildings": [ { "at": [lon, lat], "wall": "brick", "shade": 0.86, "high": 7 }, { "at": [lon, lat], "open": 2.9 } ],
-      "trees": [ [lon, lat, height, crown] ], "paving": [ { "kind": "plaza", "ring": [[lon, lat], ..] } ],
+      "trees": [ [lon, lat, height, crown] ], "felled": [ [lon, lat, radius] ], "paving": [ { "kind": "plaza", "ring": [[lon, lat], ..] } ],
       "card": { "id": "x-..", "kind": "Apartment complex", "outline": [[lon, lat], ..] } }
 
 `card` is for a place that has no name on the map yet, in a city with `labels.names`: run this again after whatever writes those files. Give `"id"` alone to add to the card there is.
@@ -101,7 +101,8 @@ def main():
             if 'plants' in q: w = plant(g, q['plants'], len(paving)); w[:, 1] *= -1; plants += [v for r in w for v in (round(r[0], 1), round(r[1], 1), round(r[2], 2), int(r[3]), round(r[4], 2))]
         for q in d.get('fields', []): c = np.array(q['ring'], float); c = np.column_stack(fwd(c[:, 0], c[:, 1])); fields.append({'ring': np.round(np.column_stack([c[:, 0], -c[:, 1]]), 1).ravel().tolist(), 'turn': turn(q['rows']), 'kind': SOD, 'num': STATE[q['state']]})
         if 'card' in d: card(f'{city}/static/names', d, sum('wall' in b for b in d.get('buildings', [])))
-        out.append({k: d[k] for k in ('name', 'town', 'updated', 'from')} | {'looks': looks, 'trees': trees, 'paving': paving} | ({'fields': fields} if fields else {}) | ({'plants': plants} if plants else {})); print(d['name'], len(looks), 'buildings,', len(trees) // 5, 'trees,', len(paving), 'pieces of paving,', len(plants) // 5, 'plants')
+        felled = [[round(x, 1), round(-n, 1), r] for lon, lat, r in d.get('felled', []) for x, n in [map(float, fwd(lon, lat))]] # trees that are no longer there
+        out.append(({'felled': felled} if felled else {}) | {k: d[k] for k in ('name', 'town', 'updated', 'from')} | {'looks': looks, 'trees': trees, 'paving': paving} | ({'fields': fields} if fields else {}) | ({'plants': plants} if plants else {})); print(d['name'], len(looks), 'buildings,', len(trees) // 5, 'trees,', len(paving), 'pieces of paving,', len(plants) // 5, 'plants')
     os.makedirs(f'{city}/static/listings', exist_ok=True); json.dump({'places': out}, open(f'{city}/static/listings/index.json', 'w', encoding='utf8'), separators=(',', ':'), ensure_ascii=False)
 
 if __name__ == '__main__': main()

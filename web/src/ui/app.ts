@@ -2,6 +2,7 @@ import { stageOf } from '../engine/crops.ts';
 import { herdRows, KINDS, type Herds } from '../live/herds.ts';
 import { type PlayRow, playName, playRows } from '../live/parkland.ts';
 import { type PitchFile, type PitchRow, pitchName, pitchRows } from '../live/pitches.ts';
+import { ROUND, Showcase, TURN } from './showcase.ts';
 import { plays, setPlays } from '../engine/decor.ts';
 import { cardPhoto } from '../../../shared/cardphoto.ts';
 import type { CityEvent, Entity, Observation, SourceHealth, SourceRecord } from '../../../shared/model.ts';
@@ -652,16 +653,21 @@ export class App {
   private a(t: string, u: string) { return h('a', { href: u, target: '_blank', rel: 'noopener noreferrer' }, t); }
   private pushNotes(a: CityEvent[]) { if (!('Notification' in window) || Notification.permission !== 'granted') return; for (const e of a.filter((x) => x.severity >= 3 || (x.severity === 2 && ['weather-alert', 'emergency-alert', 'transit-alert', 'flood'].includes(x.kind))).slice(0, 3)) { const n = new Notification(e.title, { body: e.detail?.slice(0, 160), tag: e.id }); n.onclick = () => { focus(); this.select({ t: 'event', id: e.id }, true); }; } }
   // ------------------------------------------------------------ ambient
-  private cineNext = 0; private cineLast = '';
+  private cineNext = 0; private cineLast = ''; private show = CITY.showcase?.length ? new Showcase(CITY.showcase) : null; private shown = 0;
   setAmbient(on: boolean) { if (on) track('ambient'); this.ambient = on; document.body.classList.toggle('ambient', on); document.body.classList.remove('idle'); this.close(); if (on) { this.select(null); document.documentElement.requestFullscreen?.().catch(() => {}); this.cineNext = 0; this.cineHold = 0; } else { this.en.rig.drift = 0; this.en.rig.follow = null; if (document.fullscreenElement) void document.exitFullscreen(); this.capt.classList.remove('on'); } }
   private capt = this.root.appendChild(h('p', { class: 'caption' }));
   private caption(s: string) { this.capt.classList.remove('on'); setTimeout(() => { this.capt.textContent = s; if (this.ambient) this.capt.classList.add('on'); }, 700); }
+  /** Flies to the next stop of the city's showcase and once round it. */
+  private circle(now: number, show: Showcase) {
+    const rig = this.en.rig, p = rig.pose, s = show.next(toLat(p.z), toLon(p.x), U.uLamps.value > 0.5), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, x = toX(s.lon), z = toZ(s.lat), T = Math.min(9, 5 + Math.hypot(x - p.x, z - p.z) / 8000);
+    this.cineLast = 'stop'; rig.flyTo({ x, z, dist: s.dist, tilt: s.tilt, az: p.az + (Math.random() - 0.5) * 80 }, T); rig.rise = s.up ?? 0; rig.drift = (this.shown % 2 ? -1 : 1) * (calm ? 1.5 : TURN); this.cineNext = now + (T + ROUND) * 1000; this.caption(s.name);
+  }
   private cinematic(now: number) {
-    const R = Math.random, rig = this.en.rig, opts: [string, number][] = [['view', 3], ['train', 2], ['plane', 2], ['boat', 2], ['obs', 2], ['venue', this.world.activeVenues.size ? 2 : 0]]; let pick = 'view', tot = opts.reduce((s, o) => s + (o[0] === this.cineLast ? 0 : o[1]), 0), r = R() * tot; for (const [n, w] of opts) { if (n === this.cineLast) continue; r -= w; if (r <= 0) { pick = n; break; } } this.cineLast = pick; rig.follow = null; this.cineNext = now + 22000 + R() * 12000; const some = <T>(a: T[]) => a[Math.floor(R() * a.length)];
+    const R = Math.random, rig = this.en.rig, opts: [string, number][] = [['view', 3], ['train', 2], ['plane', 2], ['boat', 2], ['obs', 2], ['venue', this.world.activeVenues.size ? 2 : 0]]; if (this.show && ++this.shown % 5) return this.circle(now, this.show); /* something that moves after every fourth stop */ let pick = 'view', tot = opts.reduce((s, o) => s + (o[0] === this.cineLast ? 0 : o[1]), 0), r = R() * tot; for (const [n, w] of opts) { if (n === this.cineLast) continue; r -= w; if (r <= 0) { pick = n; break; } } this.cineLast = pick; rig.follow = null; rig.drift = 0; this.cineNext = now + 22000 + R() * 12000; const some = <T>(a: T[]) => a[Math.floor(R() * a.length)];
     const trk = (f: (t: Track) => boolean, dist: number, tilt: number) => { const t = some([...this.fleet.tracks.values()].filter(f)); if (!t) return false; rig.flyTo({ x: t.x, z: t.z, dist, tilt, az: t.hd + (R() < 0.5 ? 35 : -35) }, 5); setTimeout(() => { if (this.ambient && this.cineLast === pick && performance.now() > this.cineHold) { rig.startFollow(() => this.fleet.pos(t.e.id)); rig.drift = 1.2; } }, 5100); const p = t.e.props as any; this.caption(t.kind === 'aircraft' ? `${t.e.label}${p.typeName ? ', ' + p.typeName : ''}${p.from && p.to ? `, ${p.from} to ${p.to}` : ''}` : `${p.route && ['Red', 'Orange', 'Blue'].includes(p.route) ? p.route + ' Line' : t.e.label}${p.to ? ' to ' + p.to : ''}`); return true; };
     if (pick === 'train' && trk((t) => (t.kind === 'subway' || t.kind === 'lightrail' || t.kind === 'commuter') && t.u !== 1 && Math.hypot(t.x, t.z) < 11000, 900 + R() * 900, 28)) return; if (pick === 'plane' && trk((t) => t.kind === 'aircraft' && t.y > 8 && t.y < 900 && Math.hypot(t.x, t.z) < 18000, 1500 + R() * 1200, 22)) return; if (pick === 'boat' && trk((t) => (t.kind === 'ferry' || t.kind === 'vessel') && Math.hypot(t.x, t.z) < 16000, 900 + R() * 700, 24)) return;
     if (pick === 'obs') { const o = some([...this.live.obs.values()].filter((q) => q.lat != null)); if (o) { rig.flyTo({ x: toX(o.lon!), z: toZ(o.lat!), dist: 2400, tilt: 36, az: R() * 360 }, 6); this.caption(o.text); rig.drift = 1; return; } } if (pick === 'venue') { const [k, evs] = some([...this.world.activeVenues]) ?? []; const v = k ? this.world.venues.get(k) : null; if (v && evs) { rig.flyTo({ x: toX(v.lon), z: toZ(v.lat), dist: 1500, tilt: 32, az: R() * 360 }, 6); this.caption(`${evs[0].title}, ${v.label}`); rig.drift = 1.4; return; } }
-    const [n, p] = some(VIEWS); rig.flyTo({ ...p, az: p.az! + (R() - 0.5) * 30 }, 7); this.caption(n); setTimeout(() => { if (this.ambient) rig.drift = R() < 0.5 ? 0.9 : -0.9; }, 7200);
+    if (this.show) return this.circle(now, this.show); const [n, p] = some(VIEWS); rig.flyTo({ ...p, az: p.az! + (R() - 0.5) * 30 }, 7); this.caption(n); setTimeout(() => { if (this.ambient) rig.drift = R() < 0.5 ? 0.9 : -0.9; }, 7200);
   }
 }
 export const VIEWS: [string, Partial<Pose>][] = CITY.places ?? [];

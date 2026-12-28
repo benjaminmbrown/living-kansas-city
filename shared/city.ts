@@ -100,6 +100,8 @@ export interface City {
   analytics?: { umami?: { script: string; website: string }; ga4?: string };
   /** saved views offered under Places */
   places?: [string, Partial<Pose>][];
+  /** What the full screen tour circles, one after another: `dist` metres away, `tilt` degrees down, looking at a point `up` metres over the ground, such as halfway up a tower. `day` leaves it out after dark. Without this the tour goes to `places`. */
+  showcase?: { name: string; lat: number; lon: number; dist: number; tilt: number; up?: number; day?: boolean }[];
   /** a folder among the static files holding rivers and creeks to draw, letter and click, see web/src/live/waters.ts */
   waters?: string;
   /** a folder among the static files holding golf courses hole by hole, see web/src/live/golf.ts; shown with the layer named "golf" */
@@ -316,6 +318,7 @@ export function check(c: any, id: string): City {
   if (c.layersOn !== undefined && c.layersOn !== 'all' && (typeof c.layersOn !== 'object' || c.layersOn === null || Array.isArray(c.layersOn) || Object.values(c.layersOn).some((v) => typeof v !== 'boolean')))
     bad('"layersOn" is "all" or an object of layer id to true or false');
   if (c.decorations !== undefined && (!Array.isArray(c.decorations) || c.decorations.some((d: any) => !d?.name || ![d.from, d.to].every((w) => w === 'thanksgiving' || /^\d\d-\d\d$/.test(w)) || !(d.share >= 0 && d.share <= 1) || (d.trees !== undefined && !(d.trees >= 0 && d.trees <= 1)) || (d.rides !== undefined && typeof d.rides !== 'boolean') || !d.sets?.length || !d.sets.every((s: any) => Array.isArray(s) && s.length)))) bad('"decorations" is a list of seasons with "name", "from", "to", "share" (0 to 1), "sets" of colours and perhaps "trees" (0 to 1)');
+  if (c.showcase !== undefined && (!Array.isArray(c.showcase) || c.showcase.some((s: any) => typeof s?.name !== 'string' || !s.name || ![s.lat, s.lon].every(Number.isFinite) || !(s.dist >= 100 && s.dist <= 20000) || !(s.tilt >= 12 && s.tilt <= 80) || (s.up !== undefined && !(s.up >= 0 && s.up <= 1000)) || (s.day !== undefined && typeof s.day !== 'boolean')))) bad('"showcase" is a list of stops with "name", "lat", "lon", "dist" (100 to 20000), "tilt" (12 to 80) and perhaps "up" (metres) and "day"');
   if (c.layersFolded !== undefined && typeof c.layersFolded !== 'boolean') bad('"layersFolded" is true or false');
   if (c.treeLayer !== undefined && typeof c.treeLayer !== 'boolean') bad('"treeLayer" is true or false');
   if (c.streams !== undefined && typeof c.streams !== 'boolean') bad('"streams" is true or false');

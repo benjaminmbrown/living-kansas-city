@@ -1,0 +1,13 @@
+{
+ "name": "CPKC Stadium",
+ "town": "Kansas City, Missouri",
+ "updated": "2026-12-27",
+ "from": "The laser survey is older than the stadium, so the trees it saw there are taken out",
+ "felled": [
+  [
+   -94.56659,
+   39.11949,
+   95
+  ]
+ ]
+}

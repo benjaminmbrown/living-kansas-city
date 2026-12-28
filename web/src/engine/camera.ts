@@ -36,7 +36,7 @@ export class CameraRig {
   onUser: (() => void) | null = null; onFollowLost: (() => void) | null = null;
   private fly: { a: Pose; b: Pose; t: number; T: number; hop: number } | null = null;
   private ptr = new Map<number, { x: number; y: number }>(); private mode: 'pan' | 'rot' | null = null; private grab: THREE.Vector3 | null = null; private pinch = 0; private pinchAng = 0; private vel = { x: 0, z: 0 }; private moved = 0;
-  private keys = new Set<string>(); drift = 0; private followBlend = 0;
+  private keys = new Set<string>(); drift = 0; private turning = 0; /** looks at a point so many metres over the ground, until the next flight or the next touch */ rise = 0; private risen = 0; private followBlend = 0;
   constructor(private el: HTMLElement, private groundAt: (r: THREE.Ray, o?: THREE.Vector3) => THREE.Vector3 | null, private h: (x: number, z: number) => number) {
     el.addEventListener('pointerdown', (e) => {
       el.setPointerCapture(e.pointerId); this.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); this.moved = 0; this.vel.x = this.vel.z = 0;
@@ -102,12 +102,12 @@ export class CameraRig {
     const p = this.pose, a = (e.az * Math.PI) / 180, q = (e.pitch * Math.PI) / 180; p.dist = clamp(this.over(e) / Math.max(0.12, Math.sin(-q)), 120, SKY); p.az = e.az; p.tilt = -e.pitch;
     p.x = e.x + Math.sin(a) * Math.cos(q) * p.dist; p.z = e.z - Math.cos(a) * Math.cos(q) * p.dist; this.focusY = e.y + Math.sin(q) * p.dist; Object.assign(this.goal, p, { tilt: clamp(p.tilt, 12, 89), dist: clamp(p.dist * WIDER, NEAREST, 130000) });
   }
-  private user(keepFollow = false) { this.fly = null; this.drift = 0; if (!keepFollow && this.follow) { this.follow = null; this.onFollowLost?.(); } this.onUser?.(); }
+  private user(keepFollow = false) { this.fly = null; this.drift = this.turning = this.rise = 0; if (!keepFollow && this.follow) { this.follow = null; this.onFollowLost?.(); } this.onUser?.(); }
   ray(cx: number, cy: number) { const r = this.el.getBoundingClientRect(), v = new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(v, this.cam); return rc.ray; }
   private rayGround(cx: number, cy: number) { return this.groundAt(this.ray(cx, cy), new THREE.Vector3()); }
   flyTo(p: Partial<Pose>, T?: number) {
     this.look(false); const a = { ...this.pose }, b = { ...this.goal, ...p }; b.az = a.az + ((((b.az - a.az) % 360) + 540) % 360) - 180; const d = Math.hypot(b.x - a.x, b.z - a.z), hop = Math.max(0, d * 1.1 - Math.max(a.dist, b.dist)) * 0.8;
-    this.follow = null; this.fly = { a, b, t: 0, T: T ?? clamp(0.9 + Math.log10(1 + d / 400) * 0.9, 0.9, 4), hop }; this.goal = { ...b };
+    this.follow = null; this.rise = 0; this.fly = { a, b, t: 0, T: T ?? clamp(0.9 + Math.log10(1 + d / 400) * 0.9, 0.9, 4), hop }; this.goal = { ...b };
   }
   startFollow(fn: () => THREE.Vector3 | null) { this.look(false); this.follow = fn; this.fly = null; this.followBlend = 0; }
   snap(p: Partial<Pose>) { this.look(false); Object.assign(this.pose, p); Object.assign(this.goal, p); this.fly = null; }
@@ -126,7 +126,8 @@ export class CameraRig {
       const ro = (K('q') ? 1 : 0) - (K('e') ? 1 : 0); if (ro) { this.user(true); g.az += ro * 55 * dt; } const ti = (K('r') ? 1 : 0) - (K('f') ? 1 : 0); if (ti) { this.user(true); g.tilt = clamp(g.tilt + ti * 34 * dt, 12, 89); }
       const zo = (K('-') || K('_') ? 1 : 0) - (K('=') || K('+') ? 1 : 0); if (zo) { this.user(true); g.dist = clamp(g.dist * Math.exp(zo * dt * 1.4), NEAREST, this.most); }
     }
-    if (this.drift) g.az += this.drift * dt;
+    this.turning = this.fly || !this.drift ? 0 : this.turning + (this.drift - this.turning) * (1 - Math.exp(-dt * 1.5)); if (this.turning) g.az += this.turning * dt; // it gathers way
+    this.risen += (this.rise - this.risen) * (1 - Math.exp(-dt * 0.9));
     if (this.fly) {
       const f = this.fly; f.t = Math.min(1, f.t + dt / f.T); const e = ease(f.t), L = (a: number, b: number) => a + (b - a) * e; p.x = L(f.a.x, f.b.x); p.z = L(f.a.z, f.b.z); p.az = L(f.a.az, f.b.az); p.tilt = L(f.a.tilt, f.b.tilt); p.dist = Math.exp(L(Math.log(f.a.dist), Math.log(f.b.dist))) + Math.sin(f.t * Math.PI) ** 2 * f.hop; if (f.t >= 1) this.fly = null; else { Object.assign(g, f.b); }
     } else {
@@ -134,7 +135,7 @@ export class CameraRig {
       g.x = clamp(g.x, PAN.x0, PAN.x1); g.z = clamp(g.z, PAN.z0, PAN.z1);
       const k = 1 - Math.exp(-dt * 9), kp = this.follow ? 1 - Math.exp(-dt * (2 + 10 * this.followBlend)) : this.mode === 'pan' ? 1 : 1 - Math.exp(-dt * 6); p.x += (g.x - p.x) * kp; p.z += (g.z - p.z) * kp; p.dist *= Math.exp((Math.log(g.dist) - Math.log(p.dist)) * k); p.az += (g.az - p.az) * k; p.tilt += (g.tilt - p.tilt) * k;
     }
-    const fy = this.follow?.()?.y ?? Math.max(0, this.h(p.x, p.z)); this.focusY += (fy - this.focusY) * (1 - Math.exp(-dt * 4)); this.place();
+    const fy = this.follow?.()?.y ?? Math.max(0, this.h(p.x, p.z)) + this.risen; this.focusY += (fy - this.focusY) * (1 - Math.exp(-dt * 4)); this.place();
   }
   resize(w: number, h: number) { this.cam.aspect = w / h; this.place(); }
 }
