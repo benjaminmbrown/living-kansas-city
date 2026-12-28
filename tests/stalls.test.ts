@@ -26,6 +26,11 @@ describe('car parks', () => {
     const r = ground([{ m: 16, box: [-40, -18, 40, 18] }]); expect(count(r)).toBeGreaterThan(80);
     const mid = r.rows.flatMap((w) => w.near.slice(1).map((q, k) => [(q[0] + w.near[k][0] + w.far[k][0] + w.far[k + 1][0]) / 4, (q[2] + w.near[k][2] + w.far[k][2] + w.far[k + 1][2]) / 4])); for (let u = 0; u < mid.length; u++) for (let v = u + 1; v < mid.length; v++) expect(Math.hypot(mid[u][0] - mid[v][0], mid[u][1] - mid[v][1])).toBeGreaterThan(2.7);
   });
+  it('without aisles on the map have their own come out at the street beside them, but not through the stalls of the lot next door', () => {
+    const lot = { m: 16, box: [-40, -9, 40, 9] as [number, number, number, number] }, street = { m: 30, w: 8, at: [50, -60, 50, 60] as [number, number, number, number] }, a = ground([lot], [street]).aisles; expect(a).toHaveLength(1); expect(Math.max(...a[0].x)).toBeCloseTo(50); expect(Math.min(...a[0].x)).toBeGreaterThan(-41); expect(a[0].s[a[0].s.length - 1]).toBeGreaterThan(80);
+    /* a lane of parked cars between the two */ const b = ground([lot, { m: 16, info: 8, box: [40.5, -30, 45.9, 30] }], [street]); expect(b.rows.some((r) => r.lot === 8)).toBe(true); expect(Math.max(...b.aisles.filter((q) => q.x.some((x) => x < 0)).flatMap((q) => q.x))).toBeLessThan(41);
+    /* nor to one that is far off */ expect(Math.max(...ground([lot], [{ ...street, at: [70, -60, 70, 60] }]).aisles[0].x)).toBeLessThan(41);
+  });
   it('beside a street have their stalls start at the kerb, as where a lot runs along an apartment street', () => {
     const r = ground([{ m: 16, box: [-30, 4, 30, 9.4] }], [{ m: 30, w: 8, at: [-60, 0, 60, 0] }]); expect(r.rows).toHaveLength(1); expect(count(r)).toBeGreaterThan(18);
   });

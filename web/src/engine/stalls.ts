@@ -6,11 +6,11 @@
 import type { Line } from './joins.ts';
 import { place } from './joins.ts';
 
-export const LOT = 16, STALLS = 43; const SERVICE = 29, STREET = 30;
-const N = 2000, /** a square of the net, metres */ CELL = 0.5, /** a stall */ WIDE = 2.75, DEEP = 5.2, SHORT = 4.4, /** from the middle of an aisle to the stalls */ AISLE = 3.4, /** where a lot has no aisles: from one row to the next that faces the same way */ ROWS = 2 * DEEP + 2 * AISLE, /** metres between two lights at least */ APART = 30;
+export const LOT = 16, STALLS = 43; const SERVICE = 29, STREET = 30, HIGHWAY = 32;
+const N = 2000, /** a square of the net, metres */ CELL = 0.5, /** a stall */ WIDE = 2.75, DEEP = 5.2, SHORT = 4.4, /** from the middle of an aisle to the stalls */ AISLE = 3.4, /** where a lot has no aisles: from one row to the next that faces the same way */ ROWS = 2 * DEEP + 2 * AISLE, /** metres between two lights at least */ APART = 30, /** a made-up aisle goes on this far past its lot, to the edge of a street */ OVER = 11;
 /** One row: places along its open side and its far side, a pair for each line between stalls, and the number of the lot it is in. */
 export interface Row { near: [number, number, number][]; far: [number, number, number][]; lot: number; deep: number }
-export interface Lots { rows: Row[]; /** aisles inside a lot, to be drawn with its surface */ lanes: { left: [number, number, number][]; right: [number, number, number][]; lot: number }[] }
+export interface Lots { rows: Row[]; /** aisles inside a lot, to be drawn with its surface */ lanes: { left: [number, number, number][]; right: [number, number, number][]; lot: number }[]; /** aisles between rows of their own, on to the street or drive they come out at, for drives.ts; not drawn */ aisles: Line[] }
 
 const cell = (v: number) => Math.floor(v / CELL) + N / 2;
 /** Fills the squares whose middle is in a triangle. */
@@ -37,7 +37,7 @@ export function masts(rows: Row[]): Float32Array {
 }
 
 export function stalls(p: Int16Array, a: Uint8Array, i: ArrayLike<number>, /** service roads and streets */ lines: Line[]): Lots {
-  const out: Lots = { rows: [], lanes: [] }, tris: number[] = []; let first = -1; for (let t = 0; t < i.length; t += 3) if (a[i[t] * 4] === LOT) { if (first < 0) first = t; tris.push(t); } if (first < 0) return out;
+  const out: Lots = { rows: [], lanes: [], aisles: [] }, tris: number[] = []; let first = -1; for (let t = 0; t < i.length; t += 3) if (a[i[t] * 4] === LOT) { if (first < 0) first = t; tris.push(t); } if (first < 0) return out;
   // which triangles are one lot: those that share a corner
   const up: number[] = tris.map((_, k) => k), top = (k: number): number => { while (up[k] !== k) k = up[k] = up[up[k]]; return k; }, corner = new Map<number, number>(); const key = (v: number) => (p[v * 4] + 32768) * 65536 + p[v * 4 + 2] + 32768;
   tris.forEach((t, k) => { for (let q = 0; q < 3; q++) { const c = key(i[t + q]), o = corner.get(c); if (o === undefined) corner.set(c, k); else up[top(k)] = top(o); } });
@@ -73,17 +73,28 @@ export function stalls(p: Int16Array, a: Uint8Array, i: ArrayLike<number>, /** s
       end();
     }
   }
+  /** The first street or drive on the way from x, z along dx, dz, at most `most` metres off: how far, and its height there. */
+  const meets = (x: number, z: number, dx: number, dz: number, most: number): [number, number] | null => { let got: [number, number] | null = null; for (const l of lines) if (l.mat >= SERVICE && l.mat < HIGHWAY && !l.link) for (let k = 0; k + 1 < l.x.length; k++) { const ex = l.x[k + 1] - l.x[k], ez = l.z[k + 1] - l.z[k], w = dx * ez - dz * ex; if (Math.abs(w) < 1e-6) continue; const qx = l.x[k] - x, qz = l.z[k] - z, s = (qx * ez - qz * ex) / w, t = (qx * dz - qz * dx) / w; if (t >= 0 && t <= 1 && s >= 0 && s - l.half < most && (!got || s < got[0])) got = [s, l.y[k] + (l.y[k + 1] - l.y[k]) * t]; } return got; };
+  /** nothing stands on the way of a car from x, z */ const free = (x: number, z: number, dx: number, dz: number, far: number) => { for (let d = 0; d <= far; d += 0.5) for (const o of [-1.8, -0.9, 0, 0.9, 1.8]) if (at(net, x + dx * d - dz * o, z + dz * d + dx * o) === HELD) return false; return true; }, later: (() => void)[] = [];
   // lots without aisles
   for (const l of of) {
     if (l.area < 90 || l.got * 60 > l.area) continue; const edge = new Map<string, [number, number]>(); for (const t of l.tris) for (let q = 0; q < 3; q++) { const u = i[t + q], v = i[t + ((q + 1) % 3)], ku = key(u), kv = key(v), k = ku < kv ? `${ku},${kv}` : `${kv},${ku}`; if (edge.has(k)) edge.delete(k); else edge.set(k, [u, v]); }
     let c = 0, s = 0, y = 0, m = 0; const P: [number, number][] = []; for (const [u, v] of edge.values()) { const dx = (p[v * 4] - p[u * 4]) / 16, dz = (p[v * 4 + 2] - p[u * 4 + 2]) / 16, L = Math.hypot(dx, dz), t = Math.atan2(dz, dx) * 4; c += Math.cos(t) * L * L; s += Math.sin(t) * L * L; P.push([p[u * 4] / 16, p[u * 4 + 2] / 16]); y += p[u * 4 + 1] / 16; m++; } if (m < 3) continue; y /= m;
     let turn = Math.atan2(s, c) / 4, ux = Math.cos(turn), uz = Math.sin(turn); const span = (x: number, z: number) => { let lo = Infinity, hi = -Infinity; for (const q of P) { const d = q[0] * x + q[1] * z; lo = Math.min(lo, d); hi = Math.max(hi, d); } return [lo, hi]; }; if (span(-uz, ux)[1] - span(-uz, ux)[0] > span(ux, uz)[1] - span(ux, uz)[0]) { turn += Math.PI / 2; ux = Math.cos(turn); uz = Math.sin(turn); }
     const vx = -uz, vz = ux, [u0, u1] = span(ux, uz), [v0, v1] = span(vx, vz), count = Math.floor((u1 - u0) / WIDE), pad = (u1 - u0 - count * WIDE) / 2; if (v1 - v0 < SHORT + 0.3 || count > 400) continue;
-    for (let v = v0 + 0.3; v < v1 - SHORT; v += ROWS) for (const [from, dir] of [[v + DEEP, -1], [v + DEEP + 2 * AISLE, 1]]) {
+    for (let v = v0 + 0.3; v < v1 - SHORT; v += ROWS) { const had = out.rows.length; for (const [from, dir] of [[v + DEEP, -1], [v + DEEP + 2 * AISLE, 1]]) {
       let run: Row | null = null; const end = () => { if (run && run.near.length > 3) out.rows.push(run); run = null; }, spot = (u: number, d: number): [number, number, number] => [ux * u + vx * d, y, uz * u + vz * d];
       for (let k = 0; k < count; k++) { const u = u0 + pad + (k + 0.5) * WIDE, [x, , z] = spot(u, from), hit = fits(x, z, vx * dir, vz * dir, DEEP); if (hit !== l.id) { end(); continue; } if (!run) run = { near: [spot(u - WIDE / 2, from)], far: [spot(u - WIDE / 2, from + dir * DEEP)], lot: hit, deep: DEEP }; run.near.push(spot(u + WIDE / 2, from)); run.far.push(spot(u + WIDE / 2, from + dir * DEEP)); hold(x, z, vx * dir, vz * dir, DEEP); }
       end();
     }
+      // the aisle between the two, in pieces where something stands in it, each on from its ends to a street or a drive
+      if (out.rows.length > had) later.push(() => { const d = v + DEEP + AISLE, open = (u: number) => at(net, ux * u + vx * d, uz * u + vz * d) === l.id; let from = NaN; /* once every lot has its stalls */
+      for (let u = u0; u <= u1 + 1; u++) { if (u <= u1 && open(u)) { if (Number.isNaN(from)) from = u; continue; } if (Number.isNaN(from)) continue; const b = u - 1, a0 = from; from = NaN; if (b - a0 < 6) continue;
+        const X = [ux * a0 + vx * d, ux * b + vx * d], Z = [uz * a0 + vz * d, uz * b + vz * d], Y = [y, y], way = (k: number, w: number) => { const m = meets(X[k], Z[k], ux * w, uz * w, OVER); return m && free(X[k], Z[k], ux * w, uz * w, m[0]) ? m : null; }, s = way(0, -1), e = way(1, 1);
+        if (s) { X.unshift(X[0] - ux * s[0]); Z.unshift(Z[0] - uz * s[0]); Y.unshift(s[1]); } if (e) { X.push(X[X.length - 1] + ux * e[0]); Z.push(Z[Z.length - 1] + uz * e[0]); Y.push(e[1]); }
+        const S = [0]; for (let k = 1; k < X.length; k++) S.push(S[k - 1] + Math.hypot(X[k] - X[k - 1], Z[k] - Z[k - 1])); out.aisles.push({ from: 0, to: 0, x: X, y: Y, z: Z, s: S, half: 3, walk: 0, mat: SERVICE, link: false, one: false, lamps: 64 }); } });
+    }
   }
+  for (const f of later) f();
   for (const r of out.rows) r.lot = of[r.lot - 1].info; for (const r of out.lanes) r.lot = of[r.lot - 1].info; return out;
 }
