@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { grow, hall, inside, rib, shaft } from '../web/src/live/monuments.ts';
+import { column, grow, hall, inside, rib, shaft } from '../web/src/live/monuments.ts';
+import { enrich, near, vanished } from '../web/src/engine/listings.ts';
 import { toLat, toLon } from '../shared/geo.ts';
 
 const at = (x: number, z: number): [number, number] => [toLon(x), toLat(z)];
@@ -10,6 +11,13 @@ it('a shaft is as tall as surveyed, ribbed in the middle and round at its foot',
 });
 it('a hall stands on the survey’s foot, and its ring takes in the corners of the map’s own building', () => {
   const ring = [at(0, 0), at(20, 0), at(20, 10), at(0, 10)], m = hall({ ring, top: 13 }, 280); expect(Math.max(...m.p.filter((_, k) => k % 3 === 1))).toBeCloseTo(293); expect(Math.max(...m.i)).toBeLessThan(m.h.length);
+  for (const r of [ring, [...ring].reverse()]) { const q = hall({ ring: r, top: 13 }, 280), at = (k: number) => [0, 1, 2].map((c) => q.p[q.i[k] * 3 + c]), up = (k: number) => { const [a, b, c] = [at(k), at(k + 1), at(k + 2)]; return (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]); }; expect(up(q.i.length - 3)).toBeGreaterThan(0); expect(up(q.i.length - 6)).toBeGreaterThan(0); expect(up(24)).toBeGreaterThan(0); } // roofs face the sky whichever way the outline runs
+  const step = [0, 0, 20, 0, 20, 10, 12, 10, 12, 6, 0, 6], w = grow(step, 0.6); for (let k = 0; k < step.length; k += 2) expect(inside(w, step[k], step[k + 1])).toBe(true);
+  const lid = hall({ ring, top: 13, low: 11 }, 280), y = lid.p.filter((_, k) => k % 3 === 1); expect(Math.min(...y)).toBeCloseTo(291); const c = column(5, 6, 280, 12, 2).p.filter((_, k) => k % 3 === 1); expect(Math.max(...c)).toBeCloseTo(292); // a band over columns does not reach the ground, and rests on them
   expect(inside([0, 0, 20, 0, 20, 10, 0, 10], 5, 5)).toBe(true); expect(inside([0, 0, 20, 0, 20, 10, 0, 10], 25, 5)).toBe(false); // the card of a building finds its shape by this
   const g = grow([0, 0, 20, 0, 20, 10, 0, 10], 0.6); expect(g[0]).toBeLessThan(0); expect(g[1]).toBeLessThan(0); expect(g[4]).toBeGreaterThan(20); expect(g[5]).toBeGreaterThan(10);
+});
+it('a building that is drawn anew is gone from the coarse tiles too, which cast its shadow, and its neighbour stays', () => {
+  const box = (x: number, z: number) => [[x, z], [x + 20, z], [x + 20, z + 10]].flatMap(([a, b]) => [a * 16, 160, b * 16, 80]), s = { p: new Int16Array([...box(103, 98), ...box(140, 100)]), i: new Uint16Array([0, 1, 2, 3, 4, 5]), a: new Uint8Array(24) }; // its corners are 3 m off, as a simpler outline's may be
+  const known = near(vanished([{ looks: [{ ring: [100, 100, 122, 100, 122, 112, 100, 112], gone: 1 }, { ring: [140, 100, 160, 100, 160, 110], shade: 3 }] }]), 0, 0, 2000)!; expect(known.looks).toHaveLength(1); enrich(s, known); expect([...s.i]).toEqual([3, 4, 5]);
 });

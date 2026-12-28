@@ -1,4 +1,4 @@
-import { near, type Listing } from './listings.ts';
+import { loosely, near, vanished, type Listing } from './listings.ts';
 import type { Lanes } from './roads.ts';
 import { heightFile, shoreFile, tileList, tilesVersion } from '../../../shared/tilefiles.ts';
 import { ready, unpackRough } from '../../../shared/heights.ts';
@@ -243,7 +243,7 @@ export class City {
   /** The place a farm field belongs to, if something is known of it. */
   placeAt(x: number, z: number) { return this.places.find((l) => l.fields?.some((f) => { let odd = false; for (let i = 0, j = f.ring.length - 2; i < f.ring.length; j = i, i += 2) if (f.ring[i + 1] > z !== f.ring[j + 1] > z && x < ((f.ring[j] - f.ring[i]) * (z - f.ring[i + 1])) / (f.ring[j + 1] - f.ring[i + 1]) + f.ring[i]) odd = !odd; return odd; })); }
   known(l: Listing[]) { this.places.push(...l); for (const t of this.tiles.values()) if (t.state === 2 && this.listed(t)) this.drop(t); }
-  private listed(t: Tile): Listing | undefined { return this.places.length && 'gbmt'.includes(t.kind) ? near(this.places, t.cx, t.cz) : undefined; }
+  private listed(t: Tile): Listing | undefined { if (t.kind === 'l') return near(vanished(this.places), t.cx, t.cz, 2000); if (t.kind === 'm' && this.places.length) return near(loosely(this.places), t.cx, t.cz); /* the coarse buildings stand far off, and cast the shadows near by as well */ return this.places.length && 'gbmt'.includes(t.kind) ? near(this.places, t.cx, t.cz) : undefined; }
   private halls: Hall[] = [];
   /** Buildings that are taller than the tiles have them: outlines, [x, z, x, z, ..], and heights in metres. */
   heighten(l: Hall[]) { this.halls.push(...l); for (const t of this.tiles.values()) if (t.state === 2 && this.under(t)) this.drop(t); }
