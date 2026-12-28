@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { SourceRecord } from '../../../shared/model.ts';
-import { cityId } from '../../../shared/city.ts';
+import { CITY, cityId } from '../../../shared/city.ts';
 import { tilesVersion } from '../../../shared/tilefiles.ts';
 import type { Adapter } from './adapter.ts';
 import type { Rule } from '../intel/engine.ts';
@@ -34,7 +34,7 @@ export async function loadAdapters(only?: RegExp): Promise<Adapter[]> {
       try {
         const m = await import(pathToFileURL(join(dir, f)).href);
         for (const a of [m.default].flat().filter(Boolean) as Adapter[]) {
-          if (only && !only.test(a.id)) continue;
+          if ((only && !only.test(a.id)) || CITY.plain?.includes(a.id)) continue;
           const first = seen.get(a.id);
           if (first === dir) { console.error(`duplicate adapter id ${a.id} in ${f}`); continue; }
           if (first) continue;
@@ -55,7 +55,7 @@ export function loadRegistry(): SourceRecord[] {
     for (const f of readdirSync(dir).filter((x) => x.endsWith('.json') && !x.startsWith('_')).sort()) {
       try { mine.push(...(JSON.parse(readFileSync(join(dir, f), 'utf8')) as SourceRecord[])); } catch (e) { console.error(`registry ${f}:`, e); }
     }
-    for (const r of mine) if (!seen.has(r.id)) out.push(r);
+    for (const r of mine) if (!seen.has(r.id) && !CITY.plain?.includes(r.id)) out.push(r);
     for (const r of mine) seen.add(r.id);
   }
   return out;

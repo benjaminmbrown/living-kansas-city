@@ -79,6 +79,21 @@ export class Furniture extends Near {
   load(f: FurnitureFile) { for (const r of f.things) this.keep(r[1], r[2], r); }
   protected draw(kit: Kit, r: number[], up: Up) { thing(kit, r, up); }
 }
+const MULCH: RGB = [0.105, 0.072, 0.05], SOIL: RGB = [0.115, 0.083, 0.06], BLOOMS: RGB[] = [[0.5, 0.05, 0.07], [0.62, 0.22, 0.34], [0.64, 0.62, 0.56], [0.64, 0.42, 0.06], [0.27, 0.13, 0.44], [0.62, 0.2, 0.05]], LEAVES: RGB[] = [[0.07, 0.13, 0.045], [0.1, 0.165, 0.05], [0.085, 0.14, 0.075], [0.13, 0.17, 0.06]];
+const within = (P: [number, number][], x: number, z: number) => { let o = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if (P[i][1] > z !== P[j][1] > z && x < ((P[j][0] - P[i][0]) * (z - P[i][1])) / (P[j][1] - P[i][1]) + P[i][0]) o = !o; return o; };
+/** A piece of a flowerbed (0), rose bed (1) or a plot of vegetables (2), of tools/bake/beds.py. Its outline is the map's, its plants are made up. Leaves have 10 added to their red and blossoms 20, for the season (KIT_FRAG). */
+export function bed(kit: Kit, k: number, P: [number, number][], up: Up) {
+  const v = P.map(([x, z]) => new THREE.Vector2(x, z)), soil = k === 2 ? SOIL : MULCH, own = Math.floor(P[0][0] / 9) * 7 + Math.floor(P[0][1] / 9) * 13, rnd = (x: number, z: number, n: number) => { const s = Math.sin(x * 12.9898 + z * 78.233 + n * 37.719) * 43758.5453; return s - Math.floor(s); }, pick = <T>(l: T[], n: number) => l[(((Math.floor(n) % l.length) + l.length) % l.length)];
+  for (const t of THREE.ShapeUtils.triangulateShape(v, [])) { const q = t.map((i): P3 => [P[i][0], up(P[i][0], P[i][1]) + (k === 2 ? 0.16 : 0.07), P[i][1]]); kit.board([q[0], q[1], q[2], q[2]], soil); }
+  const step = k === 2 ? 0.75 : k === 1 ? 1 : 1.1, xs = P.map((p) => p[0]), zs = P.map((p) => p[1]), a = pick(BLOOMS, own), b = pick(BLOOMS, own * 3 + 2);
+  for (let i = Math.floor(Math.min(...xs) / step); i * step < Math.max(...xs); i++) for (let j = Math.floor(Math.min(...zs) / step); j * step < Math.max(...zs); j++) {
+    const r0 = rnd(i, j, 1), x = (i + 0.5 + (r0 - 0.5) * 0.7) * step, z = (j + 0.5 + (rnd(i, j, 2) - 0.5) * 0.7) * step, m = 0.22; if (![[m, 0], [-m, 0], [0, m], [0, -m]].every(([e, f]) => within(P, x + e, z + f))) continue;
+    const s = rnd(i, j, 3), w = k === 2 ? 0.2 + s * 0.16 : 0.34 + s * 0.24, h = k === 2 ? 0.25 + s * 0.45 : k === 1 ? 0.65 + s * 0.35 : 0.3 + s * s * 0.7, y = up(x, z), g = pick(LEAVES, k === 2 ? own + j : own + r0 * 3), ever = k === 0 && r0 < 0.16, leaf: RGB = ever ? [0.045, 0.085, 0.04] : [g[0] + 10, g[1], g[2]], low: RGB = [leaf[0] - (ever ? 0.015 : 0.03), leaf[1] * 0.62, leaf[2] * 0.62], N = 5, turn = s * 6.28, p = (n: number, q: number, t: number): P3 => { const c = turn + (n / N) * 6.2832, d = w * q * (0.85 + 0.3 * rnd(i, j, 4 + (n % N))); return [x + Math.cos(c) * d, y + h * t, z + Math.sin(c) * d]; };
+    for (let n = 0; n < N; n++) { kit.board([p(n, 0.8, 0.02), p(n + 1, 0.8, 0.02), p(n + 1, 1, 0.6), p(n, 1, 0.6)], low); kit.board([p(n, 1, 0.6), p(n + 1, 1, 0.6), [x, y + h, z], [x, y + h, z]], leaf); }
+    if (k === 2 || ever || (k === 0 && s > 0.8)) continue; const c = rnd(i, j, 9) < 0.7 ? a : b, f: RGB = [c[0] + 20, c[1], c[2]], z0 = k === 1 ? 0.075 : 0.1;
+    for (let n = 0; n < 6; n++) { const t = turn * 2 + n * 2.4, d = w * (n ? 0.45 + 0.35 * rnd(i, j, 10 + n) : 0), o: P3 = [x + Math.cos(t) * d, y + h * (1.06 - 0.38 * (d / w)), z + Math.sin(t) * d], tilt = (d / w) * 0.09; kit.board([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([e, q]): P3 => [o[0] + e * z0, o[1] - (e * Math.cos(t) + q * Math.sin(t)) * tilt, o[2] + q * z0]), f); }
+  }
+}
 export interface BarrierIndex { asOf: string; /** how wide a square of the files is, in metres */ cell: number; /** which there are, as x_z.json beside the index */ cells: string[] }
 /** The points of a row of tools/bake/barriers.py: what it is (fence() in zoo.ts), how high in tenths of a metre or 0, x, z, then steps, all in tenths of a metre. */
 export function line(r: number[]): [number, number][] { let x = r[2], z = r[3]; const out: [number, number][] = [[x / 10, z / 10]]; for (let i = 4; i + 1 < r.length; i += 2) { x += r[i]; z += r[i + 1]; out.push([x / 10, z / 10]); } return out; }
@@ -93,3 +108,5 @@ export class Barriers extends Near {
     super.update();
   }
 }
+/** Flowerbeds and garden plots, kept in the same way. */
+export class Beds extends Barriers { protected draw(kit: Kit, r: number[], up: Up) { bed(kit, r[0], line(r), up); } }

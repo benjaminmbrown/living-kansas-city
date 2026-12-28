@@ -78,6 +78,8 @@ export interface City {
   layersOn?: 'all' | Record<string, boolean>;
   /** layer ids that are off whenever the page opens, even for a visitor who had them on: those that cover the city, such as clouds */
   layersOffAtStart?: string[];
+  /** What is left as the plain map draws it although this city has more on file: how the names of places in `stands`, `monuments` and `listings` begin, the settings `rides`, `zoo` and `raceway`, ids of `layers`, ids of sources (which are then not read), and kinds of `furniture`. */
+  plain?: string[];
   /** a featured business in a bar at the top middle: logo is a path to the city's own static file (svg or png) */
   featured?: Featured | Featured[];
   /** wildlife sightings window: days back (2 when unset) and at most this many sightings (1500), newest first */
@@ -188,6 +190,8 @@ export interface City {
   furniture?: string;
   /** The index.json of a folder among the static files with the fences, walls, hedges, guard rails and cliffs outside the parks, made by tools/bake/barriers.py. Drawn with the layer of `parkland`, which it needs. */
   barriers?: string;
+  /** The index.json of a folder among the static files with flowerbeds and garden plots, made by tools/bake/beds.py. Drawn with the layer of `parkland`, which it needs. */
+  beds?: string;
   /** A file among the static files with fountains (see web/src/live/fountains.ts), made by tools/bake/fountains.py. */
   fountains?: string;
   /** A file among the static files with where made-up people walk, go in and mow (see web/src/live/people.ts), made by tools/bake/people.py. With `parkland` and `pitches` they also play there. */
@@ -382,8 +386,12 @@ export function check(c: any, id: string): City {
   if (c.farms !== undefined && !(Array.isArray(c.farms?.crops) && c.farms.crops.length > 0 && c.farms.crops.length <= 8 && c.farms.crops.every((k: any) => /^[a-z][a-z0-9-]*$/.test(k?.id) && typeof k.name === 'string' && k.name && span(k.plant) && span(k.harvest) && k.height > 0 && k.height < 6 && /^#[0-9a-f]{6}$/i.test(k.ripe))))
     bad('"farms.crops" lists one to eight crops, each with an id, a name, plant and harvest as ["month-day", "month-day"], a height in metres and a #rrggbb "ripe" color');
   if (c.seasons !== undefined && !['north', 'south', 'evergreen'].includes(c.seasons)) bad('"seasons" is "north", "south" or "evergreen"');
-  return c as City;
+  if (c.plain !== undefined && (!Array.isArray(c.plain) || c.plain.some((v: unknown) => typeof v !== 'string' || !v))) bad('"plain" is a list of names');
+  if (!c.plain?.length) return c as City; const off = new Set<string>(c.plain), out = { ...c, ...(c.layers ? { layers: c.layers.filter((l: { id: string }) => !off.has(l.id)) } : {}) }; for (const k of ['rides', 'zoo', 'raceway']) if (off.has(k)) delete out[k];
+  return out as City;
 }
+/** Whether a place is to be left as the plain map draws it (`plain`). */
+export const isPlain = (name: string | undefined, c: Pick<City, 'plain'> = CITY) => !!name && !!c.plain?.some((p) => name.startsWith(p));
 
 /** The pages About links to for the small print: those the city file names, and none otherwise. */
 export const policies = (c: Pick<City, 'text'>): [string, string][] => ([['Privacy policy', c.text?.privacy], ['Terms of use', c.text?.terms]] as [string, string | undefined][]).filter((x): x is [string, string] => !!x[1]);
