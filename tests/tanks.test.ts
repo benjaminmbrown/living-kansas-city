@@ -13,10 +13,11 @@ describe('a water tower', () => {
 });
 const vpath = new URL(`../cities/${CITY.id}/static${CITY.vats ?? '/none'}`, import.meta.url), vats: Tank[] = CITY.vats && existsSync(vpath) ? JSON.parse(readFileSync(vpath, 'utf8')).tanks : [];
 describe('a silo', () => { it('has upright walls to its eaves and a cone above, not a dome from the ground', () => { const o = outline({ ...tank('bin', 20, 4), eave: 15 }); expect(o[1]).toEqual([4, 15]); expect(o[o.length - 1]).toEqual([0, 20]); expect(reach({ ...tank('bin', 20, 4), eave: 15 }, 10)).toBe(4); }); });
+describe('a chimney', () => { it('gets narrower on the way up and is open at the top', () => { const o = outline(tank('stack', 50, 3)); expect(o[0]).toEqual([3, 0]); expect(o[1][0]).toBeLessThan(2.5); expect(Math.max(...o.map((q) => q[1]))).toBe(50); expect(o[o.length - 1][1]).toBeLessThan(50); expect(o[o.length - 1][0]).toBeGreaterThan(0); }); });
 describe.runIf(vats.length)('the silos and tanks of this city', () => {
   it('stand clear of the water towers, once each, with walls no higher than the top', () => {
     const near = (a: Tank, b: Tank) => Math.hypot((a.lat - b.lat) * 111000, (a.lon - b.lon) * 86500);
-    for (const t of vats) { expect(t.eave!, t.id).toBeLessThanOrEqual(t.height); expect(t.eave!, t.id).toBeGreaterThan(1); expect(t.height, t.id).toBeLessThan(90); expect(all.some((w) => near(t, w) < w.r), t.id).toBe(false); }
+    for (const t of vats) { if (t.shape === 'stack') { expect(t.over).toBe(0); expect(t.r, t.id).toBeLessThanOrEqual(t.height * 0.3); expect(t.r, t.id).toBeLessThan(9); expect(t.height, t.id).toBeGreaterThan(8); expect(t.height, t.id).toBeLessThan(260); continue; } expect(t.eave!, t.id).toBeLessThanOrEqual(t.height); expect(t.eave!, t.id).toBeGreaterThan(1); expect(t.height, t.id).toBeLessThan(90); expect(all.some((w) => near(t, w) < w.r), t.id).toBe(false); }
     for (let i = 0; i < vats.length; i++) for (let j = 0; j < i; j++) expect(near(vats[i], vats[j]), `${vats[i].id} ${vats[j].id}`).toBeGreaterThan(0.5 * Math.max(vats[i].r, vats[j].r));
   });
 });

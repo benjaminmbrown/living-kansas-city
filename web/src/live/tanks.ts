@@ -8,10 +8,10 @@ import { toX, toZ } from '../../../shared/geo.ts';
  * Water towers, from a file a city names (city.json "tanks"). Their height and the width of the tank are measured; from those the four usual
  * shapes are built: a tank on legs, on one column, on a wide column, and one that stands on the ground. All are one mesh, so that a hundred
  * cost one call, and they are painted steel: they take the light of the sun and sky, throw a shadow, and do not shine by night.
- * Silos and storage tanks are drawn the same way from a file of their own ("vats", made by tools/bake/vats.py), and are always there, as the buildings they replace were.
+ * Silos, storage tanks and chimneys are drawn the same way from a file of their own ("vats", made by tools/bake/vats.py), and are always there, as the buildings they replace were.
  */
-export type Shape = 'legs' | 'column' | 'wide' | 'ground' | /** a silo or a storage tank: walls to `eave` and a cone on top */ 'bin' | /** or a flat roof */ 'flat';
-export interface Tank { id: string; name: string; kind: string; lat: number; lon: number; /** metres, to the top of the tank */ height: number; /** of a bin: how high its walls are */ eave?: number; /** half the width of the tank */ r: number; shape: Shape; /** how far around it the map's own building and trees make way, metres */ over?: number; paint: string; /** a second colour for the legs, in bands */ bands?: string; rows: [string, string][]; asOf: string; more?: string }
+export type Shape = 'legs' | 'column' | 'wide' | 'ground' | /** a silo or a storage tank: walls to `eave` and a cone on top */ 'bin' | /** or a flat roof */ 'flat' | /** a chimney, open at the top */ 'stack';
+export interface Tank { id: string; name: string; kind: string; lat: number; lon: number; /** metres, to the top */ height: number; /** of a bin: how high its walls are */ eave?: number; /** half the width of the tank */ r: number; shape: Shape; /** how far around it the map's own building and trees make way, metres; 0 where it comes out of a building that stays */ over?: number; paint: string; /** a second colour for the legs, in bands */ bands?: string; rows: [string, string][]; asOf: string; more?: string }
 export interface Made { p: number[]; n: number[]; c: number[]; i: number[] }
 
 /** The outline of the tank and what it stands on, from the foot up, as [distance from the middle, height]. */
@@ -19,6 +19,7 @@ export function outline(t: Tank): [number, number][] {
   const { r, height: h } = t, dome = (from: number, k: number) => Array.from({ length: 6 }, (_, j): [number, number] => { const a = ((j + 1) / 6) * Math.PI * 0.5; return [Math.cos(a) * r, from + Math.sin(a) * k]; });
   const bowl = (from: number, k: number, least: number) => Array.from({ length: 6 }, (_, j): [number, number] => { const a = (j / 6) * Math.PI * 0.5; return [Math.max(least, Math.sin(a) * r), from + (1 - Math.cos(a)) * k]; });
   if (t.shape === 'flat') return [[r, 0], [r, h], [0, h]]; if (t.shape === 'bin') return [[r, 0], [r, Math.min(h, t.eave ?? h * 0.8)], [Math.min(0.5, r * 0.15), h], [0, h]];
+  if (t.shape === 'stack') { const k = r * 0.7; return [[r, 0], [k, h - r * 0.5], [k * 1.12, h - r * 0.5], [k * 1.12, h], [k * 0.8, h], [k * 0.75, h - r * 2]]; }
   if (t.shape === 'ground') { const k = Math.min(r * 0.3, h * 0.2); return [[r, 0], [r, h - k], ...dome(h - k, k)]; }
   const deep = Math.min(h * 0.45, r * (t.shape === 'column' ? 1.5 : t.shape === 'wide' ? 1.05 : 1.35)), low = h - deep, side = low + deep * 0.5, up = low + deep * 0.68;
   if (t.shape === 'legs') return [[0.9, 0], [0.9, low], ...bowl(low, side - low, 0.9).slice(1), [r, side], [r, up], ...dome(up, h - up)];
