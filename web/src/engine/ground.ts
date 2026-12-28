@@ -26,7 +26,7 @@ void main(){ vRoad=road; vec4 A=floor(attr*255.+.5); vec4 w=modelMatrix*vec4(pos
 
 const FRAG = COMMON_FRAG + /* glsl */ `
 varying float vRoad; varying vec3 vW; varying float vAlong; varying float vMat; varying float vW8; varying float vInfo; varying float vAcross; varying vec2 vL;
-uniform float uGlow,uLampKinds; uniform vec3 uPal[44]; uniform float uLotKinds,uEarth; uniform float uArea; uniform sampler2D uAreaMap; uniform vec4 uAreaBox; uniform vec3 uAreaPal[24];
+uniform float uGlow,uLampKinds; uniform vec3 uPal[44]; uniform float uLotKinds,uEarth,uTracks; uniform float uArea; uniform sampler2D uAreaMap; uniform vec4 uAreaBox; uniform vec3 uAreaPal[24];
 // the kinds' colours, mixed over a soft edge where four cells meet; rgb is the colour times a, a how much of the spot has a kind
 vec4 areaAt(vec2 xz,float px){ vec2 g=(xz-uAreaBox.xy)/uAreaBox.z-.5, f=fract(g); ivec2 i=ivec2(floor(g)), n=textureSize(uAreaMap,0); f=clamp((f-.5)/clamp(px/uAreaBox.z,.18,1.)+.5,0.,1.); vec4 s=vec4(0.);
   for(int k=0;k<4;k++){ ivec2 o=ivec2(k&1,k>>1), p=i+o; if(p.x<0||p.y<0||p.x>=n.x||p.y>=n.y) continue; int c=int(texelFetch(uAreaMap,p,0).r*255.+.5); if(c>0&&c<24) s+=vec4(uAreaPal[c],1.)*(o.x==1?f.x:1.-f.x)*(o.y==1?f.y:1.-f.y); }
@@ -49,10 +49,10 @@ vec3 fieldAt(vec2 xz,int kind,float turn,float num,float rough,float px){
     return c*(.95+.10*noise(xz*.9)*fine+.05*rough); }
   vec4 K=uCropLook[kind-1], A=cropAt(kind,num); float cover=cropCover(A), ripe=smoothstep(A.y-34.,A.y-9.,A.x), cut=step(A.y,A.x), tilled=cropTilled(A); bool corn=K.w>1.6;
   vec3 soil=mix(vec3(.172,.140,.102),vec3(.236,.196,.146),s)*(.92+.16*r), leaf=cropGreen(corn,A.y>200.,s), stub=corn?mix(soil,K.rgb*1.1,.75):mix(soil,K.rgb*.85,.5); // corn leaves a pale litter of stalks, beans next to nothing
-  leaf=mix(leaf,K.rgb,ripe); float v=smoothstep(.42,.14,px), pass=smoothstep(2.6,.9,px), row=abs(fract(u/.76)-.5)*2., on=cover*(1.-cut);
+  leaf=mix(leaf,K.rgb,cropRipe(A.y<=200.,ripe)); float v=smoothstep(.42,.14,px), pass=smoothstep(2.6,.9,px), row=abs(fract(u/.76)-.5)*2., on=cover*(1.-cut); if(A.y<=200.) leaf*=mix(vec3(1.),cropAlike(corn,1.,normalize(cameraPosition-vW).y),on);
   vec3 bare=mix(stub,soil,tilled); bare*=1.+(row-.5)*mix(.30,.62,tilled)*v+(step(.5,fract(u/12.2))-.5)*.07*pass; // furrows, and the passes of the machine
   float plant=mix(on,1.-smoothstep(on*1.15-.12,on*1.15+.02,row),v*(1.-smoothstep(.86,1.,on))*step(.02,on)); vec3 c=mix(bare,leaf*(1.-.2*v*row*on),plant);
-  if(A.y<=200.&&distance(vW,uStandEye)<uStandR) c=mix(c,bare*mix(1.,.45,on),.9*(1.-cut)); // soil in the shade of the plants that stand here
+  if(A.y<=200.&&distance(vW,uStandEye)<uStandR) c=mix(c,mix(bare*mix(1.,.45,on),cropGreen(corn,false,s)*(corn?.30:.62),(corn?.35:.85)*on*on*(1.-ripe)),.9*(1.-cut)); // soil in the shade of the plants that stand here
   c*=1.-.09*on*pass*smoothstep(.9,1.,abs(fract(u/24.4)-.5)*2.); return c*(.93+.14*rough); }
 float band(float x,float c,float w,float aa){return 1.-smoothstep(w,w+aa,abs(x-c));}
 void main(){
@@ -123,13 +123,34 @@ void main(){
     else if(m==34){ alb=mix(alb,vec3(.8,.62,.15),band(d,0.,.18,aa)*.8*smoothstep(2.5,.5,px)); float el=step(.9,fract(vAlong/30.))*step(.93,ax); emit+=vec3(.15,.35,1.)*el*uLamps*3.; }
     if(m==39) alb=mix(vec3(.52,.36,.31),vec3(.45),.35);
   }
-  if(m==35){ road=.3; float vis=smoothstep(1.4,.3,px); float tie=step(.55,fract(vAlong/1.6)); float ra=band(abs(vAcross*1.5),.72,.06,px*.6); alb=mix(mix(alb,vec3(.50,.46,.40),.5),mix(vec3(.52,.47,.41)*(.75+.35*tie),vec3(.40,.38,.37),ra),vis); }
+  float shine=0.; if(m==35&&uTracks<.5){ road=.3; float vis=smoothstep(1.4,.3,px); float tie=step(.55,fract(vAlong/1.6)); float ra=band(abs(vAcross*1.5),.72,.06,px*.6); alb=mix(mix(alb,vec3(.50,.46,.40),.5),mix(vec3(.52,.47,.41)*(.75+.35*tie),vec3(.40,.38,.37),ra),vis); }
+  else if(m==35){ // tracks.ts: 1 the bed, 2 the bed with ties, 3 rails alone; 0 on a bridge, or seen from afar
+    road=.3; float how=floor(vInfo+.5), lay=floor(how/16.), d=vAcross*vW8*.5, sd=abs(d); how=mod(how,16.); bool tram=mod(how,2.)>.5, conc=mod(floor(how/2.),2.)>.5, yardy=how>3.5, deck=lay<.5&&vW8<15.; vec2 w=vW.xz;
+    vec2 p1=dFdx(w), p2=dFdy(w); float det=p1.x*p2.y-p1.y*p2.x; vec2 acr=vec2(dFdx(d)*p2.y-dFdy(d)*p1.y,dFdy(d)*p1.x-dFdx(d)*p2.x)/(abs(det)<1e-9?1e-9:det); acr/=max(length(acr),1e-4);
+    float worn=noise(w*.035)*.6+noise(w*.16)*.4, r=abs(sd-.7525);
+    if(lay>2.5){ float foot=tram?.07:.078; if(px>.9||r>foot+px*.45) discard; float top=1.-smoothstep(.036,.036+px*.6,r), whole=min(1.,.15/max(px,.15));
+      vec3 steel=yardy?mix(vec3(.29,.27,.255),vec3(.44,.435,.43),worn):vec3(.50,.51,.52), side=tram?vec3(.06):vec3(.135,.075,.048); alb=mix(vec3(.27,.245,.215),mix(side,steel,top),whole); shine=top*whole*(yardy?.35:.8); N=vec3(0.,1.,0.); }
+    else { if(lay>.5&&lay<1.5&&sd>2.02+.36*noise(w*.55)+.16*noise(w*2.7)) discard;
+      float fine=smoothstep(.20,.04,px), mid=smoothstep(1.2,.25,px), stone=noise(mat2(.80,.60,-.60,.80)*w*5.3)*.40+noise(mat2(.28,.96,-.96,.28)*w*9.7+noise(w*2.3)*3.)*.60; /* turned and bent, or the net the noise is made on shows */
+      alb=yardy?mix(vec3(.180,.166,.148),vec3(.270,.250,.222),worn):mix(vec3(.285,.262,.238),vec3(.375,.350,.325),worn); alb*=1.+(stone-.5)*1.2*fine+(noise(w*1.9)-.5)*.16*mid;
+      alb=mix(alb,vec3(.215,.140,.092),.38*smoothstep(.42,.05,r)); if(!yardy) alb*=1.-.20*smoothstep(.4,.1,sd); // rust off the rails, and what drips between them
+      alb=mix(alb,mix(vec3(.30,.27,.14),vec3(.13,.18,.06),uGrass),(yardy?.55:.35)*smoothstep(.62,.80,noise(w*.42)*.7+noise(w*2.1)*.3+(sd>1.5?.08:-.06)));
+      if(deck) alb=vec3(.105,.095,.085); else N=normalize(N+vec3(acr.x,0.,acr.y)*sign(d)*.24*clamp(uSunDir.y*2.2,.1,1.)*smoothstep(1.32,1.7,sd));
+      if(lay>1.5||lay<.5){ float each=conc?.625:deck?.4:.5, at=vAlong/each, own=h21(vec2(floor(at),floor(vW8)+how)), half1=conc?.13:.112, e=abs(fract(at)-.5)*each, see=smoothstep(.22,.07,px), long1=(deck?1.55:1.28)-.07*own;
+        float tie=(1.-smoothstep(half1,half1+px*.7,e))*(1.-smoothstep(long1,long1+px*.7,sd)); if(yardy) tie*=.55+.45*smoothstep(.30,.60,noise(w*.8)+.25*own);
+        vec3 wood=conc?mix(vec3(.40,.385,.355),vec3(.50,.485,.45),own):mix(vec3(.085,.066,.050),vec3(.205,.175,.142),own*own*.8+.2*worn); wood*=1.-.22*(conc?0.:1.)*fine*noise(vec2(vAlong*31.,d*2.)); wood=mix(wood,vec3(.16,.095,.06),.4*smoothstep(.2,.06,r));
+        alb*=1.-.30*see*(1.-smoothstep(0.,.07,abs(e-half1-.03)))*(1.-step(long1,sd)); /* the stones lie a little lower than the ties */ alb=mix(alb,wood,tie*see); alb=mix(alb,conc?vec3(.45,.435,.40):vec3(.135,.112,.088),(1.-see)*.42*(1.-smoothstep(1.2,1.3+px*.5,sd))); }
+      // each rail stands 18 cm high and throws a shade
+      float lean=clamp(dot(uSunDir.xz,acr)/max(uSunDir.y,.18)*.18,-.6,.6), sg=sign(d)*.7525, far1=sg-lean, k=smoothstep(min(sg,far1)-.03-px*.5,min(sg,far1)+.02,d)*(1.-smoothstep(max(sg,far1)-.02,max(sg,far1)+.03+px*.5,d)); if(px<.9) alb*=1.-.6*k*smoothstep(.9,.2,px)*clamp(uSunCol.y,0.,1.);
+      if(lay<.5&&px<.9){ float top=(1.-smoothstep(.036,.036+px*.6,r))*min(1.,.12/max(px,.12)); alb=mix(alb,vec3(.135,.075,.048),(1.-smoothstep(.078,.078+px*.5,r))*min(1.,.15/max(px,.15))); alb=mix(alb,vec3(.5,.5,.49),top); shine=top*.8; } } }
+  if(m==14&&uTracks>.5){ vec2 w=vW.xz; float big=noise(w*.012)*.6+noise(w*.06)*.4, fine=smoothstep(1.,.15,px); alb=mix(vec3(.245,.215,.180),vec3(.375,.335,.285),big)*(1.+(noise(mat2(.80,.60,-.60,.80)*w*3.1)*.5+noise(mat2(.28,.96,-.96,.28)*w*8.3+noise(w*1.7)*3.)*.5-.5)*.45*fine); alb=mix(alb,mix(vec3(.37,.33,.19),vec3(.17,.22,.08),uGrass),.6*smoothstep(.58,.76,noise(w*.028+30.)*.75+noise(w*.4)*.25)); } // cinders and gravel between the tracks of a yard, with weeds
   ${'' /* winter */}
   if(m==37){ vec3 V=normalize(cameraPosition-vW); float f=pow(1.-max(V.y,0.),3.), rip=noise(vW.xz*1.7+vec2(noise(vW.xz*.6)*2.)); alb=mix(vec3(.040,.075,.082),vec3(.30,.38,.43),clamp(f*.7+.10*rip,0.,1.)); } // basins and channels of a listing
-  float plow=road>.5?mix(.55,.12,smoothstep(28.5,31.5,float(m))):1.; float sn=uSnow*plow*smoothstep(.2,.75,N.y)*(.72+.28*smoothstep(.2,.7,rough)); if(m==26||m==37) sn*=.15;
+  float plow=road>.5?mix(.55,.12,smoothstep(28.5,31.5,float(m))):1.; float sn=uSnow*plow*smoothstep(.2,.75,N.y)*(.72+.28*smoothstep(.2,.7,rough)); if(m==26||m==37||shine>.1) sn*=.15;
   alb=mix(alb,vec3(.86,.88,.92),clamp(sn,0.,1.)); alb*=1.-.34*uWet*(1.-sn)*(road>.5||!veg?1.:.45);
   gGround=1.; vec3 c=lit(alb,N,vW,1.);
   if(uWet>.02&&!veg&&sn<.5){ vec3 V=normalize(cameraPosition-vW); vec3 R=reflect(-V,normalize(N+vec3(noise(vW.xz*.09)-.5,0.,noise(vW.zx*.09+.4)-.5)*.05)); float fr=.03+.6*pow(1.-max(V.y,0.),5.); c+=sky(R)*fr*uWet*(road>.5?1.:.35); }
+  if(shine>.01){ vec3 V=normalize(cameraPosition-vW), R=reflect(-V,normalize(vec3((noise(vW.xz*.7)-.5)*.10,1.,(noise(vW.zx*.7+.4)-.5)*.10))); c=mix(c,sky(R)*vec3(.70,.74,.80),shine*(.42+.5*pow(1.-max(V.y,0.),3.))); } // the worn top of a rail mirrors the sky
   ${'' /* street lamps */}
   if(road>.5&&m!=33&&m!=34&&uLamps>.01){
     float sp=m==32?46.:m==31?36.:44.; float a=fract(vAlong/sp)-.5; float sd=m==32?vAcross*.4:vAcross*vW8*.5; float q=exp(-(a*a*sp*sp+sd*sd)/(m==32?260.:120.));
@@ -176,7 +197,7 @@ const LIFT = 0.8;
 export function groundMaterial(mode: 'base' | 'overlay' | 'structure' | 'far' | 'faroverlay') {
   const far = mode.startsWith('far'), ov = mode === 'overlay' || mode === 'faroverlay';
   const m = new THREE.ShaderMaterial({
-    uniforms: { ...U, uLift: { value: ov ? (far ? 2.5 : LIFT) : 0 }, uLampKinds: mode === 'overlay' ? U.uLampKinds : { value: 0 } /* the pools lie on the ground, so a bridge keeps its pattern, but for the light map, which falls on it too */, uPal: { value: col }, uLotKinds: { value: CITY.stalls ? 1 : 0 }, uEarth: { value: CITY.earthworks ? 1 : 0 }, ...cropUniforms, uLawn: lawn, uLots: { value: null }, uHomes: { value: null }, uHasLots: { value: 0 }, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 }, uFarO: { value: new THREE.Vector2() } },
+    uniforms: { ...U, uLift: { value: ov ? (far ? 2.5 : LIFT) : 0 }, uLampKinds: mode === 'overlay' ? U.uLampKinds : { value: 0 } /* the pools lie on the ground, so a bridge keeps its pattern, but for the light map, which falls on it too */, uPal: { value: col }, uLotKinds: { value: CITY.stalls ? 1 : 0 }, uEarth: { value: CITY.earthworks ? 1 : 0 }, uTracks: { value: CITY.tracks ? 1 : 0 }, ...cropUniforms, uLawn: lawn, uLots: { value: null }, uHomes: { value: null }, uHasLots: { value: 0 }, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 }, uFarO: { value: new THREE.Vector2() } },
     vertexShader: VERT, fragmentShader: FRAG, side: mode === 'structure' || mode === 'base' || mode === 'far' ? THREE.DoubleSide : THREE.FrontSide,
   });
   if (ov) { m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -1.5; m.polygonOffsetUnits = -6; }

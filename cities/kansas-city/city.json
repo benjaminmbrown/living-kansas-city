@@ -209,6 +209,7 @@
   "lawns": true,
   "roundabouts": "pavers",
   "stalls": true,
+  "tracks": true,
   "earthworks": true,
   "works": "/works/index.json",
   "crossings": "/crossings",

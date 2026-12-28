@@ -57,7 +57,7 @@ void main(){
   else if(p==3) c=mix(vec3(.33,.46,.17)*(.88+.2*step(.5,fract(vP.y*3.5))),dry*1.12,ripe); // the husk, ribbed along
   else if(p==4) c=mix(vec3(.80,.66,.28),vec3(.34,.19,.09),smoothstep(100.,130.,vA.x)); // yellow-tan threads that brown
   else c=mix(corn?vec3(.30,.40,.15):vec3(.28,.36,.14),dry,max(ripe,vA.w));
-  c=mix(c,vec3(.86,.88,.92),clamp(uSnow*.55*vN.y,0.,1.)); c*=1.-.2*uWet; vec3 N=normalize(vN); float shade=mix(corn?.34:.42,1.,smoothstep(.0,corn?.85:.7,vH)); if(vA.w>.5) shade=.8;
+  c*=mix(uCropTone[corn?4:5],vec3(1.),max(ripe,vA.w)); c=mix(c,vec3(.86,.88,.92),clamp(uSnow*.55*vN.y,0.,1.)); c*=1.-.2*uWet; vec3 N=normalize(vN); float shade=mix(corn?.34:.42,1.,smoothstep(.0,corn?.85:.7,vH)); if(vA.w>.5) shade=.8;
   gl_FragColor=vec4(fog(lit(c*shade,N,vW,shade),vW,cameraPosition),1.);
 }`;
 
