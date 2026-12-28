@@ -57,7 +57,7 @@ Then check what it guessed:
 - **`trains`.** Freight trains on the city's real main lines, by a made-up timetable that repeats: the path of a file among the static files. Trains, cards and
   layer all say they are simulated. `cities/kansas-city/bake/trains.py` makes one from OpenStreetMap extracts.
   `tools/bake/horns.py` adds the seconds at which trains come to roads that cross the track. With them, and sounds switched on, trains sound the horn there:
-  as loud as at that distance from the eye, and as late as sound takes to arrive.
+  from the front of the train as it is drawn, as loud as at that distance from the camera. Engine and wheels are heard close by, from the nearest car, with or without that file.
 
 There is nothing to set up for walks, bike rides and drives (`web/src/live/outing.ts`): they find their way over the streets and sidewalks the ground is drawn from.
 - **`boats`.** Made-up boats on the city's lakes and large rivers: the path of a file among the static files, made by `tools/bake/boats.py` from the layers that

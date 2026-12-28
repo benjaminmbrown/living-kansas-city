@@ -47,8 +47,8 @@ export class Track {
 }
 export interface Run { id: string; run: number; line: number; /** metres the front has come */ head: number; speed: number; train: Made }
 
-/** m/s */ const SOUND = 343;
 export interface Horn { id: string; own: number; x: number; /** over the ground */ y: number; z: number; /** m/s towards the listener */ near: number }
+export interface Passing { id: string; what: 'engine' | 'wheels'; own: number; /** m/s */ v: number; x: number; /** over the ground */ y: number; z: number; d: number }
 /** Two long, a short and a long one, the last until the front is on the road: when the horn sounds, in seconds before that. */
 const SIGNAL = [[17, 12.8], [11.8, 7.6], [6.6, 5.4], [4.4, 0]];
 export const signal = (t: number, roads: number[]): boolean => { const next = roads.find((r) => r > t); return next !== undefined && SIGNAL.some(([a, b]) => next - t <= a && next - t > b); };
@@ -56,13 +56,21 @@ export const signal = (t: number, roads: number[]): boolean => { const next = ro
 export class Timetable {
   tracks: Track[]; private made = new Map<string, Made>();
   constructor(public file: TrainFile) { this.tracks = file.lines.map((l) => new Track(l)); }
-  /** The trains whose horn is heard at a spot at a moment: as sound takes its time, each is where it was when it made the sound that arrives now. */
+  /** The trains that sound the horn at a moment within reach of a spot. The sound is where the front of the train is drawn: a horn that comes late, as it would, seems to come from bare track behind it. */
   blowing(now: number, x: number, z: number, reach: number): Horn[] {
     const list: Horn[] = [], P = this.file.period; if (!this.file.horns) return list;
-    this.file.runs.forEach(([line, at], run) => { const tr = this.tracks[line], roads = this.file.horns![line] ?? []; for (let t = now - at - Math.floor((now - at) / P) * P; t < tr.time + reach / SOUND; t += P) {
-      const was = (sec: number) => { const [a, b, c] = tr.at(tr.along(Math.max(0, sec))); return { x: a, y: c, z: b, d: Math.hypot(a - x, b - z) }; }; let q = was(t), made = t - q.d / SOUND; q = was(made); made = t - q.d / SOUND; if (q.d > reach || made < 0 || made > tr.time || !signal(made, roads)) continue;
-      const next = was(made + 1); list.push({ id: `${run}`, own: lot(run * 31 + 5), x: q.x, y: q.y, z: q.z, near: q.d - next.d });
+    this.file.runs.forEach(([line, at], run) => { const tr = this.tracks[line], roads = this.file.horns![line] ?? []; for (let t = now - at - Math.floor((now - at) / P) * P; t < tr.time; t += P) {
+      const was = (sec: number) => { const [a, b, c] = tr.at(tr.along(Math.max(0, sec))); return { x: a, y: c, z: b, d: Math.hypot(a - x, b - z) }; }; if (!signal(t, roads)) continue; const q = was(t); if (q.d > reach) continue;
+      const next = was(t + 1); list.push({ id: `${run}`, own: lot(run * 31 + 5), x: q.x, y: q.y, z: q.z, near: q.d - next.d });
     } }); return list;
+  }
+  /** What else is heard of the trains near a spot: the engine at the front, and the wheels of whichever car is nearest. */
+  passing(now: number, x: number, z: number, reach: number): Passing[] {
+    const list: Passing[] = []; for (const r of this.out(now)) {
+      const tr = this.tracks[r.line], from = Math.max(0, r.head - r.train.length), to = Math.min(tr.len, r.head), spot = (s: number) => { const [a, b, c] = tr.at(s); return { x: a, y: c, z: b, d: Math.hypot(a - x, b - z) }; }; if (to <= from) continue;
+      const front = spot(to); if (r.head <= tr.len && front.d < reach) list.push({ id: r.id, what: 'engine', own: lot(r.run * 31 + 5), v: r.speed, ...front });
+      let best = front; for (let s = from; s < to; s += 25) { const q = spot(s); if (q.d < best.d) best = q; } if (best.d < reach) list.push({ id: r.id, what: 'wheels', own: lot(r.run * 31 + 9), v: r.speed, ...best });
+    } return list;
   }
   out(now: number): Run[] {
     const list: Run[] = [], P = this.file.period, seen = new Set<string>();
@@ -85,8 +93,8 @@ export class Trains {
     this.beams.frustumCulled = false; this.beams.renderOrder = 12; this.group.add(this.beams); this.group.visible = false; en.scene.add(this.group);
   }
   private heard = { at: 0, now: 0 };
-  /** Horns heard at a spot; none while time stands still or runs fast, or the trains are switched off. */
-  horns(x: number, z: number, reach: number): Horn[] { const now = this.clock(), at = performance.now(), h = this.heard, pace = (now - h.now) / Math.max(1, at - h.at); this.heard = { at, now }; return !this.table || !this.on() || pace < 0.5 || pace > 2 ? [] : this.table.blowing(now / 1000, x, z, reach); }
+  /** What is heard of the trains at a spot; nothing while time stands still or runs fast, or no trains are drawn. */
+  sounds(x: number, z: number): { horns: Horn[]; passing: Passing[] } { const now = this.clock(), at = performance.now(), h = this.heard, pace = (now - h.now) / Math.max(1, at - h.at); this.heard = { at, now }; return !this.table || !this.group.visible || pace < 0.5 || pace > 2 ? { horns: [], passing: [] } : { horns: this.table.blowing(now / 1000, x, z, 6000), passing: this.table.passing(now / 1000, x, z, 1500) }; }
   load(f: TrainFile) { this.table = new Timetable(f); }
   private b(k: string) { let b = this.batch.get(k); if (!b) this.batch.set(k, (b = new Batch(MODELS[k].geo, false, this.group, (o) => this.en.casters.push(o)))); return b; }
   update() {

@@ -68,7 +68,14 @@ describe('the order of the panel', () => {
 describe('the fun section', () => {
   it('holds what is made up for the joy of it, and nothing real', async () => {
     if (CITY.id !== 'kansas-city') return; const { LAYERS } = await layers('all'), fun = LAYERS.filter((l) => l.group === 'Fun'), ids = fun.map((l) => l.id);
-    expect(ids).toEqual(expect.arrayContaining(['race', 'trains'])); expect(fun.every((l) => l.note === 'simulated')).toBe(true); expect(LAYERS.find((l) => l.id === 'decor')?.group ?? 'Fun').toBe('Fun'); // no lights between seasons
+    expect(ids.filter((id) => id !== 'decor')).toEqual([]); expect(fun.every((l) => l.note === 'simulated')).toBe(true); expect(LAYERS.find((l) => l.id === 'decor')?.group ?? 'Fun').toBe('Fun'); // no lights between seasons
+  });
+});
+describe('the moving section', () => {
+  it('holds all that is animated, and says which of it is simulated', async () => {
+    if (CITY.id !== 'kansas-city') return; const { LAYERS } = await layers('all'), moving = LAYERS.filter((l) => l.group === 'Moving');
+    expect(moving.map((l) => l.id)).toEqual(expect.arrayContaining(['trains', 'people', 'boats', 'herds', 'rides', 'zoolife', 'sites', 'airports', 'fleets', 'race', 'waste', 'traffic']));
+    for (const l of moving) { const live = !!(l.kinds?.length || l.events?.length); expect(/^simulated/.test(l.note ?? ''), l.id).toBe(!live); } // a real bus or plane must not be called made up
   });
 });
 describe('boundaries and statistics', () => {

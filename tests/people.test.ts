@@ -32,6 +32,10 @@ describe('on the map', () => {
   const world = (n: Now, f: PeopleFile, t = 1e6) => { const en: any = { scene: new THREE.Scene(), casters: [], mpp: 0.1, city: { heightData: true, height: () => 5, more: 1 }, rig: { pose: { x: 0, z: 0, dist: 100 } } }; const p = new People(en, () => true, () => t * 1000, () => n, { play: () => true, pitch: () => true }); p.load(f); p.update(); return p; };
   const f: PeopleFile = { asOf: '', walks: Array.from({ length: 30 }, (_, i) => [-900, i * 10, 1800, 0]), doors: [], lots: [], lawns: [] };
   it('draws walkers by day and none at night', () => { expect(world(noon, f).count).toBeGreaterThan(8); expect(world({ ...noon, light: false }, f).count).toBe(0); });
+  it('gives those near the camera knees and elbows, and those far off the simple figure in the same step', () => {
+    const at = (y: number) => { const p = world(noon, f), en = (p as any).en; en.mpp = 0.0006 * y; en.rig.pose.dist = y; en.rig.cam = { position: new THREE.Vector3(0, y, 0) }; const parts: string[] = [], put = (p as any).put.bind(p); (p as any).put = (k: string, ...r: any[]) => { parts.push(k); put(k, ...r); }; p.update(); return parts; };
+    const near = at(25), far = at(140); expect(near).toContain('shin'); expect(near).toContain('fore'); expect(far).toContain('leg'); expect(far).not.toContain('shin');
+  });
   it('never draws more than it may', () => { expect(world(noon, { ...f, walks: Array.from({ length: 2000 }, (_, i) => [-900, i % 300, 1800, 0]) }).count).toBeLessThanOrEqual(260); });
   it('shoppers stay on the way between the lot and the door', () => { const g = { asOf: '', walks: [], lots: [], lawns: [], doors: [[SHOP, 0, 0, ...Array.from({ length: 24 }, (_, i) => (i % 2 ? 300 : i * 10 - 120))]] }; let seen = 0; for (let t = 0; t < 300; t += 10) seen += world({ ...noon, hour: 14 }, g, t).count; expect(seen).toBeGreaterThan(10); });
 });
