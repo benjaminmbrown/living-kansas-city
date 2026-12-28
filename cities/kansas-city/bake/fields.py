@@ -47,7 +47,7 @@ def rows_of(fields, sites, skip):
     import shapely
     tree, left, kept = shapely.STRtree([s['geom'] for s in sites]), Counter(), []
     for i, t, g in fields:
-        if i in skip: left['on another list'] += 1; continue
+        if i in skip or i == 'w922219320': left['on another list'] += 1; continue # that one is for tractors with pedals (bake/farmstead.json)
         k = what(t)
         if not k: left['not a field or court'] += 1; continue
         if GONE.search(t.get('name') or ''): left['closed'] += 1; continue

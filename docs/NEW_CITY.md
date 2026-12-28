@@ -84,6 +84,8 @@ Then check what it guessed:
   the survey, whose hills are made up. Name the park in `--without` of `parkland.py` too, or its fences are drawn twice. `cities/kansas-city/adapters/culture/rides.ts` shows how to make cards of the second file.
 - **`zoo`.** A zoo in detail: `CITY=<id> ZOO_TOWN="Your City, State" python tools/bake/zoo.py <way number of the zoo> region.osm.pbf cities/<id>/static/zoo/index.json cards.json` takes its fences,
   walls, railway, chairlift and boat from OpenStreetMap, and puts made-up animals where the map says a kind is kept. The second file is for cards; `cities/kansas-city/adapters/culture/zoo.ts` shows how to use it.
+  A farm that people visit is one more such file, and `zoo` then a list: write by hand which mapped pens there are and what the farm says it keeps (`cities/kansas-city/bake/farmstead.json`), and run
+  `CITY=<id> python tools/bake/farmstead.py <that file> region.osm.pbf cities/<id>/static/farmstead/index.json cards.json`. It adds fences, animals, round bird cages, a track for pedal tractors and a horse-drawn wagon; the last two run in the season you give. In a listing, `"wall": "barn"` makes a building a red barn.
 - **`works`.** The open tanks, basins and lagoons of water and sewage works, from OpenStreetMap: `CITY=<id> python tools/bake/works.py region.osm.pbf` makes the file. Their outlines are mapped; walls and
   water are drawn the usual way.
 - **`listings`.** What someone knows of a single place, such as an apartment complex, that the map data lacks: how its buildings look, open carports, young trees, a pool deck. One small file for each

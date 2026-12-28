@@ -166,8 +166,8 @@ export interface City {
   lotLines?: string;
   /** A file among the static files with where made-up cattle, horses, bison and elk graze on the pastures around the city (see web/src/live/herds.ts), made by tools/bake/herds.py. */
   herds?: string;
-  /** A file among the static files with the fences of a zoo and its made-up animals and rides (see web/src/live/zoo.ts), made by tools/bake/zoo.py. */
-  zoo?: string;
+  /** A file among the static files with the fences of a zoo and its made-up animals and rides (see web/src/live/zoo.ts), made by tools/bake/zoo.py, or of a farm that people visit, by tools/bake/farmstead.py; or a list of such files. */
+  zoo?: string | string[];
   /** A file among the static files with a theme park's coasters, railway, slides and rides (see web/src/live/rides.ts), made by tools/bake/rides.py. */
   rides?: string;
   /** The color of lakes, ponds, creeks and rivers seen from above, such as "#36402f". Left out, they are a clear blue-green. */

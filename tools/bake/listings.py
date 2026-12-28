@@ -10,7 +10,7 @@ Reads every cities/<id>/bake/listings/*.json and writes cities/<id>/static/listi
       "card": { "id": "x-..", "kind": "Apartment complex", "outline": [[lon, lat], ..] } }
 
 `card` is for a place that has no name on the map yet, in a city with `labels.names`: run this again after whatever writes those files. Give `"id"` alone to add to the card there is.
-`at` is any point on the building; TILES says what stands there. `open` is a carport or a shelter: a roof of that height in metres on nothing to look through. `paving` is a plaza, parking, gravel,
+`at` is any point on the building, `wall` one of STYLE or "barn"; TILES says what stands there. `open` is a carport or a shelter: a roof of that height in metres on nothing to look through. `paving` is a plaza, parking, gravel,
 rubble, worked earth, a garden bed ("kind": "bed", with "plants": flowers, mixed, grasses or shrubs), water in a basin, or a strip of a sod field ("kind": "sod", with a "state": ready, young, cut, bare, worked, or track for where a sprinkler's wheels go; "rows": degrees from east towards south) inside a "ring", or along a "line" of some "width" in metres; what comes later lies on top. `fields` turns the farm
 fields around a point, each [lon, lat], into sod: [ { "ring": [[lon, lat], ..], "rows": 90, "state": "ready" } ]. A tree without a
 crown gets one that suits its height. Draw from what you may use, and write no more in `from` than is so. Pictures you looked at do not belong in the repository.
@@ -90,7 +90,8 @@ def main():
             x, n = map(float, fwd(*b['at'])); g = outline(tiles, x, n)
             if g is None: raise SystemExit(f"{d['name']}: no building at {b['at']}")
             c = shapely.get_coordinates(g.exterior)[:-1]; o = {'ring': np.round(np.column_stack([c[:, 0], -c[:, 1]]), 1).ravel().tolist()}
-            if 'wall' in b: o['style'] = STYLE[b['wall']]
+            if 'wall' in b: o['style'] = STYLE['wood' if b['wall'] == 'barn' else b['wall']]
+            if b.get('wall') == 'barn': o['tint'] = 10 # see buildings.ts
             if 'open' in b: o['open'] = b['open']; o.setdefault('style', STYLE['structure'])
             if 'high' in b: o['high'] = b['high']
             if 'shade' in b: o['shade'] = round(b['shade'] * 255)

@@ -1,0 +1,28 @@
+{
+ "way": 254375616,
+ "name": "Deanna Rose Children's Farmstead",
+ "town": "Overland Park, Kansas",
+ "read": "2026-12-27",
+ "page": "https://www.opkansas.gov/678/Animals",
+ "season": [401, 1031],
+ "pens": [
+  { "way": 922219391, "sure": true, "name": "Goats", "kinds": [["goat", 9]] },
+  { "way": 922219392, "name": "Pen by the goats", "kinds": [["sheep", 5]] },
+  { "way": 922219373, "name": "Barnyard", "kinds": [["cow", 5]] },
+  { "way": 922219360, "name": "Pen south of the shelter", "kinds": [["bison", 3]] },
+  { "way": 922219387, "name": "Pen by the east barn", "kinds": [["donkey", 2], ["llama", 1], ["hog", 3]] },
+  { "ring": [[-10951, 24607], [-10934, 24592], [-10919, 24600], [-10921, 24617], [-10905, 24624], [-10905, 24672], [-10933, 24672], [-10934, 24650], [-10951, 24649]], "day": "2026-12-27", "name": "Pasture by the west barn", "kinds": [["horse", 5]] }
+ ],
+ "cages": [922219375, 922219376, 922219377, 922219378, 922219379, 922219380],
+ "track": 922219320,
+ "wagon": { "ways": [922219355, 922219358, 110462283, 544666470, 922219341, 922219340, 110462275], "from": [-10937, 24704], "to": [-10693, 24683] },
+ "cards": [
+  { "id": "animals", "name": "Animals of the farmstead", "type": "Animals", "at": [-10852, 24668], "say": "Bison, bobcats, cattle, horses, ponies, donkeys, goats, a llama, pigs, prairie dogs, rabbits, sheep, turkeys, waterfowl, turtles, koi, and birds of prey that can no longer fly" },
+  { "id": "dairy", "name": "Cow milking", "type": "Activity", "say": "In the Dairy Barn, twice a day in the season. The map does not say which building that is" , "at": [-10914, 24687] },
+  { "way": 922219320, "name": "Pedal tractor track", "type": "Activity", "say": "Children drive small tractors with pedals. The ones on the map are simulated" },
+  { "id": "wagon", "name": "Wagon rides", "type": "Activity", "wagon": true, "say": "A wagon drawn by Belgian draft horses, through the woods at the edge of the farmstead. The one on the map is simulated, and the way it takes is assumed" },
+  { "way": 1139766170, "name": "Fishing Pond", "type": "Activity", "say": "Fishing with cane poles, from the dock and the bank" },
+  { "way": 875902759, "name": "Public Playground", "type": "Playground", "say": "Outside the gate, beside the picnic shelter. Free" },
+  { "node": 8561504301, "name": "Tickets", "type": "Entrance" }
+ ]
+}

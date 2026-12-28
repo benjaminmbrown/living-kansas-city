@@ -9,7 +9,7 @@ void main(){ vec4 w=modelMatrix*vec4(pos4.xyz,1.); vW=w.xyz; vP=pos4.xyz*2047.93
   if(floor(yr4.x*255.+.5)+floor(yr4.y*255.+.5)*256.>uYear) gl_Position=vec4(2.,2.,2.,1.); }`;
 
 // styles: 0 wood 1 brick 2 brownstone 3 stone 4 concrete 5 glass 6 industrial 7 civic 8 structure 9 modern
-// tints, for named landmarks: 1 gilded dome 2 mirror glass 3 white steeple 4 white shells, glass south front 5 ballpark green 6 lit sign 7 no windows 8 tall arched windows 9 white structure
+// tints, for named landmarks: 1 gilded dome 2 mirror glass 3 white steeple 4 white shells, glass south front 5 ballpark green 6 lit sign 7 no windows 8 tall arched windows 9 white structure 10 a barn: red boards, a metal roof, few windows
 const FRAG = COMMON_FRAG + AWAKE_GLSL + /* glsl */ `
 varying vec3 vW; varying vec3 vP; varying vec3 vR; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uMode,uMaskLo;
 vec3 pick(vec3 a,vec3 b,vec3 c,vec3 d,float r){return r<.25?a:r<.5?b:r<.75?c:d;}
@@ -32,6 +32,7 @@ void main(){
   else { wall=pick(vec3(.56,.55,.53),vec3(.64,.60,.55),vec3(.40,.38,.37),vec3(.58,.40,.31),r); roof=vec3(.52,.51,.49); fh=3.4; ww=2.1; wf=.6; wfh=.62; glass=.35; }
   if(tint==2){ wall=vec3(.13,.21,.30); fh=3.8; ww=1.5; wf=.97; wfh=.9; glass=1.; }
   if(tint==9||tint==4){ wall=vec3(.84,.84,.82); roof=vec3(.80,.80,.78); }
+  if(tint==10){ wall=mix(vec3(.29,.10,.075),vec3(.35,.14,.10),r2); roof=mix(vec3(.46,.46,.45),vec3(.33,.32,.31),step(.6,r3)); fh=3.6; ww=5.2; wf=.15; wfh=.24; }
   if(tint==7) wf=0.;
   if(tint==8){ fh=13.; ww=6.5; wf=.46; wfh=.7; }
   wall=mix(vec3(dot(wall,vec3(.333))),wall,.92); wall*=.92+.18*r3;

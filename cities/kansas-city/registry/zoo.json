@@ -22,5 +22,29 @@
   },
   "limitations": "Which animals are kept where is what mappers wrote down, some of it years ago; each card has the day. Hours, prices and which animals are out are not known. The animals and rides drawn are simulated.",
   "adapter": "cities/kansas-city/adapters/culture/zoo.ts"
+ },
+ {
+  "id": "kc-farmstead",
+  "name": "Deanna Rose Children's Farmstead, pens and activities (OpenStreetMap and the city's pages)",
+  "provider": "OpenStreetMap contributors; City of Overland Park, Kansas",
+  "category": "culture",
+  "docs": "https://www.opkansas.gov/678/Animals",
+  "endpoint": "https://download.geofabrik.de/north-america/us.html",
+  "dataType": "OpenStreetMap ways, baked to a JSON file in the repo with cities/kansas-city/bake/farmstead.json",
+  "coverage": "The farmstead at 13800 Switzer Road, Overland Park, Kansas",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none while serving",
+  "updateFrequency": "re-bake by hand with tools/bake/farmstead.py",
+  "observedLatency": null,
+  "license": "ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/) for the shapes; from the city's pages only facts, in our own words",
+  "class": "static",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-27",
+   "result": "looked at on the map"
+  },
+  "limitations": "The city says which animals it keeps, not in which pen: only the goats' pen is mapped by name, the other pens are a guess and every card says so. The animals, tractors and wagon drawn are simulated.",
+  "adapter": "cities/kansas-city/adapters/culture/farmstead.ts"
  }
 ]

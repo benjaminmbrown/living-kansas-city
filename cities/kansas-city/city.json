@@ -152,7 +152,8 @@
     {"name": "Kansas City International Airport, MO", "lat": 39.29844, "lon": -94.72048, "dist": 1000, "tilt": 26},
     {"name": "Charles B. Wheeler Downtown Airport, Kansas City, MO", "lat": 39.11956, "lon": -94.59117, "dist": 900, "tilt": 24},
     {"name": "Unity Village, MO", "lat": 38.94745, "lon": -94.40752, "dist": 420, "tilt": 22, "up": 20},
-    {"name": "Longview Lake, MO", "lat": 38.90597, "lon": -94.47143, "dist": 1900, "tilt": 26, "day": true}
+    {"name": "Longview Lake, MO", "lat": 38.90597, "lon": -94.47143, "dist": 1900, "tilt": 26, "day": true},
+    {"name": "Deanna Rose Children's Farmstead, Overland Park, KS", "lat": 38.87708, "lon": -94.70345, "dist": 330, "tilt": 30, "up": 4, "day": true}
   ],
   "waters": "/waters",
   "golf": "/golf",
@@ -196,7 +197,7 @@
   "waste": { "rounds": "/waste/rounds", "sites": "/waste/index.json" },
   "fleets": "/fleets/index.json",
   "herds": "/herds/index.json",
-  "zoo": "/zoo/index.json",
+  "zoo": ["/zoo/index.json", "/farmstead/index.json"],
   "rides": "/rides/index.json",
   "lakeColor": "#364649",
   "pitches": "/pitches/index.json",
@@ -682,7 +683,7 @@
     },
     { "id": "bike-trails", "name": "Mountain bike & park trails", "group": "Play", "on": true, "kinds": ["place"], "sources": "^kc-trails$", "icon": "bike", "color": "#8c6b3f", "far": 10, "size": 11, "filled": true },
     { "id": "themepark", "name": "Theme park", "group": "Play", "on": true, "kinds": ["place"], "sources": "^kc-rides$", "icon": "star", "color": "#94503e", "far": 1.6, "size": 10, "filled": true, "quiet": true },
-    { "id": "zoo", "name": "Zoo", "group": "Play", "on": true, "kinds": ["place"], "sources": "^kc-zoo$", "icon": "leaf", "color": "#8a5a2c", "far": 1.6, "size": 10, "filled": true, "quiet": true },
+    { "id": "zoo", "name": "Zoo and farmstead", "group": "Play", "on": true, "kinds": ["place"], "sources": "^kc-(zoo|farmstead)$", "icon": "leaf", "color": "#8a5a2c", "far": 1.6, "size": 10, "filled": true, "quiet": true },
     { "id": "gardens", "name": "Arboretum & gardens", "group": "Play", "on": true, "kinds": ["place"], "sources": "^kc-gardens$", "icon": "leaf", "color": "#4f7d4c", "far": 1.6, "size": 11, "filled": true },
     { "id": "complexes", "name": "Sports complex maps", "group": "Play", "on": true, "kinds": ["place"], "sources": "^kc-complexes$", "icon": "goal", "color": "#4f6d8a", "far": 4, "size": 12, "filled": true },
     { "id": "schoolfields", "name": "School sports fields", "group": "Play", "on": true, "kinds": ["place"], "sources": "^kc-schoolfields$", "icon": "goal", "color": "#7a6a3f", "far": 2, "size": 11, "filled": true },
