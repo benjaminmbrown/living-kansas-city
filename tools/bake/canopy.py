@@ -15,7 +15,8 @@ SC = 32767 / 16
 
 
 def radius(t, c):
-    """Of each crown in metres: as measured, or what goes with its height."""
+    """Of each crown in metres: as measured, but no narrower than web/src/engine/crowns.ts draws it, or what goes with its height."""
+    c = np.where((c > 0) & (c < t[:, 3] * .2), c + (t[:, 3] * .2 - c) * .8, c)
     return np.where(c > 0, c * .1, np.minimum(t[:, 3] * .1 * .37, 6.4))
 
 

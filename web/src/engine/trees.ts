@@ -6,7 +6,13 @@ import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
  * boughs and fewer, larger clumps (MID), then as crowns (treeGeometry). They cross over by a dither pattern in which each pixel belongs to exactly
  * one of them. In the shadow pass (CAST) trees within uShadR cast their boughs, and the rest their crowns. `crown` is a measured crown radius in
  * decimetres; a city whose tiles have none gets one guessed from the height. */
+/** What share of the trees stands at a distance. The ground takes the colour of leaves for the rest of them, so both follow this one rule. */
+export const TREE_KEEP = 'float treeKeep(float d,float R){ return 1.-smoothstep(R*.3,R,d); }';
+export const treeKeep = (d: number, R: number) => { const t = Math.min(1, Math.max(0, (d - R * 0.3) / (R * 0.7))); return 1 - t * t * (3 - 2 * t); };
+/** A tree grows from nothing to its size over this much of the share, so that none pops up. */
+export const TREE_GROW = 0.15;
 const V_BODY = /* glsl */ `
+attribute float rank; uniform float uTreeR,uBorn; ${TREE_KEEP}
 attribute vec4 inst; attribute float crown; uniform float uNearR,uMidR,uShadR,uPx; uniform vec3 uEye; varying float vNear; varying float vFar; varying float vRad; varying vec2 vM; varying vec4 vMid;
 #ifdef NEAR
 #ifndef MID
@@ -45,6 +51,7 @@ void main(){
 #endif
   float hk=crown>0.?clamp(rad*3.4/H,.45,1.):1.; vMid=vec4((modelMatrix*vec4(foot+vec3(0.,H*(1.-.42*hk),0.),1.)).xyz,H*.44*hk);
   float eye=distance(uEye,(modelMatrix*vec4(foot,1.)).xyz); vNear=uNearR>0.?1.-smoothstep(uNearR*.82,uNearR,eye):0.; vFar=max(vNear,uMidR>0.?1.-smoothstep(uMidR*.8,uMidR,eye):0.);
+  if(uTreeR>0.) q*=clamp((treeKeep(eye,uTreeR)*uBorn*1.15-rank)/.15,0.,1.); // each tree by its own distance, whatever square of the map it is in
 #ifdef CAST
   #ifdef NEAR
   if(eye>=uShadR) q*=0.;
@@ -137,16 +144,16 @@ void main(){
   gl_FragColor=vec4(fog(c,vW,cameraPosition),alpha);
 }`;
 export const treeUniforms = { uKeep: { value: 1 }, uA2C: { value: 1 }, /** metres from the eye within which trees are drawn leaf by leaf; 0 for none */ uNearR: { value: 0 }, /** metres within which they have their boughs */ uMidR: { value: 0 }, /** and within which those cast the shadow */ uShadR: { value: 0 }, uEye: { value: new THREE.Vector3() } };
-export const foliageMaterial = new THREE.ShaderMaterial({ uniforms: { ...U, ...treeUniforms }, vertexShader: '#define NEAR\n' + COMMON_VERT + V_BODY, fragmentShader: NEAR_FRAG, alphaToCoverage: true, side: THREE.DoubleSide });
-export const boughMaterial = new THREE.ShaderMaterial({ uniforms: { ...U, ...treeUniforms }, vertexShader: '#define NEAR\n#define MID\n' + COMMON_VERT + V_BODY, fragmentShader: '#define MID\n' + NEAR_FRAG, alphaToCoverage: true, side: THREE.DoubleSide });
-export const treeMaterial = new THREE.ShaderMaterial({ uniforms: { ...U, ...treeUniforms }, vertexShader: COMMON_VERT + V_BODY, fragmentShader: FRAG, alphaToCoverage: true });
+export const foliageMaterial = new THREE.ShaderMaterial({ uniforms: { ...U, ...treeUniforms, uBorn: { value: 1 } }, vertexShader: '#define NEAR\n' + COMMON_VERT + V_BODY, fragmentShader: NEAR_FRAG, alphaToCoverage: true, side: THREE.DoubleSide });
+export const boughMaterial = new THREE.ShaderMaterial({ uniforms: { ...U, ...treeUniforms, uBorn: { value: 1 } }, vertexShader: '#define NEAR\n#define MID\n' + COMMON_VERT + V_BODY, fragmentShader: '#define MID\n' + NEAR_FRAG, alphaToCoverage: true, side: THREE.DoubleSide });
+export const treeMaterial = new THREE.ShaderMaterial({ uniforms: { ...U, ...treeUniforms, uBorn: { value: 1 } }, vertexShader: COMMON_VERT + V_BODY, fragmentShader: FRAG, alphaToCoverage: true });
 export const boughDepth = new THREE.ShaderMaterial({
-  uniforms: { ...U, ...treeUniforms }, vertexShader: '#define NEAR\n#define MID\n#define CAST\n' + COMMON_VERT + V_BODY, side: THREE.DoubleSide, colorWrite: false,
+  uniforms: { ...U, ...treeUniforms, uBorn: { value: 1 } }, vertexShader: '#define NEAR\n#define MID\n#define CAST\n' + COMMON_VERT + V_BODY, side: THREE.DoubleSide, colorWrite: false,
   fragmentShader: `precision highp float; uniform float uLeaf; varying vec4 vLeaf; varying float vR;${TWIGS}
 void main(){ if(vLeaf.w<0.) return; float seed=vLeaf.w+vR*17., ign=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), r=length(vLeaf.xy); if(vR<=.86&&fract(seed*7.13)>uLeaf){ if(twigs(vLeaf.xy,seed,length(fwidth(vLeaf.xy)))*.8<ign) discard; } else if(r>.95||ign>.86) discard; }`,
 });
 export const treeDepth = new THREE.ShaderMaterial({
-  uniforms: { ...U, ...treeUniforms }, vertexShader: '#define CAST\n' + COMMON_VERT + V_BODY,
+  uniforms: { ...U, ...treeUniforms, uBorn: { value: 1 } }, vertexShader: '#define CAST\n' + COMMON_VERT + V_BODY,
   fragmentShader: 'precision highp float; uniform float uLeaf; uniform vec3 uShadowDir; varying vec3 vLp; varying float vR; varying float vRad; varying vec4 vMid; varying vec3 vW; void main(){ if(vR<=.86&&vLp.y>.2){ vec3 d=vW-vMid.xyz; d-=uShadowDir*dot(d,uShadowDir); float rim=length(d/vec3(vRad,vMid.w,vRad)); if(fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))<(1.-uLeaf)*mix(.66,1.,smoothstep(.35,1.,rim))) discard; } }', colorWrite: false,
 });
 /** One tree in full: trunk, limbs, twigs and clumps of leaves, in a crown one unit wide and high. Every tree is this one, turned and
@@ -189,6 +196,6 @@ export function treeGeometry(detail: number): THREE.BufferGeometry {
 
 export const lampMaterial = new THREE.ShaderMaterial({
   uniforms: { ...U }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  vertexShader: COMMON_VERT + LAMP_GLSL + `attribute float lamp; uniform float uPx; uniform vec4 uLightBox; varying float vA; varying vec3 vC; void main(){ int k=int(lamp+.5); vec4 L=LAMP[k]; vec4 w=modelMatrix*vec4(position.xyz,1.); w.y+=LAMP_H[k].x; vec4 mv=viewMatrix*w; gl_Position=projectionMatrix*mv; float s=2.4*sqrt(L.w)/(uPx*-mv.z); gl_PointSize=clamp(s,1.6,22.); vA=min(1.,s/1.6)*min(1.4,L.w); vC=L.rgb; /* a cap hides the bulb from above; from far off a lamp and its lit ground are one speck, so there it stays */ if(LAMP_OPEN[k]<.5&&uLightBox.w>.5){ float d=length(mv.xyz), up=(cameraPosition.y-w.y)/d; vA*=mix(1.,.04,smoothstep(.04,.3,up)*(1.-smoothstep(1500.,4500.,d))); } }`,
+  vertexShader: COMMON_VERT + LAMP_GLSL + `attribute float lamp; uniform float uPx; uniform vec4 uLightBox; uniform float uLampR,uGlowOn; varying float vA; varying vec3 vC; void main(){ int k=int(lamp+.5); vec4 L=LAMP[k]; vec4 w=modelMatrix*vec4(position.xyz,1.); w.y+=LAMP_H[k].x; vec4 mv=viewMatrix*w; gl_Position=projectionMatrix*mv; float s=2.4*sqrt(L.w)/(uPx*-mv.z); gl_PointSize=clamp(s,1.6,22.); vA=min(1.,s/1.6)*min(1.4,L.w); vC=L.rgb; /* a cap hides the bulb from above; from far off a lamp and its lit ground are one speck, so there it stays */ if(LAMP_OPEN[k]<.5&&uLightBox.w>.5){ float d=length(mv.xyz), up=(cameraPosition.y-w.y)/d; vA*=mix(1.,.04,smoothstep(.04,.3,up)*(1.-smoothstep(1500.,4500.,d))); } if(uGlowOn>.5&&uLampR>0.) vA*=1.-smoothstep(uLampR*.4,uLampR*.97,length(mv.xyz)); /* the glow of the ground takes over */ }`,
   fragmentShader: `precision highp float; uniform float uLamps; varying float vA; varying vec3 vC; void main(){ vec2 p=gl_PointCoord*2.-1.; float d=dot(p,p); if(d>1.) discard; gl_FragColor=vec4(vC*(exp(-d*5.)*1.2+exp(-d*28.)*3.2)*uLamps*vA,1.); }`,
 });

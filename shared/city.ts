@@ -196,6 +196,8 @@ export interface City {
   rails?: string;
   /** how much of the ground is under trees, for its colour from afar: a picture among the static files and the box it covers, as tools/bake/canopy.py prints it */
   canopy?: { url: string; box: number[] };
+  /** the light of the street lamps from afar at night: a picture and its box, as tools/bake/lampglow.py prints it */
+  glow?: { url: string; box: number[] };
   /** numbered highways to show with their shields, highlight and click (tools/bake/routes.py) */
   highways?: string;
   /** A file among the static files with what is known of single places beyond the map data: looks of buildings, carports, trees, paving (see web/src/engine/listings.ts), made by tools/bake/listings.py. */

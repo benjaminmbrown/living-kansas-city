@@ -68,11 +68,11 @@ export const BULB_GLSL = PLAY_GLSL + `uniform float uStill,uHour,uTime; uniform 
 export const plays = () => still.value < 0.5;
 export const setPlays = (on: boolean) => { still.value = on ? 0 : 1; };
 export const bulbMaterial = new THREE.ShaderMaterial({
-  uniforms: { uLamps: U.uLamps, uPx: U.uPx, ...bulbUniforms }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  vertexShader: BULB_GLSL + `attribute vec4 bulb; uniform float uPx,uLamps; varying vec3 vC;
-    void main(){ vec4 mv=viewMatrix*modelMatrix*vec4(bulb.xyz/16.,1.); mv.xyz*=1.-.6/max(1.,-mv.z); // a hand's breadth clear of the wall
+  uniforms: { uLamps: U.uLamps, uPx: U.uPx, uLampR: U.uLampR, ...bulbUniforms }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: BULB_GLSL + `attribute vec4 bulb; uniform float uPx,uLamps,uLampR; varying vec3 vC;
+    void main(){ vec4 mv=viewMatrix*modelMatrix*vec4(bulb.xyz/16.,1.); float away=length(mv.xyz); mv.xyz*=1.-.6/max(1.,-mv.z); // a hand's breadth clear of the wall
       gl_Position=projectionMatrix*mv; float s=.75/(uPx*-mv.z); gl_PointSize=clamp(s,2.2,20.);
-      vec4 b=bulbLight(bulb.w,1.); vC=b.rgb*uLamps*mix(1.1,1.5,clamp(s/2.2,0.,1.)); if(b.a<.5) gl_Position=vec4(2.,2.,2.,1.); }`,
+      vec4 b=bulbLight(bulb.w,1.); vC=b.rgb*uLamps*mix(1.1,1.5,clamp(s/2.2,0.,1.)); if(uLampR>0.) vC*=1.-smoothstep(uLampR*.22,uLampR*.7,away); /* none smaller than a pixel: without this they add up to a band of light far off */ if(b.a<.5) gl_Position=vec4(2.,2.,2.,1.); }`,
   fragmentShader: 'precision highp float; varying vec3 vC; void main(){ vec2 p=gl_PointCoord*2.-1.; float d=dot(p,p); if(d>1.) discard; float g=max(vC.r,max(vC.g,vC.b)); vec3 deep=vC*vC/max(g,.01); gl_FragColor=vec4(deep*exp(-d*2.6)*1.25+vC*exp(-d*14.)*.35,1.); }',
 });
 /** The strings of a tile as one draw, or null when it has none. */

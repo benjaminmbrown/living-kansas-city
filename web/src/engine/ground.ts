@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 import { CITY } from '../../../shared/city.ts';
 import { YARD_GLSL } from './yards.ts';
+import { TREE_KEEP } from './trees.ts';
 import { CALENDAR, cropUniforms, GREENS, ROW } from './crops.ts';
 export { dayOf } from './crops.ts';
 
@@ -31,7 +32,7 @@ uniform float uGlow,uLampKinds; uniform vec3 uPal[44]; uniform float uLotKinds,u
 vec4 areaAt(vec2 xz,float px){ vec2 g=(xz-uAreaBox.xy)/uAreaBox.z-.5, f=fract(g); ivec2 i=ivec2(floor(g)), n=textureSize(uAreaMap,0); f=clamp((f-.5)/clamp(px/uAreaBox.z,.18,1.)+.5,0.,1.); vec4 s=vec4(0.);
   for(int k=0;k<4;k++){ ivec2 o=ivec2(k&1,k>>1), p=i+o; if(p.x<0||p.y<0||p.x>=n.x||p.y>=n.y) continue; int c=int(texelFetch(uAreaMap,p,0).r*255.+.5); if(c>0&&c<24) s+=vec4(uAreaPal[c],1.)*(o.x==1?f.x:1.-f.x)*(o.y==1?f.y:1.-f.y); }
   return s; } uniform float uMode; uniform vec2 uFarO; uniform float uMaskLo;
-uniform float uLawn; uniform sampler2D uCanopy; uniform vec4 uCanopyBox; uniform float uCanopyOn; uniform float uStandR; uniform vec3 uStandEye;
+uniform float uLawn; uniform sampler2D uCanopy; uniform vec4 uCanopyBox; uniform float uCanopyOn,uTreeR,uTreesIn,uGlowOn,uLampR; uniform sampler2D uCityGlow; uniform vec4 uGlowBox; ${TREE_KEEP} uniform float uStandR; uniform vec3 uStandEye;
 ${CALENDAR}
 ${GREENS}
 ${YARD_GLSL}
@@ -89,10 +90,10 @@ void main(){
     alb*=.86+.26*rough; if(m==4&&px<2.) alb*=.97+.06*step(.5,fract(dot(vW.xz,vec2(.7,.7))*.1));
     if(m==3&&vW8>.1&&uFarmDay>.5) alb=fieldAt(vW.xz,int(vW8*4.+.5),(vAcross+1.)*127.5,vInfo,rough,px);
   } else if(m==0||m==11||m==12||m==15||m==16) alb*=.93+.13*rough;
-  if(uCanopyOn>.5&&road<.5&&m!=26&&m!=37&&m!=20&&px>3.){ // from afar: the crowns of the trees that stand here, in the colour of the season
+  float bare=uCanopyOn>.5&&uTreeR>0.?1.-treeKeep(distance(cameraPosition,vW),uTreeR)*uTreesIn:0.; if(bare>.002&&road<.5&&m!=26&&m!=37&&m!=20){ // from afar: the crowns of the trees that stand here, in the colour of the season
     float cov=texture2D(uCanopy,(vW.xz-uCanopyBox.xy)/uCanopyBox.zw).r, a=noise(vW.xz*.0083), b=noise(vW.xz*.0021+9.), e=noise(vW.xz*.031);
     vec3 crown=mix(vec3(.128,.180,.074),vec3(.172,.212,.090),a), fall=mix(mix(vec3(.62,.24,.07),vec3(.69,.42,.09),smoothstep(.3,.6,a)),vec3(.56,.42,.12),smoothstep(.45,.75,b)); crown=mix(crown,fall,uAutumn*.92); crown=mix(crown,vec3(.44,.50,.22),uSpring*.6); crown=mix(crown,vec3(.165,.132,.104),1.-uLeaf);
-    float k=clamp(cov*1.35,0.,1.); k=mix(k,smoothstep(.2,.8,k+e-.5),smoothstep(30.,8.,px)*.7)*mix(.55,1.,uLeaf); alb=mix(alb,crown*(.74+.24*e),k*smoothstep(3.,10.,px)); if(k>.5) veg=true; }
+    float k=clamp(cov*1.35,0.,1.); k=mix(k,smoothstep(.2,.8,k+e-.5),smoothstep(30.,8.,px)*.7)*mix(.55,1.,uLeaf); alb=mix(alb,crown*(.74+.24*e),k*bare); if(k>.5) veg=true; }
   if(m==20){ alb*=.9+.14*step(.5,fract(vW.x*.35+vW.z*.2))*smoothstep(1.5,.2,px); }
   if(m==15&&uEarth>.5){ // a building site: subsoil the machines have worked over, with their tracks, gravel, standing water, and grass where they have not been
     vec2 p=vW.xz; float big=noise(p*.0021+3.)*.8+noise(p*.0075+17.)*.2, mid=noise(p*.0052)*.55+noise(p*.021+5.)*.3+noise(p*.083)*.15, fine=noise(p*1.7)*.6+noise(p*5.3)*.4, near=smoothstep(1.6,.3,px);
@@ -192,6 +193,8 @@ void main(){
     }
   }
   if(uArea>0.&&(m<29||m>35)){ vec4 k=areaAt(vW.xz,px); float l=dot(c,vec3(.3,.59,.11)); c=mix(c,k.rgb/max(k.a,.001)*(l*2.1+.012),k.a*uArea); }
+  if(uGlowOn>.5&&uLamps>.01&&uLampR>0.){ // the lamps too far off to be drawn, all of them from the edge of the map
+    float far=mix(1.,smoothstep(uLampR*.4,uLampR*.97,distance(cameraPosition,vW)),uTreesIn); if(far>.002){ vec3 g=texture2D(uCityGlow,(vW.xz-uGlowBox.xy)/uGlowBox.zw).rgb; emit+=g*g*(.5+.7*road)*uLamps*far*1.1; } }
   c+=emit;
   if(uXray>.01){ float g=max(0.,1.-abs(fract(vW.x/200.)-.5)*200./max(px*1.2,.6))*0.; c=mix(c,c*.32+vec3(.012,.018,.026),uXray); }
   gl_FragColor=vec4(fog(c,vW,cameraPosition),1.);
@@ -202,7 +205,7 @@ const LIFT = 0.8;
 export function groundMaterial(mode: 'base' | 'overlay' | 'structure' | 'far' | 'faroverlay') {
   const far = mode.startsWith('far'), ov = mode === 'overlay' || mode === 'faroverlay';
   const m = new THREE.ShaderMaterial({
-    uniforms: { ...U, uLift: { value: ov ? (far ? 2.5 : LIFT) : 0 }, uLampKinds: mode === 'overlay' ? U.uLampKinds : { value: 0 } /* the pools lie on the ground, so a bridge keeps its pattern, but for the light map, which falls on it too */, uPal: { value: col }, uLotKinds: { value: CITY.stalls ? 1 : 0 }, uEarth: { value: CITY.earthworks ? 1 : 0 }, uTracks: { value: CITY.tracks ? 1 : 0 }, ...cropUniforms, uLawn: lawn, uLots: { value: null }, uHomes: { value: null }, uHasLots: { value: 0 }, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 }, uFarO: { value: new THREE.Vector2() } },
+    uniforms: { ...U, uLift: { value: ov ? (far ? 2.5 : LIFT) : 0 }, uLampKinds: mode === 'overlay' ? U.uLampKinds : { value: 0 } /* the pools lie on the ground, so a bridge keeps its pattern, but for the light map, which falls on it too */, uPal: { value: col }, uLotKinds: { value: CITY.stalls ? 1 : 0 }, uEarth: { value: CITY.earthworks ? 1 : 0 }, uTracks: { value: CITY.tracks ? 1 : 0 }, ...cropUniforms, uLawn: lawn, uLots: { value: null }, uHomes: { value: null }, uHasLots: { value: 0 }, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 }, /** how far the single trees of this square have come in */ uTreesIn: { value: 0 }, uFarO: { value: new THREE.Vector2() } },
     vertexShader: VERT, fragmentShader: FRAG, side: mode === 'structure' || mode === 'base' || mode === 'far' ? THREE.DoubleSide : THREE.FrontSide,
   });
   if (ov) { m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -1.5; m.polygonOffsetUnits = -6; }
