@@ -4,7 +4,7 @@ import type { Loop, Shot } from './scene.ts';
 /** Plays what scene.ts says is to be heard. Sounds are made in a worker when first wanted, and kept. */
 export class Player {
   private ctx = new AudioContext(); private out: GainNode; private kept = new Map<string, AudioBuffer | null>(); private worker = new Worker(new URL('./clips.worker.ts', import.meta.url), { type: 'module' });
-  private on = new Map<string, { src: AudioBufferSourceNode; g: GainNode; f: BiquadFilterNode; p: StereoPannerNode }>(); private ear = this.ctx.createAnalyser(); private shots = 0; private last = 0;
+  private on = new Map<string, { src: AudioBufferSourceNode; g: GainNode; f: BiquadFilterNode; p: StereoPannerNode }>(); private ear = this.ctx.createAnalyser(); private shots = 0; private said = new Map<string, number[]>(); private last = 0;
   constructor() {
     const c = this.ctx.createDynamicsCompressor(); c.threshold.value = -16; c.ratio.value = 5; c.release.value = 0.35; this.out = this.ctx.createGain(); this.out.gain.value = 0; this.out.connect(c).connect(this.ctx.destination); c.connect(this.ear);
     this.worker.onmessage = (e: MessageEvent<{ name: string; s: Float32Array<ArrayBuffer> }>) => { const b = this.ctx.createBuffer(1, e.data.s.length, RATE); b.copyToChannel(e.data.s, 0); this.kept.set(e.data.name, b); };
@@ -22,6 +22,6 @@ export class Player {
       o.g.gain.setTargetAtTime(l.gain, t, 0.18); o.src.playbackRate.setTargetAtTime(l.rate, t, 0.1); o.p.pan.setTargetAtTime(l.pan, t, 0.12); o.f.frequency.setTargetAtTime(l.cut, t, 0.15);
     }
     for (const [id, o] of this.on) if (!want.has(id)) { this.on.delete(id); o.g.gain.setTargetAtTime(0, t, 0.2); o.src.stop(t + 1.2); o.src.onended = () => o.p.disconnect(); }
-    for (const s of shots) { if (Math.random() > s.per * dt) continue; const b = this.get(s.clip + Math.floor(Math.random() * s.many)); if (!b) continue; const src = this.ctx.createBufferSource(), c = this.chain(s.gain * (0.6 + Math.random() * 0.4), s.pan > 1 ? Math.random() * 1.6 - 0.8 : s.pan, s.cut); src.buffer = b; src.playbackRate.value = 0.93 + Math.random() * 0.14; src.connect(c.g); src.start(); src.onended = () => c.p.disconnect(); this.shots++; }
+    for (const s of shots) { for (let k = 0; k < Math.min(4, s.many); k++) this.get(s.clip + k); /* some of each at hand before they are due */ if (Math.random() > s.per * dt) continue; const old = this.said.get(s.clip) ?? [], fresh = Array.from({ length: s.many }, (_, k) => k).filter((k) => !old.includes(k)), any = fresh[Math.floor(Math.random() * fresh.length)], k = this.get(s.clip + any) ? any : fresh.find((q) => this.kept.get(s.clip + q)) ?? any, b = this.kept.get(s.clip + k); if (!b) continue; this.said.set(s.clip, [...old, k].slice(-Math.floor(s.many / 2))); /* none again until half of its kind have been heard */ const src = this.ctx.createBufferSource(), c = this.chain(s.gain * (0.6 + Math.random() * 0.4), s.pan > 1 ? Math.random() * 1.6 - 0.8 : s.pan, s.cut); src.buffer = b; src.playbackRate.value = 0.93 + Math.random() * 0.14; src.connect(c.g); src.start(); src.onended = () => c.p.disconnect(); this.shots++; }
   }
 }
