@@ -120,9 +120,9 @@ void main(){
   if(m==42){ if(vInfo>19.5&&vInfo<20.5) alb=mix(vec3(.50,.335,.24),vec3(.58,.42,.32),noise(vW.xz*.4)); /* a terrace of tan brick */ vec2 b=vec2(vW.x*2.4+.5*step(1.,mod(vW.z*4.8,2.)),vW.z*4.8), e=abs(fract(b)-.5); alb*=.86+.2*h21(floor(b))*(1.-smoothstep(.1,.5,px))+.1*rough; alb*=1.-.28*(1.-smoothstep(.04,.2,px))*max(step(.45,e.x),step(.42,e.y)); }
   if(m==7) alb*=.95+.1*rough;
   if(m>=28&&m<=34||m==39){
-    road=1.; if(uLawn>.5&&(m==29||m==30)) alb*=mix(1.38,1.,uNight); /* side streets and drives here are pale old concrete and asphalt */ float ax=abs(vAcross), hw=vW8*.5, d=vAcross*hw, aa=px*.9; float n=floor(mod(vInfo,16.)+.5), one=step(15.5,mod(vInfo,32.));
+    road=1.; float pale=uLawn>.5?1.-uNight:0.; if(m>=29&&m<=32) alb*=1.+pale*(m<=30?.38:m==31?.80+.22*(noise(vW.xz*.0021)-.5):1.05+.30*(noise(vW.xz*.0013+5.)-.5)); /* roads here are pale old concrete and asphalt, main roads and highways no darker than side streets (measured on aerials); some stretches newer than others */ float ax=abs(vAcross), hw=vW8*.5, d=vAcross*hw, aa=px*.9; float n=floor(mod(vInfo,16.)+.5), one=step(15.5,mod(vInfo,32.));
     alb*=.94+.1*noise(vW.xz*.021);
-    if(m>=30&&m<=32&&vW8>63.6){ if(px>1.3) discard; alb=mix(uPal[30],alb,clamp((vAcross+1.)*.9107-.4286,0.,1.)); } // where roads meet, no paint (joins.ts); from afar there is none anyway, and the painted traffic shows
+    if(m>=30&&m<=32&&vW8>63.6){ if(px>1.3) discard; alb=mix(uPal[30]*(1.+.38*pale),alb,clamp((vAcross+1.)*.9107-.4286,0.,1.)); } // where roads meet, no paint (joins.ts); from afar there is none anyway, and the painted traffic shows
     else if(m==30&&vW8>63.4){ // paint for people on foot (crossings.ts)
       if(px>1.3) discard; float how=mod(floor(vInfo+.5),64.), bar=1.-smoothstep(.30-aa*.5,.30+aa*.5,abs(fract(vAlong/1.2)-.5)*1.2), line=smoothstep(.79-px*.4,.79+px*.4,ax), on=how>2.5?max(bar,line):how>1.5?line:bar; if(on<.02) discard;
       alb=mix(alb,vec3(.86,.85,.80),on*(.72+.28*smoothstep(.3,.6,noise(vW.xz*2.1)))*smoothstep(1.3,.5,px)); }
