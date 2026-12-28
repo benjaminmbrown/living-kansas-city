@@ -204,9 +204,9 @@ vec3 yard(vec3 g,vec2 p,float px,float day){
   if(left) since=30.; if(half1) since=q.x>(r4-.5)*size.x*2.?0.:11.;
   float t=r4<.30?mowed(q.x):r4<.48?mowed(q.y):r4<.68?mowed((q.x+q.y*(r1<.4?1.:-1.))*.7071):r4<.82?.5*(mowed(q.x)+mowed(q.y)):r4<.93?mowed(max(abs(d.x)-size.x,abs(d.y)-size.y)):0.;
   float grown=smoothstep(2.,14.,since), clump=noise(p*.9)*.6+noise(p*.23)*.4, near=smoothstep(1.3,.4,px);
-  g*=mix(vec3(1.09,1.0,.98),vec3(.86,.97,.84),own11(A.w*127.1)); // well watered or thin
+  g*=1.17*mix(vec3(1.09,1.0,.98),vec3(.93,.99,.93),own11(A.w*127.1)); // well watered or thin
   g*=1.+t*near*.30*(1.-smoothstep(0.,6.,since))*(.35+.65*uGrass);
-  g=mix(g,g*vec3(.80,.86,.70)*(.8+.45*clump),grown*.85); if(left) g=mix(g,vec3(.42,.42,.22),.30*smoothstep(.45,.75,clump)*(1.-smoothstep(22.,45.,length(d)-max(size.x,size.y)))); // seed heads, near the house
+  g=mix(g,g*vec3(.86,.90,.82)*(.82+.40*clump),grown*.5); if(left) g=mix(g,vec3(.42,.42,.22),.30*smoothstep(.45,.75,clump)*(1.-smoothstep(22.,45.,length(d)-max(size.x,size.y)))); // seed heads, near the house
   if(r2>.86) g=mix(g,vec3(.47,.42,.25),.45*smoothstep(.50,.80,noise(p*.037+r1*9.)*.6+noise(p*.0113+r2*5.)*.25+noise(p*.31)*.15)); // dry patches, of no one size, as large lawns would show a pattern
   if((left||r1>.8)&&day>95.&&day<150.) g=mix(g,vec3(.80,.68,.08),smoothstep(.35,.1,px)*step(.965,h21(floor(p*5.)))); // dandelions
   g*=1.-.16*(1.-smoothstep(.10,.10+max(.22,px),edge))*smoothstep(1.2,.3,px); // two mowers never quite meet
