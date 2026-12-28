@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Lanes } from '../web/src/engine/roads.ts';
 import { type Mode, Outing, type Square, Streets } from '../web/src/live/outing.ts';
+import { lampOn } from '../web/src/live/signs.ts';
 import { rng } from '../web/src/sound/clips.ts';
 
 type R = { p: [number, number, number?][]; mat?: number; wide?: number; info?: number };
@@ -42,5 +43,12 @@ describe('someone who drives', () => {
   it('goes down a one-way street only the way it is driven', () => { const st = new Streets(town(grid().map((r, i) => (i === 7 ? { ...r, info: 17 } : r)))), z0 = grid()[7].p[0][1]; for (const seed of [1, 2, 3]) for (const p of go(st, 'drive', seed, 500).out) if (Math.abs(p.z - z0) < 1.5 && Math.abs(Math.sin((p.az * Math.PI) / 180)) > 0.99) expect(Math.sin((p.az * Math.PI) / 180)).toBeGreaterThan(0); });
   it('waits behind the car ahead', () => { const o = new Outing(new Streets(town(grid())), 'drive', new Streets(town(grid())).start(1000, 1010, 'drive')!, rng(1)); for (let k = 0; k < 100; k++) o.step(0.05); expect(o.speed).toBeGreaterThan(5); o.gap = 5; for (let k = 0; k < 100; k++) o.step(0.05); expect(o.speed).toBeLessThan(0.5); });
   it('passes under a bridge without turning onto it', () => { const st = new Streets(town([{ p: [[100, 500], [900, 500]] }, { p: [[500, 100, 6], [500, 900, 6]] }])); for (const p of go(st, 'drive', 3, 200, 300, 500).out) expect(p.y).toBeLessThan(0.5); });
+  it('stops before a red light until it is green, and does not stop for a green one', () => {
+    const st = new Streets(town([{ p: [[100, 500], [900, 500]] }])), o = new Outing(st, 'drive', st.start(110, 500, 'drive')!, rng(1)), on = { kind: 0, value: 2 | 64 }, line = 250; let t = 40 /* its lamp is red until 67.7 */, stood = 0; const dt = 0.05; expect(lampOn(on.value, t)).toBe(0);
+    for (let k = 0; k < 4000 && o.at < 500; k++) { const p = o.step(dt)!; o.clock = t += dt; const left = line - p.x; o.line = left > -1 ? { on, left } : null; if (o.speed < 0.02 && k > 40) { stood += dt; expect(left).toBeGreaterThan(1.5); expect(left).toBeLessThan(5); expect(lampOn(on.value, t - 0.2)).not.toBe(2); } } expect(stood).toBeGreaterThan(1); expect(o.at).toBeGreaterThan(300);
+  });
+  it('stops at a stop sign for a moment and goes on', () => {
+    const st = new Streets(town([{ p: [[100, 500], [900, 500]] }])), o = new Outing(st, 'drive', st.start(110, 500, 'drive')!, rng(1)), on = { kind: 1, value: 0 }; let stood = 0; for (let k = 0; k < 1600; k++) { const p = o.step(0.05)!, left = 300 - p.x; o.line = left > -1 ? { on, left } : null; if (o.speed < 0.02 && k > 40) stood += 0.05; } expect(stood).toBeGreaterThan(0.4); expect(stood).toBeLessThan(4); expect(o.at).toBeGreaterThan(300);
+  });
   it('turns where one asks', () => { for (const way of [1, -1] as const) { const st = new Streets(town(grid())), o = new Outing(st, 'drive', st.start(1000, 1110, 'drive')!, () => 0.01); for (let k = 0; k < 60; k++) o.step(0.05); const a = o.heading(); o.turn(way); let most = 0; for (let k = 0; k < 900; k++) { o.step(0.05); const d = ((o.heading() - a + 540) % 360) - 180; if (Math.abs(d) > Math.abs(most) && Math.abs(d) < 120) most = d; if (Math.abs(most) > 80) break; } expect(Math.sign(most)).toBe(way); expect(Math.abs(most)).toBeGreaterThan(80); } });
 });

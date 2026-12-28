@@ -7,6 +7,8 @@ import type { Engine } from '../engine/engine.ts';
 import { U } from '../engine/env.ts';
 import { THROUGH, type Lanes } from '../engine/roads.ts';
 import { Batch, MODELS } from './models.ts';
+import { Lane, type Line, linesOn } from './queues.ts';
+import type { Sign } from './signs.ts';
 
 const STREET = 30, HIGHWAY = 32;
 const fr = (v: number) => v - Math.floor(v), step = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -22,6 +24,8 @@ export const MIX: Record<string, [number, number, number]> = {
 const KINDS = Object.keys(MIX), TOTAL = [0, 1, 2].map((r) => KINDS.reduce((s, k) => s + MIX[k][r], 0));
 /** `road` 0 for a street, 1 an avenue, 2 a highway; `u` from 0 to 1 */
 export function kindOf(road: number, u: number): string { let left = u * TOTAL[road]; for (const k of KINDS) { left -= MIX[k][road]; if (left < 0) return k; } return 'sedan'; }
+/** Metres from the front to the back of the one with number `u`. */
+export const longOf = (road: number, u: number) => { const k = kindOf(road, u); return k === 'rig' ? 22 : MODELS[k].len; };
 /** With snow on the ground the city's trucks are out with their plows, mostly on the wider roads. `v` from 0 to 1 */
 export function inSnow(kind: string, road: number, v: number): string { return kind === 'dump' || kind === 'garbage' || ((kind === 'boxtruck' || kind === 'utility' || kind === 'pickup') && v < [0.06, 0.16, 0.14][road]) ? 'plowing' : kind; }
 const PLOWS = ['#b8762c', '#d8d6cd', '#a9552c', '#c9a23c'];
@@ -34,25 +38,32 @@ export function filled(mat: number, lanes: number, id: number, busy: number, lea
   return Math.min(0.95, Math.max(0, busy * (mat === HIGHWAY ? 0.92 : 0.72) * (1 + 0.4 * lean * inward)));
 }
 export interface Spot { /** metres along the road of its middle */ at: number; /** 1 along the road, -1 against it */ dir: number; /** metres to the right of the middle of the road */ side: number; /** 0 to 1, its own number for the kind, the paint and the rest */ seed: number }
+/** What makes those on a piece of road wait: the signals each way (1 or -1), the time in seconds, the metres a second of the road as it is now, how long the vehicle of a number is, and its lanes with who is on them. */
+export interface Hold { lines: (dir: number) => readonly Line[]; now: number; pace: number; long: (seed: number) => number; lanes: Map<number, Lane> }
 /** Every vehicle on the piece of road from `a` to `b` metres. `drive` metres driven so far on streets, avenues and highways; `den` the share of full spots by direction. */
-export function spots(mat: number, w8: number, info: number, id: number, a: number, b: number, drive: [number, number, number], den: (dir: number) => number, out: Spot[]) {
+export function spots(mat: number, w8: number, info: number, id: number, a: number, b: number, drive: [number, number, number], den: (dir: number) => number, out: Spot[], hold?: Hold) {
   const n = Math.max(1, info % 16), one = info % 32 >= 16, r = mat - STREET, lw = (w8 / 4 - [2, 1.6, 2.4][r]) / n, gap = [74, 38, 42][r];
   for (let ln = 0; ln < n; ln++) {
-    const dir = one || ln >= n / 2 ? 1 : -1, gone = drive[r] * (0.9 + 0.2 * h11(ln + 3)), d = den(dir), s0 = (dir > 0 ? a : -b) - gone, s1 = (dir > 0 ? b : -a) - gone;
+    const dir = one || ln >= n / 2 ? 1 : -1, own = 0.9 + 0.2 * h11(ln + 3), gone = drive[r] * own, d = den(dir), s0 = (dir > 0 ? a : -b) - gone, s1 = (dir > 0 ? b : -a) - gone;
+    const spot = (c: number) => (h21(c + ln * 17 + id * 61, info + 7 + id * 3) >= d ? null : (c + 0.5) * gap + (h11(c * 3.7 + ln) - 0.5) * gap * 0.4), seed = (c: number) => h21(c * 1.7 + ln * 5 + 3, id * 7 + info + 11), side = (ln + 0.5 - n / 2) * lw, lines = hold?.lines(dir);
+    if (hold && lines?.length) {
+      let l = hold.lanes.get(ln); if (!l) hold.lanes.set(ln, (l = new Lane(lines, s0 + gone, s1 + gone))); l.run(hold.now, hold.pace * own, { place: (c) => { const s = spot(c); return s == null ? null : s + gone; }, number: (s) => Math.floor((s - gone) / gap), long: (c) => hold.long(seed(c)) }, gone);
+      for (const q of l.cars) { const s = q.s - q.long / 2 - gone; if (s >= s0 && s <= s1) out.push({ at: dir * (s + gone), dir, side, seed: seed(q.c) }); } continue;
+    }
     for (let c = Math.floor(s0 / gap); c <= Math.floor(s1 / gap); c++) {
-      if (h21(c + ln * 17 + id * 61, info + 7 + id * 3) >= d) continue; const s = (c + 0.5) * gap + (h11(c * 3.7 + ln) - 0.5) * gap * 0.4; if (s < s0 || s > s1) continue;
-      out.push({ at: dir * (s + gone), dir, side: (ln + 0.5 - n / 2) * lw, seed: h21(c * 1.7 + ln * 5 + 3, id * 7 + info + 11) });
+      const s = spot(c); if (s == null || s < s0 || s > s1) continue; out.push({ at: dir * (s + gone), dir, side, seed: seed(c) });
     }
   }
 }
 
 /** metres per pixel from which a vehicle is only a few pixels long, and paint will do */
 const FAR = 0.95;
-interface Way { from: number; to: number; mat: number; wide: number; info: number; id: number; a: number; b: number; x: number; z: number; r: number }
+interface Way { /** its signals either way, once looked up, and its lanes */ stops?: [Line[], Line[]]; lanes?: Map<number, Lane>; from: number; to: number; mat: number; wide: number; info: number; id: number; a: number; b: number; x: number; z: number; r: number }
 export class Cars {
-  group = new THREE.Group(); /** how many are drawn */ count = 0; /** someone who drives among them: no car is drawn where they are, and `gap` is how far off the next one in their lane is */ driver: { x: number; z: number; ux: number; uz: number; gap: number } | null = null; private batch = new Map<string, Batch>(); private beams: THREE.InstancedMesh; private ways = new WeakMap<Lanes, Way[]>(); private list: Spot[] = [];
+  group = new THREE.Group(); /** how many are drawn */ count = 0; /** someone who drives among them: no car is drawn where they are, `gap` is how far off the next one in their lane is, and `line` the next line to stop at on their road, `left` metres away */ driver: { x: number; z: number; ux: number; uz: number; gap: number; line: { on: Line; left: number } | null } | null = null; private batch = new Map<string, Batch>(); private beams: THREE.InstancedMesh; private ways = new WeakMap<Lanes, Way[]>(); private list: Spot[] = [];
   private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(0, 0, 0, 'YXZ'); private V = new THREE.Vector3(); private S = new THREE.Vector3(1, 1, 1); private C = new THREE.Color(); private A = [0, 0, 0]; private B = [0, 0, 0]; private view = new THREE.Frustum(); private ball = new THREE.Sphere();
-  constructor(private en: Engine, private on: () => boolean) {
+  /** seconds of the clock the lamps go by, and how fast each kind of road is now */ pace: [number, number, number] = [7.5, 10, 24]; /** when it is enough of looking up signals and filling lanes for one picture */ private enough = 0;
+  constructor(private en: Engine, private on: () => boolean, /** the signals and signs round a spot; null until they are there */ private signs: (x: number, z: number, r: number) => Sign[] | null = () => null) {
     const q = new THREE.PlaneGeometry(1, 1); q.rotateX(-Math.PI / 2); q.translate(0, 0, -0.5);
     this.beams = new THREE.InstancedMesh(q, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...U }, vertexShader: 'varying vec2 vU; void main(){ vU=vec2(position.x*2.,-position.z); gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.); gl_Position.z-=.0012*gl_Position.w; }', fragmentShader: 'precision highp float; uniform float uLamps,uWet; varying vec2 vU; void main(){ float w=.22+.6*max(0.,vU.y), x=abs(vU.x)/w; gl_FragColor=vec4(vec3(1.,.94,.80)*exp(-x*x*2.)*smoothstep(0.,.06,vU.y)*pow(max(0.,1.-vU.y),1.6)*(1.-smoothstep(.8,1.,abs(vU.x)))*max(uLamps,uWet*.35)*.55,1.); }' }), 4000);
     this.beams.frustumCulled = false; this.beams.renderOrder = 7; this.beams.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(this.beams); this.group.visible = false; en.scene.add(this.group);
@@ -62,6 +73,17 @@ export class Cars {
     let w = this.ways.get(l); if (w) return w; w = [];
     for (let k = 0; k < l.ways.length; k += 6) { const [from, to, mat, wide, info, id] = l.ways.subarray(k, k + 6), i = from * 4, j = (to - 1) * 4, a = l.at[i + 3], b = l.at[j + 3]; if (b > a) w.push({ from, to, mat, wide, info, id, a, b, x: (l.at[i] + l.at[j]) / 2, z: (l.at[i + 2] + l.at[j + 2]) / 2, r: (b - a) / 2 }); }
     this.ways.set(l, w); return w;
+  }
+  /** The lines at which one has to stop on a road, along it and against it. Looked up a few roads at a time, once the signs are there. */
+  private stops(l: Lanes, w: Way, cx: number, cz: number): [Line[], Line[]] | null {
+    if (w.stops) return (w.lanes?.size || !(w.stops[0].length || w.stops[1].length) || performance.now() < this.enough) ? w.stops : null; if (performance.now() > this.enough) return null; const near = this.signs(cx + w.x, cz + w.z, w.r + 60); if (!near) return null; if (!near.length) return (w.stops = [[], []]);
+    const all = this.of(l).filter((o) => Math.hypot(o.x - w.x, o.z - w.z) < o.r + w.r + 60).map((o) => [l, o] as [Lanes, Way]); return (w.stops = [linesOn(l, w, 1, near, all, cx, cz), w.info % 32 >= 16 ? [] : linesOn(l, w, -1, near, all, cx, cz)]);
+  }
+  /** If the driver is on this road, the next line for them. */
+  private ahead(d: NonNullable<Cars['driver']>, l: Lanes, w: Way, cx: number, cz: number, stops: [Line[], Line[]]) {
+    if (!stops[0].length && !stops[1].length) return; const x = d.x - cx, z = d.z - cz, P = l.at; if (Math.hypot(x - w.x, z - w.z) > w.r + 20) return;
+    for (let k = w.from; k + 1 < w.to; k++) { const i = k * 4, dx = P[i + 4] - P[i], dz = P[i + 6] - P[i + 2], L = Math.hypot(dx, dz); if (L < 0.05) continue; const on = ((x - P[i]) * dx + (z - P[i + 2]) * dz) / L; if (on < 0 || on > L || Math.abs((x - P[i]) * dz - (z - P[i + 2]) * dx) / L > w.wide / 8 + 1) continue;
+      const with_ = (dx * d.ux + dz * d.uz) / L; if (Math.abs(with_) < 0.8) continue; const dir = with_ > 0 ? 1 : -1, s = dir * (P[i + 3] + ((P[i + 7] - P[i + 3]) * on) / L); for (const q of stops[dir > 0 ? 0 : 1]) if (q.s > s - 1 && (!d.line || q.s - s < d.line.left)) d.line = { on: q, left: q.s - s }; }
   }
   /** The place `s` metres along a road, kept on it. */
   private place(l: Lanes, w: Way, s: number, out: number[]) {
@@ -77,13 +99,13 @@ export class Cars {
   /** Is any of a ball in the picture? What is just outside may still throw its shadow or its light in. */
   private seen(x: number, y: number, z: number, r: number) { this.ball.center.set(x, y, z); this.ball.radius = r + 25; return this.view.intersectsSphere(this.ball); }
   update() {
-    const en = this.en, p = en.rig.pose, reach = en.mpp < FAR * en.city.more && this.on() && !!en.city.heightData ? Math.min(1500 * en.city.quality * en.city.more, p.dist * 1.4 + 180) : 0; U.uCars.value.set(p.x, p.z, reach); this.group.visible = reach > 0; this.count = 0; let beams = 0;
+    const en = this.en, p = en.rig.pose, reach = en.mpp < FAR * en.city.more && this.on() && !!en.city.heightData ? Math.min(1500 * en.city.quality * en.city.more, p.dist * 1.4 + 180) : 0; U.uCars.value.set(p.x, p.z, reach); this.group.visible = reach > 0; this.count = 0; let beams = 0; this.enough = performance.now() + 2.5;
     if (!reach) { for (const b of this.batch.values()) b.flush(); return; }
-    if (this.driver) this.driver.gap = Infinity; const D = U.uDrive.value, drive: [number, number, number] = [D.x, D.y, D.z], busy = U.uTraffic.value, lean = U.uLean.value, lit = Math.max(U.uLamps.value, U.uWet.value * 0.35) > 0.02, cam = en.rig.cam; this.view.setFromProjectionMatrix(this.M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-    for (const t of en.city.lanes(p.x, p.z, reach)) for (const l of t.lanes) for (const w of this.of(l)) {
+    if (this.driver) { this.driver.gap = Infinity; this.driver.line = null; } const D = U.uDrive.value, drive: [number, number, number] = [D.x, D.y, D.z], busy = U.uTraffic.value, lean = U.uLean.value, lit = Math.max(U.uLamps.value, U.uWet.value * 0.35) > 0.02, cam = en.rig.cam; this.view.setFromProjectionMatrix(this.M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    for (const t of en.city.lanes(p.x, p.z, reach)) for (const l of t.lanes) for (const w of this.of(l)) { const flat = l === t.lanes[0];
       if (Math.hypot(t.cx + w.x - p.x, t.cz + w.z - p.z) > reach + w.r || !this.seen(t.cx + w.x, l.at[w.from * 4 + 1], t.cz + w.z, w.r)) continue;
       const i = w.from * 4, j = (w.to - 1) * 4, ux = l.at[j] - l.at[i], uz = l.at[j + 2] - l.at[i + 2], gx = t.cx + w.x, gz = t.cz + w.z, far = Math.hypot(gx, gz) || 1, inward = (-(ux * gx + uz * gz) / (far * (Math.hypot(ux, uz) || 1))) * step(1500, 5000, far), n = Math.max(1, w.info % 16);
-      this.list.length = 0; spots(w.mat, w.wide, w.info, w.id, w.a, w.b, drive, (dir) => filled(w.mat, n, w.id, busy, lean, inward * dir), this.list);
+      const stops = flat ? this.stops(l, w, t.cx, t.cz) : null; if (stops && this.driver) this.ahead(this.driver, l, w, t.cx, t.cz, stops); this.list.length = 0; spots(w.mat, w.wide, w.info, w.id, w.a, w.b, drive, (dir) => filled(w.mat, n, w.id, busy, lean, inward * dir), this.list, stops && (stops[0].length || stops[1].length) ? { lines: (dir) => stops[dir > 0 ? 0 : 1], now: U.uTime.value, pace: this.pace[w.mat - STREET], long: (seed) => longOf(w.mat - STREET, seed), lanes: (w.lanes ??= new Map()) } : undefined);
       for (const q of this.list) {
         this.place(l, w, q.at, this.A); if (Math.hypot(t.cx + this.A[0] - p.x, t.cz + this.A[2] - p.z) > reach || !this.seen(t.cx + this.A[0], this.A[1], t.cz + this.A[2], 0)) continue;
         if (this.driver) { const v = this.driver, h = Math.hypot(ux, uz) || 1, dx = t.cx + this.A[0] - (uz / h) * q.side * 1 - v.x, dz = t.cz + this.A[2] + (ux / h) * q.side * 1 - v.z, on = dx * v.ux + dz * v.uz, off = Math.abs(dx * v.uz - dz * v.ux); if (off < 1.9 && Math.abs(on) < 7) continue; if (off < 1.7 && on > 0 && on < 60 && (ux * v.ux + uz * v.uz) * q.dir > 0.6 * h) v.gap = Math.min(v.gap, on - 3); }

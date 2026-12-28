@@ -1,4 +1,5 @@
 import type { Engine } from '../engine/engine.ts';
+import { U } from '../engine/env.ts';
 import type { Cars } from '../live/cars.ts';
 import { MODES, Outing, Streets, type Mode } from '../live/outing.ts';
 import { track } from './actions.ts';
@@ -30,8 +31,8 @@ export class Outings {
     clearTimeout(this.wait); if (this.mode === mode) return; track('outing', { mode }); this.clear(); const { rig } = this.en, out = this.out, e = out ? rig.cam.position : null, x = e?.x ?? rig.pose.x, z = e?.z ?? rig.pose.z; if (!out && rig.pose.dist > 900) rig.flyTo({ dist: 600, tilt: 35 }, 2.2);
     const set = (left: number) => {
       const from = rig.pose.dist > 1200 && !rig.free ? null : this.streets.start(x, z, mode); if (!from) { if (left > 0) this.wait = window.setTimeout(() => set(left - 1), 300); else this.say('There is no street near here to set out on. Move the map and try again.', 4500); return; }
-      const o = (this.out = new Outing(this.streets, mode, from)), eye = MODES[mode].eye, driver = mode === 'drive' ? { x: 0, z: 0, ux: 0, uz: 0, gap: Infinity } : null;
-      rig.board((dt) => { if (driver) o.gap = driver.gap; const p = o.step(Math.min(dt, 0.1)); if (p && driver) { const a = (p.az * Math.PI) / 180; Object.assign(driver, { x: p.x, z: p.z, ux: Math.sin(a), uz: -Math.cos(a) }); } return p && { ...p, y: Math.max(0, p.y) + eye }; });
+      const o = (this.out = new Outing(this.streets, mode, from)), eye = MODES[mode].eye, driver: Cars['driver'] = mode !== 'walk' ? { x: from.r.x[0], z: from.r.z[0], ux: 0, uz: 0, gap: Infinity, line: null } : null;
+      rig.board((dt) => { if (driver) { if (mode === 'drive') o.gap = driver.gap; o.line = driver.line; o.clock = U.uTime.value; } const p = o.step(Math.min(dt, 0.1)); if (p && driver) { const a = (p.az * Math.PI) / 180; Object.assign(driver, { x: p.x, z: p.z, ux: Math.sin(a), uz: -Math.cos(a) }); } return p && { ...p, y: Math.max(0, p.y) + eye }; });
       if (this.cars) this.cars.driver = driver; this.draw(); this.say(matchMedia('(pointer: coarse)').matches ? 'Drag to look around.' : 'Drag to look around. The arrow keys pick the next turn, Esc stops.', 5000);
     }; set(50);
   }

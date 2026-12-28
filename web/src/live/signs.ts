@@ -64,6 +64,8 @@ export class Signs {
   }
   private key = (x: number, z: number) => Math.floor(x / GRID) * 4096 + Math.floor(z / GRID);
   sign(i: number) { return this.all[i] ?? null; }
+  /** Those round a spot, or null as long as the file is not there. */
+  around(x: number, z: number, r: number): Sign[] | null { if (!this.file) return null; const out: Sign[] = []; for (let i = Math.floor((x - r) / GRID); i <= Math.floor((x + r) / GRID); i++) for (let j = Math.floor((z - r) / GRID); j <= Math.floor((z + r) / GRID); j++) for (const k of this.cells.get(i * 4096 + j) ?? []) { const s = this.all[k]; if (Math.hypot(s.x - x, s.z - z) < r) out.push(s); } return out; }
   private make() {
     const uniforms = { ...U, uBig: this.big, uSel: this.pick2 }, box = boxes([[[0, 0.5, 0], [0.5, 0.5, 0.5], 0], [[0, 0, 0], [0.5, 0.5, 0], 1]]);
     const plate = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...uniforms, uMap: { value: atlas() } },
