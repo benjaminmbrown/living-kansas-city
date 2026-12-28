@@ -46,9 +46,12 @@ export class Network {
     return out;
   }
   private fill(m: ReturnType<typeof wayMesh>, l: NetLine[], w: number, edge: Colour) { const P: number[] = [], C: number[] = [], O: number[] = [], laid = l.map((x) => [this.lay(x), rgb(x.color)] as const); for (const [q] of laid) strip(q, edge, -w - 2, P, C, O); for (const [q, c] of laid) strip(q, c, w, P, C, O); fillWay(m, P, C, O); }
+  private coming: Promise<void> = Promise.resolve();
+  /** Asks for the lines, once: for a search, which needs their names before any is shown. */
+  want(): Promise<void> { if (!this.asked) { this.asked = true; this.coming = this.load().then((d) => { this.lines = d.lines; this.asOf = d.asOf; }, () => { setTimeout(() => (this.asked = false), 30000); }); } return this.coming; }
   update() {
     const on = this.on(), show = on || (this.quiet && this.selected >= 0), early = this.quiet && performance.now() > 15000; if (this.group.visible !== show) this.group.visible = show; if (!(show || early) || !this.en.city.heightData) return;
-    if (!this.asked) { this.asked = true; void this.load().then((d) => { this.lines = d.lines; this.asOf = d.asOf; }, () => { setTimeout(() => (this.asked = false), 30000); }); } if (!this.lines.length || !show) return; this.thin.visible = this.wide.visible = on;
+    this.want(); if (!this.lines.length || !show) return; this.thin.visible = this.wide.visible = on;
     if (!this.built && on) { this.built = true; const dark: Colour = [0.05, 0.05, 0.08, 0.6]; this.fill(this.thin, this.lines.filter((l) => l.minor), 1.6, dark); this.fill(this.wide, this.lines.filter((l) => !l.minor), 2.4, dark); }
     const key = `${this.selected} ${this.hover}`; if (key !== this.key) { this.key = key; this.fill(this.lit, this.lines.filter((l) => (l.whole ? l.whole.includes(this.selected) || l.whole.includes(this.hover) : l.id === this.selected || l.id === this.hover)), 5, [1, 1, 1, 0.95]); }
     const mpp = this.en.mpp, big = this.big(), far = mpp > 25; for (const [m, px] of [[this.thin, big ? (far ? 1.1 : 1.8) : far ? 0.7 : 1.1], [this.wide, big ? (far ? 2.6 : 3.6) : far ? 1.5 : 2], [this.lit, 6]] as const) { const u = m.material.uniforms; u.uMpp.value = mpp; u.uMin.value = px; u.uDay.value = (1 - U.uLamps.value) * 0.55; }

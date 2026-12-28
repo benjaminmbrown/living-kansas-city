@@ -49,7 +49,7 @@ Then check what it guessed:
   cities/<city>/static/canopy/cover.webp` makes the picture from the trees in the tiles and prints the box. Run it again when the trees change.
 - **`glow`.** The same for the street lamps at night: `{ "url": "/glow/lamps.webp", "box": [west, north, width, height] }`, from `python tools/bake/lampglow.py TILES
   cities/<city>/static/glow/lamps.webp`. Without it a city is dark beyond the range of its single lamps.
-- **`highways`.** Numbered highways with their shields, off at the start if you list `highways` in `layersOffAtStart`: the path of a file among the static files, made by
+- **`highways`.** Numbered highways with their shields, found in the search by any usual name ("i-35", "k10", "hwy 69"), off at the start if you list `highways` in `layersOffAtStart`: the path of a file among the static files, made by
   `tools/bake/routes.py` from OpenStreetMap extracts. A click on a highway lights all of it, with the layer on or off. The shields are drawn plainly in the page's style sheet.
 - **`rails`.** Train tracks as lines at every zoom, by kind, off at the start if you list `rails` in `layersOffAtStart`: the path of a file among the static
   files, made by `tools/bake/rails.py` from OpenStreetMap extracts.

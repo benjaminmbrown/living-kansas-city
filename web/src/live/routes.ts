@@ -25,3 +25,14 @@ export function shields(f: RouteFile, net: NetLine[], off: () => boolean): Place
     const taken: [number, number][] = [], r = rank(s); for (const apart of [16000, 8000, 4000, 2000, 1000]) for (const p of spots) if (taken.every((t) => Math.hypot(t[0] - p[0], t[1] - p[1]) >= apart)) { taken.push(p); out.push({ n: shieldText(f, i), x: p[0], z: p[1], rank: 1 + r * 2, cls: `sh sh-${['i', 'us', 'st'][r]}`, lo: 0, hi: apart === 16000 && r < 2 ? 999 : apart / (r === 2 ? 130 : 90), pad: 4, open: { kind: routeKind(f, i), road: i }, off }); }
   }); return out;
 }
+/** What people put before the number, besides the state's name, its two letters or, as Kansans say K-10, its first one. */
+const SAID: Record<number, string[]> = { 0: ['i', 'interstate', 'interstate highway'], 1: ['us', 'us highway', 'us route', 'united states highway'], 2: ['state', 'state highway', 'state route', 'state road', 'sr'] }, ANY = ['highway', 'hwy', 'route', 'rt', 'freeway'];
+/** The highways that answer what was typed ("i-435", "us 69", "k10", "435"), with how well, on the scale of match.ts. A number alone may as well be a bus or a street, so it counts for less. */
+export function findRoutes(f: RouteFile, typed: string): [road: number, w: number][] {
+  const m = /^([a-z ]*?) ?(\d+)(?: ([a-z]+))?$/.exec(typed.toLowerCase().replace(/[.,]/g, '').replace(/[-\s]+/g, ' ').replace(/([a-z])(\d)/g, '$1 $2').trim()); if (!m) return []; const [, by, no, more = ''] = m, out: [number, number][] = [];
+  f.roads.forEach(([s, n, x], i) => {
+    const r = rank(s), state = (f.states[s] ?? '').toLowerCase(), said = [...SAID[r], ...(r === 2 ? [s.toLowerCase(), s[0].toLowerCase(), state, ...ANY.flatMap((a) => [`${s.toLowerCase()} ${a}`, `${state} ${a}`])] : []), ...ANY], N = String(n);
+    if (by && !said.includes(by)) return; if (more && !(x.toLowerCase().startsWith(more) || (SHORT[x] ?? '').toLowerCase() === more)) return;
+    const w = N === no ? (by ? 9 : 4) : by && N.startsWith(no) ? 3 : 0; if (w) out.push([i, w - r * 0.1 - (x && !more ? 0.5 : 0)]);
+  }); return out;
+}
