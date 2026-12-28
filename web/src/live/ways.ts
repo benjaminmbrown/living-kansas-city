@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lean } from '../engine/lean.ts';
 
 /** Lines on the ground that can be pointed at: trails, and the edges of fields. Screen positions are pixels, null when behind the camera. */
 type P2 = readonly [number, number] | null;
@@ -30,5 +31,5 @@ export function wayMesh(min: number, depthTest: boolean, order: number, faint = 
   m.frustumCulled = false; m.renderOrder = order; m.visible = false; return m;
 }
 export function fillWay(m: THREE.Mesh, P: number[], C: number[], O: number[]) {
-  m.geometry.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(C, 4)); g.setAttribute('off', new THREE.Float32BufferAttribute(O, 3)); m.geometry = g; m.visible = P.length > 0;
+  m.geometry.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(C, 4)); g.setAttribute('off', new THREE.Float32BufferAttribute(O, 3)); m.geometry = lean(g); m.visible = P.length > 0;
 }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Place } from '../ui/labels.ts';
+import { lean } from '../engine/lean.ts';
 import { creekMaterial } from '../engine/water.ts';
 import { fillWay, strip, wayMesh } from './ways.ts';
 
@@ -77,7 +78,7 @@ export class Waters {
       if (l.hidden) continue; const q = this.laid(l), n0 = P.length / 3;
       q.forEach(([x, y, z], i) => { const a = q[Math.max(0, i - 1)], b = q[Math.min(q.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, nx = -(b[2] - a[2]) / L, nz = (b[0] - a[0]) / L; for (const s of [l.w, -l.w]) { P.push(x, y - 1, z); O.push(nx, nz, s); } if (i) { const k = n0 + i * 2; I.push(k - 2, k - 1, k, k - 1, k + 1, k); } });
     }
-    if (!I.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('off', new THREE.Float32BufferAttribute(O, 3)); g.setIndex(I); g.computeBoundingSphere(); g.boundingSphere!.radius += 200;
+    if (!I.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('off', new THREE.Float32BufferAttribute(O, 3)); g.setIndex(I); g.computeBoundingSphere(); g.boundingSphere!.radius += 200; lean(g);
     const m = new THREE.Mesh(g, mat); m.renderOrder = 1.5; this.group.add(m);
   }
   /** On the ground, with a point at least every 40 m so that it follows the slope. */

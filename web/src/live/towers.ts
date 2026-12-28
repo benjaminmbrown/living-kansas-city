@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Engine } from '../engine/engine.ts';
+import { lean } from '../engine/lean.ts';
 import { COMMON_FRAG, COMMON_VERT, U } from '../engine/env.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
 import type { City } from '../../../shared/city.ts';
@@ -90,7 +91,7 @@ export class Towers {
       this.own.push({ t, x, y, z, from, to: K.length, late: who ? (who * 0.618) % 1 : 0 });
     });
     if (!n) return;
-    const g = new THREE.BufferGeometry(), put = (g: THREE.BufferGeometry, name: string, v: number[], size: number) => g.setAttribute(name, new THREE.Float32BufferAttribute(v, size)); put(g, 'position', A, 3); put(g, 'to', B, 3); put(g, 'look', L, 4); put(g, 'lit', F, 4); put(g, 'tint', T, 3); put(g, 'mid', M, 4); g.setIndex(I);
+    const g = new THREE.BufferGeometry(), put = (g: THREE.BufferGeometry, name: string, v: number[], size: number) => g.setAttribute(name, new THREE.Float32BufferAttribute(v, size)); put(g, 'position', A, 3); put(g, 'to', B, 3); put(g, 'look', L, 4); put(g, 'lit', F, 4); put(g, 'tint', T, 3); put(g, 'mid', M, 4); g.setIndex(I); lean(g);
     const steel = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: { ...U, sel: { value: new THREE.Vector2(-1, -1) } },
       vertexShader: COMMON_VERT + `attribute vec3 to,tint; attribute vec4 look,lit,mid; uniform vec2 uRes,sel; varying vec3 vW,vP,vF; varying float vA,vK,vS,vL,vN,vO;
         void main(){ vec4 a=projectionMatrix*modelViewMatrix*vec4(position,1.), b=projectionMatrix*modelViewMatrix*vec4(to,1.); const float N=.5; vec3 e=look.x<.5?position:to;

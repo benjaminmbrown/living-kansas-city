@@ -9,6 +9,7 @@ import { buildingMaterial, depthMaterial } from './buildings.ts';
 import { hasSea, waterMaterial, shore } from './water.ts';
 import { decodeHeight, type Sections } from './codec.ts';
 import { INNER, done, swap, type Swap } from './part.ts';
+import { leanPicture, once } from './lean.ts';
 import { castR, TREE_GROW, treeKeep, boughDepth, boughMaterial, foliageGeometry, foliageMaterial, lampMaterial, treeDepth, treeGeometry, treeMaterial, treeUniforms } from './trees.ts';
 import { lampKind, LAMPS } from './lamps.ts';
 import { lampsOf, shadeMesh, shades } from './lightmap.ts';
@@ -42,8 +43,6 @@ interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; 
 
 /** normalized int16 -> metres */
 const SC = 32767 / 16, /** the kind of lamp a car park has */ LOT_LIGHT = LAMPS.findIndex((l) => l.id === 'area'), /** a ball round a tile's lamps, metres */ LAMPS_IN = 740;
-/** Free the CPU copy once the GPU has it; a lost context reloads the page. */
-function once<T extends THREE.BufferAttribute>(a: T): T { a.onUpload(function (this: any) { this.array = null; } as any); return a; }
 function geom(p: Int16Array, a: Uint8Array, i: Uint16Array | Uint32Array, r: number): THREE.BufferGeometry {
   // normalized formats only: SSCALED/USCALED have no native D3D/Metal equivalent and get converted on the CPU
   const g = new THREE.BufferGeometry();
@@ -149,7 +148,7 @@ export class City {
   private land: { at: Float32Array; w: number; h: number; cell: number } | null = null;
   private ground0(at: Float32Array, tex: Uint16Array, w: number, h: number, cell: number) {
     const m = this.meta, t = new THREE.DataTexture(tex, w, h, THREE.RedFormat, THREE.HalfFloatType), z0 = -(m.gn0 + (h - 1) * cell); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
-    this.land = { at, w, h, cell }; (U.uHeight.value as THREE.Texture | null)?.dispose(); U.uHeight.value = t; U.uHeightBox.value.set(m.gx0 - cell / 2, z0 - cell / 2, w * cell, h * cell);
+    this.land = { at, w, h, cell }; (U.uHeight.value as THREE.Texture | null)?.dispose(); U.uHeight.value = leanPicture(t); U.uHeightBox.value.set(m.gx0 - cell / 2, z0 - cell / 2, w * cell, h * cell);
   }
   /** The full heights, unpacked beside the page so that it never stands still. */
   private fill() {
