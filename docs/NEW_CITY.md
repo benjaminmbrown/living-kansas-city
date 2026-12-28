@@ -55,6 +55,8 @@ Then check what it guessed:
   files, made by `tools/bake/rails.py` from OpenStreetMap extracts.
 - **`trains`.** Freight trains on the city's real main lines, by a made-up timetable that repeats: the path of a file among the static files. Trains, cards and
   layer all say they are simulated. `cities/kansas-city/bake/trains.py` makes one from OpenStreetMap extracts.
+  `tools/bake/horns.py` adds the seconds at which trains come to roads that cross the track. With them, and sounds switched on, trains sound the horn there:
+  as loud as at that distance from the eye, and as late as sound takes to arrive.
 - **`boats`.** Made-up boats on the city's lakes and large rivers: the path of a file among the static files, made by `tools/bake/boats.py` from the layers that
   the bake reads. How many are out follows the season and the hour, by guess. The layer says that they are simulated.
 - **`lots`.** With `lawns`, a folder in `static/` with the real outlines of lots, such as `"/lots"`, so that lawns end where the property does. `index.json` holds `tiles` (names like `"-11_16"`), `updated` and `by`; each `<tx>_<ty>.json` holds outlines and the lines two lots share, as described at the top of `cities/kansas-city/bake/lots.py`. Houses in tiles without a file, and houses on no lot, get a yard worked out from where the houses stand. Publish shapes only, and only where the source allows it. `lotLines` names a layer that also draws the edges as thin lines close up, off at the start; say in the name which places have them.

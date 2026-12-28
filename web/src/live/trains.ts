@@ -10,7 +10,7 @@ import { Batch, MODELS } from './models.ts';
  * repeats, worked out so that no two are ever at the same point of the track, and it goes by the clock: everyone sees the same train at the
  * same place. What a train carries is drawn by lot from its number. Neither trains nor cards name a railroad.
  */
-export interface TrainFile { asOf: string; /** seconds after which the timetable repeats */ period: number; /** steps of latitude, longitude (millionths), centimetres above the ground, and seconds from the start */ lines: number[][]; /** [line, seconds into the period at which it sets out, greatest length in metres] */ runs: [number, number, number][] }
+export interface TrainFile { asOf: string; /** seconds after which the timetable repeats */ period: number; /** steps of latitude, longitude (millionths), centimetres above the ground, and seconds from the start */ lines: number[][]; /** [line, seconds into the period at which it sets out, greatest length in metres] */ runs: [number, number, number][]; /** by line, the seconds at which the front comes to each road that crosses the track (tools/bake/horns.py) */ horns?: number[][] }
 export type Kind = 'containers' | 'coal' | 'grain' | 'autos' | 'tank cars' | 'mixed freight';
 export interface Car { model: string; /** metres behind the front of the train to the middle of the car */ back: number; color: string }
 export interface Made { kind: Kind; cars: Car[]; engines: number; length: number }
@@ -47,10 +47,23 @@ export class Track {
 }
 export interface Run { id: string; run: number; line: number; /** metres the front has come */ head: number; speed: number; train: Made }
 
+/** m/s */ const SOUND = 343;
+export interface Horn { id: string; own: number; x: number; /** over the ground */ y: number; z: number; /** m/s towards the listener */ near: number }
+/** Two long, a short and a long one, the last until the front is on the road: when the horn sounds, in seconds before that. */
+const SIGNAL = [[17, 12.8], [11.8, 7.6], [6.6, 5.4], [4.4, 0]];
+export const signal = (t: number, roads: number[]): boolean => { const next = roads.find((r) => r > t); return next !== undefined && SIGNAL.some(([a, b]) => next - t <= a && next - t > b); };
 /** Every train that is out at a moment, in seconds since 1970. */
 export class Timetable {
   tracks: Track[]; private made = new Map<string, Made>();
   constructor(public file: TrainFile) { this.tracks = file.lines.map((l) => new Track(l)); }
+  /** The trains whose horn is heard at a spot at a moment: as sound takes its time, each is where it was when it made the sound that arrives now. */
+  blowing(now: number, x: number, z: number, reach: number): Horn[] {
+    const list: Horn[] = [], P = this.file.period; if (!this.file.horns) return list;
+    this.file.runs.forEach(([line, at], run) => { const tr = this.tracks[line], roads = this.file.horns![line] ?? []; for (let t = now - at - Math.floor((now - at) / P) * P; t < tr.time + reach / SOUND; t += P) {
+      const was = (sec: number) => { const [a, b, c] = tr.at(tr.along(Math.max(0, sec))); return { x: a, y: c, z: b, d: Math.hypot(a - x, b - z) }; }; let q = was(t), made = t - q.d / SOUND; q = was(made); made = t - q.d / SOUND; if (q.d > reach || made < 0 || made > tr.time || !signal(made, roads)) continue;
+      const next = was(made + 1); list.push({ id: `${run}`, own: lot(run * 31 + 5), x: q.x, y: q.y, z: q.z, near: q.d - next.d });
+    } }); return list;
+  }
   out(now: number): Run[] {
     const list: Run[] = [], P = this.file.period, seen = new Set<string>();
     this.file.runs.forEach(([line, at, most], run) => { const tr = this.tracks[line]; for (let turn = Math.floor((now - at) / P); ; turn--) { const t = now - at - turn * P; if (t > tr.time + most / 12) break; const id = `${run}:${turn}`, head = tr.along(t); let m = this.made.get(id); if (!m) this.made.set(id, (m = made(run, turn, most))); seen.add(id); if (head - m.length < tr.len) list.push({ id, run, line, head, speed: tr.along(t + 1) - head, train: m }); } });
@@ -71,6 +84,9 @@ export class Trains {
     this.beams = new THREE.InstancedMesh(q, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...U }, vertexShader: 'varying vec2 vU; void main(){ vU=vec2(position.x*2.,-position.z); gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.); gl_Position.z-=.0016*gl_Position.w; }', fragmentShader: 'precision highp float; uniform float uLamps; varying vec2 vU; void main(){ float w=.16+.7*max(0.,vU.y), x=abs(vU.x)/w; gl_FragColor=vec4(vec3(1.,.95,.82)*exp(-x*x*2.)*smoothstep(0.,.05,vU.y)*pow(max(0.,1.-vU.y),1.5)*(1.-smoothstep(.8,1.,abs(vU.x)))*uLamps*.8,1.); }' }), 100);
     this.beams.frustumCulled = false; this.beams.renderOrder = 12; this.group.add(this.beams); this.group.visible = false; en.scene.add(this.group);
   }
+  private heard = { at: 0, now: 0 };
+  /** Horns heard at a spot; none while time stands still or runs fast, or the trains are switched off. */
+  horns(x: number, z: number, reach: number): Horn[] { const now = this.clock(), at = performance.now(), h = this.heard, pace = (now - h.now) / Math.max(1, at - h.at); this.heard = { at, now }; return !this.table || !this.on() || pace < 0.5 || pace > 2 ? [] : this.table.blowing(now / 1000, x, z, reach); }
   load(f: TrainFile) { this.table = new Timetable(f); }
   private b(k: string) { let b = this.batch.get(k); if (!b) this.batch.set(k, (b = new Batch(MODELS[k].geo, false, this.group, (o) => this.en.casters.push(o)))); return b; }
   update() {
