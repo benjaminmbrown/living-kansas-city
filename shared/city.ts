@@ -174,6 +174,8 @@ export interface City {
   lakeColor?: string;
   /** A file among the static files with the fences, docks, open shelters and playgrounds of the parks (see web/src/live/parkland.ts), made by tools/bake/parkland.py. */
   parkland?: string;
+  /** A file among the static files with where made-up people walk, go in and mow (see web/src/live/people.ts), made by tools/bake/people.py. With `parkland` and `pitches` they also play there. */
+  people?: string;
   /** A file among the static files with how sports fields and courts lie, for their lines, nets, hoops, goals and fences (see web/src/live/pitches.ts), made by tools/bake/pitches.py. */
   pitches?: string;
   /** A file among the static files with traffic signals, stop, yield and speed limit signs, made by tools/bake/signs.py. For places that drive on the right. */

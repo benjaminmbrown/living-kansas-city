@@ -38,6 +38,7 @@ import { Boats, type BoatFile } from './live/boats.ts';
 import { lawn } from './engine/ground.ts';
 import { Herds, type HerdFile } from './live/herds.ts';
 import { Parkland, type ParklandFile } from './live/parkland.ts';
+import { People, type PeopleFile } from './live/people.ts';
 import { Pitches, type PitchFile } from './live/pitches.ts';
 import { Bridges } from './live/bridges.ts';
 import { Rides, type RidesFile } from './live/rides.ts';
@@ -242,10 +243,15 @@ if (herds) { en.onFrame.push(() => herds.update()); if (CITY.herds) void patient
 for (const file of CITY.zoo ? [CITY.zoo].flat() : []) { const zoo = new Zoo(en, () => layer('zoolife')?.on === true, () => clock.now(), () => { if (clock.season) return { winter: 115, spring: 415, summer: 715, autumn: 1015 }[clock.season]; const d = new Date(clock.now()); return (d.getMonth() + 1) * 100 + d.getDate(); }); en.onFrame.push(() => zoo.update()); void patiently<ZooFile>(file).then((d) => { zoo.load(d); herds!.load(d); }).catch(() => {}); }
 if (CITY.rides) { const rides = new Rides(en, () => layer('rides')?.on === true, () => clock.now(), () => !!SEASON?.rides && layer('decor')?.on === true); heard.rides = rides; en.onFrame.push(() => rides.update()); void patiently<RidesFile>(CITY.rides).then((d) => { en.city.clearAt(rides.load(d)); if (d.looks?.length) en.city.known([{ looks: d.looks }]); layer('rides')!.asOf = d.asOf; }).catch(() => {}); }
 if (CITY.lots && CITY.lotLines) { const l = new LotLines(en, CITY.lots, () => layer('lotlines')?.on === true, (d) => { layer('lotlines')!.asOf = d; }); en.onFrame.push(() => l.update()); }
+/** Made-up people, by the hour and the season the map shows. */
+const PART = new Intl.DateTimeFormat('en-US', { timeZone: CITY.tz, weekday: 'short', month: 'numeric' }); let calendar = { day: 0, month: 1, till: 0 };
+const dated = () => { const t = performance.now(); if (t > calendar.till) { const p = PART.formatToParts(clock.now()), of = (k: string) => p.find((q) => q.type === k)!.value; calendar = { day: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(of('weekday')), month: Number(of('month')), till: t + 1000 }; } return calendar; };
+const people = CITY.people ? new People(en, () => layer('people')?.on === true, () => clock.now(), () => { const d = dated(), s = clock.season as string | null; return { hour: clock.lightHour(), day: d.day, month: s ? { winter: 1, spring: 4, summer: 7, autumn: 10 }[s] ?? 4 : d.month, light: U.uLamps.value < 0.35, temp: s ? { winter: 1, spring: 16, summer: 27, autumn: 14 }[s] ?? 15 : clock.weather()?.tempC ?? 12, rain: weather.rain, snow: U.uSnow.value }; }, { play: () => layer('parkland')?.on === true, pitch: () => layer('pitches')?.on === true }) : null;
+/* their places only matter from close by, so they are fetched when someone first looks from there */ if (people) { let asked = false; en.onFrame.push(() => { if (!asked && en.mpp < 0.7) { asked = true; void patiently<PeopleFile>(CITY.people!).then((d) => { people.load(d); layer('people')!.asOf = d.asOf; }).catch(() => {}); } people.update(); }); }
 const parkland = CITY.parkland ? new Parkland(en, () => layer('parkland')?.on === true) : null;
-if (parkland) { en.onFrame.push(() => parkland.update()); void patiently<ParklandFile>(CITY.parkland!).then((d) => { parkland.load(d); en.city.known([{ looks: d.looks }]); }).catch(() => {}); }
+if (parkland) { en.onFrame.push(() => parkland.update()); void patiently<ParklandFile>(CITY.parkland!).then((d) => { parkland.load(d); people?.playgrounds(d); en.city.known([{ looks: d.looks }]); }).catch(() => {}); }
 const pitches = CITY.pitches ? new Pitches(en, () => layer('pitches')?.on === true) : null;
-if (pitches) { en.onFrame.push(() => pitches.update()); void patiently<PitchFile>(CITY.pitches!).then((d) => pitches.load(d)).catch(() => {}); }
+if (pitches) { en.onFrame.push(() => pitches.update()); void patiently<PitchFile>(CITY.pitches!).then((d) => { pitches.load(d); people?.fields(d); }).catch(() => {}); }
 const herdAt = (x: number, y: number) => herds?.pick(x, y, canvas.clientWidth, canvas.clientHeight) ?? -1;
 const trainAt = (x: number, y: number) => trains?.pick(x, y, canvas.clientWidth, canvas.clientHeight) ?? null;
 const racerAt = (x: number, y: number) => raceway?.pick(x, y, canvas.clientWidth, canvas.clientHeight) ?? null;
@@ -268,4 +274,4 @@ if (CITY.works) { const works = new Works(en); en.onFrame.push(() => works.updat
 const dumps = CITY.waste?.sites ? new Sites(en, () => layer('waste')?.on === true, () => clock.now()) : null;
 if (dumps) { en.onFrame.push(() => dumps.update()); void patiently<SiteFile>(CITY.waste!.sites!).then((d) => { dumps.load(d); if (d.bare) { const bare = new Bare(en, () => layer('waste')?.on === true); bare.load(d.bare); en.onFrame.push(() => bare.update()); } layer('waste')!.asOf ??= d.asOf; }).catch(() => {}); }
 const rounds = CITY.waste?.rounds ? new Rounds(en, CITY.waste.rounds, () => layer('waste')?.on === true, () => clock.now(), (asOf) => { layer('waste')!.asOf = asOf; }) : null; if (rounds) en.onFrame.push(() => rounds.update());
-en.warm(); en.start(); (window as any).lb = { rounds, dumps, fleets, sites, ramps, herds, e: en, U, live, fleet, cars, boats, world, app, clock, labels, weather };
+en.warm(); en.start(); (window as any).lb = { people, rounds, dumps, fleets, sites, ramps, herds, e: en, U, live, fleet, cars, boats, world, app, clock, labels, weather };

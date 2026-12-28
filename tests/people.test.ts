@@ -1,0 +1,38 @@
+import { readFileSync, existsSync } from 'node:fs';
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { along, calling, hop, mowing, type Now, outside, People, playing, SCHOOL, SHOP, sporting, strolling, visit, WORSHIP, type PeopleFile } from '../web/src/live/people.ts';
+import { CITY } from '../shared/city.ts';
+
+const noon: Now = { hour: 11, day: 6, month: 7, light: true, temp: 24, rain: 0, snow: 0 };
+describe('who is out', () => {
+  it('nobody plays, walks for fun or mows in the dark, and hardly anyone in rain or deep cold', () => {
+    for (const f of [outside, strolling, playing, mowing]) expect(f({ ...noon, light: false })).toBe(0);
+    expect(strolling({ ...noon, rain: 0.5 })).toBeLessThan(strolling(noon) * 0.1); expect(playing({ ...noon, temp: -15, month: 1 })).toBeLessThan(0.1); expect(mowing({ ...noon, rain: 0.2 })).toBe(0);
+  });
+  it('churches fill on Sunday morning, schools when lessons start and end, and not in the holidays', () => {
+    expect(calling(WORSHIP, { ...noon, day: 0 })).toBe(1); expect(calling(WORSHIP, { ...noon, day: 2 })).toBeLessThan(0.1);
+    const s = { ...noon, day: 2, month: 10, hour: 15.3 }; expect(calling(SCHOOL, s)).toBe(1); expect(calling(SCHOOL, { ...s, hour: 12 })).toBeLessThan(0.2); expect(calling(SCHOOL, { ...s, month: 7 })).toBeLessThan(0.1); expect(calling(SCHOOL, { ...s, day: 6 })).toBeLessThan(0.1);
+  });
+  it('nobody comes to a shop or a church in the middle of the night', () => { for (let k = 0; k < 5; k++) for (let day = 0; day < 7; day++) expect(calling(k, { ...noon, day, hour: 3 })).toBe(0); });
+  it('grass is mowed from April to October, football is for autumn', () => { expect(mowing({ ...noon, month: 1 })).toBe(0); expect(mowing(noon)).toBeGreaterThan(0.3); expect(sporting(2, noon)).toBe(0); expect(sporting(2, { ...noon, month: 10, temp: 15 })).toBeGreaterThan(0.2); });
+  it('during lessons a playground is quieter than after them', () => { const s = { ...noon, day: 2, month: 10, temp: 18 }; expect(playing({ ...s, hour: 9.8 })).toBeLessThan(playing({ ...s, hour: 16 }) / 2); });
+});
+describe('how they move', () => {
+  it('walks to the end and back without a jump', () => { let was = along(0, 50, 1.3)[0]; for (let t = 0.1; t < 200; t += 0.1) { const s = along(t, 50, 1.3)[0]; expect(Math.abs(s - was)).toBeLessThan(0.14); expect(s).toBeLessThanOrEqual(50); was = s; } });
+  it('a runner arrives where the next stretch begins', () => { let was = hop(0, 0.3, 7, 5, 2, 3); for (let t = 0.05; t < 300; t += 0.05) { const now = hop(t, 0.3, 7, 5, 2, 3); if (now[2] < was[2]) { expect(now[0]).toBe(was[1]); expect(was[2]).toBeGreaterThan(0.95); } was = now; } });
+  it('a visitor walks to the door, is inside, and walks back to the car', () => { expect(visit(0, 20, 60)).toEqual([0, false]); expect(visit(19.9, 20, 60)![0]).toBeCloseTo(1, 1); expect(visit(50, 20, 60)).toBeNull(); expect(visit(81, 20, 60)).toEqual([0.95, true]); expect(visit(101, 20, 60)).toBeNull(); });
+});
+describe('on the map', () => {
+  const world = (n: Now, f: PeopleFile, t = 1e6) => { const en: any = { scene: new THREE.Scene(), casters: [], mpp: 0.1, city: { heightData: true, height: () => 5, more: 1 }, rig: { pose: { x: 0, z: 0, dist: 100 } } }; const p = new People(en, () => true, () => t * 1000, () => n, { play: () => true, pitch: () => true }); p.load(f); p.update(); return p; };
+  const f: PeopleFile = { asOf: '', walks: Array.from({ length: 30 }, (_, i) => [-900, i * 10, 1800, 0]), doors: [], lawns: [] };
+  it('draws walkers by day and none at night', () => { expect(world(noon, f).count).toBeGreaterThan(8); expect(world({ ...noon, light: false }, f).count).toBe(0); });
+  it('never draws more than it may', () => { expect(world(noon, { ...f, walks: Array.from({ length: 2000 }, (_, i) => [-900, i % 300, 1800, 0]) }).count).toBeLessThanOrEqual(260); });
+  it('shoppers stay on the way between the lot and the door', () => { const g = { asOf: '', walks: [], lawns: [], doors: [[SHOP, 0, 0, ...Array.from({ length: 24 }, (_, i) => (i % 2 ? 300 : i * 10 - 120))]] }; let seen = 0; for (let t = 0; t < 300; t += 10) seen += world({ ...noon, hour: 14 }, g, t).count; expect(seen).toBeGreaterThan(10); });
+});
+const file = new URL(`../cities/${CITY.id}/static${CITY.people}`, import.meta.url);
+describe.runIf(CITY.people && existsSync(file))('the file of the city', () => {
+  const f: PeopleFile = CITY.people ? JSON.parse(readFileSync(file, 'utf8')) : { asOf: '', walks: [], doors: [], lawns: [] };
+  it('holds places and nothing about anybody', () => { expect(Object.keys(f).sort()).toEqual(['asOf', 'doors', 'lawns', 'walks']); for (const l of [f.walks, f.doors, f.lawns]) expect(l.flat().every((v) => Number.isInteger(v))).toBe(true); });
+  it('every door has a lot within a walk', () => { expect(f.doors.length).toBeGreaterThan(100); for (const d of f.doors) { expect(d.length).toBeGreaterThanOrEqual(7); for (let i = 3; i < d.length; i += 2) expect(Math.hypot(d[i], d[i + 1])).toBeLessThan(1101); } });
+});

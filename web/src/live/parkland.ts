@@ -74,7 +74,7 @@ export function shelter(far: Kit, near: Kit, r: number[], up: Up, posts: boolean
   const rows = W > 6.5 ? 2 : 1, per = Math.max(1, Math.min(Math.ceil(r[2] / rows), Math.floor((L - 1.4) / 2.6))); if (r[2]) for (let i = 0; i < per; i++) for (let j = 0; j < rows; j++) { const [x, z] = p(((i + 0.5) / per - 0.5) * (L - 1.2), rows > 1 ? (j - 0.5) * W * 0.46 : 0); table(near, x, z, u, up(x, z) + 0.07); }
 }
 
-const NAMES = ['Play structure', 'Swings', 'Slide', 'Climber', 'Spring rider', 'Spinner', 'Splash pad', 'Sandbox'], /** what each row of equipment starts after */ HEAD = 5;
+export const NAMES = ['Play structure', 'Swings', 'Slide', 'Climber', 'Spring rider', 'Spinner', 'Splash pad', 'Sandbox'], /** what each row of equipment starts after */ HEAD = 5;
 export const playName = (r: PlayRow) => r[3] || 'Playground';
 /** The rows of a playground's card. */
 export function playRows(r: PlayRow, metric: boolean): [string, string][] {
