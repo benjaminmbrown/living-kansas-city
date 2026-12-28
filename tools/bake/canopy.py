@@ -32,6 +32,15 @@ def cover(area, px):
     return 1 - np.exp(-area / (px * px))
 
 
+def small(pic):
+    """Half the size, for small phones: each pixel the mean of four, so woods keep their share."""
+    return pic.resize((pic.width // 2, pic.height // 2), Image.BOX)
+
+
+def small_name(out):
+    a, b = os.path.splitext(out); return f'{a}-small{b}'
+
+
 def main(tiles, out, px=24.):
     files = glob.glob(f'{tiles}/t/*.bin.gz'); at = [tuple(map(int, os.path.basename(f).split('.')[0].split('_'))) for f in files]
     xs, ys = [a for a, _ in at], [b for _, b in at]; x0, z0, w, h = min(xs) * 1000, -(max(ys) + 1) * 1000, (max(xs) - min(xs) + 1) * 1000, (max(ys) - min(ys) + 1) * 1000
@@ -41,7 +50,8 @@ def main(tiles, out, px=24.):
         if t is None or not len(t): empty += 1; continue
         t = np.asarray(t, float); trees += len(t); c = np.asarray(s['c'], float).ravel() if 'c' in s else np.zeros(len(t))
         add(area, px, x0, z0, tx * 1000 + 500 + t[:, 0] / 16, -(ty * 1000 + 500) + t[:, 2] / 16, radius(t, c))
-    k = cover(area, px); Image.fromarray(np.uint8(np.round(k * 255))).convert('RGB').save(out, quality=62, method=6)
+    k = cover(area, px); pic = Image.fromarray(np.uint8(np.round(k * 255))); pic.convert('RGB').save(out, quality=62, method=6)
+    small(pic).convert('RGB').save(small_name(out), quality=62, method=6)
     print(f'{trees} trees from {len(files)} tiles, {empty} of them without any; {W} x {H} pixels, {os.path.getsize(out) // 1024} KB, {k.mean():.0%} under trees; box', [x0, z0, W * px, H * px])
 
 

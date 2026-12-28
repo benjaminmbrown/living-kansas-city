@@ -47,6 +47,7 @@ Then check what it guessed:
   Once the layer is highlighted, the lines show at every zoom in the color of their voltage (`web/src/live/network.ts`).
 - **`canopy`.** The colour of the trees from high up, where single trees are not drawn: `{ "url": "/canopy/cover.webp", "box": [west, north, width, height] }`. `python tools/bake/canopy.py TILES
   cities/<city>/static/canopy/cover.webp` makes the picture from the trees in the tiles and prints the box. Run it again when the trees change.
+  It also writes `cover-small.webp`, half the size, for the lightest setting: name it as `"small"`.
 - **`glow`.** The same for the street lamps at night: `{ "url": "/glow/lamps.webp", "box": [west, north, width, height] }`, from `python tools/bake/lampglow.py TILES
   cities/<city>/static/glow/lamps.webp`. Without it a city is dark beyond the range of its single lamps.
 - **`highways`.** Numbered highways with their shields, found in the search by any usual name ("i-35", "k10", "hwy 69"), off at the start if you list `highways` in `layersOffAtStart`: the path of a file among the static files, made by

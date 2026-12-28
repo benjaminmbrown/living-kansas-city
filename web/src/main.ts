@@ -250,7 +250,7 @@ const signs = CITY.signs ? new Signs(en, () => layer('signs')?.on !== false, CIT
 /** Tracks and highlighted power lines, at every zoom. */
 let railFile: RailFile | null = null; const rails = CITY.rails ? new Network(en, () => layer('rails').on, () => !!layer('rails').hi, () => fetched<RailFile>(CITY.rails!).then((f) => { railFile = f; return { lines: railNet(f, toX, toZ), asOf: f.asOf }; })) : null; if (rails) app.rails = { net: rails, file: () => railFile };
 const grid = CITY.power ? new Network(en, () => layer('power').on && !!layer('power').hi, () => true, () => power!.whole().then((f) => ({ lines: powerNet(f), asOf: f.asOf ?? '' }))) : null; app.powerNet = grid;
-if (CITY.canopy) { const c = CITY.canopy; void settled.then(() => loadCanopy(c)); }
+if (CITY.canopy) { const c = CITY.canopy; void settled.then(() => loadCanopy(c, en.tier === 'mini')); }
 if (CITY.glow) { const c = CITY.glow; void settled.then(() => loadGlow(c)); }
 /** Numbered highways: a click on one lights all of it, whether the layer is on or not. */
 let routeFile: RouteFile | null = null; const roads = CITY.highways ? new Network(en, () => layer('highways').on, () => !!layer('highways').hi, () => fetched<RouteFile>(CITY.highways!).then((f) => { routeFile = f; const lines = routeNet(f, toX, toZ); labels.add(shields(f, lines, () => !layer('highways').on)); return { lines, asOf: f.asOf }; })) : null; if (roads) { roads.quiet = true; app.roads = { net: roads, file: () => routeFile }; en.onFrame.push(() => { labels.most = layer('highways').on ? 90 : 44; }); }
