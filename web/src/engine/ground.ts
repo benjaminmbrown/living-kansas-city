@@ -80,12 +80,16 @@ void main(){
   if(m==27&&vInfo>64.5&&vInfo<65.5){ float own=h21(floor(vW.xz*.05)); alb=mix(vec3(.60,.59,.56),vec3(.70,.69,.65),own); float j=min(abs(fract(vAlong/3.)-.5)*3.,vW8>4.?abs(vAcross)*vW8*.5:9.); alb*=1.-.22*smoothstep(.09,.03,j)*smoothstep(.12,.03,px); alb*=.95+.1*noise(vW.xz*1.7); } // a concrete driveway, cast in slabs
   if(uLawn>.5&&(m==0||m==10||m==11||m==12||m==13)){ // yards and verges: mown grass, a little different from one plot to the next
     vec2 plot=floor(vW.xz/vec2(23.,31.)+noise(vW.xz*.004)*1.5); float own=h21(plot), fine=smoothstep(2.,.35,px), s=noise(vW.xz*.021); vec3 g=mix(vec3(.150,.205,.075),vec3(.215,.262,.108),s*.6+own*.4*fine); g*=.92+.16*mix(.5,own,fine)+.16*(noise(vW.xz*.37)-.5)*fine; float turf=noise(vW.xz*2.3)*.6+noise(vW.xz*6.1)*.4; g*=1.+.30*(turf-.5)*smoothstep(.9,.2,px); g=mix(g,vec3(.27,.25,.13),.22*smoothstep(.5,.8,noise(vW.xz*.11+7.))*fine); /* thin places, where soil and old blades show */
-    g=mix(mix(vec3(.47,.43,.28),vec3(.41,.39,.25),s),g,.22+.78*uGrass); if(uHasLots>.5&&px<4.&&(m==0||m==10||m==13)) g=yard(g,vL,px,uLawn); alb=mix(alb,g,m==11?.45:m==12?.35:1.); veg=m!=11&&m!=12; }
+    g=mix(mix(vec3(.47,.43,.28),vec3(.41,.39,.25),s),g,.22+.78*uGrass); if(uHasLots>.5&&px<4.&&(m==0||m==10||m==13)) g=yard(g,vL,px,uLawn); if(m==11||m==12){ // round shops and works nearly all is paved: old asphalt and concrete, in pieces laid at different times
+      vec2 q=vW.xz+6.*vec2(noise(vW.xz*.03),noise(vW.xz*.03+50.)), id=floor(q/vec2(37.,29.)); float o=h21(id), worn=noise(vW.xz*.07)*.6+noise(vW.xz*.33)*.4; vec3 lay=mix(vec3(.265,.262,.258),vec3(.405,.396,.375),smoothstep(.2,.9,mix(.5,o,smoothstep(5.,1.2,px))*.65+noise(vW.xz*.012)*.35)); lay*=.90+.20*worn; lay*=1.-.12*smoothstep(.62,.8,noise(vW.xz*.05+o*40.)); alb=mix(lay,lay*vec3(1.04,1.,.93),m==12?1.:0.); }
+    else { alb=g; veg=true; } }
   if(m==21||m==38||m==20&&abs(normalize(cross(dFdx(vW),dFdy(vW))).y)<.4){ N=normalize(cross(dFdx(vW),dFdy(vW))); if(m==21) alb*=.82+.18*step(.12,fract(vW.y*.8)); }
   if(veg||m==10||m==13){
     float g=veg?1.:.35; float s=noise(vW.xz*.05);
     vec3 dorm=mix(vec3(.47,.45,.29),vec3(.40,.41,.27),s); alb=mix(alb,dorm,(1.-uGrass)*.5*g);
-    if(uLawn>.5&&veg&&m!=0&&m!=12) alb*=mix(vec3(1.),vec3(.60,.63,.50)*(.94+.12*noise(vW.xz*.9)),uGrass); // where yards have the green of real turf, parks, golf and meadows do too
+    if(uLawn>.5&&(m==1||m==5||m==3&&vW8<.1)){ // open grass is the same turf as a yard, a little rougher
+      float t=noise(vW.xz*.0105)*.6+noise(vW.xz*.047)*.4; vec3 turf=mix(vec3(.142,.196,.074),vec3(.222,.262,.112),t)*(.90+.20*noise(vW.xz*.37)); turf=mix(turf,vec3(.30,.285,.145),.32*smoothstep(.45,.9,noise(vW.xz*.013+11.)*.8+noise(vW.xz*.09)*.2)); alb=mix(alb,turf,uGrass); }
+    else if(uLawn>.5&&veg&&m!=0&&m!=12) alb*=mix(vec3(1.),vec3(.60,.63,.50)*(.94+.12*noise(vW.xz*.9)),uGrass); // where yards have the green of real turf, parks, golf and meadows do too
     if(m==2||m==24||m==25) alb=mix(alb,mix(vec3(.44,.25,.09),vec3(.50,.36,.12),s),uAutumn*uLeaf*.4);
     if(m==6&&uLawn>.5) alb*=mix(vec3(1.),vec3(.74,.80,.70)*(.86+.28*noise(vW.xz*.035))*(1.+.22*(noise(vW.xz*.8)-.5)*smoothstep(3.,.6,px)),.35+.65*uGrass); // the rough of a golf course, long and dark beside its fairways
     alb*=.86+.26*rough; if(m==4&&px<2.) alb*=.97+.06*step(.5,fract(dot(vW.xz,vec2(.7,.7))*.1));
@@ -114,7 +118,7 @@ void main(){
   if(m==42){ if(vInfo>19.5&&vInfo<20.5) alb=mix(vec3(.50,.335,.24),vec3(.58,.42,.32),noise(vW.xz*.4)); /* a terrace of tan brick */ vec2 b=vec2(vW.x*2.4+.5*step(1.,mod(vW.z*4.8,2.)),vW.z*4.8), e=abs(fract(b)-.5); alb*=.86+.2*h21(floor(b))*(1.-smoothstep(.1,.5,px))+.1*rough; alb*=1.-.28*(1.-smoothstep(.04,.2,px))*max(step(.45,e.x),step(.42,e.y)); }
   if(m==7) alb*=.95+.1*rough;
   if(m>=28&&m<=34||m==39){
-    road=1.; float ax=abs(vAcross), hw=vW8*.5, d=vAcross*hw, aa=px*.9; float n=floor(mod(vInfo,16.)+.5), one=step(15.5,mod(vInfo,32.));
+    road=1.; if(uLawn>.5&&(m==29||m==30)) alb*=mix(1.38,1.,uNight); /* side streets and drives here are pale old concrete and asphalt */ float ax=abs(vAcross), hw=vW8*.5, d=vAcross*hw, aa=px*.9; float n=floor(mod(vInfo,16.)+.5), one=step(15.5,mod(vInfo,32.));
     alb*=.94+.1*noise(vW.xz*.021);
     if(m>=30&&m<=32&&vW8>63.6){ if(px>1.3) discard; alb=mix(uPal[30],alb,clamp((vAcross+1.)*.9107-.4286,0.,1.)); } // where roads meet, no paint (joins.ts); from afar there is none anyway, and the painted traffic shows
     else if(m==30&&vW8>63.4){ // paint for people on foot (crossings.ts)
