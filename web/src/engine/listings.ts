@@ -8,10 +8,11 @@ export interface Listing {
   /** trees, rows of 5: x, height of the ground, z, height and crown, in metres */ trees?: number[];
   /** circles, x, z and radius, where trees that a survey saw are gone */ felled?: [number, number, number][];
   /** paving: the material (see MAT in tools/bake/bake.py), corners in rows of 3: x, height, z, and triangles */ paving?: { mat: number; /** a number of its own for the material, 64 if not given */ info?: number; /** for a strip of a farm field: which way its rows run and what grows there, as tools/bake/farms.py has them */ turn?: number; kind?: number; p: number[]; i: number[] }[];
+  /** rings, x, z, x, z, .. in metres, of water on the map that is no pond: a painted pool lies there */ dry?: number[][];
   /** plants of garden beds, rows of 5: x, z, half the width in metres, the kind (gardens.ts) and a number of its own from 0 to 1 */ plants?: number[];
   /** farm fields the map knows no crop of: an outline, which way the rows run, what grows there and in what state */ fields?: { ring: number[]; turn: number; kind: number; num: number }[];
 }
-interface Parts { p?: Int16Array; i?: Uint16Array | Uint32Array; a?: Uint8Array; info?: Int16Array; t?: Int16Array; c?: Uint8Array; op?: Int16Array; oa?: Uint8Array; oi?: Uint16Array | Uint32Array }
+interface Parts { p?: Int16Array; i?: Uint16Array | Uint32Array; a?: Uint8Array; info?: Int16Array; t?: Int16Array; c?: Uint8Array; op?: Int16Array; oa?: Uint8Array; oi?: Uint16Array | Uint32Array; wp?: Int16Array; wi?: Uint16Array | Uint32Array }
 /** the first material that lies on paving: pools and all ways */ const OVER = 26;
 
 /** Coarse tiles have simpler outlines, a few metres off, so what is gone there is looked for in a wider ring. */
@@ -21,15 +22,16 @@ export const vanished = (all: Listing[]): Listing[] => loosely(all).flatMap((l) 
 
 /** The part of `all` in the square of `half` metres around (cx, cz), in its own metres. A thing belongs to the tile its first corner is in, except buildings, which are looked for everywhere near. */
 export function near(all: Listing[], cx: number, cz: number, half = 500): Listing | undefined {
-  const own = (x: number, z: number) => x >= cx - half && x < cx + half && z >= cz - half && z < cz + half, looks: Listing['looks'] = [], trees: number[] = [], paving: Listing['paving'] = [], fields: Listing['fields'] = [], plants: number[] = [];
+  const own = (x: number, z: number) => x >= cx - half && x < cx + half && z >= cz - half && z < cz + half, looks: Listing['looks'] = [], trees: number[] = [], paving: Listing['paving'] = [], fields: Listing['fields'] = [], plants: number[] = [], dry: number[][] = [];
   for (const l of all) {
+    for (const r of l.dry ?? []) if (Math.abs(r[0] - cx) < half + 200 && Math.abs(r[1] - cz) < half + 200) dry.push(r.map((v, k) => v - (k % 2 ? cz : cx)));
     for (const b of l.looks ?? []) if (Math.abs(b.ring[0] - cx) < half + 200 && Math.abs(b.ring[1] - cz) < half + 200) looks.push({ ...b, ring: b.ring.map((v, k) => v - (k % 2 ? cz : cx)) });
     const t = l.trees ?? []; for (let k = 0; k + 4 < t.length; k += 5) if (own(t[k], t[k + 2])) trees.push(t[k] - cx, t[k + 1], t[k + 2] - cz, t[k + 3], t[k + 4]);
     const g = l.plants ?? []; for (let k = 0; k + 4 < g.length; k += 5) if (own(g[k], g[k + 1])) plants.push(g[k] - cx, g[k + 1] - cz, g[k + 2], g[k + 3], g[k + 4]);
     for (const q of l.paving ?? []) if (own(q.p[0], q.p[2])) paving.push({ ...q, p: q.p.map((v, k) => v - (k % 3 === 0 ? cx : k % 3 === 2 ? cz : 0)) });
   }
   for (const l of all) for (const f of l.fields ?? []) { const x = f.ring.filter((_, k) => k % 2 === 0), z = f.ring.filter((_, k) => k % 2); if (Math.min(...x) < cx + half && Math.max(...x) > cx - half && Math.min(...z) < cz + half && Math.max(...z) > cz - half) fields.push({ ...f, ring: f.ring.map((v, k) => v - (k % 2 ? cz : cx)) }); }
-  return looks.length || trees.length || paving.length || fields.length || plants.length ? { looks, trees, paving, fields, plants } : undefined;
+  return looks.length || trees.length || paving.length || fields.length || plants.length || dry.length ? { looks, trees, paving, fields, plants, ...(dry.length ? { dry } : {}) } : undefined;
 }
 
 /** Whether a point is within `reach` of a ring's line. */
@@ -47,6 +49,7 @@ export function enrich(s: Parts, l: Listing) {
     }
     if (s.info && top > -Infinity) for (let k = 0; k < s.info.length; k += 7) if (Math.abs(s.info[k + 5] * 4 - top) < 8 && within((s.info[k] + s.info[k + 2]) / 8, -(s.info[k + 1] + s.info[k + 3]) / 8, b.ring)) s.info[k + 5] = Math.round(base / 4 + (b.open ?? b.high!) * 4);
   }
+  if (s.wp && s.wi) for (const r of l.dry ?? []) { const p: Int16Array = s.wp, i: Uint16Array | Uint32Array = s.wi, off = (v: number) => { const x = p[v * 4] / 16, z = p[v * 4 + 2] / 16; return within(x, z, r) || beside(x, z, r, 1.5); }; let n = 0; for (let k = 0; k + 2 < i.length; k += 3) if (!(off(i[k]) && off(i[k + 1]) && off(i[k + 2]))) { i[n++] = i[k]; i[n++] = i[k + 1]; i[n++] = i[k + 2]; } s.wi = i.slice(0, n) as typeof i; }
   if (s.t && l.trees?.length) {
     const t = l.trees, n = t.length / 5, m = s.t.length / 4, p = new Int16Array((n + m) * 4), c = new Uint8Array(n + m); p.set(s.t, n * 4); if (s.c) c.set(s.c, n); // first in the list, as a slower machine and a far view draw only the first of a square's trees
     for (let k = 0; k < n; k++) { for (let q = 0; q < 3; q++) p[k * 4 + q] = Math.round(t[k * 5 + q] * 16); p[k * 4 + 3] = Math.round(t[k * 5 + 3] * 10); c[k] = Math.round(t[k * 5 + 4] * 10); }

@@ -11,7 +11,7 @@ Reads every cities/<id>/bake/listings/*.json and writes cities/<id>/static/listi
 
 `card` is for a place that has no name on the map yet, in a city with `labels.names`: run this again after whatever writes those files. Give `"id"` alone to add to the card there is.
 `at` is any point on the building, `wall` one of STYLE or "barn"; TILES says what stands there. `open` is a carport or a shelter: a roof of that height in metres on nothing to look through. `paving` is a plaza, parking, gravel,
-rubble, worked earth, a garden bed ("kind": "bed", with "plants": flowers, mixed, grasses or shrubs), water in a basin, or a strip of a sod field ("kind": "sod", with a "state": ready, young, cut, bare, worked, or track for where a sprinkler's wheels go; "rows": degrees from east towards south) inside a "ring", or along a "line" of some "width" in metres; what comes later lies on top. `fields` turns the farm
+rubble, worked earth, a garden bed ("kind": "bed", with "plants": flowers, mixed, grasses or shrubs), water in a basin, a painted pool (what water the map has there goes), pavers of red brick, a terrace of tan ones, or a strip of a sod field ("kind": "sod", with a "state": ready, young, cut, bare, worked, or track for where a sprinkler's wheels go; "rows": degrees from east towards south) inside a "ring", or along a "line" of some "width" in metres; what comes later lies on top. `fields` turns the farm
 fields around a point, each [lon, lat], into sod: [ { "ring": [[lon, lat], ..], "rows": 90, "state": "ready" } ]. A tree without a
 crown gets one that suits its height. Draw from what you may use, and write no more in `from` than is so. Pictures you looked at do not belong in the repository.
 """
@@ -22,7 +22,7 @@ import codec
 from geo import fwd
 from relight import load
 
-STYLE = {'wood': 0, 'brick': 1, 'brownstone': 2, 'stone': 3, 'concrete': 4, 'glass': 5, 'works': 6, 'civic': 7, 'structure': 8, 'modern': 9}; MAT = {'parking': (16, 64), 'plaza': (17, 64), 'gravel': (17, 13), 'rubble': (17, 21), 'earth': (15, 64), 'bed': (41, 64), 'water': (37, 64)}
+STYLE = {'wood': 0, 'brick': 1, 'brownstone': 2, 'stone': 3, 'concrete': 4, 'glass': 5, 'works': 6, 'civic': 7, 'structure': 8, 'modern': 9}; MAT = {'parking': (16, 64), 'plaza': (17, 64), 'gravel': (17, 13), 'rubble': (17, 21), 'earth': (15, 64), 'bed': (41, 64), 'water': (37, 64), 'pool': (26, 64), 'pavers': (42, 64), 'terrace': (42, 20)}
 # what grows in a bed: the share of clipped evergreens, upright ones, shrubs, grasses and flowers (KINDS in gardens.ts), and how many square metres each plant has
 PLANTS = {'flowers': ((.04, .02, .12, .16, .66), 1.5), 'mixed': ((.12, .06, .3, .2, .32), 2.4), 'grasses': ((.02, 0, .12, .7, .16), 1.8), 'shrubs': ((.2, .1, .55, .1, .05), 3.6)}; WIDE = (.55, .5, .7, .45, .3)
 SOD, STATE = 202, {'ready': 0, 'young': 1, 'cut': 2, 'bare': 3, 'worked': 4, 'track': 5} # 202: beside MEADOW and PASTURE in farms.py
@@ -100,10 +100,11 @@ def main():
         for q in d.get('paving', []):
             c = np.array(q.get('ring') or q['line'], float); c = np.column_stack(fwd(c[:, 0], c[:, 1])); g = shapely.Polygon(c, [np.column_stack(fwd(*np.array(h, float).T)) for h in q.get('holes', [])]) if 'ring' in q else shapely.LineString(c).buffer(q['width'] / 2, quad_segs=4); P, I = grid(g, 24. if q['kind'] == 'sod' else 8.); sod = q['kind'] == 'sod'; mat, info = (3, STATE[q['state']]) if sod else MAT[q['kind']]; paving.append({'mat': mat, **({'info': info} if info != 64 else {}), **({'turn': turn(q['rows']), 'kind': SOD} if sod else {}), 'p': np.round(np.column_stack([P[:, 0], ground(P[:, 0], P[:, 1]), -P[:, 1]]), 2).ravel().tolist(), 'i': I})
             if 'plants' in q: w = plant(g, q['plants'], len(paving)); w[:, 1] *= -1; plants += [v for r in w for v in (round(r[0], 1), round(r[1], 1), round(r[2], 2), int(r[3]), round(r[4], 2))]
+        dry = [[v for lon, lat in q['ring'] for x, n in [map(float, fwd(lon, lat))] for v in (round(x, 1), round(-n, 1))] for q in d.get('paving', []) if q['kind'] == 'pool' and 'ring' in q]
         for q in d.get('fields', []): c = np.array(q['ring'], float); c = np.column_stack(fwd(c[:, 0], c[:, 1])); fields.append({'ring': np.round(np.column_stack([c[:, 0], -c[:, 1]]), 1).ravel().tolist(), 'turn': turn(q['rows']), 'kind': SOD, 'num': STATE[q['state']]})
         if 'card' in d: card(f'{city}/static/names', d, sum('wall' in b for b in d.get('buildings', [])))
         felled = [[round(x, 1), round(-n, 1), r] for lon, lat, r in d.get('felled', []) for x, n in [map(float, fwd(lon, lat))]] # trees that are no longer there
-        out.append(({'felled': felled} if felled else {}) | {k: d[k] for k in ('name', 'town', 'updated', 'from')} | {'looks': looks, 'trees': trees, 'paving': paving} | ({'fields': fields} if fields else {}) | ({'plants': plants} if plants else {})); print(d['name'], len(looks), 'buildings,', len(trees) // 5, 'trees,', len(paving), 'pieces of paving,', len(plants) // 5, 'plants')
+        out.append(({'felled': felled} if felled else {}) | {k: d[k] for k in ('name', 'town', 'updated', 'from')} | {'looks': looks, 'trees': trees, 'paving': paving} | ({'fields': fields} if fields else {}) | ({'plants': plants} if plants else {}) | ({'dry': dry} if dry else {})); print(d['name'], len(looks), 'buildings,', len(trees) // 5, 'trees,', len(paving), 'pieces of paving,', len(plants) // 5, 'plants')
     os.makedirs(f'{city}/static/listings', exist_ok=True); json.dump({'places': out}, open(f'{city}/static/listings/index.json', 'w', encoding='utf8'), separators=(',', ':'), ensure_ascii=False)
 
 if __name__ == '__main__': main()

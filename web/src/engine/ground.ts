@@ -111,7 +111,7 @@ void main(){
     if(r<.14){ vec2 b=abs(fract(vW.xz/4.6)-.5); alb*=1.-.16*(1.-smoothstep(.1,.5,px))*step(.488,max(b.x,b.y)); } else alb*=1.-.10*step(.80,noise(vW.xz*.05+r*40.));
     if(m==43){ float k=fract(vAlong), e=min(k,1.-k)*2.75, t=vAcross*.5+.5; alb*=1.-.16*(1.-smoothstep(.25,.95,abs(k-.5)*2.75))*smoothstep(.15,.5,t)*smoothstep(1.4,.3,px); alb=mix(alb,vec3(.80,.79,.74),(1.-smoothstep(.05,.05+px*.9,e))*min(1.,.1/max(px,.1))*.8*step(.02,t)); }
   }
-  if(m==42){ vec2 b=vec2(vW.x*2.4+.5*step(1.,mod(vW.z*4.8,2.)),vW.z*4.8), e=abs(fract(b)-.5); alb*=.86+.2*h21(floor(b))*(1.-smoothstep(.1,.5,px))+.1*rough; alb*=1.-.28*(1.-smoothstep(.04,.2,px))*max(step(.45,e.x),step(.42,e.y)); }
+  if(m==42){ if(vInfo>19.5&&vInfo<20.5) alb=mix(vec3(.50,.335,.24),vec3(.58,.42,.32),noise(vW.xz*.4)); /* a terrace of tan brick */ vec2 b=vec2(vW.x*2.4+.5*step(1.,mod(vW.z*4.8,2.)),vW.z*4.8), e=abs(fract(b)-.5); alb*=.86+.2*h21(floor(b))*(1.-smoothstep(.1,.5,px))+.1*rough; alb*=1.-.28*(1.-smoothstep(.04,.2,px))*max(step(.45,e.x),step(.42,e.y)); }
   if(m==7) alb*=.95+.1*rough;
   if(m>=28&&m<=34||m==39){
     road=1.; float ax=abs(vAcross), hw=vW8*.5, d=vAcross*hw, aa=px*.9; float n=floor(mod(vInfo,16.)+.5), one=step(15.5,mod(vInfo,32.));

@@ -52,3 +52,16 @@ it('shows a cable from every side, end to end', () => {
   const o = cable([[...at(0, 0), 20], [...at(30, 0), 0]], 100), n = [0, 6].map((k) => across(o, k).n.normalize()); expect(Math.abs(n[0].dot(n[1]))).toBeLessThan(1e-6); const x = o.p.filter((_, k) => k % 3 === 0), y = o.p.filter((_, k) => k % 3 === 1);
   expect([Math.min(...x), Math.max(...x)].map((v) => Math.round(v) + 0)).toEqual([0, 30]); expect([Math.min(...y), Math.max(...y)].map(Math.round)).toEqual([100, 120]);
 });
+
+it('puts a slope on every side of a hipped hall, which meet in a ridge or leave the middle flat, with eaves beyond the walls', () => {
+  const box = [at(0, 0), at(40, 0), at(40, 20), at(0, 20)]; for (const ring of [box, [...box].reverse(), [box[1], box[2], box[3], box[0]]]) for (const hip of [10, 4]) {
+    const h = hall({ ring, top: 10, ridge: 15, hip, tiles: 1 }, 100), x = h.p.filter((_, k) => k % 3 === 0), y = h.p.filter((_, k) => k % 3 === 1), high = x.filter((_, k) => y[k] > 114.9); expect(h.of).toHaveLength(h.h.length); expect(Math.max(...y)).toBeCloseTo(115); expect(Math.min(...high)).toBeCloseTo(hip, 1); expect(Math.max(...high)).toBeCloseTo(40 - hip, 1); expect(Math.min(...x)).toBeCloseTo(-0.7, 1);
+    const seen = new Set<string>(); for (let k = 0; k < h.i.length; k += 3) { if (h.of![h.i[k]] !== 7) continue; const [a, b, c] = [0, 1, 2].map((j) => new Vector3(...(h.p.slice(h.i[k + j] * 3, h.i[k + j] * 3 + 3) as [number, number, number]))), n = b.clone().sub(a).cross(c.clone().sub(a)); if (n.length() < 0.01) continue; expect(n.y).toBeGreaterThan(0); seen.add(Math.abs(n.x) > Math.abs(n.z) ? (n.x > 0 ? 'e' : 'w') : n.z > 0 ? 's' : 'n'); } expect([...seen].sort().join('')).toBe('ensw'); // rain runs off to every side
+    expect(h.of!.includes(8)).toBe(hip === 4);
+  }
+});
+
+it('takes away the water of the map where a painted pool lies, and leaves the pond beside it', () => {
+  const box = (x: number, z: number) => [[x, z], [x + 20, z], [x + 20, z + 8]].flatMap(([a, b]) => [a * 16, 160, b * 16, 0]), s = { wp: new Int16Array([...box(100, 100), ...box(140, 100)]), wi: new Uint16Array([0, 1, 2, 3, 4, 5]) };
+  enrich(s, near([{ dry: [[100.5, 100.5, 119.5, 100.5, 119.5, 107.5, 100.5, 107.5]] }], 0, 0)!); expect([...s.wi]).toEqual([3, 4, 5]);
+});
