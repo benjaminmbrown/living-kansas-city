@@ -8,7 +8,7 @@ type Path = [number, number][];
  * still for it. A line is laid once for as long as its path is the same one and the land is, and `changed` says whether the
  * ribbons have to be drawn again at all.
  */
-export class Ribbons<C extends { getHex(): number }> {
+export class Ribbons<C> {
   private kept = new WeakMap<Path, Laid<C>>(); private land: unknown; private was: unknown[] = []; private now: unknown[] = [];
   constructor(private lay: (path: Path) => [number, number, number][]) {}
   /** Before the first line of a redraw. `land` is the ground they lie on: another one, and every line is laid again. */
@@ -16,7 +16,7 @@ export class Ribbons<C extends { getHex(): number }> {
   add(path: Path, c: C, quiet = false): Laid<C> {
     let l = this.kept.get(path);
     if (!l) { const a = path[0], b = path[path.length - 1]; this.kept.set(path, (l = { q: this.lay(path), c, closed: path.length > 3 && a[0] === b[0] && a[1] === b[1] })); }
-    else if (l.c.getHex() !== c.getHex()) this.kept.set(path, (l = { ...l, c }));
+    else if (l.c !== c) /* one object to a colour: see World.col */ this.kept.set(path, (l = { ...l, c }));
     if (!quiet) this.now.push(l); return l;
   }
   /** After the last: the lines to draw, or null when they are the very ones drawn before. */

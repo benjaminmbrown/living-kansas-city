@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Ribbons } from '../web/src/live/ribbons.ts';
 
 /** Every half minute 5,103 trails and fields were laid over the land again, unchanged: 90 ms on a fast computer, half a second on a slow one. */
-const col = (n: number) => ({ getHex: () => n }), path = (n: number): [number, number][] => [[n, 0], [n, 1], [n + 1, 1], [n, 0]];
+const cols = new Map<number, { hex: number }>(), col = (n: number) => cols.get(n) ?? cols.set(n, { hex: n }).get(n)!, path = (n: number): [number, number][] => [[n, 0], [n, 1], [n + 1, 1], [n, 0]];
 const make = () => { let laid = 0; const r = new Ribbons<ReturnType<typeof col>>((p) => { laid++; return p.map(([a, b]) => [b, 0, a]); }); return { r, laid: () => laid }; };
 describe('trails kept from one redraw to the next', () => {
   it('nothing new: no line is laid again and nothing is drawn again', () => { const { r, laid } = make(), a = path(1), b = path(2), land = {};
