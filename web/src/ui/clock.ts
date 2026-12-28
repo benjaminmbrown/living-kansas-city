@@ -1,22 +1,30 @@
 import type { Try } from '../live/falling.ts';
-import type { SeasonName } from '../engine/sky.ts';
+import { fieldDay, sunMoon, type SeasonName } from '../engine/sky.ts';
 import type { Entity, Observation } from '../../../shared/model.ts';
 import type { Live } from '../live/store.ts';
 import type { Fleet } from '../live/fleet.ts';
 import type { World } from '../live/world.ts';
 import { daysToPhase } from '../../../shared/astro.ts';
-import { hourIn } from './dom.ts';
+import { dayKey, hourIn } from './dom.ts';
 
 type Frame = { t: number; rows: [string, string, number, number, number, number, number, string, string][] };
+const DAY = 864e5; export const yearDay = (t: number) => { const [y, m, d] = dayKey(t).split('-').map(Number); return Math.min(365, (Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 1)) / DAY + 1); };
+/** The same hour on another day of the year, on the clocks of that day, which may be set to summer time. */
+export function onDay(t: number, day: number, hour = hourIn(t)): number { const u = t + (day - yearDay(t)) * DAY; return u + ((((hour - hourIn(u) + 36) % 24) + 24) % 24 - 12) * 3600e3; }
+/** The sun's way over a day: when it rises and sets, to a few minutes, and how high it gets, in degrees. */
+export function sunDay(t: number): { rise: number | null; set: number | null; high: number } { const from = t - hourIn(t) * 3600e3; let rise = null, set = null, high = -90, was = NaN; for (let m = 0; m <= 1440; m += 4) { const u = from + m * 6e4, a = sunMoon(u).sun.alt; high = Math.max(high, a); if (was < -0.83 && a >= -0.83) rise = u; if (was >= -0.83 && a < -0.83) set = u; was = a; } return { rise, set, high }; }
 /** One notion of "now": live, a lighting preview, or playback of recorded frames. */
 export class Clock {
-  onChange: (() => void)[] = []; isLive = true; paused = false; speed = 10; private pt = 0; private frames: Frame[] = []; private loading = false; private loadedTo = 0; private idx = 0; range = { from: 0, to: 0, frames: 0 }; lightOffset: number | null = null; /** weather and season are chosen apart, so that it can rain on a summer's day */ preview: Try | null = null; season: SeasonName | null = null; pastEnv = new Map<string, any>(); pastObs: Observation[] = []; private ctxT = 0; private fired = 0;
+  onChange: (() => void)[] = []; isLive = true; paused = false; speed = 10; private pt = 0; private frames: Frame[] = []; private loading = false; private loadedTo = 0; private idx = 0; range = { from: 0, to: 0, frames: 0 }; lightOffset: number | null = null; /** weather and season are chosen apart, so that it can rain on a summer's day */ preview: Try | null = null; season: SeasonName | null = null; /** a day of the year to look at, 1 to 365: its sun, leaves and fields */ day: number | null = null; pastEnv = new Map<string, any>(); pastObs: Observation[] = []; private ctxT = 0; private fired = 0;
   constructor(private live: Live, private fleet: Fleet, private world: World) { void this.refreshRange(); }
   fire() { this.onChange.forEach((f) => f()); }
   now() { return this.isLive ? this.live.now() : this.pt; }
   env<T = any>(k: string): T | undefined { return this.isLive ? this.live.get(k) : (this.pastEnv.get(k) ?? undefined); }
   weather(): any { return this.env('weather'); }
-  lightTime() { const n = this.now(); return this.lightOffset == null ? n : n + (this.lightOffset - hourIn(n)) * 3600e3; }
+  /** The hour and the day the light is of. A season chosen brings the sun of its own time of year. */
+  lightTime() { const n = this.now(), day = this.day ?? (this.season ? fieldDay(n, this.season) : null); return day != null ? onDay(n, day, this.lightHour()) : this.lightOffset == null ? n : n + (this.lightOffset - hourIn(n)) * 3600e3; }
+  setDay(day: number | null) { this.day = day; if (day != null) this.season = null; this.fire(); }
+  setSeason(s: SeasonName | null) { this.season = s; this.day = null; this.fire(); }
   lightHour() { return this.lightOffset ?? hourIn(this.now()); }
   /** the Moon of another night, in whole days from this one, to look at a phase */ moonDays: number | null = null; moonPhase: number | null = null;
   setMoon(phase: number | null) { this.moonPhase = phase; this.moonDays = phase == null ? null : daysToPhase(this.lightTime(), phase); this.fire(); }

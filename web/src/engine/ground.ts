@@ -126,23 +126,24 @@ void main(){
   float shine=0.; if(m==35&&uTracks<.5){ road=.3; float vis=smoothstep(1.4,.3,px); float tie=step(.55,fract(vAlong/1.6)); float ra=band(abs(vAcross*1.5),.72,.06,px*.6); alb=mix(mix(alb,vec3(.50,.46,.40),.5),mix(vec3(.52,.47,.41)*(.75+.35*tie),vec3(.40,.38,.37),ra),vis); }
   else if(m==35){ // tracks.ts: 1 the bed, 2 the bed with ties, 3 rails alone; 0 on a bridge, or seen from afar
     road=.3; float how=floor(vInfo+.5), lay=floor(how/16.), d=vAcross*vW8*.5, sd=abs(d); how=mod(how,16.); bool tram=mod(how,2.)>.5, conc=mod(floor(how/2.),2.)>.5, yardy=how>3.5, deck=lay<.5&&vW8<15.; vec2 w=vW.xz;
+    float pa=max(length(vec2(dFdx(d),dFdy(d))),.0005), pl=max(length(vec2(dFdx(vAlong),dFdy(vAlong))),.0005), seen=smoothstep(2.2,.7,pa); /* a pixel across the track and along it: in a flat view the one stays small long after the other has grown */
     vec2 p1=dFdx(w), p2=dFdy(w); float det=p1.x*p2.y-p1.y*p2.x; vec2 acr=vec2(dFdx(d)*p2.y-dFdy(d)*p1.y,dFdy(d)*p1.x-dFdx(d)*p2.x)/(abs(det)<1e-9?1e-9:det); acr/=max(length(acr),1e-4);
     float worn=noise(w*.035)*.6+noise(w*.16)*.4, r=abs(sd-.7525);
-    if(lay>2.5){ float foot=tram?.07:.078; if(px>.9||r>foot+px*.45) discard; float top=1.-smoothstep(.036,.036+px*.6,r), whole=min(1.,.15/max(px,.15));
-      vec3 steel=yardy?mix(vec3(.29,.27,.255),vec3(.44,.435,.43),worn):vec3(.50,.51,.52), side=tram?vec3(.06):vec3(.135,.075,.048); alb=mix(vec3(.27,.245,.215),mix(side,steel,top),whole); shine=top*whole*(yardy?.35:.8); N=vec3(0.,1.,0.); }
+    if(lay>2.5){ float foot=tram?.07:.078; if(pa>2.2||r>foot+pa*.45) discard; float top=1.-smoothstep(.036,.036+pa*.6,r), whole=min(1.,.15/max(pa,.15))*seen;
+      vec3 steel=yardy?mix(vec3(.29,.27,.255),vec3(.44,.435,.43),worn):vec3(.50,.51,.52), side=tram?vec3(.06):vec3(.135,.075,.048); alb=mix(yardy?vec3(.20,.182,.158):vec3(.27,.245,.215),mix(side,steel,top),whole); shine=top*whole*(yardy?.35:.8); N=vec3(0.,1.,0.); }
     else { if(lay>.5&&lay<1.5&&sd>2.02+.36*noise(w*.55)+.16*noise(w*2.7)) discard;
       float fine=smoothstep(.20,.04,px), mid=smoothstep(1.2,.25,px), stone=noise(mat2(.80,.60,-.60,.80)*w*5.3)*.40+noise(mat2(.28,.96,-.96,.28)*w*9.7+noise(w*2.3)*3.)*.60; /* turned and bent, or the net the noise is made on shows */
       alb=yardy?mix(vec3(.180,.166,.148),vec3(.270,.250,.222),worn):mix(vec3(.285,.262,.238),vec3(.375,.350,.325),worn); alb*=1.+(stone-.5)*1.2*fine+(noise(w*1.9)-.5)*.16*mid;
       alb=mix(alb,vec3(.215,.140,.092),.38*smoothstep(.42,.05,r)); if(!yardy) alb*=1.-.20*smoothstep(.4,.1,sd); // rust off the rails, and what drips between them
       alb=mix(alb,mix(vec3(.30,.27,.14),vec3(.13,.18,.06),uGrass),(yardy?.55:.35)*smoothstep(.62,.80,noise(w*.42)*.7+noise(w*2.1)*.3+(sd>1.5?.08:-.06)));
       if(deck) alb=vec3(.105,.095,.085); else N=normalize(N+vec3(acr.x,0.,acr.y)*sign(d)*.24*clamp(uSunDir.y*2.2,.1,1.)*smoothstep(1.32,1.7,sd));
-      if(lay>1.5||lay<.5){ float each=conc?.625:deck?.4:.5, at=vAlong/each, own=h21(vec2(floor(at),floor(vW8)+how)), half1=conc?.13:.112, e=abs(fract(at)-.5)*each, see=smoothstep(.22,.07,px), long1=(deck?1.55:1.28)-.07*own;
-        float tie=(1.-smoothstep(half1,half1+px*.7,e))*(1.-smoothstep(long1,long1+px*.7,sd)); if(yardy) tie*=.55+.45*smoothstep(.30,.60,noise(w*.8)+.25*own);
+      if(lay>1.5||lay<.5){ float each=conc?.625:deck?.4:.5, at=vAlong/each, own=h21(vec2(floor(at),floor(vW8)+how)), half1=conc?.13:.112, e=abs(fract(at)-.5)*each, see=smoothstep(.30,.10,pl), long1=(deck?1.55:1.28)-.07*own;
+        float tie=(1.-smoothstep(half1,half1+pl*.7,e))*(1.-smoothstep(long1,long1+pa*.7,sd)); if(yardy) tie*=.55+.45*smoothstep(.30,.60,noise(w*.8)+.25*own);
         vec3 wood=conc?mix(vec3(.40,.385,.355),vec3(.50,.485,.45),own):mix(vec3(.085,.066,.050),vec3(.205,.175,.142),own*own*.8+.2*worn); wood*=1.-.22*(conc?0.:1.)*fine*noise(vec2(vAlong*31.,d*2.)); wood=mix(wood,vec3(.16,.095,.06),.4*smoothstep(.2,.06,r));
-        alb*=1.-.30*see*(1.-smoothstep(0.,.07,abs(e-half1-.03)))*(1.-step(long1,sd)); /* the stones lie a little lower than the ties */ alb=mix(alb,wood,tie*see); alb=mix(alb,conc?vec3(.45,.435,.40):vec3(.135,.112,.088),(1.-see)*.42*(1.-smoothstep(1.2,1.3+px*.5,sd))); }
+        alb*=1.-.30*see*(1.-smoothstep(0.,.07,abs(e-half1-.03)))*(1.-step(long1,sd)); /* the stones lie a little lower than the ties */ alb=mix(alb,wood,tie*see); alb=mix(alb,conc?vec3(.45,.435,.40):vec3(.135,.112,.088),(1.-see)*(yardy?.30:.42)*(1.-smoothstep(1.2,1.3+pa*.5,sd))); }
       // each rail stands 18 cm high and throws a shade
-      float lean=clamp(dot(uSunDir.xz,acr)/max(uSunDir.y,.18)*.18,-.6,.6), sg=sign(d)*.7525, far1=sg-lean, k=smoothstep(min(sg,far1)-.03-px*.5,min(sg,far1)+.02,d)*(1.-smoothstep(max(sg,far1)-.02,max(sg,far1)+.03+px*.5,d)); if(px<.9) alb*=1.-.6*k*smoothstep(.9,.2,px)*clamp(uSunCol.y,0.,1.);
-      if(lay<.5&&px<.9){ float top=(1.-smoothstep(.036,.036+px*.6,r))*min(1.,.12/max(px,.12)); alb=mix(alb,vec3(.135,.075,.048),(1.-smoothstep(.078,.078+px*.5,r))*min(1.,.15/max(px,.15))); alb=mix(alb,vec3(.5,.5,.49),top); shine=top*.8; } } }
+      float lean=clamp(dot(uSunDir.xz,acr)/max(uSunDir.y,.18)*.18,-.6,.6), sg=sign(d)*.7525, far1=sg-lean, k=smoothstep(min(sg,far1)-.03-pa*.5,min(sg,far1)+.02,d)*(1.-smoothstep(max(sg,far1)-.02,max(sg,far1)+.03+pa*.5,d)); alb*=1.-.6*k*smoothstep(.9,.2,pa)*clamp(uSunCol.y,0.,1.);
+      if(lay<.5){ float top=(1.-smoothstep(.036,.036+pa*.6,r))*min(1.,.12/max(pa,.12))*seen; alb=mix(alb,vec3(.135,.075,.048),(1.-smoothstep(.078,.078+pa*.5,r))*min(1.,.15/max(pa,.15))*seen); alb=mix(alb,vec3(.5,.5,.49),top); shine=top*.8; } } }
   if(m==14&&uTracks>.5){ vec2 w=vW.xz; float big=noise(w*.012)*.6+noise(w*.06)*.4, fine=smoothstep(1.,.15,px); alb=mix(vec3(.245,.215,.180),vec3(.375,.335,.285),big)*(1.+(noise(mat2(.80,.60,-.60,.80)*w*3.1)*.5+noise(mat2(.28,.96,-.96,.28)*w*8.3+noise(w*1.7)*3.)*.5-.5)*.45*fine); alb=mix(alb,mix(vec3(.37,.33,.19),vec3(.17,.22,.08),uGrass),.6*smoothstep(.58,.76,noise(w*.028+30.)*.75+noise(w*.4)*.25)); } // cinders and gravel between the tracks of a yard, with weeds
   ${'' /* winter */}
   if(m==37){ vec3 V=normalize(cameraPosition-vW); float f=pow(1.-max(V.y,0.),3.), rip=noise(vW.xz*1.7+vec2(noise(vW.xz*.6)*2.)); alb=mix(vec3(.040,.075,.082),vec3(.30,.38,.43),clamp(f*.7+.10*rip,0.,1.)); } // basins and channels of a listing

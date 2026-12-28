@@ -31,7 +31,7 @@ describe("free look", () => {
     const { r, run, key, wheel } = await rig(); r.look(true); run(); const z = r.cam.position.z; key("w", 30); expect(r.cam.position.z).toBeLessThan(z - 20); key("c", 400); wheel(-240, 80); run(); expect(r.cam.position.y).toBeGreaterThanOrEqual(21.69);
   });
   it("comes back without a jump, even from looking up", async () => {
-    const { r, run, drag, dir } = await rig(); r.look(true); run(); drag(0, 780); run(); const p = r.cam.position.clone(), d = dir(); r.look(false); r.update(1 / 120); expect(dir().dot(d)).toBeGreaterThan(0.99); expect(r.cam.position.distanceTo(p)).toBeLessThan(p.y); run(); expect(r.pose.tilt).toBeGreaterThanOrEqual(11.9); expect(r.cam.position.y).toBeGreaterThan(21);
+    const { r, run, drag, dir } = await rig(); r.look(true); run(); drag(0, 780); run(); const p = r.cam.position.clone(), d = dir(); r.look(false); r.update(1 / 120); expect(dir().dot(d)).toBeGreaterThan(0.99); expect(r.cam.position.distanceTo(p)).toBeLessThan(p.y); run(); const { lowest } = await import("../web/src/engine/camera.ts"); expect(r.pose.tilt).toBeGreaterThanOrEqual(lowest(r.pose.dist) - 0.1); expect(r.cam.position.y).toBeGreaterThan(21);
   });
   it("goes into an address and comes back out of it at the same spot", async () => {
     const { readView } = await import("../web/src/engine/camera.ts"), a = await rig(), b = await rig(); expect(a.r.address()).toMatch(/^-?\d+,-?\d+,\d+,\d+,\d+$/); a.r.look(true); a.run(); a.drag(300, 600); a.run(); const s = a.r.address(), v = readView(s)!;
