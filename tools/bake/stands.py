@@ -10,7 +10,7 @@ PLACES.json: {"asOf": day, "from": words for the card, "places": [{"name", "poin
 "field": [lon, lat] of its middle, "seats": color, "racks": [{"line": [[lon, lat], ..], "top": metres over the field, "tall": metres of the
 lamps, "posts": n}], "boards": [the same], "roof": metres over the field from which on a surface is a
 roof over the seats, which a survey from the air does not see: they get a plain slope, and the roof thin edges and posts, but walls where it is a building's, deep
-behind the field, "front": [[lon, lat], ..] of what a stand on one side looks at, in place of a field, "covers": the map's own outline where that is wider than what stands there, "flood": 0 for no light of its own on the ground}]}. What is level with the field's middle and joined to it stays the map's own ground.
+behind the field, "front": [[lon, lat], ..] of what a stand on one side looks at, in place of a field, "covers": the map's own outline where that is wider than what stands there, "from": its own words for the card, "flood": 0 for no light of its own on the ground}]}. What is level with the field's middle and joined to it stays the map's own ground.
 POINTS_DIR: <points>.npz with X, Y (Web Mercator), Z (metres above the sea) and C (class), as ept_fetch.fetch of a city's own step gives them.
 Writes for each place the ring that the map's own building leaves, and pieces: corners in 1/10 m from `at`, the height above the sea,
 how far around the field, what it is (0 deck, 1 seats, 2 wall, 5 post, 6 roof, 7 its inner edge), and triangles. Needs CITY.
@@ -130,7 +130,7 @@ def main(places, points, dest):
                 if k == kind: P.append(V); T.append(t + n); n += len(V)
             if n: V = np.concatenate(P); row['parts'].append({'kind': kind, 'p': np.round((V - [at[0], level, at[1], 0]) * 10).astype(int).ravel().tolist(), 'i': np.concatenate(T).ravel().tolist()})
         for k in ('racks', 'boards'): row[k] = [{**r, 'line': np.round(line(r['line']) - at, 1).ravel().tolist()} for r in o.get(k, [])]
-        if 'flood' in o: row['flood'] = o['flood']
+        row |= {k: o[k] for k in ('flood', 'from') if k in o}
         done.append(row); print(o['name'], 'field at', round(level, 1), {{0: 'decks', 1: 'seats', 2: 'walls', 5: 'posts', 6: 'roof', 7: 'edge'}[p['kind']]: len(p['i']) // 3 for p in row['parts']}, flush=True)
     Path(dest).parent.mkdir(parents=True, exist_ok=True); Path(dest).write_text(json.dumps({'asOf': D['asOf'], 'from': D['from'], 'places': done}, separators=(',', ':')) + '\n')
 
