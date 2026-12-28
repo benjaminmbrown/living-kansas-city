@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { column, grow, hall, inside, rib, shaft } from '../web/src/live/monuments.ts';
+import { column, grow, hall, inside, same, rib, shaft } from '../web/src/live/monuments.ts';
 import { enrich, near, vanished } from '../web/src/engine/listings.ts';
 import { toLat, toLon } from '../shared/geo.ts';
 
@@ -20,4 +20,8 @@ it('a hall stands on the survey’s foot, and its ring takes in the corners of t
 it('a building that is drawn anew is gone from the coarse tiles too, which cast its shadow, and its neighbour stays', () => {
   const box = (x: number, z: number) => [[x, z], [x + 20, z], [x + 20, z + 10]].flatMap(([a, b]) => [a * 16, 160, b * 16, 80]), s = { p: new Int16Array([...box(103, 98), ...box(140, 100)]), i: new Uint16Array([0, 1, 2, 3, 4, 5]), a: new Uint8Array(24) }; // its corners are 3 m off, as a simpler outline's may be
   const known = near(vanished([{ looks: [{ ring: [100, 100, 122, 100, 122, 112, 100, 112], gone: 1 }, { ring: [140, 100, 160, 100, 160, 110], shade: 3 }] }]), 0, 0, 2000)!; expect(known.looks).toHaveLength(1); enrich(s, known); expect([...s.i]).toEqual([3, 4, 5]);
+});
+
+it('knows a curved building by its middle, which lies outside it, and not the one next to it', () => {
+  const bow = [0, 0, 10, 0, 40, 50, 10, 100, 0, 100, 28, 50]; expect(inside(bow, 15, 50)).toBe(false); expect(same(bow, 20, 50)).toBe(true); expect(same(bow, 3, 60)).toBe(false); expect(same(bow, 35, 50)).toBe(true);
 });

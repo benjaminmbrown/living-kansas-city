@@ -65,6 +65,8 @@ export class Monuments {
 /** What the map has where a shaft stands is seldom drawn as exactly, so all that is whole within a few metres of it goes. */
 export const around = (s: Shaft) => Array.from({ length: 16 }, (_, k) => { const e = (k / 8) * Math.PI, r = s.foot + 5; return [toX(s.at[0]) + Math.cos(e) * r, toZ(s.at[1]) + Math.sin(e) * r]; }).flat();
 /** Whether a ring x, z, x, z, .. has a point in it. */
+/** Whether a building with its middle there is the one with this outline: the middle of a curved one lies outside it. */
+export const same = (ring: number[], x: number, z: number) => { if (inside(ring, x, z)) return true; const m = [0, 1].map((k) => { let a = Infinity, b = -Infinity; for (let i = k; i < ring.length; i += 2) { a = Math.min(a, ring[i]); b = Math.max(b, ring[i]); } return (a + b) / 2; }); return Math.hypot(m[0] - x, m[1] - z) < 6; };
 export function inside(r: number[], x: number, z: number) { let odd = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > z !== r[j + 1] > z && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) odd = !odd; return odd; }
 /** Twice the area of a ring x, z, x, z, .., above 0 if it runs from x towards z. */
 const turn = (r: number[]) => { let a = 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += r[j] * r[i + 1] - r[i] * r[j + 1]; return a; };

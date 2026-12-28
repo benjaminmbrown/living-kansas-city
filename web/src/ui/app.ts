@@ -11,7 +11,7 @@ import type { CityEvent, Entity, Observation, SourceHealth, SourceRecord } from 
 import { moonAt, moonTimes } from '../../../shared/astro.ts';
 import { MOVING } from '../../../shared/model.ts';
 import { toLat, toLon, toX, toZ } from '../../../shared/geo.ts';
-import { inside } from '../live/monuments.ts';
+import { same } from '../live/monuments.ts';
 import type { Engine } from '../engine/engine.ts';
 import type { Live } from '../live/store.ts';
 import type { Fleet, Track } from '../live/fleet.ts';
@@ -295,7 +295,7 @@ export class App {
     // some models are named by their address in capitals: the record's spelling of it reads better
     const r = s.rec, hood = this.hoodAt(s.x, s.z), plain = /^\d/.test(s.name) && s.name === s.name.toUpperCase() ? '' : s.name, title = plain || r?.l?.[0] || r?.h?.[0] || r?.a || s.name || 'Building', n = (v: number) => Math.round(v).toLocaleString(LOCALE);
     const link = (text: string, url?: string | null) => (url && safeUrl(url) ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, text) : text);
-    const own = this.shapes.find((q) => inside(q.ring, s.x, s.z)), rows: (Node | null)[] = [this.row('Height', height(own?.tall ?? (own?.top ?? s.top) - s.base)), s.base > -2 ? this.row('Ground', `${height(s.base)} above sea level`) : null];
+    const own = this.shapes.find((q) => same(q.ring, s.x, s.z)), rows: (Node | null)[] = [this.row('Height', height(own?.tall ?? (own?.top ?? s.top) - s.base)), s.base > -2 ? this.row('Ground', `${height(s.base)} above sea level`) : null];
     const on = this.mapsOver(s); if (on?.kind?.a.ground) on.kind = null; if (on) { rows.push(...on.ls.map((l) => this.row(l.o.word, l.q.name)), on.kind ? this.row(on.kind.a.word, on.kind.name) : null); for (const by of new Set([...on.ls.map((l) => `${(l.q.credit ?? l.o.credit).from}, ${this.day(l.q.asOf)}`), ...(on.kind ? [`${on.kind.a.credit.from}, ${this.day(on.kind.asOf)}`] : [])])) rows.push(this.row('Map from', by)); }
     if (own) rows.push(this.row('Shape', own.from), this.row('Last updated', this.day(own.asOf)));
     // a full record is long, so it is told in parts: the building, who holds it, its past, its energy and what is planned
