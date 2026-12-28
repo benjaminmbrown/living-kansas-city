@@ -13,7 +13,7 @@ import { Seen, WORDS } from './movers.ts';
 const COATS = PAINT.map((c) => new THREE.Color(c).multiplyScalar(0.8));
 const KINDS: [string, number][] = [['sedanparked', 0.34], ['suvparked', 0.68], ['pickupstill', 0.84], ['hatchparked', 0.93], ['minivanparked', 1]];
 /** what each is once it drives, with its lights */
-const DRIVEN: Record<string, string> = { sedanparked: 'sedan', suvparked: 'suv', pickupstill: 'pickup', hatchparked: 'hatch', minivanparked: 'minivan' };
+export const DRIVEN: Record<string, string> = { sedanparked: 'sedan', suvparked: 'suv', pickupstill: 'pickup', hatchparked: 'hatch', minivanparked: 'minivan' };
 /** The share of a lot's stalls that are taken where nothing is known of it: nearly none at night. `own` 0 to 1 is the lot's own number. */
 export function full(hour: number, weekend: boolean, own: number): number {
   const S = (a: number, b: number) => { const k = Math.min(1, Math.max(0, (hour - a) / (b - a))); return k * k * (3 - 2 * k); }, day = S(6, 10) * (1 - S(17, 22)), size = 0.35 + h21(own * 977, 5) * 0.65;
@@ -67,7 +67,7 @@ export class Parked {
     for (const c of this.moving) {
       const t = sec - c.from, stands = c.comes ? t >= c.o.T : t < 0; if (!stands && (t < 0 || t >= c.o.T)) continue; let { x, z, head } = c; if (!stands) { const q = where(c.o, t); x = c.cx + q[0]; z = c.cz + q[1]; head = q[2]; this.going++; }
       const s = Math.sin(head), n = Math.cos(head), k = stands ? c.k : DRIVEN[c.k], a = height(x + s * 1.4, z - n * 1.4), b = height(x - s * 1.4, z + n * 1.4); this.E.set(stands ? 0 : Math.atan2(a - b, 2.8), -head, 0); this.M.makeRotationFromEuler(this.E).setPosition(x, (stands ? height(x, z) : (a + b) / 2) + 0.04, z);
-      this.movers.add(c.x * 1e4 + c.z + Number(c.comes) * 0.5, x, this.M.elements[13] + 0.8, z, MODELS[k].len, WORDS[c.k]);
+      this.movers.add(c.x * 1e4 + c.z + Number(c.comes) * 0.5, x, this.M.elements[13] + 0.8, z, MODELS[k].len, WORDS[DRIVEN[c.k]]);
       let q = this.wheels.get(k); if (!q) this.wheels.set(k, (q = new Batch(MODELS[k].geo, false, this.group, (o) => this.en.casters.push(o)))); q.add(this.M, c.coat, stands ? -1 : c.seed, 0);
     }
     for (const b of this.wheels.values()) b.flush();
