@@ -11,6 +11,8 @@ import { boughDepth, boughMaterial, foliageMaterial, lampMaterial, treeDepth, tr
 import { MODES, MODE_FADE, type ModeId, type RenderMode } from './modes.ts';
 
 export class SoftwareOnly extends Error {}
+/** Another window has the keyboard and nobody has touched the map for a while: it is left open beside something else, a game perhaps, and thirty frames a second will do. Quality is not judged then. */
+export const resting = (focused: boolean, still: number) => !focused && still > 4000;
 /** Renderer, shadow pass and frame loop. Knows nothing about data. */
 export class Engine {
   r: THREE.WebGLRenderer; scene = new THREE.Scene(); city = new City(); rig: CameraRig; post: Post;
@@ -98,8 +100,8 @@ export class Engine {
   frame(dt: number, now: number) { this.time += dt; U.uTime.value = this.time % 3600; this.r.info.reset(); const cam = this.look(dt); for (const f of this.onFrame) f(dt, now); this.lightMap.update(U.uLamps.value > 0.02 && U.uGlow.value > 0 && U.uLampKinds.value > 0 && this.tier !== 'mini' && this.tier !== 'low', this.floods.length ? [...this.city.pools, ...this.floods] : this.city.pools, this.rig.focus, this.rig.pose, this.city.built, this.city.strings); this.shadow(); this.reflect(); this.post.render(this.scene, cam, { night: this.night, soft: this.soft, dist: this.rig.pose.dist, sharp: this.rig.free, time: now / 1000, expo: this.exposure, flash: this.flash }); }
   manual = false;
   start() {
-    let last = performance.now(), acc = 0, n = 0; const loop = () => {
-      requestAnimationFrame(loop); if (document.hidden || this.manual) { last = performance.now(); acc = n = 0; return; } const now = performance.now(), raw = now - last; last = now; const dt = Math.min(0.1, raw / 1000); acc += raw; n++; if (acc > 500) { this.fps = (n * 1000) / acc; this.frameMs = acc / n; acc = 0; n = 0; this.adapt(now); } this.frame(dt, now);
+    let last = performance.now(), acc = 0, n = 0, moved = last; for (const e of ['pointermove', 'pointerdown', 'wheel', 'keydown'] as const) addEventListener(e, () => { moved = performance.now(); }, { passive: true, capture: true }); const loop = () => {
+      requestAnimationFrame(loop); if (document.hidden || this.manual) { last = performance.now(); acc = n = 0; return; } const now = performance.now(), raw = now - last, behind = resting(document.hasFocus(), now - moved); if (behind && raw < 30) return; last = now; const dt = Math.min(0.1, raw / 1000); if (behind) acc = n = 0; else { acc += raw; n++; } if (acc > 500) { this.fps = (n * 1000) / acc; this.frameMs = acc / n; acc = 0; n = 0; this.adapt(now); } this.frame(dt, now);
     };
     this.look(0); /* the city's files are asked for now, and arrive while the shaders are built */
     void Promise.race([Promise.all(this.warming), new Promise((r) => setTimeout(r, 6000))]).then(() => { last = performance.now(); loop(); });
