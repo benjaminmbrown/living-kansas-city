@@ -66,7 +66,11 @@ void main(){
 #endif
   vec4 w=modelMatrix*vec4(foot+q,1.); vW=w.xyz; vN=normalize(vec3(p.x/max(rad*.4,.1),(position.y-.55)*1.6,p.z/max(rad*.4,.1)));
   gl_Position=projectionMatrix*viewMatrix*w; }`;
-const FRAG = COMMON_FRAG + /* glsl */ `
+/** The light of lamps low in a tree where the picture of lamp light (lampLight) does not reach: as much as the city's own picture of its lamps has there, so none in dark woods; without one, everywhere the same. */
+const STRAY = /* glsl */ `uniform sampler2D uCityGlow; uniform vec4 uGlowBox; uniform float uGlowOn;
+vec3 stray(vec3 alb, vec3 wp, float low){ float k=uLamps*.10*low*(1.-lightIn(wp.xz)); if(k<=0.) return vec3(0.); if(uGlowOn>.5){ vec3 g=textureLod(uCityGlow,(wp.xz-uGlowBox.xy)/uGlowBox.zw,0.).rgb; k*=smoothstep(.02,.32,max(g.r,g.g)); } return vec3(1.,.72,.42)*mix(vec3(dot(alb,vec3(.33))),alb,.55)*k; }
+`;
+const FRAG = COMMON_FRAG + STRAY + /* glsl */ `
 uniform float uA2C; varying float vNear; varying float vFar; varying float vRad; varying vec2 vM; varying vec4 vMid; varying vec3 vW; varying vec3 vN; varying float vR; varying float vY; varying vec3 vLp;
 void main(){
   bool con=vR>.86; float r2=fract(vR*13.7), r3=fract(vR*31.3); vec3 N=normalize(vN); float bare=con?0.:1.-uLeaf;
@@ -95,7 +99,7 @@ void main(){
   if(!con){ g=mix(g,fall,uAutumn*smoothstep(0.,.35,uAutumn+.35-r2*.5)); g=mix(g,spr,uSpring*.6); g=mix(g,mix(vec3(.140,.112,.089),vec3(.189,.152,.119),r2),bare); } /* as dark as the boughs that the haze stands for */
   float ao=mix(mix(.42,.8,vM.y),1.,smoothstep(.05,.85,vY)); vec3 alb=mix(g,vec3(.86,.89,.93),uSnow*smoothstep(.1,.8,N.y)*(con?.75:.5)); bool leafed=vRad>0.&&vLp.y>.17; alb*=leafed?mix(.76+.62*clump,.40+.88*clump,bare):1.; /* on average as bright as the clumps of leaves a nearer tree has, so that a wood keeps its color where one kind gives way to the other */
   vec3 c=lit(alb,N,leafed?vW+uSunDir*vRad*.4:vW,ao); g=leafy(g); float back=pow(max(dot(normalize(vW-cameraPosition),uSunDir),0.),3.); c+=g*uSunCol*(back*.35+(leafed?.24*max(dot(-N,uSunDir),0.):0.))*(1.-bare)*(1.-.8*uDusk);
-  c+=vec3(1.,.72,.42)*alb*uLamps*.10*(1.-vY)*(1.-vM.y)*(1.-lightIn(vW.xz));
+  c+=stray(alb,vW,(1.-vY)*(1.-vM.y));
   if(uXray>.01) c=mix(c,c*.25,uXray);
   gl_FragColor=vec4(fog(c,vW,cameraPosition),alpha);
 }`;
@@ -105,7 +109,7 @@ float tw(vec2 p,float s){ return fract(sin(dot(p,vec2(12.9898,78.233))+s)*43758.
 float twigs(vec2 uv,float seed,float px){
   float a=0.; for(int j=0;j<4;j++){ float t=seed*6.283+float(j)*.785+tw(vec2(float(j),seed),1.)*.6; vec2 d=vec2(cos(t),sin(t)); float s=dot(uv,d), l=abs(dot(uv,vec2(-d.y,d.x))+(tw(vec2(seed,float(j)),2.)-.5)*.5+.1*sin(s*5.+seed*9.)), w=.035*(1.-.5*abs(s)); a=max(a,clamp((w-l)/max(px,.012)+.5,0.,1.)*min(1.,w/max(px,.001)*2.)); }
   return a*smoothstep(1.02,.75,length(uv)); }`;
-const NEAR_FRAG = COMMON_FRAG + TWIGS + /* glsl */ `
+const NEAR_FRAG = COMMON_FRAG + STRAY + TWIGS + /* glsl */ `
 uniform float uA2C; varying float vNear; varying float vFar; varying float vRad; varying vec3 vW; varying vec3 vN; varying float vR; varying float vY; varying vec3 vLp; varying vec4 vLeaf; varying vec3 vC;
 void main(){
   float ign=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); 
@@ -140,7 +144,7 @@ void main(){
   float in_=clamp(length((vW-vC)/vec3(vRad,vRad*1.15,vRad)),0.,1.); float ao=mix(.38,1.,smoothstep(.35,1.,in_))*mix(.6,1.,smoothstep(.1,.8,vY));
   alb=mix(alb,vec3(.86,.89,.93),uSnow*smoothstep(.1,.8,N.y)*(con?.75:.45));
   vec3 c=lit(alb,N,vW+uSunDir*vRad*.8,ao); alb=leafy(alb); float b=pow(max(dot(normalize(vW-cameraPosition),uSunDir),0.),3.); c+=alb*uSunCol*back*(b*.5+.10*max(dot(-N,uSunDir),0.))*ao*(1.-.8*uDusk);
-  c+=vec3(1.,.72,.42)*alb*uLamps*.10*(1.-vY);
+  c+=stray(alb,vW,1.-vY);
   if(uXray>.01) c=mix(c,c*.25,uXray);
   gl_FragColor=vec4(fog(c,vW,cameraPosition),alpha);
 }`;
