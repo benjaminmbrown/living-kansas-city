@@ -49,7 +49,7 @@ vec3 fieldAt(vec2 xz,int kind,float turn,float num,float rough,float px){
     vec3 turf=mix(vec3(.36,.37,.20),mix(vec3(.100,.160,.070),vec3(.132,.198,.085),wide),g), soil=mix(vec3(.40,.315,.225),vec3(.50,.41,.30),streak), dark=mix(vec3(.265,.195,.165),vec3(.40,.31,.245),smoothstep(.3,.72,streak));
     vec3 c=st<.5?turf*(1.+.09*mown):st<1.5?mix(soil,turf*1.18,smoothstep(.12,.62,wide*.55+streak*.45)):st<2.5?mix(dark,turf,mix(.14,1.-smoothstep(.05,.09,abs(fract(u/.66)-.5)*.66),fine)):st<3.5?soil*(1.+.05*mown):st<4.5?dark*(1.+.10*(abs(fract(u/3.2)-.5)*2.-.5)*smoothstep(1.6,.5,px)):turf*1.22+vec3(.03,.025,.01);
     return c*(.95+.10*noise(xz*.9)*fine+.05*rough); }
-  vec4 K=uCropLook[kind-1], A=cropAt(kind,num); float cover=cropCover(A), ripe=smoothstep(A.y-34.,A.y-9.,A.x), cut=step(A.y,A.x), tilled=cropTilled(A); bool corn=K.w>1.6;
+  vec4 K=uCropLook[kind-1], A=cropAt(kind,num); float cover=cropCover(A), ripe=smoothstep(A.y-34.,A.y-9.,A.x), cut=step(A.y,A.x), tilled=cropTilled(A); bool corn=K.w>1.6; K.rgb=cropOld(K.rgb,A);
   vec3 soil=mix(vec3(.172,.140,.102),vec3(.236,.196,.146),s)*(.92+.16*r), leaf=cropGreen(corn,A.y>200.,s), stub=corn?mix(soil,K.rgb*1.1,.75):mix(soil,K.rgb*.85,.5); // corn leaves a pale litter of stalks, beans next to nothing
   leaf=mix(leaf,K.rgb,cropRipe(A.y<=200.,ripe)); float v=smoothstep(.42,.14,px), pass=smoothstep(2.6,.9,px), row=abs(fract(u/${ROW.toFixed(2)})-.5)*2., on=cover*(1.-cut); if(A.y<=200.) leaf*=mix(vec3(1.),cropAlike(corn,1.,normalize(cameraPosition-vW).y)*mix(cropFrom(corn,1.,normalize(cameraPosition-vW).y,false),vec3(1.),ripe),on);
   vec3 bare=mix(stub,soil,tilled); bare*=1.+(row-.5)*mix(.30,.62,tilled)*v+(step(.5,fract(u/12.2))-.5)*.07*pass; // furrows, and the passes of the machine

@@ -58,7 +58,7 @@ void main(){
 const FRAG = COMMON_FRAG + CALENDAR + GREENS + /* glsl */ `
 varying vec3 vW,vN,vP; varying vec4 vA; varying float vH,vOwn,vRim; varying float vKind; uniform vec4 uRipe[2];
 void main(){
-  int p=int(vP.x+.5); bool corn=vKind>.5; float ripe=vA.z; vec3 dry=uRipe[corn?0:1].rgb, c;
+  int p=int(vP.x+.5); bool corn=vKind>.5; float ripe=vA.z; vec3 dry=uRipe[corn?0:1].rgb, c; if(vA.w>.5) dry=cropOld(dry,vA);
   if(p==1){ vec3 g=cropGreen(corn,false,vOwn)*(corn?1.35:1.25); c=g*(.80+.35*vP.z); c=mix(c,g*1.75+vec3(.03,.04,.0),corn?1.-smoothstep(.0,.16,abs(vP.y)):.0); c=mix(c,mix(dry,vec3(.62,.56,.16),corn?0.:.5)*(.85+.3*vOwn),clamp(ripe*1.35-vH*.35*(1.-ripe),0.,1.)); } // a pale rib down each leaf; it dries from the bottom up
   else if(p==2) c=mix(vec3(.66,.55,.27),dry*.9,ripe);
   else if(p==3) c=mix(vec3(.33,.46,.17)*(.88+.2*step(.5,fract(vP.y*3.5))),dry*1.12,ripe); // the husk, ribbed along
