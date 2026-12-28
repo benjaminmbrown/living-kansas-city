@@ -2,7 +2,7 @@
 import math
 import numpy as np
 from shapely import LineString as Line, Point
-from furniture import BENCH, BOARD, FLAG, HYDRANT, RACK, beside, deck, faces, falling, kind, loungers, outdoors, turn
+from furniture import BENCH, BOARD, FLAG, HYDRANT, RACK, beside, deck, faces, falling, kind, loungers, putts, outdoors, turn
 
 # what is drawn, and what is not: a pipe under the pavement or a bicycle shed has no post or hoop to show
 assert kind({'amenity': 'bench', 'backrest': 'no'}) == (BENCH, 1) and kind({'amenity': 'bench', 'material': 'stone'}) == (BENCH, 2)
@@ -27,4 +27,5 @@ class Free:
 from shapely import box
 c = loungers([(7, box(0, 0, 40, 20)), (8, box(100, 0, 108, 5))], Free(), []); assert 10 < len(c) < 90 and all(x < 700 for _, x, *_ in c)
 for k, x, z, a, _ in c: p = Point(x / 10, -z / 10); d = box(0, 0, 40, 20).distance(p); f = math.radians(a); assert .8 < d < deck(800) and box(0, 0, 40, 20).distance(Point(p.x + math.sin(f) * .5, p.y - math.cos(f) * .5)) < d
+g = putts(5, box(0, 0, 60, 40), Free(), []); assert len(g) == 18 and len(putts(5, box(0, 0, 9, 9), Free(), [])) <= 1 and all(10 < x < 590 and -390 < z < -10 for _, x, z, *_ in g)
 print('ok')

@@ -6,7 +6,7 @@ GEO_DIR is where osm/layers.pkl of the bake is, TILES_DIR the finished tiles (th
 Where things are is OpenStreetMap's. Which way they face is mapped for a few; the others look at the nearest path, or bleachers at the nearest field. What is indoors, on an upper floor, private or in the water is left out,
 and what the map would put on the pavement of a street is moved to its edge. OUT.json: {"asOf", "things": [[kind, x, z in 1/10 m, the way it faces in degrees, variant, (for bleachers) length and depth in 1/10 m], ..]}.
 A water slide is [15, x, z, 0, 1 if it starts from a tower of its own, then x, z, height over the ground, .. down its whole length]; how high it is comes from the laser survey in DIR (see coasters.py), and where that
-shows nothing from its length. Those of RIDES.json, which rides.py wrote for a theme park, are left out. Deck chairs and sunshades by the larger pools that are not private are made up.
+shows nothing from its length. Those of RIDES.json, which rides.py wrote for a theme park, are left out. Deck chairs and sunshades by the larger pools that are not private, and the greens of miniature golf courses, are made up.
 Run it again after a bake with new buildings. Needs cargo in PATH, as osm_cut.py does.
 """
 import collections, json, math, os, pickle, sys
@@ -19,7 +19,7 @@ from coasters import Survey, fit, samples
 from osm_cut import cut, day
 from parkland import Houses
 
-BENCH, TABLE, BIN, RECYCLE, GRILL, DRINK, RACK, FIRE, BOARD, GUIDE, FLAG, SEATS, HYDRANT, POST, NEST, SLIDE, LOUNGER, SHADE = range(18) # as in furniture.ts
+BENCH, TABLE, BIN, RECYCLE, GRILL, DRINK, RACK, FIRE, BOARD, GUIDE, FLAG, SEATS, HYDRANT, POST, NEST, SLIDE, LOUNGER, SHADE, GREEN = range(19) # as in furniture.ts
 PATHS = ('footway', 'path', 'cycleway', 'pedestrian', 'track', 'steps', 'bridleway'); PITCH = ('pitch', 'track', 'stadium')
 HALF = {'motorway': 7, 'trunk': 7, 'primary': 6.5, 'secondary': 6, 'tertiary': 5, 'unclassified': 4, 'residential': 4, 'living_street': 3, 'service': 2.5} # half a street's width where its lanes are not mapped
 KEYS = ['amenity=bench', 'amenity=waste_basket', 'amenity=recycling', 'amenity=bbq', 'amenity=drinking_water', 'amenity=bicycle_parking', 'amenity=post_box', 'leisure=picnic_table', 'leisure=firepit', 'leisure=bleachers', 'tourism=information', 'man_made=flagpole', 'man_made=nest_box', 'emergency=fire_hydrant']
@@ -67,6 +67,18 @@ def falling(P, y, start=None):
 
 def deck(area): return 1.1 if area < 70 else 1.6 if area < 150 else 3 if area < 400 else 4 if area < 900 else 5.5 # as wide() in web/src/engine/pools.ts
 
+def putts(k, g, homes, paths, holes=18):
+    """Rows for the greens of a miniature golf course: how many and where is made up, laid out in rows as they fit. Few are mapped one by one."""
+    r = shapely.get_coordinates(g.minimum_rotated_rectangle.exterior)[:3]; a, b = r[1] - r[0], r[2] - r[1]
+    if np.hypot(*a) < np.hypot(*b): a, b = b, a
+    u, v = a / np.hypot(*a), b / np.hypot(*b); o = shapely.get_coordinates(g.centroid)[0]; R = math.hypot(*a, *b) / 2; S = shapely.STRtree(paths); out = []
+    for i in range(-int(R // 5.2) - 1, int(R // 5.2) + 2):
+        for j in range(-int(R // 9.5) - 1, int(R // 9.5) + 2):
+            n = (i * 31 + j * 17 + k) % 1009; x, m = map(float, o + u * (i * 5.2 + (n % 5 - 2) * .2) + v * (j * 9.5 + (n % 7 - 3) * .3)); turned = n % 4 == 3; f = u if turned else v * (1 if (i + j) % 2 else -1); own = Line([(x - f[0] * 3.6, m - f[1] * 3.6), (x + f[0] * 3.6, m + f[1] * 3.6)]).buffer(1.1)
+            if not own.within(g) or homes.on(own) or len(S.query(own, 'intersects')) or any(own.intersects(q) for q, _ in out): continue
+            out.append((own, [GREEN, round(x * 10), round(-m * 10), turn(*map(float, f)), n % 5]))
+    return [r for i, (_, r) in enumerate(out) if len(out) <= holes or i * holes // len(out) != (i - 1) * holes // len(out)]
+
 def loungers(pools, homes, paths, least=180):
     """Rows for deck chairs and sunshades around pools, [(id, outline)]: here and there a few together, made up, as nobody maps them. They look at the water."""
     out, W, S = [], shapely.STRtree([g for _, g in pools]), shapely.STRtree(paths); taken = []
@@ -103,7 +115,7 @@ def main():
     a = sys.argv[1:]; opt = {}
     for k in ('heights', 'rides'):
         if f'--{k}' in a: i = a.index(f'--{k}'); opt[k] = a[i + 1]; del a[i:i + 2]
-    pbf, geodir, tiles, parks, out = a; nodes, ways, _ = cut([pbf], (geo.S, geo.W, geo.N, geo.E), KEYS + ['attraction=water_slide', 'leisure=swimming_pool', 'highway', 'leisure=pitch', 'leisure=track', 'leisure=stadium', '@']); left = collections.Counter(); newest = 0
+    pbf, geodir, tiles, parks, out = a; nodes, ways, _ = cut([pbf], (geo.S, geo.W, geo.N, geo.E), KEYS + ['attraction=water_slide', 'leisure=swimming_pool', 'leisure=miniature_golf', 'highway', 'leisure=pitch', 'leisure=track', 'leisure=stadium', '@']); left = collections.Counter(); newest = 0
     loc = lambda p: np.column_stack(geo.fwd(*np.array(p, float).T)); paths, streets, half, fields = [], [], [], []
     for _, p, t in ways.values():
         h = t.get('highway')
@@ -114,7 +126,7 @@ def main():
             streets.append(Line(loc(p))); n = t.get('lanes', ''); half.append(int(n) * 1.65 + .5 if n.isdigit() else HALF[h.replace('_link', '')])
     P, S, Q = shapely.STRtree(paths), shapely.STRtree(streets), shapely.STRtree(fields); W = shapely.STRtree([r[0] for r in pickle.load(open(f'{geodir}/osm/layers.pkl', 'rb'))['water']]); homes = Houses(tiles)
     roofs = shapely.STRtree([Polygon([(r[i] / 10, -r[i + 1] / 10) for i in range(4, 12, 2)]) for r in json.load(open(parks, encoding='utf8'))['roofs']]); rows, seen = [], collections.defaultdict(list)
-    things = [(k, [(q[0], q[1])], q[2]) for k, q in nodes.items() if q[2]] + [(k, p, t) for k, (_, p, t) in ways.items() if not t.get('highway') and t.get('leisure') not in (*PITCH, 'swimming_pool') and t.get('attraction') != 'water_slide']
+    things = [(k, [(q[0], q[1])], q[2]) for k, q in nodes.items() if q[2]] + [(k, p, t) for k, (_, p, t) in ways.items() if not t.get('highway') and t.get('leisure') not in (*PITCH, 'swimming_pool', 'miniature_golf') and t.get('attraction') != 'water_slide']
     for k, p, t in sorted(things, key=lambda q: q[0]):
         v = kind(t)
         if v is None: continue
@@ -147,6 +159,8 @@ def main():
             q = shapely.shortest_line(at, src[j[0]]).coords[-1] if len(j) else None; f = (q[0] - x, q[1] - n) if q and math.dist(q, (x, n)) > .3 else (math.sin(k), math.cos(k))
         rows.append([v[0], round(x * 10), round(-n * 10), turn(*f), v[1], *size]); newest = max(newest, int(t['@']))
     down, less, last = slides(ways, loc, homes, opt.get('heights'), opt.get('rides')); rows += down; left += less; public = [(k, shapely.make_valid(Polygon(loc(p)))) for k, (_, p, t) in sorted(ways.items()) if t.get('leisure') == 'swimming_pool' and len(p) > 3 and t.get('access') not in ('private', 'no') and outdoors(t)]; rows += loungers([(k, g) for k, g in public if g.geom_type == 'Polygon'], homes, [*paths, *(Line(loc(p)) for _, p, t in ways.values() if t.get('attraction') == 'water_slide')])
+    for k, (_, p, t) in sorted(ways.items()):
+        if t.get('leisure') == 'miniature_golf' and len(p) > 3 and outdoors(t) and 'building' not in t: rows += putts(k, shapely.make_valid(Polygon(loc(p))), homes, paths)
     newest = max(newest, last)
     Path(out).parent.mkdir(parents=True, exist_ok=True); Path(out).write_text(f'{{"asOf":{json.dumps(day(newest))},"things":[' + ',\n'.join(json.dumps(r, separators=(',', ':')) for r in rows) + ']}\n', encoding='utf8', newline='\n')
     print(len(rows), 'things', dict(collections.Counter(r[0] for r in rows)), 'left out', dict(left), os.path.getsize(out) // 1024, 'KB, edited to', day(newest))

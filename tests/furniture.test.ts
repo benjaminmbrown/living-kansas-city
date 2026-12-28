@@ -27,5 +27,9 @@ describe('fences and walls outside the parks', () => {
     for (const l of [L, [...L].reverse()]) { const p = b(l), y = p.filter((_, i) => i % 3 === 1); expect(Math.max(...y)).toBeLessThan(206.3); expect(Math.max(...y)).toBeGreaterThan(205.8); expect(Math.min(...y)).toBeLessThan(200.1); expect(p.every(Number.isFinite)).toBe(true); for (let i = 0; i < p.length; i += 3) if (p[i + 2] < -1.6) expect(p[i + 1]).toBeLessThan(203.5); }
     expect(b(L, (_x, z) => 200 + z * 0.05)).toHaveLength(0);
   });
-  it('has the numbers that the bake gives the kinds', () => { const s = readFileSync(new URL('../tools/bake/barriers.py', import.meta.url), 'utf8'); expect(s).toMatch(/^LINK, RAILS, WALL, STONE, HEDGE, BLOCK, STEEL, BOARDS, RAILING, CLIFF = 0, 1, 3, 4, 7, 8, 9, 10, 11, 12/m); });
+  it('lays the track of a park train on the ground, and level over a dip on a trestle', () => {
+    const dip = (_x: number, z: number) => 200 - 4 * Math.exp(-(((z - 10) / 4) ** 2)), tops = (kind: number) => { const k = new Kit(); fence(k, kind, [[0, 0], [0, 20]], dip); expect(k.pos.every(Number.isFinite)).toBe(true); const m = k.pos.flatMap((v, i) => (i % 3 === 1 && Math.abs(k.pos[i + 1] - 10) < 1 ? [v] : [])); return [Math.max(...m), Math.min(...m)]; };
+    expect(tops(13)[0]).toBeLessThan(196.6); expect(tops(14)[0]).toBeGreaterThan(200); expect(tops(14)[1]).toBeLessThan(196.3);
+  });
+  it('has the numbers that the bake gives the kinds', () => { const s = readFileSync(new URL('../tools/bake/barriers.py', import.meta.url), 'utf8'); expect(s).toMatch(/^LINK, RAILS, WALL, STONE, HEDGE, BLOCK, STEEL, BOARDS, RAILING, CLIFF, TRACK, TRESTLE = 0, 1, 3, 4, 7, 8, 9, 10, 11, 12, 13, 14/m); });
 });

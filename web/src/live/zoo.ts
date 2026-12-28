@@ -25,13 +25,26 @@ export function fence(kit: Kit, kind: number, line: [number, number][], up: (x: 
   if (kind === 9 || kind === 11) { /* a steel guard rail, and a railing */
     const rail = kind === 9, high = tall || (rail ? 0.72 : 1.2); for (let i = 0; i < at.length; i++) { kit.bar(p(i, 0), p(i, high), rail ? 0.07 : 0.028, rail ? ZINC : IRON, 4); if (!i) continue; if (rail) kit.board([p(i - 1, high - 0.31), p(i, high - 0.31), p(i, high), p(i - 1, high)], ZINC); else { for (const h of [0.12, high]) kit.bar(p(i - 1, h), p(i, h), 0.02, IRON, 3); for (let n = 1; n < 12; n++) { const a = p(i - 1, 0), b = p(i, 0), u = n / 12, q = (h: number): P3 => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u + h, a[2] + (b[2] - a[2]) * u]; kit.bar(q(0.12), q(high), 0.009, IRON, 3); } } } return;
   }
-  if (kind === 12) return cliff(kit, line, up);
+  if (kind === 12) return cliff(kit, line, up); if (kind > 12) return track(kit, line, up, kind === 14);
   const high = tall || [1.9, 1.5, 1, 2.2, 1.4, 0.82, 0, 1.8][kind - 3], half = [0.12, 0.2, 0.18, 0.02, 0.4, 0.2, 0, 0.03][kind - 3], tone = [PLAIN, STONE, STONE, GLASS, GREEN, PLAIN, PLAIN, CEDAR][kind - 3];
   // a retaining wall holds the higher bank and stands a little over it; without a slope beside it, it is a low wall
   const bank = kind !== 5 || tall ? null : at.map(([x, z], i) => { const [a, b] = at[Math.max(0, i - 1)], [c, d] = at[Math.min(at.length - 1, i + 1)], l = Math.hypot(c - a, d - b) || 1, u = (-(d - b) / l) * 2.5, v = ((c - a) / l) * 2.5, g = [up(x + u, z + v), y[i], up(x - u, z - v)]; return [Math.min(...g) - y[i] - 0.3, Math.max(0.45, Math.max(...g) - y[i] + 0.2)]; });
   for (let i = 1; i < at.length; i++) {
     const l = Math.hypot(at[i][0] - at[i - 1][0], at[i][1] - at[i - 1][1]) || 1, u = (-(at[i][1] - at[i - 1][1]) / l) * half, v = ((at[i][0] - at[i - 1][0]) / l) * half, k = 0.88 + (((i * 37) % 11) / 11) * 0.24, c = tone.map((q) => q * k) as RGB, s = (j: number, h: number, e: number): P3 => [at[j][0] + u * e, y[j] + h, at[j][1] + v * e];
     const [la, ha] = bank?.[i - 1] ?? [-0.3, high], [lb, hb] = bank?.[i] ?? [-0.3, high]; for (const e of [1, -1]) kit.board([s(i - 1, la, e), s(i, lb, e), s(i, hb, e), s(i - 1, ha, e)], c); kit.board([s(i - 1, ha, 1), s(i, hb, 1), s(i, hb, -1), s(i - 1, ha, -1)], c);
+  }
+}
+/** The track of a small train that people ride in a park, 16 inches between its rails: gravel, ties and rails on the ground, or level from end to end on a trestle. */
+export function track(kit: Kit, line: [number, number][], up: (x: number, z: number) => number, trestle: boolean) {
+  const at = steps(line, trestle ? 1.5 : 2), last = at[at.length - 1], y0 = up(at[0][0], at[0][1]), y1 = up(last[0], last[1]), GRAVEL: RGB = [0.3, 0.285, 0.26], TIE: RGB = [0.13, 0.1, 0.075], RAIL: RGB = [0.24, 0.22, 0.21];
+  const y = at.map(([x, z, s]) => (trestle ? y0 + ((y1 - y0) * s) / (last[2] || 1) : up(x, z)) + 0.06), way = at.map((_, i) => { const [a, b] = at[Math.max(0, i - 1)], [c, d] = at[Math.min(at.length - 1, i + 1)], l = Math.hypot(c - a, d - b) || 1; return [(c - a) / l, (d - b) / l]; });
+  const p = (i: number, o: number, h: number): P3 => [at[i][0] - way[i][1] * o, y[i] + h, at[i][1] + way[i][0] * o];
+  for (let i = 1; i < at.length; i++) {
+    const a = at[i - 1], b = at[i], l = b[2] - a[2], n = Math.max(1, Math.round(l / 0.5));
+    if (!trestle) { kit.board([p(i - 1, -0.62, 0), p(i, -0.62, 0), p(i, 0.62, 0), p(i - 1, 0.62, 0)], GRAVEL); for (const e of [-1, 1]) kit.board([p(i - 1, e * 0.62, 0), p(i, e * 0.62, 0), p(i, e * 0.85, -0.25), p(i - 1, e * 0.85, -0.25)], GRAVEL); }
+    else { for (const e of [-0.4, 0.4]) { kit.board([p(i - 1, e, -0.3), p(i, e, -0.3), p(i, e, 0.02), p(i - 1, e, 0.02)], TIE); if (i % 2) kit.bar([p(i, e, 0)[0], Math.min(up(b[0], b[1]) - 0.3, y[i] - 0.3), p(i, e, 0)[2]], p(i, e, 0), 0.09, TIE, 5); } }
+    for (let k = 0; k < n; k++) { const u = (k + 0.5) / n, [dx, dz] = way[i], x = a[0] + (b[0] - a[0]) * u, z = a[1] + (b[1] - a[1]) * u, h = y[i - 1] + (y[i] - y[i - 1]) * u + 0.045, q = (v: number, o: number): P3 => [x + dx * v - dz * o, h, z + dz * v + dx * o]; kit.board([q(-0.07, -0.44), q(0.07, -0.44), q(0.07, 0.44), q(-0.07, 0.44)], TIE); }
+    for (const e of [-0.203, 0.203]) kit.bar(p(i - 1, e, 0.075), p(i, e, 0.075), 0.026, RAIL, 4);
   }
 }
 const own = (x: number, z: number, n: number) => { const s = Math.sin(x * 12.9898 + z * 78.233 + n * 37.719) * 43758.5453; return s - Math.floor(s); };
