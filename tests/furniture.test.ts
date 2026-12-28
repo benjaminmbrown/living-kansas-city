@@ -7,7 +7,7 @@ import { KINDS, line, thing } from '../web/src/live/furniture.ts';
 const drawn = (r: number[]) => { const k = new Kit(); thing(k, r, () => 240); const of = (n: number) => k.pos.filter((_, i) => i % 3 === n); return { k, x: of(0), y: of(1), z: of(2) }; };
 describe('benches, racks and the like', () => {
   it('stands every kind on its own ground, in its place and no larger than such a thing is', () => {
-    KINDS.slice(0, 15).forEach((name, i) => { const { k, x, y, z } = drawn([i, 1000, -500, 35, 1, 60, 30]); expect(k.pos.every(Number.isFinite), name).toBe(true); expect(Math.min(...y), name).toBeGreaterThan(239.5); expect(Math.min(...y), name).toBeLessThan(240.2); expect(Math.max(...y), name).toBeLessThan(name === 'flag' ? 248 : 243); expect(Math.max(...x.map((v) => Math.abs(v - 100))), name).toBeLessThan(4.5); expect(Math.max(...z.map((v) => Math.abs(v + 50))), name).toBeLessThan(4.5); });
+    KINDS.forEach((name, i) => { if (name === 'water slide') return; const { k, x, y, z } = drawn([i, 1000, -500, 35, 1, 60, 30]); expect(k.pos.every(Number.isFinite), name).toBe(true); expect(Math.min(...y), name).toBeGreaterThan(239.5); expect(Math.min(...y), name).toBeLessThan(240.2); expect(Math.max(...y), name).toBeLessThan(name === 'flag' ? 248 : 243); expect(Math.max(...x.map((v) => Math.abs(v - 100))), name).toBeLessThan(4.5); expect(Math.max(...z.map((v) => Math.abs(v + 50))), name).toBeLessThan(4.5); });
   });
   it('has one sit on a bench looking the way it faces, and only a bench with a back has one', () => {
     const { y, z } = drawn([0, 0, 0, 0, 0]), back = z.filter((_, i) => y[i] > 240.7); expect(back.length).toBeGreaterThan(0); expect(Math.max(...back)).toBeLessThan(0); expect(Math.max(...drawn([0, 0, 0, 0, 1]).y)).toBeLessThan(240.5);

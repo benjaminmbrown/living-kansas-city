@@ -11,7 +11,7 @@ import { fence } from './zoo.ts';
 export interface FurnitureFile { asOf: string; /** kind, x, z in tenths of a metre, the way it faces in degrees, variant, for bleachers their length and depth in tenths of a metre, and for a water slide x, z and height, .. from the top down */ things: number[][] }
 type Up = (x: number, z: number) => number;
 const STEEL: RGB = [0.3, 0.31, 0.32], DARK: RGB = [0.05, 0.055, 0.06], WOOD: RGB = [0.27, 0.2, 0.13], GRAY: RGB = [0.36, 0.33, 0.29], STONE: RGB = [0.42, 0.41, 0.38], GREEN: RGB = [0.05, 0.12, 0.08], RED: RGB = [0.24, 0.035, 0.03], YELLOW: RGB = [0.4, 0.28, 0.05], BLUE: RGB = [0.05, 0.1, 0.26], PAPER: RGB = [0.44, 0.45, 0.4], WHITE: RGB = [0.6, 0.6, 0.58], ALU: RGB = [0.46, 0.47, 0.48];
-export const KINDS = ['bench', 'table', 'bin', 'recycling', 'grill', 'drink', 'rack', 'fire', 'board', 'guidepost', 'flag', 'bleachers', 'hydrant', 'post box', 'nest box', 'water slide'];
+export const KINDS = ['bench', 'table', 'bin', 'recycling', 'grill', 'drink', 'rack', 'fire', 'board', 'guidepost', 'flag', 'bleachers', 'hydrant', 'post box', 'nest box', 'water slide', 'deck chair', 'sunshade'];
 
 /** One thing. Its front is at +v; `own` picks among the usual looks. */
 export function thing(kit: Kit, r: number[], up: Up) {
@@ -42,6 +42,8 @@ export function thing(kit: Kit, r: number[], up: Up) {
       for (const u of [-w, w]) for (const v of [-w, w]) kit.bar(q(u, v, -0.2), q(u, v, h + 1.1), 0.09, STEEL, 5); kit.board([q(-w, -w, h), q(w, -w, h), q(w, w, h), q(-w, w, h)], GRAY);
       for (const y of [0.55, 1.05]) for (const [a0, b0, a1, b1] of [[-w, -w, -w, w], [-w, w, w, w], [w, w, w, -w]]) kit.bar(q(a0, b0, h + y), q(a1, b1, h + y), 0.03, STEEL, 4);
       const floors = Math.max(1, Math.round(h / 2.4)), H = h / floors; for (let i = 0; i < floors; i++) { const e = i % 2 ? -1 : 1, s0 = i * H, s1 = s0 + H, m = e * 0.7; kit.board([q(m - 0.55, -w * e, s0), q(m + 0.55, -w * e, s0), q(m + 0.55, w * e, s1), q(m - 0.55, w * e, s1)], GRAY); for (const u of [m - 0.55, m + 0.55]) kit.bar(q(u, -w * e, s0 + 0.95), q(u, w * e, s1 + 0.95), 0.025, STEEL, 4); } break; }
+    case 16: { const c = [WHITE, BLUE, WHITE, PAPER][how & 3]; for (const u of [-0.27, 0.27]) for (const v of [-0.6, 0.75]) post(u, v, 0.34, ALU, 0.018, 4); block(-0.3, 0.3, -0.35, 0.95, 0.32, 0.37, c); kit.board([at(-0.3, -0.35, 0.36), at(0.3, -0.35, 0.36), at(0.3, -0.9, 0.86), at(-0.3, -0.9, 0.86)], c); break; }
+    case 17: { const c = [BLUE, YELLOW, RED, WHITE][how & 3], n = 8, p = (j: number) => at(Math.cos((j / n) * 6.2832) * 1.25, Math.sin((j / n) * 6.2832) * 1.25, 2.05); post(0, 0, 2.4, ALU, 0.025, 5); can(0, 0.24, -0.05, 0.1, STONE); for (let j = 0; j < n; j++) { const q = j % 2 ? c : WHITE; kit.board([p(j), p(j + 1), at(0, 0, 2.5), at(0, 0, 2.5)], q); } break; }
     case 14: post(0, 0, 1.5, GRAY, 0.04, 4); block(-0.09, 0.09, -0.08, 0.1, 1.45, 1.72, WOOD); break;
   }
 }
