@@ -210,6 +210,7 @@
   "furniture": "/furniture/index.json",
   "beds": "/beds/index.json",
   "graves": "/graves/index.json",
+  "roadside": "/roadside/index.json",
   "barriers": "/barriers/index.json",
   "fountains": "/fountains/index.json",
   "people": "/people/index.json",
