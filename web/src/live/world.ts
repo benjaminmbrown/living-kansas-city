@@ -9,6 +9,7 @@ import { LAYERS, layerOfEntity, layerOfEvent, type Layer } from './layers.ts';
 import { Fans, type Fan } from './cones.ts';
 import { Walk } from './slices.ts';
 import { fillWay, insideWay, nearWay, strip, wayMesh } from './ways.ts';
+import { Ribbons } from './ribbons.ts';
 import type { Live } from './store.ts';
 import type { Fleet } from './fleet.ts';
 
@@ -77,14 +78,15 @@ export class World {
     let s = this.spot.get(o); if (s && s.lat === lat && s.lon === lon) return s; const x = toX(lon), z = toZ(lat);
     s = { lat, lon, x, y: Math.max(this.en.city.height(x, z), 0), z, cell: (Math.round(x / 6) + 1048576) * 2097152 + Math.round(z / 6) + 1048576 }; this.spot.set(o, s); return s;
   }
+  private ribbons = new Ribbons<THREE.Color>((path) => {
+    const q: [number, number, number][] = [], add = (x: number, z: number) => q.push([x, this.en.city.height(x, z) + 2.4, z]);
+    for (let i = 0; i < path.length; i++) { const x = toX(path[i][1]), z = toZ(path[i][0]); if (i) { const [px, , pz] = q[q.length - 1], n = Math.min(12, Math.ceil(Math.hypot(x - px, z - pz) / 25)); for (let k = 1; k < n; k++) add(px + ((x - px) * k) / n, pz + ((z - pz) * k) / n); } add(x, z); }
+    return q;
+  });
   private rebuild() {
-    this.dirty = false; const t = this.time(), old = this.marks; this.marks = new Map(); this.activeVenues.clear(); this.venues.clear(); const P: number[] = [], C: number[] = [], WP: number[] = [], WC: number[] = [], WO: number[] = []; this.wayList.clear(); this.litKey = '?';
+    this.dirty = false; const t = this.time(), old = this.marks; this.marks = new Map(); this.activeVenues.clear(); this.venues.clear(); const P: number[] = [], C: number[] = []; this.wayList.clear(); this.ribbons.begin(this.en.city.heightData); this.litKey = '?';
     /** a trail, or the edge of a field: a ribbon on the ground, `w` metres wide and never too thin to see */
-    const ribbon = (id: string, path: [number, number][], c: THREE.Color, quiet?: boolean) => {
-      const q: [number, number, number][] = [], add = (x: number, z: number) => q.push([x, this.en.city.height(x, z) + 2.4, z]);
-      for (let i = 0; i < path.length; i++) { const x = toX(path[i][1]), z = toZ(path[i][0]); if (i) { const [px, , pz] = q[q.length - 1], n = Math.min(12, Math.ceil(Math.hypot(x - px, z - pz) / 25)); for (let k = 1; k < n; k++) add(px + ((x - px) * k) / n, pz + ((z - pz) * k) / n); } add(x, z); }
-      const a = path[0], b = path[path.length - 1]; const l = this.wayList.get(id) ?? []; l.push({ q, c, closed: path.length > 3 && a[0] === b[0] && a[1] === b[1] }); this.wayList.set(id, l); if (!quiet) strip(q, [c.r, c.g, c.b, 0.75], 3, WP, WC, WO);
-    };
+    const ribbon = (id: string, path: [number, number][], c: THREE.Color, quiet?: boolean) => { const l = this.wayList.get(id) ?? []; l.push(this.ribbons.add(path, c, quiet)); this.wayList.set(id, l); };
     const line = (path: any, c: THREE.Color, a: number) => { if (!Array.isArray(path)) return; for (let i = 0; i + 1 < path.length; i++) { const [la, lo] = path[i], [lb, lp] = path[i + 1], x0 = toX(lo), z0 = toZ(la), x1 = toX(lp), z1 = toZ(lb), n = Math.min(12, Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 60))); for (let k = 0; k < n; k++) for (const f of [k / n, (k + 1) / n]) { const x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f; P.push(x, this.en.city.height(x, z) + 2.5, z); C.push(c.r, c.g, c.b, a); } } };
     const fans: Fan[] = [];
     for (const e of this.live.entities.values()) if (e.kind === 'venue') this.venues.set(String(e.props.venue), e);
@@ -99,7 +101,7 @@ export class World {
     }
     this.fans.set(fans);
     this.paths.geometry.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(C, 4)); this.paths.geometry = g; this.paths.visible = P.length > 0;
-    fillWay(this.ways, WP, WC, WO); this.through.geometry = this.ways.geometry; this.through.visible = this.ways.visible;
+    const drawn = this.ribbons.changed(); if (drawn) { const WP: number[] = [], WC: number[] = [], WO: number[] = []; for (const { q, c } of drawn) strip(q, [c.r, c.g, c.b, 0.75], 3, WP, WC, WO); fillWay(this.ways, WP, WC, WO); } this.through.geometry = this.ways.geometry; this.through.visible = this.ways.visible;
     const M = new THREE.Matrix4(); this.beamList.slice(0, 160).forEach((b, i) => { M.makeScale(b.r, b.h, b.r).setPosition(b.x, b.y, b.z); this.beams.setMatrixAt(i, M); this.beams.setColorAt(i, b.c); }); this.beams.count = Math.min(160, this.beamList.length); this.beams.instanceMatrix.needsUpdate = true; if (this.beams.instanceColor) this.beams.instanceColor.needsUpdate = true;
     this.order = [...this.marks.values()].sort((a, b) => b.state - a.state);
   }
