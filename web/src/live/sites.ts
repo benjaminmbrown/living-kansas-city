@@ -55,6 +55,8 @@ export class Sites {
   private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(0, 0, 0, 'YXZ'); private V = new THREE.Vector3(); private S = new THREE.Vector3(1, 1, 1); private C = new THREE.Color();
   constructor(private en: Engine, private on: () => boolean, /** the time to show in ms */ private clock: () => number, /** is a live plane standing so near a place? */ private live: (x: number, z: number, r: number) => boolean = () => false) { this.group.visible = false; en.scene.add(this.group); }
   load(f: SiteFile) { this.file = f; this.planes = f.sites.some((s) => s[3].some((k, i) => i % 5 === 0 && WHAT[k] in PLANES)); }
+  /** Where things stand that may be in a car park. */
+  each(f: (x: number, z: number) => void) { for (const [x, z, , l] of this.file?.sites ?? []) for (let i = 0; i < l.length; i += 5) f(x + l[i + 1] / 10, z + l[i + 2] / 10); }
   private planes = false;
   private b(k: string) { let b = this.batch.get(k); if (!b) this.batch.set(k, (b = new Batch(MODELS[k].geo, false, this.group, (o) => this.en.casters.push(o)))); return b; }
   /** Stands a thing on the ground, leaning as the ground does under its length and width. */

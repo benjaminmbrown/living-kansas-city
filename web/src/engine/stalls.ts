@@ -23,6 +23,9 @@ function fill(p: Int16Array, a: number, b: number, c: number, put: (at: number) 
   }
 }
 
+/** The middle of every stall, how high the ground is, and the way a car points that drove in (radians, clockwise from north), with the number of its lot: five each. */
+export function middles(rows: Row[]): Float32Array { const out: number[] = []; for (const r of rows) for (let k = 0; k + 1 < r.near.length; k++) { const [a, b, c, d] = [r.near[k], r.near[k + 1], r.far[k], r.far[k + 1]]; out.push((a[0] + b[0] + c[0] + d[0]) / 4, (a[1] + b[1] + c[1] + d[1]) / 4, (a[2] + b[2] + c[2] + d[2]) / 4, Math.atan2(c[0] + d[0] - a[0] - b[0], a[2] + b[2] - c[2] - d[2]), r.lot); } return Float32Array.from(out); }
+
 export function stalls(p: Int16Array, a: Uint8Array, i: ArrayLike<number>, /** service roads and streets */ lines: Line[]): Lots {
   const out: Lots = { rows: [], lanes: [] }, tris: number[] = []; let first = -1; for (let t = 0; t < i.length; t += 3) if (a[i[t] * 4] === LOT) { if (first < 0) first = t; tris.push(t); } if (first < 0) return out;
   // which triangles are one lot: those that share a corner

@@ -25,7 +25,7 @@ export function kindOf(road: number, u: number): string { let left = u * TOTAL[r
 /** With snow on the ground the city's trucks are out with their plows, mostly on the wider roads. `v` from 0 to 1 */
 export function inSnow(kind: string, road: number, v: number): string { return kind === 'dump' || kind === 'garbage' || ((kind === 'boxtruck' || kind === 'utility' || kind === 'pickup') && v < [0.06, 0.16, 0.14][road]) ? 'plowing' : kind; }
 const PLOWS = ['#b8762c', '#d8d6cd', '#a9552c', '#c9a23c'];
-const PAINT = ['#e9e9e6', '#e9e9e6', '#e9e9e6', '#17181a', '#17181a', '#17181a', '#6d7175', '#6d7175', '#a9adb0', '#a9adb0', '#2c3440', '#414c5a', '#542a28', '#653430', '#3a443c', '#5f564a', '#a89f8e', '#42332f'];
+export const PAINT = ['#e9e9e6', '#e9e9e6', '#e9e9e6', '#17181a', '#17181a', '#17181a', '#6d7175', '#6d7175', '#a9adb0', '#a9adb0', '#2c3440', '#414c5a', '#542a28', '#653430', '#3a443c', '#5f564a', '#a89f8e', '#42332f'];
 const WORK = ['#efefec', '#efefec', '#efefec', '#efefec', '#b9a05a', '#4e5c6c', '#6a3f3a', '#5a665a'], TRAILER = ['#f0f0ed', '#f0f0ed', '#f0f0ed', '#cfd3d6', '#b9bdc0', '#8c9196', '#4a5664', '#69463f'], HAULS = ['trailer', 'trailer', 'trailer', 'trailer', 'tanktrailer', 'flatbed'];
 
 /** The share of a lane's spots that have a car, as in the shader. `inward` from -1 to 1: how squarely the lane leads to the middle of the city. */
