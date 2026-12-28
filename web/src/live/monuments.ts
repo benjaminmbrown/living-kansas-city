@@ -8,10 +8,12 @@ import { toX, toZ } from '../../../shared/geo.ts';
  * survey's, all heights over `foot`, metres above the sea. Lamps at the foot light them at night; a shaft with `steam` has a lit plume on top then. The map's own buildings make way.
  */
 export interface Shaft { at: [number, number]; height: number; /** half the width at the foot and under the crown */ foot: number; top: number; /** rounded ribs around it, with deep flutes between */ lobes: number; steam?: 1 }
-export interface Hall { ring: [number, number][]; top: number; /** its own ground, metres above the sea, where that is not the place's */ foot?: number; /** where its walls begin, over the foot, for a part that rests on others */ low?: number; /** walls of milky glass, lit from inside at night */ glass?: 1 }
+export interface Hall { ring: [number, number][]; top: number; /** its own ground, metres above the sea, where that is not the place's */ foot?: number; /** where its walls begin, over the foot, for a part that rests on others */ low?: number; /** walls of milky glass, lit from inside at night */ glass?: 1; /** painted metal, as a canopy over a door */ dark?: 1; /** a roof with two slopes on a hall of four corners: how high its ridge is, over the foot. It runs the way of the first side */ ridge?: number }
 /** Columns, evenly spaced from the first point to the last. */
-export interface Row { line: [[number, number], [number, number]]; count: number; height: number; wide: number }
-export interface Monument { name: string; foot: number; stone: string; shafts?: Shaft[]; halls?: Hall[]; rows?: Row[] }
+export interface Row { line: [[number, number], [number, number]]; count: number; height: number; wide: number; /** what they stand on, over the foot */ low?: number }
+/** Windows on a wall, evenly spaced, each in the middle of its part of the line; the outside is on the right of who walks along it. */
+export interface Windows { line: [[number, number], [number, number]]; count: number; wide: number; high: number; /** over the foot */ sill: number; /** with a half circle on top, within `high` */ round?: 1 }
+export interface Monument { name: string; foot: number; stone: string; shafts?: Shaft[]; halls?: Hall[]; rows?: Row[]; windows?: Windows[]; /** what of the map's own makes way, if that is more than the halls */ covers?: [number, number][] }
 export interface MonumentsFile { asOf: string; from: string; places: Monument[] }
 const DEEP = 10; // how far down walls go, as the ground around is coarser than the survey
 
@@ -25,7 +27,14 @@ export function column(x: number, z: number, foot: number, height: number, wide:
   rows.forEach(([v, k], j) => { for (let q = 0; q <= N; q++) { const e = (q / N) * Math.PI * 2; o.p.push(x + (Math.cos(e) * k * wide) / 2, foot + v * height, z + (Math.sin(e) * k * wide) / 2); o.h.push(Math.max(0, v)); o.s.push(1); if (j && q) { const b = j * (N + 1) + q, a = b - N - 1; o.i.push(a - 1, b - 1, a, a, b - 1, b); } } });
   return o;
 }
-export interface Made { p: number[]; h: number[]; /** how open to the light, less down in a flute */ s: number[]; i: number[] }
+export interface Made { p: number[]; h: number[]; /** how open to the light, less down in a flute */ s: number[]; i: number[]; /** which corners are a sloping roof's */ roof?: [number, number] }
+/** Panes just before a wall. */
+export function windows(w: Windows, foot: number): Made {
+  const o: Made = { p: [], h: [], s: [], i: [] }, [ax, az, bx, bz] = [toX(w.line[0][0]), toZ(w.line[0][1]), toX(w.line[1][0]), toZ(w.line[1][1])], l = Math.hypot(bx - ax, bz - az) || 1, dx = (bx - ax) / l, dz = (bz - az) / l, r = w.wide / 2, up = w.round ? w.high - r : w.high;
+  const edge: [number, number][] = [[-r, 0], [r, 0], [r, up]]; if (w.round) for (let k = 1; k < 12; k++) edge.push([Math.cos((k / 12) * Math.PI) * r, up + Math.sin((k / 12) * Math.PI) * r]); edge.push([-r, up]);
+  for (let k = 0; k < w.count; k++) { const t = ((k + 0.5) / w.count) * l, n = o.h.length; for (const [a, y] of edge) { o.p.push(ax + dx * (t + a) - dz * 0.12, foot + w.sill + y, az + dz * (t + a) + dx * 0.12); o.h.push(0.5); o.s.push(1); } for (let j = 2; j < edge.length; j++) o.i.push(n, n + j - 1, n + j); }
+  return o;
+}
 export function shaft(s: Shaft, foot: number): Made {
   const o: Made = { p: [], h: [], s: [], i: [] }, x = toX(s.at[0]), z = toZ(s.at[1]), N = s.lobes * 24, crown = 0.955, rows: [number, number][] = [[-DEEP / s.height, 1.02], [0.02, 1.02], [0.021, 1], [0.05, 1], [0.08, 1], [0.11, 1], [0.3, 1], [0.5, 1], [0.7, 1], [0.86, 1], [0.935, 1], [crown, 1], [0.956, 0.93], [0.985, 0.9], [0.986, 0.8], [1, 0.76], [1, 0.45], [0.985, 0]];
   rows.forEach(([v, k], j) => { const wide = (s.foot + (s.top - s.foot) * Math.min(1, Math.max(0, v))) * k; for (let q = 0; q <= N; q++) { const e = (q / N) * Math.PI * 2, k0 = rib(e, s.lobes, v), r = wide * k0; o.s.push(1 - (1 - k0) * 1.15); o.p.push(x + Math.cos(e) * r, foot + v * s.height, z + Math.sin(e) * r); o.h.push(v); if (j && q) { const b = j * (N + 1) + q, a = b - N - 1; o.i.push(a - 1, b - 1, a, a, b - 1, b); } } });
@@ -35,13 +44,20 @@ export function hall(l: Hall, foot: number): Made {
   const o: Made = { p: [], h: [], s: [], i: [] }, q = l.ring.map(([lon, lat]) => new THREE.Vector2(toX(lon), toZ(lat))), top = foot + l.top, from = foot + (l.low ?? -DEEP); if (turn(q.flatMap((v) => [v.x, v.y])) > 0) q.reverse(); // so that walls look out and roofs up
   const put = (v: THREE.Vector2, y: number, h: number) => { o.p.push(v.x, y, v.y); o.h.push(h); o.s.push(1); return o.h.length - 1; };
   q.forEach((a, k) => { const b = q[(k + 1) % q.length], n = put(a, from, 0.8); put(b, from, 0.8); put(b, top, 1); put(a, top, 1); o.i.push(n, n + 1, n + 2, n, n + 2, n + 3); });
+  if (l.ridge !== undefined && q.length === 4) { // the ring may have been turned round, but its first side still lies along the ridge
+    const y = foot + l.ridge, m = q[0].clone().add(q[3]).multiplyScalar(0.5), k = q[1].clone().add(q[2]).multiplyScalar(0.5), face = (...c: [THREE.Vector2, number][]) => { const n = c.map(([v, h]) => put(v, h, 1)); for (let j = 2; j < n.length; j++) o.i.push(n[0], n[j - 1], n[j]); };
+    const n = o.h.length; face([q[0], top], [q[1], top], [k, y], [m, y]); face([q[2], top], [q[3], top], [m, y], [k, y]); o.roof = [n, o.h.length]; face([q[3], top], [q[0], top], [m, y]); face([q[1], top], [q[2], top], [k, y]); return o;
+  }
   const c = q.reduce((s, v) => s.add(v), new THREE.Vector2()).divideScalar(q.length), lid = q.map((v) => put(v, top, 1)), inn = q.map((v) => put(v.clone().lerp(c, 0.05), top, 1)), low = q.map((v) => put(v.clone().lerp(c, 0.05), top - 0.7, 1)); q.forEach((_, k) => { const m = (k + 1) % q.length; o.i.push(lid[k], lid[m], inn[m], lid[k], inn[m], inn[k], inn[k], inn[m], low[m], inn[k], low[m], low[k]); }); for (const [a, b, d] of THREE.ShapeUtils.triangulateShape(q, [])) o.i.push(low[a], low[d], low[b]);
   return o;
 }
 
 const FRAG = COMMON_FRAG + `varying vec3 vW,vN; varying float vH,vS,vG; uniform vec3 stone;
 void main(){ REFLCLIP vec3 n=normalize(vN); float row=vW.y/1.1, w=fwidth(row), joint=(1.-smoothstep(.02,.06,min(fract(row),1.-fract(row))))*(1.-smoothstep(.15,.5,w)); vec3 a=stone*(.92+.12*noise(vec2(vW.x+vW.z,vW.y)*.5)+.06*noise(vW.xz*.07))*(1.-.16*joint)*vS;
- a=mix(a,vec3(.86,.89,.93),uSnow*smoothstep(.45,.85,n.y)); float side=1.-smoothstep(.3,.8,abs(n.y)); vec3 c=lit(a,n,vW,1.)+a*vec3(1.,.87,.66)*uLamps*side*mix(.9,.22,smoothstep(0.,1.,vH)); if(vG>.5){ float across=dot(vW.xz,normalize(vec2(-n.z,n.x)+1e-5))/.42, fine=fwidth(across), rib=(1.-smoothstep(.06,.16,min(fract(across),1.-fract(across))))*(1.-smoothstep(.2,.6,fine)); vec3 m=side>.5?vec3(.6,.66,.64)*(1.-.22*rib):vec3(.42,.44,.43); m=mix(m,vec3(.86,.89,.93),uSnow*smoothstep(.45,.85,n.y)); c=lit(m,n,vW,1.)+side*uLamps*vec3(1.,.9,.66)*.5*(1.-.3*rib)*(.86+.14*noise(vec2(across*.05,vW.y*.3))); } c=fog(c,vW,cameraPosition); if(uXray>.01) c=mix(c,c*.3+vec3(.008,.016,.026),uXray); gl_FragColor=vec4(c,1.); }`;
+ a=mix(a,vec3(.86,.89,.93),uSnow*smoothstep(.45,.85,n.y)); float side=1.-smoothstep(.3,.8,abs(n.y)); vec3 c=lit(a,n,vW,1.)+a*vec3(1.,.87,.66)*uLamps*side*mix(.9,.22,smoothstep(0.,1.,vH)); if(vG>3.5) c=lit(mix(vec3(.05,.085,.075),vec3(.86,.89,.93),uSnow*smoothstep(.45,.85,n.y)),n,vW,1.);
+ else if(vG>2.5){ float g=dot(vW.xz,normalize(vec2(-n.z,n.x)+1e-5))/1.6, f=fwidth(g), seam=(1.-smoothstep(.08,.2,min(fract(g),1.-fract(g))))*(1.-smoothstep(.2,.7,f)); c=lit(mix(stone*vec3(.86,.84,.78)*(1.-.22*seam),vec3(.86,.89,.93),uSnow*smoothstep(.45,.85,n.y)),n,vW,1.); }
+ else if(vG>1.5){ vec2 g=vec2(dot(vW.xz,normalize(vec2(-n.z,n.x)+1e-5))/1.05,vW.y/1.3), f=fwidth(g), e=min(fract(g),1.-fract(g)); float bar=max((1.-smoothstep(.05,.1,e.x))*(1.-smoothstep(.2,.6,f.x)),(1.-smoothstep(.04,.08,e.y))*(1.-smoothstep(.2,.6,f.y))); c=lit(mix(vec3(.035,.045,.05),vec3(.07,.1,.09),bar),n,vW,1.)+uSkyCol*.05*(1.-bar)+vec3(1.,.74,.42)*uLamps*.5*(1.-.8*bar)*(.8+.3*noise(g*.35)); }
+ else if(vG>.5){ float across=dot(vW.xz,normalize(vec2(-n.z,n.x)+1e-5))/.42, fine=fwidth(across), rib=(1.-smoothstep(.06,.16,min(fract(across),1.-fract(across))))*(1.-smoothstep(.2,.6,fine)); vec3 m=side>.5?vec3(.6,.66,.64)*(1.-.22*rib):vec3(.42,.44,.43); m=mix(m,vec3(.86,.89,.93),uSnow*smoothstep(.45,.85,n.y)); c=lit(m,n,vW,1.)+side*uLamps*vec3(1.,.9,.66)*.5*(1.-.3*rib)*(.86+.14*noise(vec2(across*.05,vW.y*.3))); } c=fog(c,vW,cameraPosition); if(uXray>.01) c=mix(c,c*.3+vec3(.008,.016,.026),uXray); gl_FragColor=vec4(c,1.); }`;
 /** Steam: a card that turns to the eye, blown one way and coming apart as it rises. */
 const STEAM = COMMON_FRAG + `varying vec2 vP; void main(){ float t=uTime*.55, y=vP.y; vec2 q=vec2(vP.x*2.2+noise(vec2(y*2.4-t,3.))*.5*y,y*2.6-t*1.4); float d=noise(q*1.7)*.6+noise(q*4.1+7.)*.4, wide=.22+.62*y, k=smoothstep(wide,wide*.25,abs(vP.x))*(1.-y)*smoothstep(0.,.08,y); k*=smoothstep(.18,.75,d+.35*(1.-y)); gl_FragColor=vec4(mix(vec3(1.,.45,.14),vec3(1.,.72,.42),y)*k*1.1*uLamps,0.); }`;
 
@@ -49,8 +65,8 @@ export class Monuments {
   constructor(private en: Engine) {}
   load(d: MonumentsFile) {
     for (const m of d.places) {
-      const P: number[] = [], H: number[] = [], S: number[] = [], K: number[] = [], I: number[] = [], shafts = m.shafts ?? [], halls = m.halls ?? [], cols = (m.rows ?? []).flatMap((r) => Array.from({ length: r.count }, (_, k) => { const t = r.count > 1 ? k / (r.count - 1) : 0, [a, b] = r.line; return column(toX(a[0] + (b[0] - a[0]) * t), toZ(a[1] + (b[1] - a[1]) * t), m.foot, r.height, r.wide); }));
-      for (const o of [...shafts.map((s) => shaft(s, m.foot)), ...halls.map((l) => ({ ...hall(l, l.foot ?? m.foot), glass: l.glass })), ...cols] as (Made & { glass?: 1 })[]) { for (const _ of o.h) K.push(o.glass ?? 0); const n = H.length; P.push(...o.p); H.push(...o.h); S.push(...o.s); for (const i of o.i) I.push(n + i); }
+      const P: number[] = [], H: number[] = [], S: number[] = [], K: number[] = [], I: number[] = [], shafts = m.shafts ?? [], halls = m.halls ?? [], cols = (m.rows ?? []).flatMap((r) => Array.from({ length: r.count }, (_, k) => { const t = r.count > 1 ? k / (r.count - 1) : 0, [a, b] = r.line; return column(toX(a[0] + (b[0] - a[0]) * t), toZ(a[1] + (b[1] - a[1]) * t), m.foot + (r.low ?? 0), r.height, r.wide); }));
+      for (const o of [...shafts.map((s) => shaft(s, m.foot)), ...halls.map((l) => ({ ...hall(l, l.foot ?? m.foot), glass: l.glass ?? (l.dark ? 4 : 0) })), ...cols, ...(m.windows ?? []).map((w) => ({ ...windows(w, m.foot), glass: 2 }))] as (Made & { glass?: number })[]) { o.h.forEach((_, k) => K.push(o.roof && k >= o.roof[0] && k < o.roof[1] ? 3 : o.glass ?? 0)); const n = H.length; P.push(...o.p); H.push(...o.h); S.push(...o.s); for (const i of o.i) I.push(n + i); }
       const g = new THREE.BufferGeometry(), c = new THREE.Color(m.stone); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('up01', new THREE.Float32BufferAttribute(H, 1)); g.setAttribute('glass', new THREE.Float32BufferAttribute(K, 1)); g.setAttribute('open', new THREE.Float32BufferAttribute(S, 1)); g.setIndex(I); g.computeVertexNormals(); g.computeBoundingSphere();
       const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...U, stone: { value: new THREE.Vector3(c.r, c.g, c.b) } }, vertexShader: COMMON_VERT + 'attribute float up01,open,glass; varying vec3 vW,vN; varying float vH,vS,vG; void main(){ vH=up01; vS=open; vG=glass; vN=normal; vW=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', fragmentShader: FRAG }));
       mesh.userData.depth = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: 'void main(){ gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', fragmentShader: 'void main(){ gl_FragColor=vec4(1.); }' }); this.en.scene.add(mesh); this.en.casters.push(mesh);
@@ -59,7 +75,7 @@ export class Monuments {
         o.position.set(toX(s.at[0]), m.foot + s.height - 1, toZ(s.at[1])); o.frustumCulled = false; o.renderOrder = 6; this.en.scene.add(o); this.en.onFrame.push(() => { const p = this.en.rig.pose; o.visible = U.uLamps.value > 0.05 && Math.hypot(p.x - o.position.x, p.z - o.position.z) < 6000; });
       }
     }
-    this.en.sDirty = true; const flat = (r: [number, number][]) => r.flatMap(([lon, lat]) => [toX(lon), toZ(lat)]); return d.places.flatMap((m) => [...(m.shafts ?? []).map((s) => ({ ring: around(s), tall: s.height })), ...(m.halls ?? []).filter((q) => q.low === undefined).map((q) => ({ ring: grow(flat(q.ring), 0.6), tall: q.top }))].map((q) => ({ ...q, gone: 1 as const })));
+    this.en.sDirty = true; const flat = (r: [number, number][]) => r.flatMap(([lon, lat]) => [toX(lon), toZ(lat)]); return d.places.flatMap((m) => m.covers ? [{ ring: grow(flat(m.covers), 0.6), tall: Math.max(...(m.halls ?? []).map((q) => q.ridge ?? q.top), ...(m.shafts ?? []).map((q) => q.height)), gone: 1 as const }] : [...(m.shafts ?? []).map((s) => ({ ring: around(s), tall: s.height })), ...(m.halls ?? []).filter((q) => q.low === undefined).map((q) => ({ ring: grow(flat(q.ring), 0.6), tall: q.top }))].map((q) => ({ ...q, gone: 1 as const })));
   }
 }
 /** What the map has where a shaft stands is seldom drawn as exactly, so all that is whole within a few metres of it goes. */

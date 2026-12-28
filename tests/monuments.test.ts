@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { column, grow, hall, inside, same, rib, shaft } from '../web/src/live/monuments.ts';
+import { column, grow, hall, inside, same, rib, shaft, windows } from '../web/src/live/monuments.ts';
 import { enrich, near, vanished } from '../web/src/engine/listings.ts';
 import { toLat, toLon } from '../shared/geo.ts';
 
@@ -24,4 +24,15 @@ it('a building that is drawn anew is gone from the coarse tiles too, which cast 
 
 it('knows a curved building by its middle, which lies outside it, and not the one next to it', () => {
   const bow = [0, 0, 10, 0, 40, 50, 10, 100, 0, 100, 28, 50]; expect(inside(bow, 15, 50)).toBe(false); expect(same(bow, 20, 50)).toBe(true); expect(same(bow, 3, 60)).toBe(false); expect(same(bow, 35, 50)).toBe(true);
+});
+
+it('puts a roof of two slopes on a hall, with the ridge along its first side, however the outline runs', () => {
+  const box = [at(0, 0), at(40, 0), at(40, 20), at(0, 20)]; for (const ring of [box, [box[1], box[0], box[3], box[2]]]) {
+    const h = hall({ ring, top: 10, ridge: 16 }, 100), top = [...Array(h.h.length).keys()].filter((k) => h.p[k * 3 + 1] > 115.9); expect(new Set(top.map((k) => Math.round(h.p[k * 3 + 2])))).toEqual(new Set([10])); expect(Math.max(...h.p.filter((_, k) => k % 3 === 1))).toBe(116);
+    for (let k = 0; k < h.i.length; k += 3) { const [a, b, c] = [0, 1, 2].map((j) => h.i[k + j] * 3), up = (h.p[b + 2] - h.p[a + 2]) * (h.p[c] - h.p[a]) - (h.p[b] - h.p[a]) * (h.p[c + 2] - h.p[a + 2]); if (h.i[k] >= h.roof![0] && h.i[k] < h.roof![1]) expect(up).toBeGreaterThan(0); }
+  }
+});
+it('sets windows just before the wall, on the right of who walks along it, facing out', () => {
+  const w = windows({ line: [at(0, 0), at(30, 0)], count: 3, wide: 4, high: 9, sill: 2, round: 1 }, 100), y = w.p.filter((_, k) => k % 3 === 1), z = w.p.filter((_, k) => k % 3 === 2); expect(Math.min(...y)).toBeCloseTo(102); expect(Math.max(...y)).toBeCloseTo(111); for (const v of z) expect(v).toBeCloseTo(0.12, 1); // walking east, south is on the right
+  const [a, b, c] = [0, 1, 2].map((j) => w.i[j] * 3); expect((w.p[b] - w.p[a]) * (w.p[c + 1] - w.p[a + 1]) - (w.p[b + 1] - w.p[a + 1]) * (w.p[c] - w.p[a])).toBeGreaterThan(0); expect(w.p.filter((_, k) => k % 3 === 0).reduce((s, v) => s + v, 0) / z.length).toBeCloseTo(15, 0);
 });
