@@ -82,6 +82,9 @@ Then check what it guessed:
 - **Sounds** need no setting. The speaker button (B) turns them on; they are worked out in `web/src/sound`, with no recordings, from what is drawn: rides, races, building sites, playgrounds, and venues with an event on now. Birds need `outlines` with the id `park-grounds` to know a park.
 - **`showcase`.** What the full screen tour (M) circles, one stop after another: `name`, `lat`, `lon`, `dist` in metres, `tilt` in degrees, and perhaps `up`, the height in metres of the point looked at, such as halfway up a tower, and `day: true` for a place with
   nothing lit to see at night. Every fourth stop is followed by a train, a plane or a boat. Without it the tour goes to `places`.
+- **`stands`.** Stadiums: `CITY=<id> python tools/bake/stands.py cities/<id>/bake/stands.json <points dir> cities/<id>/static/stands/index.json` builds their tiers, decks, ramps
+  and walls from the points of a laser survey, lower seats dug into the earth included. The settings name the outline, the field, the color of the seats and where lamps and boards stand;
+  the script's own text lists them. The seats fill and the lamps burn while an event of the city's own feeds is on there.
 - **`rides`.** A theme park: `CITY=<id> PARK_TOWN="Your City, State" python tools/bake/rides.py <area of the park, such as r7088215> region.osm.pbf cities/<id>/static/rides/index.json cards.json --heights <height maps> --surveyed <year> --tiles <tiles dir>`
   puts its coasters on their mapped tracks, as high as a laser survey saw them (`tools/bake/coasters.py`), with simulated trains, and draws its railway, slides, small rides and fences. `--look` gives a coaster's frame and colors, `--guess` names tracks younger than
   the survey, whose hills are made up. Name the park in `--without` of `parkland.py` too, or its fences are drawn twice. `cities/kansas-city/adapters/culture/rides.ts` shows how to make cards of the second file.

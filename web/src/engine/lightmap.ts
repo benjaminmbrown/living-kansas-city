@@ -33,6 +33,11 @@ const spill = new THREE.ShaderMaterial({
     void main(){ vec4 w=modelMatrix*vec4(bulb.xyz/16.,1.), b=bulbLight(bulb.w,4.); gl_Position=b.a>.5&&b.a<1.5?above(w.xz):vec4(2.,2.,2.,1.); gl_PointSize=max(1.,${(SPILL.reach * 2).toFixed(1)}/uTexel); vec3 c=b.rgb*b.rgb/max(max(b.r,max(b.g,b.b)),.01); vC=c*1.6/(.6+c.r+c.g+c.b)* /* a white string outshines a red one less than its numbers say */ ${SPILL.power.toFixed(3)}*(bulb.w<0.?.6:1.); /* the fully lit places are streets of taller buildings */ }`,
   fragmentShader: `precision highp float; varying vec3 vC; void main(){ vec2 p=gl_PointCoord*2.-1.; float d=dot(p,p); if(d>1.) discard; gl_FragColor=vec4(vC*(1.-d)*(1.-d),0.); }`,
 });
+/** The light of a sports ground's lamps, which hang high all around it: even over the field, and soft at its edge. */
+const flood = new THREE.ShaderMaterial({ uniforms: { uBox }, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+  vertexShader: BOX + 'varying vec2 vP; void main(){ vP=position.xz; vec4 w=modelMatrix*vec4(position,1.); gl_Position=above(w.xz); }', fragmentShader: 'precision highp float; varying vec2 vP; void main(){ gl_FragColor=vec4(vec3(1.,.98,.93)*.7*(1.-smoothstep(.55,1.,length(vP))),0.); }' });
+/** One for Engine.floods: `r` metres around x, z. */
+export function floodMesh(x: number, z: number, r: number): THREE.Mesh { const o = new THREE.Mesh(QUAD, flood); o.position.set(x, 0, z); o.scale.set(r, 1, r); o.userData.flood = true; o.matrixAutoUpdate = false; o.updateMatrix(); o.updateMatrixWorld(true); return o; }
 const copy = new THREE.ShaderMaterial({ uniforms: { uFrom: { value: null as THREE.Texture | null } }, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vU; void main(){ vU=position.xz*.5+.5; gl_Position=vec4(position.xz,0.,1.); }', fragmentShader: 'precision highp float; uniform sampler2D uFrom; varying vec2 vU; void main(){ gl_FragColor=texture2D(uFrom,vU); }', side: THREE.DoubleSide });
 const QUAD = (() => { const g = new THREE.PlaneGeometry(2, 2); g.rotateX(-Math.PI / 2); return g; })();
 
@@ -82,7 +87,7 @@ export class LightMap {
   }
   private lamps(list: THREE.Mesh[]) {
     const r = this.r, col = r.getClearColor(this.clear), al = r.getClearAlpha(), was = list.map((o) => [o.material, o.visible, o.renderOrder, o.frustumCulled] as const);
-    for (const o of list) { o.renderOrder = o.userData.shade ? 1 : 0; o.material = o.userData.shade ? shade : pool; o.visible = true; o.frustumCulled = false; }
+    for (const o of list) { o.renderOrder = o.userData.shade ? 1 : 0; o.material = o.userData.flood ? flood : o.userData.shade ? shade : pool; o.visible = true; o.frustumCulled = false; }
     this.scene.children = list as any; r.setClearColor(0x000000, 0); r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, this.cam); r.setRenderTarget(null); r.setClearColor(col, al); this.scene.children = [];
     list.forEach((o, i) => { [o.material, o.visible, o.renderOrder, o.frustumCulled] = was[i] as any; });
   }

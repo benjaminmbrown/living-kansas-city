@@ -199,6 +199,7 @@
   "herds": "/herds/index.json",
   "zoo": ["/zoo/index.json", "/farmstead/index.json"],
   "rides": "/rides/index.json",
+  "stands": "/stands/index.json",
   "lakeColor": "#364649",
   "pitches": "/pitches/index.json",
   "parkland": "/parkland/index.json",

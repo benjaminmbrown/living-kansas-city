@@ -29,6 +29,7 @@ import { Districts } from './live/districts.ts';
 import { Areas } from './live/areas.ts';
 import { Raceway } from './live/raceway.ts';
 import { Trains, type TrainFile } from './live/trains.ts';
+import { Stands, type StandsFile } from './live/stands.ts';
 import { Tanks, type Tank } from './live/tanks.ts';
 import { Power, powerName } from './live/power.ts';
 import { Network, powerNet, type RailFile, railName, railNet } from './live/network.ts';
@@ -242,6 +243,7 @@ if (boats) { en.onFrame.push(() => boats.update()); void patiently<BoatFile>(CIT
 const herds = CITY.herds || CITY.zoo ? new Herds(en, () => layer('herds')?.on === true, () => layer('zoolife')?.on === true, () => clock.now()) : null; app.herds = herds;
 if (herds) { en.onFrame.push(() => herds.update()); if (CITY.herds) void patiently<HerdFile>(CITY.herds).then((d) => herds.load(d)).catch(() => {}); }
 for (const file of CITY.zoo ? [CITY.zoo].flat() : []) { const zoo = new Zoo(en, () => layer('zoolife')?.on === true, () => clock.now(), () => { if (clock.season) return { winter: 115, spring: 415, summer: 715, autumn: 1015 }[clock.season]; const d = new Date(clock.now()); return (d.getMonth() + 1) * 100 + d.getDate(); }); en.onFrame.push(() => zoo.update()); void patiently<ZooFile>(file).then((d) => { zoo.load(d); herds!.load(d); }).catch(() => {}); }
+if (CITY.stands) { const stands = new Stands(en, (x, z, r) => { for (const [k, l] of world.activeVenues) { const v = l.length && world.venues.get(k); if (v && Math.hypot(toX(v.lon) - x, toZ(v.lat) - z) < r) return true; } return false; }); en.onFrame.push(() => stands.update()); void patiently<StandsFile>(CITY.stands).then((d) => en.city.known([{ looks: stands.load(d) }])).catch(() => {}); }
 if (CITY.rides) { const rides = new Rides(en, () => layer('rides')?.on === true, () => clock.now(), () => !!SEASON?.rides && layer('decor')?.on === true); heard.rides = rides; en.onFrame.push(() => rides.update()); void patiently<RidesFile>(CITY.rides).then((d) => { en.city.clearAt(rides.load(d)); if (d.looks?.length) en.city.known([{ looks: d.looks }]); layer('rides')!.asOf = d.asOf; }).catch(() => {}); }
 if (CITY.lots && CITY.lotLines) { const l = new LotLines(en, CITY.lots, () => layer('lotlines')?.on === true, (d) => { layer('lotlines')!.asOf = d; }); en.onFrame.push(() => l.update()); }
 /** Made-up people, by the hour and the season the map shows. */

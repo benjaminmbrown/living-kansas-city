@@ -4,14 +4,14 @@
  */
 export interface Listing {
   name?: string; town?: string; updated?: string; from?: string;
-  /** buildings: an outline, x, z, x, z, .. in metres, and what is different: the style (see buildings.ts), the shade from 0 to 255, or for an open roof on posts the height of its top in metres; with `pitch` that roof keeps its slopes; `high` is how high the building is where the map's own guess is wrong */ looks?: { ring: number[]; style?: number; tint?: number; shade?: number; open?: number; pitch?: number; high?: number }[];
+  /** buildings: an outline, x, z, x, z, .. in metres, and what is different: the style (see buildings.ts), the shade from 0 to 255, or for an open roof on posts the height of its top in metres; with `pitch` that roof keeps its slopes; `high` is how high the building is where the map's own guess is wrong; with `gone` it is not drawn, as something better is, but can still be clicked */ looks?: { ring: number[]; gone?: 1; style?: number; tint?: number; shade?: number; open?: number; pitch?: number; high?: number }[];
   /** trees, rows of 5: x, height of the ground, z, height and crown, in metres */ trees?: number[];
   /** circles, x, z and radius, where trees that a survey saw are gone */ felled?: [number, number, number][];
   /** paving: the material (see MAT in tools/bake/bake.py), corners in rows of 3: x, height, z, and triangles */ paving?: { mat: number; /** a number of its own for the material, 64 if not given */ info?: number; /** for a strip of a farm field: which way its rows run and what grows there, as tools/bake/farms.py has them */ turn?: number; kind?: number; p: number[]; i: number[] }[];
   /** plants of garden beds, rows of 5: x, z, half the width in metres, the kind (gardens.ts) and a number of its own from 0 to 1 */ plants?: number[];
   /** farm fields the map knows no crop of: an outline, which way the rows run, what grows there and in what state */ fields?: { ring: number[]; turn: number; kind: number; num: number }[];
 }
-interface Parts { p?: Int16Array; a?: Uint8Array; info?: Int16Array; t?: Int16Array; c?: Uint8Array; op?: Int16Array; oa?: Uint8Array; oi?: Uint16Array | Uint32Array }
+interface Parts { p?: Int16Array; i?: Uint16Array | Uint32Array; a?: Uint8Array; info?: Int16Array; t?: Int16Array; c?: Uint8Array; op?: Int16Array; oa?: Uint8Array; oi?: Uint16Array | Uint32Array }
 /** the first material that lies on paving: pools and all ways */ const OVER = 26;
 
 /** The part of `all` in the square of `half` metres around (cx, cz), in its own metres. A thing belongs to the tile its first corner is in, except buildings, which are looked for everywhere near. */
@@ -30,6 +30,7 @@ export function near(all: Listing[], cx: number, cz: number, half = 500): Listin
 export function enrich(s: Parts, l: Listing) {
   const within = (x: number, z: number, r: number[]) => { let odd = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > z !== r[j + 1] > z && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) odd = !odd; return odd; };
   if (s.p && s.a) for (const b of l.looks ?? []) {
+    if (b.gone) { if (!s.i) continue; const p = s.p, i = s.i, hit = new Uint8Array(p.length / 4); let n = 0; for (let v = 0; v < hit.length; v++) if (within(p[v * 4] / 16, p[v * 4 + 2] / 16, b.ring)) hit[v] = 1; for (let k = 0; k + 2 < i.length; k += 3) if (!(hit[i[k]] && hit[i[k + 1]] && hit[i[k + 2]])) { i[n++] = i[k]; i[n++] = i[k + 1]; i[n++] = i[k + 2]; } s.i = i.slice(0, n) as typeof i; continue; }
     const p = s.p, a = s.a; let top = -Infinity, base = 0, tall = 0, eave = Infinity; if (b.pitch) for (let v = 0; v < p.length; v += 4) if (p[v + 3] > 0 && p[v + 3] < eave && within(p[v] / 16, p[v + 2] / 16, b.ring)) eave = p[v + 3]; if (b.high) for (let v = 0; v < p.length; v += 4) if (p[v + 3] / 8 > tall && within(p[v] / 16, p[v + 2] / 16, b.ring)) tall = p[v + 3] / 8;
     for (let v = 0; v < p.length; v += 4) {
       if (!within(p[v] / 16, p[v + 2] / 16, b.ring)) continue; const ground = p[v + 1] - 2 * p[v + 3]; // the fourth of a corner is its height over the building's own ground, in 1/8 m
