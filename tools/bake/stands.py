@@ -6,7 +6,7 @@ the edge of each piece, smooths what is inside, and builds a deck and walls from
 
   python tools/bake/stands.py PLACES.json POINTS_DIR OUT.json
 
-PLACES.json: {"asOf": day, "places": [{"name", "points": file in POINTS_DIR, "box": [lon, lat, lon, lat], "outline": [[lon, lat], ..],
+PLACES.json: {"asOf": day, "from": words for the card, "places": [{"name", "points": file in POINTS_DIR, "box": [lon, lat, lon, lat], "outline": [[lon, lat], ..],
 "field": [lon, lat] of its middle, "seats": color, "racks": [{"line": [[lon, lat], ..], "top": metres over the field, "tall": metres of the
 lamps, "posts": n}], "boards": [the same]}]}. What is level with the field's middle and joined to it stays the map's own ground.
 POINTS_DIR: <points>.npz with X, Y (Web Mercator), Z (metres above the sea) and C (class), as ept_fetch.fetch of a city's own step gives them.
@@ -103,6 +103,6 @@ def main(places, points, dest):
             if n: V = np.concatenate(P); row['parts'].append({'kind': kind, 'p': np.round((V - [at[0], level, at[1], 0]) * 10).astype(int).ravel().tolist(), 'i': np.concatenate(T).ravel().tolist()})
         for k in ('racks', 'boards'): row[k] = [{**r, 'line': np.round(line(r['line']) - at, 1).ravel().tolist()} for r in o.get(k, [])]
         done.append(row); print(o['name'], 'field at', round(level, 1), {('decks', 'seats', 'walls')[p['kind']]: len(p['i']) // 3 for p in row['parts']}, flush=True)
-    Path(dest).parent.mkdir(parents=True, exist_ok=True); Path(dest).write_text(json.dumps({'asOf': D['asOf'], 'places': done}, separators=(',', ':')) + '\n')
+    Path(dest).parent.mkdir(parents=True, exist_ok=True); Path(dest).write_text(json.dumps({'asOf': D['asOf'], 'from': D['from'], 'places': done}, separators=(',', ':')) + '\n')
 
 if __name__ == '__main__': main(*sys.argv[1:4])

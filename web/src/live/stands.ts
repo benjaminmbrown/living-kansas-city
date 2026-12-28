@@ -9,7 +9,7 @@ import { floodMesh } from '../engine/lightmap.ts';
  */
 export interface Rack { /** x, z, .. in metres from the middle of the field */ line: number[]; /** metres over the field */ top: number; tall: number; posts: number }
 export interface Stadium { name: string; at: [number, number]; /** height of the field above the sea */ level: number; seats: string; ring: number[]; /** corners in rows of 4: x, height and z from the middle of the field and how far around it, in 1/10 m; kind 0 a deck, 1 seats, 2 a wall */ parts: { kind: number; p: number[]; i: number[] }[]; racks: Rack[]; boards: Rack[] }
-export interface StandsFile { asOf: string; places: Stadium[] }
+export interface StandsFile { asOf: string; /** where the shapes come from, for the card */ from: string; places: Stadium[] }
 export interface Solid { p: number[]; k: number[]; u: number[]; i: number[] }
 export const LAMPS = 3, BOARD = 4, STEEL = 5;
 
@@ -49,7 +49,7 @@ export class Stands {
   private set: { s: Stadium; mesh: THREE.Mesh | null; flood: THREE.Mesh; full: { value: number } }[] = [];
   /** `event` tells whether something is on within so many metres of a place */
   constructor(private en: Engine, private event: (x: number, z: number, r: number) => boolean) {}
-  load(d: StandsFile) { this.set = d.places.map((s) => ({ s, mesh: null, flood: floodMesh(s.at[0], s.at[1], 105), full: { value: 0 } })); return d.places.map((s) => ({ ring: s.ring, gone: 1 as const })); }
+  load(d: StandsFile) { this.set = d.places.map((s) => ({ s, mesh: null, flood: floodMesh(s.at[0], s.at[1], 105), full: { value: 0 } })); return d.places.map((s) => ({ ring: s.ring, gone: 1 as const, top: s.level + s.parts.reduce((h, q) => q.p.reduce((m, v, k) => (k % 4 === 1 && v > m ? v : m), h), 0) / 10 })); }
   update() {
     const p = this.en.rig.pose; for (const o of this.set) { o.full.value = this.event(o.s.at[0], o.s.at[1], 260) ? 1 : 0; const at = this.en.floods.indexOf(o.flood); if (o.full.value && at < 0) this.en.floods.push(o.flood); else if (!o.full.value && at >= 0) this.en.floods.splice(at, 1); if (o.mesh || Math.hypot(p.x - o.s.at[0], p.z - o.s.at[1]) > 9000 + p.dist) continue;
       const r = o.s.ring; let ready = true; for (let k = 0; ready && k < r.length; k += 8) if (!(this.en.city.height(r[k], r[k + 1]) > 0)) ready = false; if (ready) o.mesh = this.build(o.s, o.full); }

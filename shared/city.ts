@@ -172,6 +172,8 @@ export interface City {
   rides?: string;
   /** A file among the static files with stadiums as a laser survey saw them (see web/src/live/stands.ts), made by tools/bake/stands.py. */
   stands?: string;
+  /** A file among the static files with monuments of stone, fluted shafts and plain halls, that a person writes (see web/src/live/monuments.ts). */
+  monuments?: string;
   /** The color of lakes, ponds, creeks and rivers seen from above, such as "#36402f". Left out, they are a clear blue-green. */
   lakeColor?: string;
   /** A file among the static files with the fences, docks, open shelters and playgrounds of the parks (see web/src/live/parkland.ts), made by tools/bake/parkland.py. */

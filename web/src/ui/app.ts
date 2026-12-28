@@ -10,6 +10,7 @@ import type { CityEvent, Entity, Observation, SourceHealth, SourceRecord } from 
 import { moonAt, moonTimes } from '../../../shared/astro.ts';
 import { MOVING } from '../../../shared/model.ts';
 import { toLat, toLon, toX, toZ } from '../../../shared/geo.ts';
+import { inside } from '../live/monuments.ts';
 import type { Engine } from '../engine/engine.ts';
 import type { Live } from '../live/store.ts';
 import type { Fleet, Track } from '../live/fleet.ts';
@@ -132,6 +133,7 @@ export class App {
   /** The card of a tower, by its id or, without one, its name; `fly` takes the view to where all of it can be seen. */
   power: Power | null = null; powerLine(p: { line: number; s: number; x: number; z: number }) { const f = this.power?.file; if (f) this.select({ t: 'place', name: powerName(f, p.line), kind: 'Overhead power line', x: p.x, z: p.z, power: p.line, rows: [...powerRows(f, p.line, p.s), ...(f.asOf ? [['Last updated', this.day(f.asOf)] as [string, string]] : [])] }, false); }
   rails: { net: Network; file: () => RailFile | null } | null = null; rail(p: { line: number; x: number; z: number }) { const f = this.rails?.file(); if (f) this.select({ t: 'place', name: railName(f, p.line), kind: 'Train track', x: p.x, z: p.z, rail: p.line, rows: [...railRows(f, p.line, METRIC), ['Last updated', this.day(f.asOf)]] }, false); } powerNet: Network | null = null;
+  /** buildings drawn from a file of their own (stands, monuments): the outline, x, z, x, z, .. in metres, where the shape comes from and its day */ shapes: { ring: number[]; from: string; asOf: string; /** as measured, in metres, instead of the map data's height */ tall?: number; /** or how high its top is above the sea */ top?: number }[] = [];
   signs: Signs | null = null; sign(i: number) { const s = this.signs?.sign(i); if (s) this.select({ t: 'place', name: signName(s), kind: 'On the street', x: s.x, z: s.z, sign: i, rows: [...signRows(s), ['Last updated', this.day(this.signs!.file!.day)]] }, false); }
   tank(id: string, fly = false) {
     const o = this.tanks?.find(id); if (!o) return; this.select({ t: 'place', name: o.t.name, kind: o.t.kind, x: o.x, z: o.z, tank: id, more: o.t.more ?? null, rows: [...o.t.rows, ['Last updated', this.day(o.t.asOf)]] }, false); if (fly) this.en.rig.flyTo({ x: o.x, z: o.z, dist: o.t.height * 5.5, tilt: 12 });
@@ -291,8 +293,9 @@ export class App {
     // some models are named by their address in capitals: the record's spelling of it reads better
     const r = s.rec, hood = this.hoodAt(s.x, s.z), plain = /^\d/.test(s.name) && s.name === s.name.toUpperCase() ? '' : s.name, title = plain || r?.l?.[0] || r?.h?.[0] || r?.a || s.name || 'Building', n = (v: number) => Math.round(v).toLocaleString(LOCALE);
     const link = (text: string, url?: string | null) => (url && safeUrl(url) ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, text) : text);
-    const rows: (Node | null)[] = [this.row('Height', height(s.top - s.base)), s.base > -2 ? this.row('Ground', `${height(s.base)} above sea level`) : null];
+    const own = this.shapes.find((q) => inside(q.ring, s.x, s.z)), rows: (Node | null)[] = [this.row('Height', height(own?.tall ?? (own?.top ?? s.top) - s.base)), s.base > -2 ? this.row('Ground', `${height(s.base)} above sea level`) : null];
     const on = this.mapsOver(s); if (on?.kind?.a.ground) on.kind = null; if (on) { rows.push(...on.ls.map((l) => this.row(l.o.word, l.q.name)), on.kind ? this.row(on.kind.a.word, on.kind.name) : null); for (const by of new Set([...on.ls.map((l) => `${(l.q.credit ?? l.o.credit).from}, ${this.day(l.q.asOf)}`), ...(on.kind ? [`${on.kind.a.credit.from}, ${this.day(on.kind.asOf)}`] : [])])) rows.push(this.row('Map from', by)); }
+    if (own) rows.push(this.row('Shape', own.from), this.row('Last updated', this.day(own.asOf)));
     // a full record is long, so it is told in parts: the building, who holds it, its past, its energy and what is planned
     const parts: [string, (Node | null)[]][] = [];
     if (r) {

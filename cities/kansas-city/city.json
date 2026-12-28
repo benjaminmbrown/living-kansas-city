@@ -200,6 +200,7 @@
   "zoo": ["/zoo/index.json", "/farmstead/index.json"],
   "rides": "/rides/index.json",
   "stands": "/stands/index.json",
+  "monuments": "/monuments/index.json",
   "lakeColor": "#364649",
   "pitches": "/pitches/index.json",
   "parkland": "/parkland/index.json",
