@@ -59,7 +59,7 @@ export class Streets {
   }
   /** The best street to set out on near a spot. */
   start(x: number, z: number, mode: Mode, reach = 700): Arm | null {
-    let best: Arm | null = null, least = 1e9; for (const r of this.by([x, z, x, z], reach)) { if (!allowed(r, mode)) continue; const n = nearest(r, x, z), d = n.d + (r.path ? 0 : (r.mat - STREET) * 60) + (len(r) < 30 ? 80 : 0); if (n.d > reach || d >= least) continue; const [, , , ux, uz] = along(r, n.s), dir = r.one || n.s < len(r) / 2 ? 1 : -1; least = d; best = { r, s: n.s, dir, ux: ux * dir, uz: uz * dir }; } return best;
+    this.paths = mode !== 'drive'; let best: Arm | null = null, least = 1e9; for (const r of this.by([x, z, x, z], reach)) { if (!allowed(r, mode)) continue; const n = nearest(r, x, z), d = n.d + (r.path ? 0 : (r.mat - STREET) * 60) + (len(r) < 30 ? 80 : 0); if (n.d > reach || d >= least) continue; const [, , , ux, uz] = along(r, n.s), dir = r.one || n.s < len(r) / 2 ? 1 : -1; least = d; best = { r, s: n.s, dir, ux: ux * dir, uz: uz * dir }; } return best;
   }
 }
 const bearing = (x: number, z: number) => (Math.atan2(x, -z) + Math.PI * 2) % (Math.PI * 2);
