@@ -65,9 +65,11 @@ void main(){
   gl_FragColor=vec4(fog(lit(c*mix(shade,1.,.45*smoothstep(60.,220.,distance(vW,cameraPosition))),N,vW,shade),vW,cameraPosition),1.);
 }`;
 
-const /** metres along a block's side: a whole number of them to a tile, so that none lies across two */ BLOCK = 20, /** blocks kept */ KEPT = 900, /** metres from the eye to which every leaf is drawn, and every plant */ CLOSE = 30, EACH = 75, /** from there on one stands for so many */ FEW = 3;
+const /** metres along a block's side: a whole number of them to a tile, so that none lies across two */ BLOCK = 20, /** blocks kept */ KEPT = 1600, /** metres from the eye to which every leaf is drawn, and every plant */ CLOSE = 30, EACH = 110, /** from there on one stands for so many */ FEW = 3;
 /** How far from the eye plants stand, in metres, for what the machine can do: all of a view from near by, on a good one. */
 export const standsTo = (quality: number) => (quality < 0.7 ? 40 : quality < 1 ? 180 : 380);
+/** How much nearer things look than they are, through the long lens the map is mostly seen with (1 for the wide one of free look): detail goes by what is seen. */
+export const nearer = (fov: number) => Math.max(1, Math.tan((55 * Math.PI) / 360) / Math.tan((fov * Math.PI) / 360));
 interface Block { at: THREE.Vector3; /** a mesh for each shape of plant in it */ near: THREE.Mesh[]; mid: THREE.Mesh[]; far: THREE.Mesh[]; used: number }
 /** The plants of a square of ground, as rows of [x, z, turn of the plant, size, kind, number] from its middle: on the rows of each field, only inside it. */
 export function plantsIn(f: Fields, x0: number, z0: number, size: number): number[] {
@@ -97,11 +99,11 @@ export class Standing {
   private free(b: Block) { for (const m of [...b.near, ...b.mid, ...b.far]) { this.group.remove(m); for (const k of ['position', 'part', 'foot']) m.geometry.deleteAttribute(k); m.geometry.setIndex(null); m.geometry.dispose(); } }
   /** The blocks in view, nearest first, made a few at a time. Until all as near as a ring are there, the ring is closer in and the layers fill the rest. */
   update(cam: THREE.PerspectiveCamera, frustum: THREE.Frustum, on: boolean, quality: number) {
-    this.frame++; const e = cam.position, up = e.y - this.height(e.x, e.z), R = standsTo(quality) * Math.min(1, Math.max(0, (130 - up) / 70)) /* from high up they are too small to tell from the layers */, flat = Math.sqrt(Math.max(0, R * R - up * up)); for (const b of this.blocks.values()) for (const m of [...b.near, ...b.mid, ...b.far]) m.visible = false;
+    this.frame++; const e = cam.position, lens = quality < 0.7 ? 1 : nearer(cam.fov), up = e.y - this.height(e.x, e.z), R = standsTo(quality) * Math.min(1.7, lens) * Math.min(1, Math.max(0, (130 * Math.min(1.7, lens) - up) / (70 * Math.min(1.7, lens)))) /* from high up they are too small to tell from the layers */, flat = Math.sqrt(Math.max(0, R * R - up * up)); for (const b of this.blocks.values()) for (const m of [...b.near, ...b.mid, ...b.far]) m.visible = false;
     if (!on || up >= R || !CITY.farms) { standing.uStandR.value = 0; return; }
     const sph = new THREE.Sphere(new THREE.Vector3(), 15), l: [number, number, number][] = []; for (let bx = Math.floor((e.x - flat) / BLOCK); bx <= Math.floor((e.x + flat) / BLOCK); bx++) for (let bz = Math.floor((e.z - flat) / BLOCK); bz <= Math.floor((e.z + flat) / BLOCK); bz++) { const x = (bx + 0.5) * BLOCK, z = (bz + 0.5) * BLOCK; sph.center.set(x, this.height(x, z) + 1, z); const d = sph.center.distanceTo(e); if (d < R + 15 && frustum.intersectsSphere(sph)) l.push([d, bx, bz]); }
     l.sort((a, b) => a[0] - b[0]); const end = performance.now() + 4; let ring = R;
-    for (const [d, bx, bz] of l) { const k = `${bx},${bz}`; let b = this.blocks.get(k); if (!b) { const made = performance.now() < end ? this.make(bx, bz) : null; if (!made) { ring = Math.min(ring, Math.max(0, d - 15)); break; } b = made; this.blocks.set(k, b); } b.used = this.frame; for (const m of d < (quality < 0.7 ? 12 : CLOSE) ? b.near : d < EACH ? b.mid : b.far) m.visible = true; }
+    for (const [d, bx, bz] of l) { const k = `${bx},${bz}`; let b = this.blocks.get(k); if (!b) { const made = performance.now() < end ? this.make(bx, bz) : null; if (!made) { ring = Math.min(ring, Math.max(0, d - 15)); break; } b = made; this.blocks.set(k, b); } b.used = this.frame; for (const m of d < (quality < 0.7 ? 12 : CLOSE * lens) ? b.near : d < EACH * lens ? b.mid : b.far) m.visible = true; }
     standing.uStandR.value = ring; standing.uStandEye.value.copy(e);
     if (this.blocks.size > KEPT) for (const [k, b] of [...this.blocks].sort((a, c) => a[1].used - c[1].used).slice(0, this.blocks.size - KEPT)) { if (b.used === this.frame) break; this.free(b); this.blocks.delete(k); }
   }
