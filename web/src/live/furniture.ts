@@ -95,7 +95,7 @@ export function bed(kit: Kit, k: number, P: [number, number][], up: Up) {
     for (let n = 0; n < 6; n++) { const t = turn * 2 + n * 2.4, d = w * (n ? 0.45 + 0.35 * rnd(i, j, 10 + n) : 0), o: P3 = [x + Math.cos(t) * d, y + h * (1.06 - 0.38 * (d / w)), z + Math.sin(t) * d], tilt = (d / w) * 0.09; kit.board([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([e, q]): P3 => [o[0] + e * z0, o[1] - (e * Math.cos(t) + q * Math.sin(t)) * tilt, o[2] + q * z0]), f); }
   }
 }
-export interface BarrierIndex { asOf: string; /** how wide a square of the files is, in metres */ cell: number; /** which there are, as x_z.json beside the index */ cells: string[] }
+export interface BarrierIndex { asOf: string; /** how wide a square of the files is, in metres */ cell: number; /** which there are, as x_z.json beside the index */ cells: string[]; /** where no tree stands: x, z and a radius in metres */ bare?: [number, number, number][] }
 /** The points of a row of tools/bake/barriers.py: what it is (fence() in zoo.ts), how high in tenths of a metre or 0, x, z, then steps, all in tenths of a metre. */
 export function line(r: number[]): [number, number][] { let x = r[2], z = r[3]; const out: [number, number][] = [[x / 10, z / 10]]; for (let i = 4; i + 1 < r.length; i += 2) { x += r[i]; z += r[i + 1]; out.push([x / 10, z / 10]); } return out; }
 /** Fences, walls, hedges and guard rails outside the parks, whose files are fetched when the camera comes near. */

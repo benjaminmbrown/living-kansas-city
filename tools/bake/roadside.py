@@ -1,9 +1,10 @@
-"""What stands beside and across streets and paths: bus stops, bollards, gates, barrier arms, billboards, storm sirens, utility cabinets, charging stations, concrete blocks, shared bookcases, repair stands, fitness stations, clocks on a post, memorial stones, old guns, cabooses, obelisks, mail collection boxes, planters, bag stations for dogs, water taps and oil wells, for "roadside" of city.json (web/src/live/roadside.ts).
+"""What stands beside and across streets and paths: bus stops, bollards, gates, barrier arms, billboards, storm sirens, utility cabinets, charging stations, concrete blocks, shared bookcases, repair stands, fitness stations, clocks on a post, memorial stones, old guns, cabooses, obelisks, planters, bag stations for dogs, water taps, oil wells and the gantries of highway signs, for "roadside" of city.json (web/src/live/roadside.ts).
 
     CITY=<id> python tools/bake/roadside.py area.osm.pbf TILES_DIR OUT_DIR [--drawn PARKLAND.json]
 
 Where they are is OpenStreetMap's; what they look like is the usual for their kind, billboards stay blank, and nobody's name is on anything. What stands beside a street is kept off its pavement, and looks at it. A gate lies across the way
 or along the fence that it is mapped on, and one on neither is left out; it stands open unless it is mapped as locked, private or closed. A bus stop gets a shelter of its own only if none of PARKLAND.json stands there.
+The index also has circles where no tree stands, `bare`: [x, z, radius] in metres, as an aerial survey takes a gantry for a row of crowns.
 OUT_DIR gets index.json and one file for each square of CELL metres: [[kind, variant, x, z, the way it faces, size], ..], in tenths of a metre and degrees, z to the south. Needs cargo in PATH, as osm_cut.py does.
 """
 import collections, json, math, os, sys
@@ -15,8 +16,8 @@ from furniture import HALF, PATHS, beside, faces, outdoors, turn
 from osm_cut import cut, day
 
 CELL = 8000
-STOP, BOLLARD, GATE, ARM, BILLBOARD, SIREN, CABINET, CHARGER, BLOCK, BOOKS, REPAIR, FITNESS, CLOCK, STONE, GUN, CABOOSE, OBELISK, MAIL, PLANTER, BAGS, TAP, WELL = range(22) # as in roadside.ts
-KEYS = ['highway', 'barrier', 'advertising=billboard', 'emergency=siren', 'man_made=street_cabinet', 'amenity=charging_station', 'amenity=public_bookcase', 'amenity=bicycle_repair_station', 'amenity=clock', 'leisure=fitness_station', 'man_made=obelisk', 'historic', 'amenity=post_box', 'man_made=planter', 'barrier=planter', 'amenity=vending_machine', 'man_made=water_tap', 'man_made=petroleum_well', '@']
+STOP, BOLLARD, GATE, ARM, BILLBOARD, SIREN, CABINET, CHARGER, BLOCK, BOOKS, REPAIR, FITNESS, CLOCK, STONE, GUN, CABOOSE, OBELISK, PLANTER, BAGS, TAP, WELL, GANTRY = range(22) # as in roadside.ts
+KEYS = ['highway', 'barrier', 'advertising=billboard', 'emergency=siren', 'man_made=street_cabinet', 'amenity=charging_station', 'amenity=public_bookcase', 'amenity=bicycle_repair_station', 'amenity=clock', 'leisure=fitness_station', 'man_made=obelisk', 'historic', 'man_made=planter', 'barrier=planter', 'amenity=vending_machine', 'man_made=water_tap', 'man_made=petroleum_well', 'man_made=gantry', '@']
 GYM = {'parallel_bars': 1, 'box': 2, 'sit-up': 3, 'sit_up': 3, 'bench': 3}
 OTHER = ('fountain', 'garden', 'grove', 'tree', 'bench', 'bridge', 'bell', 'capsule', 'mausoleum', 'statue', 'sign', 'mural', 'sculpture', 'flag', 'building', 'house', 'trail of', 'plaza') # a memorial of that name is something else than a stone
 TONES = {'yellow': 1, 'black': 2, 'red': 3, 'white': 4, 'silver': 5, 'gray': 5, 'grey': 5, 'green': 6, 'brown': 7, 'beige': 4}
@@ -45,7 +46,6 @@ def kind(t):
     if past == 'cannon' or past == 'memorial' and 'cannon' in name: return GUN, int('gun' in name or name.startswith('m1')), 0
     if past == 'boundary_stone': return STONE, 2, 0
     if past == 'memorial' and 'tourism' not in t and t.get('support') not in ('wall', 'wall_mounted') and t.get('memorial') in (None, 'plaque', 'war_memorial', 'memorial', 'stele', 'stone') and not any(w in name for w in OTHER): return STONE, int(t.get('memorial') in ('war_memorial', 'stele', 'memorial')), 0
-    if t.get('amenity') == 'post_box': return None if t.get('access') in ('private', 'no') or t.get('support') in ('wall', 'wall_mounted') else (MAIL, int(t.get('operator:type') == 'private'), 0) # letter boxes of homes are nobody's business
     if 'planter' in (t.get('man_made'), b): return PLANTER, {'wood': 1, 'plastic': 2, 'metal': 2, 'brick': 3}.get(t.get('material'), 0), 0
     if t.get('amenity') == 'vending_machine' and t.get('vending') == 'excrement_bags': return BAGS, int(t.get('bin') == 'yes'), 0
     if t.get('man_made') == 'water_tap': return TAP, 0, 0
@@ -68,11 +68,26 @@ def across(p, on):
         if t.get('barrier') and np.hypot(*d) > 0: return (float(d[1]), float(-d[0])), 1.3
     return None
 
+def gantry(a, b, over):
+    """The two ends of a sign gantry mapped from a to b (east, north), what it is (1 and 2: signs on its front and its back; 4 and 8: no post at the first and the second end; 16 times how many signs a side has), or None. `over` are the
+    one-way streets below: [(where along it from a, metres; half its width; the way traffic goes; lanes)]. The front is to the right of a to b seen from above, and signs look at the traffic that comes towards them."""
+    a, b = np.asarray(a, float), np.asarray(b, float); L = math.dist(a, b)
+    if not over or L < 5: return None
+    e = (b - a) / L; front = np.array([e[1], -e[0]]); how = 0; ends = [0., L]
+    for i, s in enumerate(ends): # an end over the lanes, as they are drawn, moves out beside them, or carries no post if that is far
+        for _ in range(3):
+            under = [(m - h - 1, m + h + 1) for m, h, _, _ in over if m - h - .9 < ends[i] < m + h + .9]
+            if under: ends[i] = min(u for u, _ in under) if i == 0 else max(v for _, v in under)
+        if abs(ends[i] - s) > 5: ends[i] = s; how |= 4 << i
+    if how & 12 == 12: return None
+    for _, _, d, _ in over: how |= 1 if float(np.dot(d, front)) < 0 else 2
+    lanes = max(sum(n for _, _, d, n in over if (float(np.dot(d, front)) < 0) == s) for s in (True, False)); return a + e * ends[0], a + e * ends[1], how + 16 * max(1, min(4, round(lanes * .6)))
+
 def main():
     from parkland import Houses
     a = sys.argv[1:]; drawn = []
     if '--drawn' in a: i = a.index('--drawn'); drawn = [(sum(r[4:12:2]) / 40, -sum(r[5:12:2]) / 40) for r in json.load(open(a[i + 1], encoding='utf8'))['roofs']]; del a[i:i + 2]
-    pbf, tiles, out = a; nodes, ways, _ = cut([pbf], (geo.S, geo.W, geo.N, geo.E), KEYS); homes = Houses(tiles); streets, half, at_node = [], [], collections.defaultdict(list); left, cells, newest, seen = collections.Counter(), collections.defaultdict(list), 0, collections.defaultdict(set)
+    pbf, tiles, out = a; nodes, ways, _ = cut([pbf], (geo.S, geo.W, geo.N, geo.E), KEYS); homes = Houses(tiles); under, bare = [], []; streets, half, at_node = [], [], collections.defaultdict(list); left, cells, newest, seen = collections.Counter(), collections.defaultdict(list), 0, collections.defaultdict(set)
     things = {k: q for k, q in nodes.items() if q[2] and kind(q[2])}
     for ids, p, t in ways.values():
         if t.get('historic') == 'railway_car' and t.get('railway_car', 'caboose') == 'caboose' and len(p) > 4: # the outline of a car on show
@@ -82,8 +97,20 @@ def main():
         c = np.column_stack(geo.fwd(*np.array([q[:2] for q in p], float).T)); h = t.get('highway', '').replace('_link', '')
         for i, k in enumerate(ids):
             if k in things: at_node[k].append((c, i, t))
-        if h in HALF and t.get('tunnel') in (None, 'no') and t.get('area') != 'yes': n = t.get('lanes', ''); streets.append(Line(c)); half.append(int(n) * 1.65 + .5 if n.isdigit() else HALF[h])
-    S = shapely.STRtree(streets); roofs = shapely.STRtree([Point(q) for q in drawn])
+        if h in HALF and t.get('tunnel') in (None, 'no') and t.get('area') != 'yes': n = t.get('lanes', ''); streets.append(Line(c)); under.append(t); half.append(int(n) * 1.65 + .5 if n.isdigit() else HALF[h])
+    S = shapely.STRtree(streets)
+    for _, p, t in ways.values():
+        if t.get('man_made') != 'gantry' or len(p) < 2: continue
+        c = np.column_stack(geo.fwd(*np.array([q[:2] for q in p], float).T)); g = Line([c[0], c[-1]]); over = []; high = False
+        for j in S.query(g, 'crosses'):
+            w = under[j]; x = shapely.get_coordinates(g.intersection(streets[j]))[0]; s = streets[j].project(Point(x)); u, v = (np.array(streets[j].interpolate(q).coords[0]) for q in (max(0, s - 3), min(streets[j].length, s + 3)))
+            high |= w.get('bridge') not in (None, 'no'); d = (v - u) / (np.hypot(*(v - u)) or 1); n = w.get('lanes', ''); n = int(n) if n.isdigit() else 2; m = math.dist(c[0], x)
+            if w.get('oneway') == '-1': d = -d
+            over += [(m, half[j], d, n)] if w.get('oneway') in ('yes', '-1') or w.get('highway', '').startswith('motorway') else [(m, half[j], d, n / 2), (m, half[j], -d, n / 2)]
+        q = None if high else gantry(c[0], c[-1], over) # on a bridge the ground is far below what it stands on
+        if q is None: left['a gantry on a bridge' if high else 'a gantry over no street'] += 1; continue
+        a, b, how = q; e = b - a; bare += [[round(float(x)), round(-float(y)), 5] for x, y in (a + e * k / 8 for k in range(9))]; X, Z = round(float(a[0] + b[0]) * 5), round(-float(a[1] + b[1]) * 5); cells[math.floor(X / 10 / CELL), math.floor(Z / 10 / CELL)].append([GANTRY, how, X, Z, turn(float(e[1]), float(-e[0])), round(float(np.hypot(*e)) * 10)]); newest = max(newest, int(t.get('@', 0)))
+    roofs = shapely.STRtree([Point(q) for q in drawn])
     for k, (lo, la, t) in sorted(things.items()):
         v, how, size = kind(t); x, n = map(float, geo.fwd(lo, la)); f = faces(t)
         if t.get('indoor') == 'yes' or t.get('level', '0') not in ('0', '') or t.get('location') in ('indoor', 'underground', 'roof'): left['indoors'] += 1; continue
@@ -93,7 +120,7 @@ def main():
             f, size = q
             if v == ARM and size < 2.5: left['an arm over a path'] += 1; continue
         elif v not in (BOLLARD, BLOCK):
-            for j in S.query(Point(x, n).buffer(14), 'intersects'): x, n = beside(x, n, streets[j], half[j], 1.2 if v in (STOP, CABINET) else .8 if v in (CHARGER, REPAIR, BOOKS, CLOCK, STONE, MAIL, PLANTER, BAGS, TAP) else 2.5)
+            for j in S.query(Point(x, n).buffer(14), 'intersects'): x, n = beside(x, n, streets[j], half[j], 1.2 if v in (STOP, CABINET) else .8 if v in (CHARGER, REPAIR, BOOKS, CLOCK, STONE, PLANTER, BAGS, TAP) else 2.5)
         at = Point(x, n)
         if any(q.buffer(1 if v == STONE else .1).intersects(at) for q, _ in homes.on(at.buffer(1.2))): left['in a building'] += 1; continue
         if (round(x), round(n)) in seen[v]: left['twice'] += 1; continue
@@ -111,7 +138,7 @@ def main():
     for f in os.listdir(out):
         if f.endswith('.json'): os.remove(os.path.join(out, f)) # this tool's own, of an earlier run
     for (x, z), l in sorted(cells.items()): s = json.dumps(l, separators=(',', ':')); size += len(s); open(f'{out}/{x}_{z}.json', 'w', newline='\n').write(s)
-    json.dump({'asOf': day(newest), 'cell': CELL, 'cells': [f'{x}_{z}' for x, z in sorted(cells)]}, open(f'{out}/index.json', 'w', newline='\n'), separators=(',', ':'))
+    json.dump({'asOf': day(newest), 'cell': CELL, 'cells': [f'{x}_{z}' for x, z in sorted(cells)], 'bare': bare}, open(f'{out}/index.json', 'w', newline='\n'), separators=(',', ':'))
     print(sum(map(len, cells.values())), 'things', dict(sorted(collections.Counter(r[0] for l in cells.values() for r in l).items())), 'in', len(cells), 'files,', size // 1000, 'kB; left out', dict(left), 'edited to', day(newest))
 
 if __name__ == '__main__': main()

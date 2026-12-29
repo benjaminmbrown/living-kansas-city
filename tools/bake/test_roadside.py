@@ -1,7 +1,7 @@
 """python tools/bake/test_roadside.py: what roadside.py makes of tags, and which way a gate lies."""
 import numpy as np
 
-from roadside import ARM, BAGS, BILLBOARD, BOLLARD, CHARGER, CLOCK, FITNESS, GATE, GUN, MAIL, STONE, STOP, WELL, across, kind, width
+from roadside import ARM, BAGS, BILLBOARD, BOLLARD, CHARGER, CLOCK, FITNESS, GATE, GUN, STONE, STOP, WELL, across, gantry, kind, width
 
 def test_a_gate_is_shut_only_if_it_is_mapped_so():
     """A shut gate across a public path would look as if the park were closed."""
@@ -19,13 +19,26 @@ def test_only_a_memorial_that_is_a_stone_is_drawn_as_one():
     assert all(kind({'historic': 'memorial', **t}) is None for t in ({'memorial': 'statue'}, {'memorial': 'grave'}, {'memorial': 'bust'}, {'tourism': 'artwork'}, {'name': 'War Mothers Memorial Fountain'}, {'support': 'wall'}))
     assert kind({'historic': 'cannon'})[0] == GUN and kind({'amenity': 'clock', 'support': 'pole'})[0] == CLOCK and kind({'amenity': 'clock', 'support': 'wall_mounted'}) is None and kind({'leisure': 'fitness_station', 'fitness_station': 'parallel_bars'})[:2] == (FITNESS, 1)
 
-def test_the_letter_box_of_a_home_is_not_drawn():
-    """OpenStreetMap has some with their address; the map shows where to post a letter, not where somebody gets theirs."""
-    assert kind({'amenity': 'letter_box', 'post:street': 'Elm'}) is None and kind({'amenity': 'post_box', 'access': 'private'}) is None and kind({'amenity': 'post_box'})[:2] == (MAIL, 0)
+def test_nothing_is_drawn_twice():
+    """What furniture.py puts on the map is not drawn here as well: mail boxes once stood there in pairs. Nor is the letter box of a home, which OpenStreetMap has with its address."""
+    import furniture
+    for q in furniture.KEYS:
+        if '=' in q: k, v = q.split('='); assert kind({k: v}) is None or furniture.kind({k: v}) is None, q
+    assert kind({'amenity': 'letter_box', 'post:street': 'Elm'}) is None and furniture.kind({'amenity': 'letter_box'}) is None
 
 def test_a_pump_stands_only_where_oil_is_named():
     assert kind({'man_made': 'petroleum_well', 'substance': 'oil'})[:2] == (WELL, 0) and kind({'man_made': 'petroleum_well'})[:2] == (WELL, 1) and kind({'man_made': 'petroleum_well', 'substance': 'water'}) is None and kind({'man_made': 'petroleum_well', 'abandoned': 'yes'}) is None
     assert kind({'amenity': 'vending_machine', 'vending': 'drinks'}) is None and kind({'amenity': 'vending_machine', 'vending': 'excrement_bags', 'bin': 'yes'})[:2] == (BAGS, 1)
+
+def test_signs_look_at_the_traffic_that_comes():
+    """From west to east the front of a gantry looks south, so it is for those who drive north."""
+    a, b, how = gantry((0, 0), (20, 0), [(10, 6, (0., 1.), 3)]); assert how & 15 == 1 and how // 16 == 2 and tuple(a) == (0, 0) and tuple(b) == (20, 0)
+    assert gantry((0, 0), (20, 0), [(10, 6, (0., -1.), 3)])[2] & 3 == 2 and gantry((0, 0), (40, 0), [(10, 6, (0., -1.), 3), (30, 6, (0., 1.), 3)])[2] & 3 == 3
+
+def test_no_post_of_a_gantry_stands_in_the_lanes():
+    a, b, how = gantry((0, 0), (14, 0), [(7, 8, (0., 1.), 4)]); assert a[0] <= -2 and b[0] >= 16 and how & 12 == 0 # moved out beside the road
+    a, b, how = gantry((0, 0), (9, 0), [(12, 8, (0., 1.), 4)]); assert how & 12 == 8 and b[0] == 9 # an arm over the road from one side
+    assert gantry((0, 0), (20, 0), []) is None
 
 def test_a_gate_lies_across_its_road_or_along_its_fence():
     """On a road that crosses a fence the road counts; the wider road, if two meet there."""
