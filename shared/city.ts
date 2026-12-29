@@ -154,6 +154,8 @@ export interface City {
   waste?: { rounds?: string; sites?: string };
   /** Land without a use on the map, and land with homes on it, is mown grass that follows the seasons, as it is where it rains enough. Without it, that land is drawn plain. */
   lawns?: boolean;
+  /** The index.json of a folder among the static files with the driveways of homes that OpenStreetMap has, made by tools/bake/driveways.py. Cars stand in some of them; needs `stalls`. */
+  driveways?: string;
   /** Paints stalls in car parks and gives each lot one of a few surfaces; see docs/NEW_CITY.md */
   stalls?: boolean;
   /** Draws train tracks as a bed of ballast, ties and steel rails (web/src/engine/tracks.ts) and not as a plain strip */

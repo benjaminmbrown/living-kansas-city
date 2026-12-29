@@ -54,7 +54,7 @@ import { Fountains, type FountainsFile } from './live/fountains.ts';
 import { Parkland, type ParklandFile } from './live/parkland.ts';
 import { Barriers, Beds, type BarrierIndex, Furniture, Graves, type FurnitureFile, KINDS } from './live/furniture.ts';
 import { type Now, People, type PeopleFile } from './live/people.ts';
-import { Parked } from './live/parked.ts';
+import { Parked, type DrivewayIndex } from './live/parked.ts';
 import { Pitches, type PitchFile } from './live/pitches.ts';
 import { Bridges } from './live/bridges.ts';
 import { Rides, type RidesFile } from './live/rides.ts';
@@ -290,7 +290,7 @@ if (CITY.lots && CITY.lotLines) { const l = new LotLines(en, CITY.lots, () => la
 const PART = new Intl.DateTimeFormat('en-US', { timeZone: CITY.tz, weekday: 'short', month: 'numeric', day: 'numeric' }); let calendar = { day: 0, month: 1, date: 1, till: 0 };
 const dated = () => { const t = performance.now(); if (t > calendar.till) { const at = clock.day != null ? clock.lightTime() : clock.now(), p = PART.formatToParts(at), of = (k: string) => p.find((q) => q.type === k)!.value; calendar = { day: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(dayOf.format(at)), month: Number(of('month')), date: Number(of('day')), till: t + 1000 }; } return calendar; };
 const moment = (): Now => { const d = dated(), s = clock.season as string | null; return { hour: clock.lightHour(), day: d.day, month: s ? { winter: 1, spring: 4, summer: 7, autumn: 10 }[s] ?? 4 : d.month, date: s ? 15 : d.date, light: U.uLamps.value < 0.35, temp: s ? { winter: 1, spring: 16, summer: 27, autumn: 14 }[s] ?? 15 : clock.day != null ? 13 - 14 * Math.cos(((clock.day - 20) / 365) * 6.283) : clock.weather()?.tempC ?? 12, rain: weather.rain, snow: U.uSnow.value }; };
-const parked: Parked | null = CITY.stalls ? new Parked(en, () => layer('parked')?.on === true, () => clock.now(), () => moment(), (x, z) => people?.kind(x, z) ?? null, (x, z, n) => layer('people')?.on === true && people?.trades(x, z, n) === true) : null; if (parked) en.onFrame.push(() => parked.update());
+const parked: Parked | null = CITY.stalls ? new Parked(en, () => layer('parked')?.on === true, () => clock.now(), () => moment(), (x, z) => people?.kind(x, z) ?? null, (x, z, n) => layer('people')?.on === true && people?.trades(x, z, n) === true) : null; if (parked) en.onFrame.push(() => parked.update()); if (parked && CITY.driveways) { const at = CITY.driveways.replace(/[^/]*$/, ''); void patiently<DrivewayIndex>(CITY.driveways).then((d) => parked.driveways(d, (k) => fetched<number[][]>(`${at}${k}.json`))).catch(() => {}); }
 const people: People | null = CITY.people ? new People(en, () => layer('people')?.on === true, () => clock.now(), () => moment(), { play: () => layer('parkland')?.on === true, pitch: () => layer('pitches')?.on === true }, (x, z) => parked?.near(x, z) ?? null) : null;
 const SHOT: Record<Heard, [string, number, number, number]> = { drive: ['drive', 6, 0.6, 130], putt: ['putt', 4, 0.35, 45], cup: ['cup', 3, 0.4, 45], cheer: ['yell', 8, 0.6, 150] };
 const golfers = CITY.golf && golf ? new Golfers(en, () => layer('people')?.on === true, () => clock.now(), () => moment(), () => golf.courses, (id) => fetched<CourseFile>(`${CITY.golf}/${id}.json`), (what, x, z) => { const [clip, many, gain, reach] = SHOT[what]; app.sounds?.once(clip, many, gain, reach, x, z); }) : null; if (golfers) en.onFrame.push(() => { golfers.update(); if (golfers.count) app.sounds?.soon(Object.values(SHOT)); });

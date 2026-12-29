@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { full, fullBy, inDrives } from '../web/src/live/parked.ts';
+import { full, fullBy, inDrives, mapped } from '../web/src/live/parked.ts';
 import { EVENTS, HOMES, SCHOOL, SEASON, SHOP, WORSHIP, type Now } from '../web/src/live/people.ts';
 import { middles } from '../web/src/engine/stalls.ts';
 describe('parked cars', () => {
@@ -21,6 +21,7 @@ describe('cars in driveways', () => {
     }
   });
   it('do not stand in one another', () => { const at = inDrives(row(30, 3.2), 0, 0, 3).sort((a, b) => a[0] - b[0]); let pairs = 0; for (let k = 1; k < at.length; k++) if (Math.abs(at[k][0] - at[k - 1][0]) < 2) { pairs++; expect(Math.abs(at[k][1] - at[k - 1][1])).toBeGreaterThan(5); } expect(pairs).toBeGreaterThan(30); });
+  it('also stand in those that the map has, from the house outwards', () => { const at = inDrives(mapped(Array.from({ length: 200 }, (_, k) => [k * 100, 50, 0, -120])), 0, 0, 5); expect(at.length).toBeGreaterThan(50); for (const [, z] of at) { expect(z).toBeLessThan(2.4); expect(z).toBeGreaterThan(-3.8); } });
   it('mostly point at the garage', () => { const at = inDrives(row(9, 5.4), 0, 0, 3), out = at.filter(([, , head]) => Math.cos(head) < 0).length / at.length; expect(out).toBeGreaterThan(0.05); expect(out).toBeLessThan(0.3); });
   it('leave one that is too short alone', () => { expect(inDrives(row(6, 5.4), 0, 0, 1)).toEqual([]); });
   it('are drawn by lot anew each day and stay all day, so that nothing tells when a home is empty', () => {

@@ -46,7 +46,20 @@ export function inDrives(drives: Drive[], cx: number, cz: number, day: number): 
 /** metres per pixel beyond which they are not drawn, how many at most, and metres in a square of the table of them */
 const FAR = 0.6, MOST = 2600, CELL = 8, /** seconds until a stall may change hands */ TURN = 3000;
 interface Mover { o: Trip; cx: number; cz: number; x: number; z: number; head: number; k: string; coat: THREE.Color; seed: number; comes: boolean; /** when it starts, in seconds */ from: number }
+/** What tools/bake/driveways.py writes: an index, and files of rows of x, z at the house's end of a driveway and metres from there to its other end, all in tenths of a metre. */
+export interface DrivewayIndex { asOf: string; cell: number; cells: string[] }
+export const mapped = (rows: number[][]): Drive[] => rows.map(([x, z, dx, dz]) => ({ x: x / 10, z: z / 10, sx: (x + dx) / 10, sz: (z + dz) / 10, wide: 3, paved: 'concrete' }));
 export class Parked {
+  /** driveways that the map has, by squares of `cell` metres, those not asked for yet, and how to ask */ private real = new Map<string, Drive[]>(); private cell = 0; private unasked = new Set<string>(); private get: ((k: string) => Promise<number[][]>) | null = null;
+  driveways(d: DrivewayIndex, get: (k: string) => Promise<number[][]>) { this.cell = d.cell; this.unasked = new Set(d.cells); this.get = get; }
+  /** Those around a place; what is missing is fetched. */
+  private around(x: number, z: number, r: number) {
+    const out: { cx: number; cz: number; drives: Drive[] }[] = []; if (!this.cell) return out;
+    for (let i = Math.floor((x - r) / this.cell); i <= Math.floor((x + r) / this.cell); i++) for (let j = Math.floor((z - r) / this.cell); j <= Math.floor((z + r) / this.cell); j++) {
+      const k = `${i}_${j}`, l = this.real.get(k); if (l) out.push({ cx: 0, cz: 0, drives: l }); else if (this.unasked.delete(k)) void this.get!(k).then((q) => { this.real.set(k, mapped(q)); }).catch(() => { setTimeout(() => this.unasked.add(k), 20e3); });
+    }
+    return out;
+  }
   movers = new Seen('parked'); /** those in the driveways of a tile, on one day */ private left = new WeakMap<Drive[], { day: number; at: ReturnType<typeof inDrives> }>();
   group = new THREE.Group(); count = 0; private batch = new Map<string, Batch>(); private at = { x: 0, z: 0, dist: 0, slot: -1, tiles: 0, hour: -1, day: -1 }; private shown = new Map<number, [number, number][]>(); private taken = new Set<number>(); private M = new THREE.Matrix4(); private drawn = false;
   /** how many drive now */ going = 0; private moving: Mover[] = []; private trips = new Map<number, Trip | null>(); private wheels = new Map<string, Batch>(); private E = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -63,7 +76,7 @@ export class Parked {
   private clear() { if (!this.drawn) return; this.drawn = false; this.count = this.going = 0; this.moving.length = 0; this.shown.clear(); this.at.slot = -1; for (const m of [this.batch, this.wheels]) for (const b of m.values()) b.flush(); }
   update() {
     const en = this.en, p = en.rig.pose, more = en.city.more, show = this.on() && !!en.city.heightData && en.mpp < FAR * more; this.group.visible = show; if (!show) { this.clear(); return; }
-    const reach = Math.min(900 * more, p.dist * 1.4 + 120), slot = Math.floor(this.clock() / 60000), n0 = this.now(), { hour, day } = n0, tiles = [...en.city.stalls(p.x, p.z, reach)], homes = [...en.city.driveways(p.x, p.z, reach)], loaded = tiles.length + homes.length * 1000, was = this.at;
+    const reach = Math.min(900 * more, p.dist * 1.4 + 120), slot = Math.floor(this.clock() / 60000), n0 = this.now(), { hour, day } = n0, tiles = [...en.city.stalls(p.x, p.z, reach)], homes = [...en.city.driveways(p.x, p.z, reach), ...this.around(p.x, p.z, reach)], loaded = tiles.length + homes.length * 1000, was = this.at;
     if (was.slot === slot && was.tiles === loaded && Math.abs(was.hour - hour) < 0.2 && was.day === day && Math.hypot(p.x - was.x, p.z - was.z) < was.dist * 0.12 && Math.abs(p.dist / was.dist - 1) < 0.15) { this.move(); return; } this.at = { x: p.x, z: p.z, dist: p.dist, slot, tiles: loaded, hour, day };
     this.count = 0; this.shown.clear(); this.drawn = true; const today = Math.floor(n0.month * 31 + n0.date), standing = homes.map(({ cx, cz, drives }) => { const l = this.left.get(drives); if (l?.day === today) return { cx, cz, at: l.at }; const at = inDrives(drives, cx, cz, today); this.left.set(drives, { day: today, at }); return { cx, cz, at }; }); let far = reach * 1.15; const most = MOST * more; /* too many: only the nearest */ { const steps = 24, n = new Array<number>(steps).fill(0); for (const { cx, cz, at } of tiles) for (let i = 0; i < at.length; i += 5) { const d = Math.max(Math.abs(cx + at[i] - p.x), Math.abs(cz + at[i + 2] - p.z)); if (d < far) n[Math.floor((d / far) * steps)] += 0.6; } for (const { cx, cz, at } of standing) for (const q of at) { const d = Math.max(Math.abs(cx + q[0] - p.x), Math.abs(cz + q[1] - p.z)); if (d < far) n[Math.floor((d / far) * steps)]++; } let sum = 0; for (let k = 0; k < steps; k++) if ((sum += n[k]) > most) { far *= Math.max(1, k) / steps; break; } }
     const sec = this.clock() / 1000, rest = day === 0 || day === 6, n1 = { ...n0 }, old = this.trips; this.trips = new Map(); this.moving.length = 0;
