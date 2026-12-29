@@ -3,7 +3,7 @@
     CITY=<id> python tools/bake/silt.py region.osm.pbf <tiles dir> OUT.png AERIAL [AERIAL ...]
     CITY=<id> python tools/bake/silt.py --missing region.osm.pbf AERIAL [AERIAL ...]     # one web map tile a line, as column and row, for each water without a picture
 
-AERIAL are folders of pictures as greens.py reads them. A lake gets the middle colour of its own pixels, away from its shore; a river the same for each stretch of some
+AERIAL are folders of pictures as greens.py reads them. A creek mapped as a line gets one from what shows of it between the trees. A lake gets the middle colour of its own pixels, away from its shore; a river the same for each stretch of some
 kilometres, evened out with its neighbours, as one picture is darker than the next. Where the sun glares off the water, or there is no picture, it stays without: clear in OUT, and the map uses "lakeColor".
 Each colour reaches a little beyond its shore, so that no edge shows. Nothing of the pictures but these colours is published.
 """
@@ -26,6 +26,19 @@ def pieces(pbf):
             a, b, c, d = g.bounds; out += [(True, q) for u in np.arange(a // CELL * CELL, c, CELL) for v in np.arange(b // CELL * CELL, d, CELL) for q in shapely.get_parts(g.intersection(shapely.box(u, v, u + CELL, v + CELL))) if q.geom_type == 'Polygon' and q.area > LEAST]
     return out
 
+def creeks(pbf):
+    """The rivers and creeks that are mapped as lines and have a name: name to lines."""
+    import geo
+    from osm_cut import cut
+    _, ways, _ = cut([pbf], (geo.S, geo.W, geo.N, geo.E), ['waterway=river']); out = {}
+    for _, p, t in ways.values():
+        if t.get('name') and not t.get('tunnel') and len(p) > 1: out.setdefault(t['name'], []).append(shapely.LineString(np.column_stack(geo.fwd(*np.array([q[:2] for q in p], float).T))))
+    return out
+
+def open_water(rgb):
+    """The middle colour of pixels on the line of a creek, without the leaves over it, the shade of the banks and concrete; None if too few are left."""
+    c = np.asarray(rgb, float).reshape(-1, 3); k = c[(2 * c[:, 1] - c[:, 0] - c[:, 2] < 14) & (c.mean(1) > 45) & (c.mean(1) < 150)]; return np.median(k, 0) if len(k) >= 50 else None
+
 def tile(x, n):
     """Column and row of the web map, with fractions, of points in metres."""
     import geo
@@ -43,9 +56,12 @@ def paint(c, dark=.055):
     """What the shader takes for a colour seen from the air. It adds the light of the sky, which the picture already holds and which is blue, so bright water is held back, the more the brighter, and made a little greyer and warmer."""
     v = (np.asarray(c, float) / 255) ** 2.2; k = float(v @ (.3, .59, .11)); f = min(1., (k / dark) ** -.62); v = (v * .9 + k * .1) * f * (1 + (1 - f) * np.array([.1, 0., -.24])); return v ** (1 / 2.2) * 255
 
-def even(at, colours, reach=14000.):
-    """Each stretch as the middle of itself and those near it."""
-    at = np.asarray(at, float); C = np.asarray(colours, float); return [np.median(C[np.hypot(*(at - p).T) < reach], 0) for p in at]
+def even(at, colours, wide, reach=14000.):
+    """Each stretch of a wide river as the middle of itself and the wide ones near it. A creek beside it has water of its own, and stays as it is."""
+    at = np.asarray(at, float); C = np.asarray(colours, float); W = np.asarray(wide, bool); return [np.median(C[W & (np.hypot(*(at - p).T) < reach)], 0) if w else c for p, c, w in zip(at, C, W)]
+
+def wide(g):
+    return 2 * g.area / g.length > 90 # metres from bank to bank
 
 def main():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from PIL import Image
@@ -73,19 +89,29 @@ def main():
         return
     rows = [(r, g, c) for r, g, p, _ in found if p is not None and (c := middle(p)) is not None]; rivers = [k for k, (r, *_) in enumerate(rows) if r]
     if rivers:
-        for k, c in zip(rivers, even([rows[k][1].centroid.coords[0] for k in rivers], [rows[k][2] for k in rivers])): rows[k] = (True, rows[k][1], c)
+        for k, c in zip(rivers, even([rows[k][1].centroid.coords[0] for k in rivers], [rows[k][2] for k in rivers], [wide(rows[k][1]) for k in rivers])): rows[k] = (True, rows[k][1], c)
         at = np.array([rows[k][1].centroid.coords[0] for k in rivers]) # a stretch without a picture is as the nearest one, or the river would change its colour there
-        rows += [(True, g, rows[rivers[int(np.argmin(np.hypot(*(at - g.centroid.coords[0]).T)))]][2]) for r, g, p, _ in found if r and (p is None or middle(p) is None)]
+        W_ = np.array([wide(rows[k][1]) for k in rivers]) # and as wide as it, where there is one
+        rows += [(True, g, rows[rivers[int(np.argmin(np.hypot(*(at - g.centroid.coords[0]).T) + 1e6 * (W_ != wide(g))))]][2]) for r, g, p, _ in found if r and (p is None or middle(p) is None)]
     from rasterio.features import rasterize
     from rasterio.transform import from_origin
     from scipy.ndimage import distance_transform_edt
     (x0, x1), (y0, y1) = geo.fwd(np.array([geo.W, geo.E]), np.array([geo.S, geo.N])); step = (x1 - x0) / WIDE; high = int(math.ceil((y1 - y0) / step)); T = from_origin(x0, y1, step, step)
+    lines = {}
+    for name, L in creeks(A[0]).items(): # one colour for all of it, as little of it shows between the trees
+        P = np.array([q.interpolate(d).coords[0] for q in L for d in np.arange(10, q.length, 20)]).reshape(-1, 2)
+        if not len(P): continue
+        X, Y = tile(P[:, 0], P[:, 1]); at = {}
+        for a, b in zip(X, Y):
+            if f := have.get(f'{ZOOM}_{int(a)}_{int(b)}'): at.setdefault(f, []).append((int(b % 1 * 256), int(a % 1 * 256)))
+        c = open_water(np.concatenate([np.asarray(Image.open(f).convert('RGB'))[tuple(np.array(v).T)] for f, v in at.items()])) if at else None
+        if c is not None: lines[name] = len(rows); rows.append((False, shapely.union_all(L).buffer(10), c)); print('creek', name, np.round(c).astype(int).tolist())
     none = [g for r, g, p, _ in found if not (r and rivers) and (p is None or middle(p) is None)]; order = sorted(range(len(rows)), key=lambda k: -rows[k][1].area)
-    ids = rasterize([(g, 60000) for g in none] + [(rows[k][1], k + 1) for k in order], (high, WIDE), transform=T, fill=0, dtype='uint16', all_touched=True) # small ones last, as they are easily lost beside a large one
+    ids = rasterize([(rows[k][1], k + 1) for k in lines.values()] + [(g, 60000) for g in none] + [(rows[k][1], k + 1) for k in order if k not in lines.values()], (high, WIDE), transform=T, fill=0, dtype='uint16', all_touched=True) # small ones last, as they are easily lost beside a large one
     far, near = distance_transform_edt(ids == 0, return_indices=True); near = ids[tuple(near)]; near[far > 3] = 0; K = np.zeros((60001, 4), np.uint8)
     for k, (_, _, c) in enumerate(rows): K[k + 1] = [*np.round(paint(c)), 255]
     os.makedirs(os.path.dirname(os.path.abspath(A[2])), exist_ok=True); im = Image.fromarray(K[near]); im.save(A[2], optimize=True)
     print(len(rows), 'waters and stretches with a colour,', len(rivers), 'of rivers;', len(none), 'without;', os.path.getsize(A[2]) // 1000, 'kB', im.size, 'box', [round(float(v), 1) for v in (x0, -y1, WIDE * step, high * step)])
-    for k in rivers[:: max(1, len(rivers) // 14)]: print('river', [round(float(v)) for v in rows[k][1].centroid.coords[0]], np.round(rows[k][2]).astype(int).tolist())
+    for k in [k for k in rivers if not wide(rows[k][1])]: print('narrow', [round(float(v)) for v in rows[k][1].centroid.coords[0]], np.round(rows[k][2]).astype(int).tolist())
 
 if __name__ == '__main__': main()
