@@ -8,7 +8,7 @@ import type { Engine } from '../engine/engine.ts';
 import { LAYERS, layerOfEntity, layerOfEvent, type Layer } from './layers.ts';
 import { Fans, type Fan } from './cones.ts';
 import { Walk } from './slices.ts';
-import { fillWay, insideWay, nearWay, strip, wayMesh } from './ways.ts';
+import { fillWay, insideWay, nearWay, showThrough, strip, through, wayMesh } from './ways.ts';
 import { Ribbons } from './ribbons.ts';
 import type { Live } from './store.ts';
 import type { Fleet } from './fleet.ts';
@@ -29,7 +29,7 @@ export class World {
   /** view cones of cameras that carry props.cone ([length m, width degrees]) and a heading, drawn on the ground when zoomed in */
   private cones!: THREE.Mesh; private coneMat!: THREE.ShaderMaterial;
   marks = new Map<string, Mark>(); private geo = new THREE.InstancedBufferGeometry(); private mat: THREE.ShaderMaterial; private stem: THREE.LineSegments; private order: Mark[] = []; private dirty = true; selected: string | null = null; hover: string | null = null; group = new THREE.Group(); beams: THREE.InstancedMesh; private beamList: { x: number; y: number; z: number; c: THREE.Color; r: number; h: number }[] = []; activeVenues = new Map<string, CityEvent[]>(); venues = new Map<string, Entity>(); paths: THREE.LineSegments; private ways!: THREE.Mesh; /** the way pointed at or selected, over everything */ private lit!: THREE.Mesh; private litKey = ''; /** the way under the pointer */ overWay: string | null = null; private wayList = new Map<string, { q: [number, number, number][]; c: THREE.Color; closed: boolean }[]>(); private sheet!: ReturnType<typeof atlas>; private letters = new Map<string, number>(); shown: Mark[] = []; playback = false; time = () => this.live.now();
-  /** The same lines again, fainter and over everything, so that a path can be followed under the trees. It stays on the ground: lifted above them it would stand beside the real path. */ private through = wayMesh(1.5, false, 40, 0.6);
+  /** The same lines again, fainter and over everything, so that a path can be followed under the trees. It stays on the ground: lifted above them it would stand beside the real path. */ private through = wayMesh(1.5, false, 40, 0.6); private dir = new THREE.Vector3();
   constructor(private en: Engine, private live: Live, private fleet: Fleet) {
     en.scene.add(this.group); const a = (this.sheet = atlas()), q = new THREE.PlaneGeometry(2, 2); this.geo.index = q.index; this.geo.setAttribute('position', q.getAttribute('position')); for (const [k, n] of [['iPos', 4], ['iCol', 4], ['iInf', 4]] as const) { const b = new THREE.InstancedBufferAttribute(new Float32Array(MAX * n), n); b.setUsage(THREE.DynamicDrawUsage); this.geo.setAttribute(k, b); }
     this.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: { ...U, uAtlas: { value: a.t }, uFirst: { value: a.first }, uGrid: { value: new THREE.Vector2(a.w, a.h) }, uRes: { value: new THREE.Vector2(1, 1) } }, vertexShader: `attribute vec4 iPos,iCol,iInf; uniform vec2 uRes; varying vec2 vU; varying vec4 vC,vI; void main(){ vU=position.xy; vC=iCol; vI=iInf; vec4 p=projectionMatrix*viewMatrix*vec4(iPos.xyz,1.); p.xy+=position.xy*iPos.w*2./uRes*p.w; p.z-=.0012*p.w; gl_Position=p; }`,
@@ -101,7 +101,7 @@ export class World {
     }
     this.fans.set(fans);
     this.paths.geometry.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(C, 4)); this.paths.geometry = g; this.paths.visible = P.length > 0;
-    const drawn = this.ribbons.changed(); if (drawn) { const WP: number[] = [], WC: number[] = [], WO: number[] = []; for (const { q, c } of drawn) strip(q, [c.r, c.g, c.b, 0.75], 3, WP, WC, WO); fillWay(this.ways, WP, WC, WO); } this.through.geometry = this.ways.geometry; this.through.visible = this.ways.visible;
+    const drawn = this.ribbons.changed(); if (drawn) { const WP: number[] = [], WC: number[] = [], WO: number[] = []; for (const { q, c } of drawn) strip(q, [c.r, c.g, c.b, 0.75], 3, WP, WC, WO); fillWay(this.ways, WP, WC, WO); } this.through.geometry = this.ways.geometry; 
     const M = new THREE.Matrix4(); this.beamList.slice(0, 160).forEach((b, i) => { M.makeScale(b.r, b.h, b.r).setPosition(b.x, b.y, b.z); this.beams.setMatrixAt(i, M); this.beams.setColorAt(i, b.c); }); this.beams.count = Math.min(160, this.beamList.length); this.beams.instanceMatrix.needsUpdate = true; if (this.beams.instanceColor) this.beams.instanceColor.needsUpdate = true;
     this.order = [...this.marks.values()].sort((a, b) => b.state - a.state);
   }
@@ -115,7 +115,8 @@ export class World {
   }
   update(dt: number) {
     if (this.ahead?.step(10)) this.ahead = null; if (this.dirty && !this.ahead && this.en.turn()) this.rebuild(); this.showFans();
-    this.light(); for (const m of [this.ways, this.through, this.lit]) (m.material as THREE.ShaderMaterial).uniforms.uMpp.value = this.en.mpp;
+    this.light(); { const cam = this.en.rig.cam, seen = through(cam.position.y - Math.max(0, this.en.city.height(cam.position.x, cam.position.z)), -cam.getWorldDirection(this.dir).y); showThrough(seen); this.through.material.uniforms.uFaint.value = 0.6 * seen; this.through.visible = this.ways.visible && seen > 0.01; }
+    for (const m of [this.ways, this.through, this.lit]) (m.material as THREE.ShaderMaterial).uniforms.uMpp.value = this.en.mpp;
     const mpp = this.en.mpp, fr = this.en.frustum, p = new THREE.Vector3(), cam = this.en.rig.cam, W = this.en.canvas.clientWidth, H = this.en.canvas.clientHeight; this.mat.uniforms.uRes.value.set(W, H); const A = this.geo.getAttribute('iPos') as THREE.InstancedBufferAttribute, B = this.geo.getAttribute('iCol') as THREE.InstancedBufferAttribute, I = this.geo.getAttribute('iInf') as THREE.InstancedBufferAttribute, sp = this.stem.geometry.getAttribute('position') as THREE.BufferAttribute, sc = this.stem.geometry.getAttribute('col') as THREE.BufferAttribute; let n = 0; this.shown.length = 0; const occ = new Map<number, Mark>();
     for (const m of this.order) {
       const reach = (m.reach ??= spread((m.far ?? m.layer.far) * (m.state === 1 ? 2.6 : 1), own(m.id))); if (mpp >= reach && m.a <= 0.01 && !m.layer.hi && m.id !== this.selected) continue; // most of them, in every frame: seen from too far away to show

@@ -27,10 +27,17 @@ export function strip(q: [number, number, number][], c: [number, number, number,
   for (let i = 0; i + 1 < N; i++) for (let v = 0; v < 6; v++) { const k = v === 2 || v > 3 ? i + 1 : i, s = v === 1 || v === 3 || v === 4 ? -1 : 1, p = q[k]; P.push(p[0], p[1], p[2]); O.push(nx[k] * s, nz[k] * s, w); C.push(r, g, b, a); }
 }
 
+/** How much of what lies behind trees and hills may show through them: all of it from above, where a line under a canopy is to be followed, and nothing from the street, where it would shine through every wall as far as the horizon.
+ * `over` is the eye's height over the ground in metres, `down` how steeply it looks down, 0 for level and 1 for straight down. */
+export function through(over: number, down: number): number { if (over < 12) return 0; const s = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }; return s(0.1, 0.34, down) * s(12, 60, over + down * 60); }
+const onTop: THREE.ShaderMaterial[] = [];
+/** Lets the lines that are drawn over everything do so, or hides them behind what stands in front, as `k` of through() says. */
+export const showThrough = (k: number) => { for (const m of onTop) m.depthTest = k <= 0.01; };
+
 /** A mesh for ribbons, `faint` times as strong as their colours: `min` is the least width in pixels, kept by setting uMpp, metres per pixel, each frame; from very near none is wider than some twelve pixels, or it would cover what it goes round. With uDay above 0 its colours go deeper and its casings (uCase) stronger, as pale ones are lost on sunlit ground. uDrop is how many metres lower it lies, and it is narrower, when seen from near: a line above the ground stands beside its path in a slanting view. */
 export function wayMesh(min: number, depthTest: boolean, order: number, faint = 1): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
   const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest, side: THREE.DoubleSide, uniforms: { uFaint: { value: faint }, uMpp: { value: 1 }, uMin: { value: min }, uDay: { value: 0 }, uDrop: { value: 0 }, uCase: { value: new THREE.Vector4(0.1, 0.02, 0.1, 0.85) } }, vertexShader: 'attribute vec4 col; attribute vec3 off; uniform float uMpp,uMin,uDay,uDrop; uniform vec4 uCase; varying vec4 vC; void main(){ vC=off.z<0.?mix(col,uCase,uDay):vec4(mix(col.rgb,pow(col.rgb,vec3(2.4)),uDay),col.a); vec3 p=position; float near=uDrop>0.?1.-smoothstep(.12,.9,uMpp):0.; p.y-=uDrop*near; float edge=off.z<0.?3.5:0.; p.xz+=off.xy*max(min(abs(off.z)*(1.-.45*near),(12.+edge)*uMpp),(uMin+edge)*uMpp)*.5; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); gl_Position.z-=(.0008+.0025*near)*gl_Position.w; }', fragmentShader: 'precision highp float; uniform float uFaint; varying vec4 vC; void main(){ gl_FragColor=vec4(vC.rgb,vC.a*uFaint); }' }));
-  m.frustumCulled = false; m.renderOrder = order; m.visible = false; return m;
+  if (!depthTest) onTop.push(m.material); m.frustumCulled = false; m.renderOrder = order; m.visible = false; return m;
 }
 export function fillWay(m: THREE.Mesh, P: number[], C: number[], O: number[]) {
   m.geometry.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(C, 4)); g.setAttribute('off', new THREE.Float32BufferAttribute(O, 3)); m.geometry = lean(g); m.visible = P.length > 0;
