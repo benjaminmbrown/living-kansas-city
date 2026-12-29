@@ -1,7 +1,7 @@
 """python tools/bake/test_roadside.py: what roadside.py makes of tags, and which way a gate lies."""
 import numpy as np
 
-from roadside import ARM, BILLBOARD, BOLLARD, CHARGER, CLOCK, FITNESS, GATE, GUN, STONE, STOP, across, kind, width
+from roadside import ARM, BAGS, BILLBOARD, BOLLARD, CHARGER, CLOCK, FITNESS, GATE, GUN, MAIL, STONE, STOP, WELL, across, kind, width
 
 def test_a_gate_is_shut_only_if_it_is_mapped_so():
     """A shut gate across a public path would look as if the park were closed."""
@@ -18,6 +18,14 @@ def test_only_a_memorial_that_is_a_stone_is_drawn_as_one():
     assert kind({'historic': 'memorial', 'memorial': 'plaque'})[0] == STONE and kind({'historic': 'memorial', 'memorial': 'war_memorial'})[:2] == (STONE, 1)
     assert all(kind({'historic': 'memorial', **t}) is None for t in ({'memorial': 'statue'}, {'memorial': 'grave'}, {'memorial': 'bust'}, {'tourism': 'artwork'}, {'name': 'War Mothers Memorial Fountain'}, {'support': 'wall'}))
     assert kind({'historic': 'cannon'})[0] == GUN and kind({'amenity': 'clock', 'support': 'pole'})[0] == CLOCK and kind({'amenity': 'clock', 'support': 'wall_mounted'}) is None and kind({'leisure': 'fitness_station', 'fitness_station': 'parallel_bars'})[:2] == (FITNESS, 1)
+
+def test_the_letter_box_of_a_home_is_not_drawn():
+    """OpenStreetMap has some with their address; the map shows where to post a letter, not where somebody gets theirs."""
+    assert kind({'amenity': 'letter_box', 'post:street': 'Elm'}) is None and kind({'amenity': 'post_box', 'access': 'private'}) is None and kind({'amenity': 'post_box'})[:2] == (MAIL, 0)
+
+def test_a_pump_stands_only_where_oil_is_named():
+    assert kind({'man_made': 'petroleum_well', 'substance': 'oil'})[:2] == (WELL, 0) and kind({'man_made': 'petroleum_well'})[:2] == (WELL, 1) and kind({'man_made': 'petroleum_well', 'substance': 'water'}) is None and kind({'man_made': 'petroleum_well', 'abandoned': 'yes'}) is None
+    assert kind({'amenity': 'vending_machine', 'vending': 'drinks'}) is None and kind({'amenity': 'vending_machine', 'vending': 'excrement_bags', 'bin': 'yes'})[:2] == (BAGS, 1)
 
 def test_a_gate_lies_across_its_road_or_along_its_fence():
     """On a road that crosses a fence the road counts; the wider road, if two meet there."""
