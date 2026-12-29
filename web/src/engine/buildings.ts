@@ -6,7 +6,7 @@ import { AWAKE_GLSL } from './lamps.ts';
 const VERT = COMMON_VERT + /* glsl */ `
 attribute vec4 pos4; attribute vec4 attr; attribute vec4 yr4; uniform float uYear; varying vec3 vW; varying vec3 vP; varying vec3 vR; varying float vH; varying vec4 vA; varying vec2 vL;
 // yr4 holds the year a building was built, low byte then high; a tile without it reads as zero, which always shows
-void main(){ vec4 w=modelMatrix*vec4(pos4.xyz,1.); vW=w.xyz; vP=pos4.xyz*2047.9375; vR=vP+(modelMatrix[3].xyz-cameraPosition); vL=vP.xz; vH=pos4.w*4095.875; vA=floor(attr*255.+.5); gl_Position=projectionMatrix*viewMatrix*w;
+void main(){ vec4 w=modelMatrix*vec4(pos4.xyz,1.); vW=w.xyz; vP=pos4.xyz*2047.9375; vR=vP+(modelMatrix[3].xyz-cameraPosition); vL=vP.xz; vH=pos4.w*4095.875; vA=floor(attr*255.+.5); vec4 e=viewMatrix*w; gl_Position=projectionMatrix*e; /* maps have some buildings twice, or lying in one another: each counts as up to 15 cm farther from the eye than it is, by a number of its own, which settles whose roof and wall is seen, or both would flicker; never nearer, as doors and bulbs stand just before the walls */ gl_Position.z-=projectionMatrix[3][2]*(1.-fract(vA.y*.618+vA.x*.37))*.15/max(1.,length(e.xyz));
   if(floor(yr4.x*255.+.5)+floor(yr4.y*255.+.5)*256.>uYear) gl_Position=vec4(2.,2.,2.,1.); }`;
 
 // styles: 0 wood 1 brick 2 brownstone 3 stone 4 concrete 5 glass 6 industrial 7 civic 8 structure 9 modern
