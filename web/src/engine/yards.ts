@@ -72,6 +72,19 @@ export function drives(info: Int16Array, walls: Float32Array, streets: Float32Ar
   }
   return { drives: out, tally, homes };
 }
+/** Trees whose trunk would stand in a driveway step to its nearer edge: the map lays the driveways out itself, and a trunk is known to a few metres. `t` rows of x, height, z in 1/16 m and how tall,
+ * changed in place; `high` as in paving(). Gives how many moved. */
+export function freeDrives(t: Int16Array, list: Drive[], high: (x: number, z: number) => number): number {
+  const at = new Map<number, Drive[]>(), S = 16, key = (x: number, z: number) => Math.floor(x / S) * 4096 + Math.floor(z / S); let moved = 0;
+  for (const d of list) { const w = d.wide / 2 + 1.5; for (let x = Math.floor((Math.min(d.x, d.sx) - w) / S); x <= Math.floor((Math.max(d.x, d.sx) + w) / S); x++) for (let z = Math.floor((Math.min(d.z, d.sz) - w) / S); z <= Math.floor((Math.max(d.z, d.sz) + w) / S); z++) { const k = x * 4096 + z, l = at.get(k); if (l) l.push(d); else at.set(k, [d]); } }
+  for (let k = 0; k < t.length; k += 4) {
+    const x = t[k] / 16, z = t[k + 2] / 16; for (const d of at.get(key(x, z)) ?? []) {
+      const L = Math.hypot(d.sx - d.x, d.sz - d.z), ux = (d.sx - d.x) / L, uz = (d.sz - d.z) / L, s = (x - d.x) * ux + (z - d.z) * uz, o = (z - d.z) * ux - (x - d.x) * uz, free = d.wide / 2 + 0.6; if (s < -0.5 || s > L + 0.5 || Math.abs(o) >= free) continue;
+      const by = (o < 0 ? -free : free) - o, nx = x - uz * by, nz = z + ux * by; if (Math.max(Math.abs(nx), Math.abs(nz)) > 500) break; t[k] = Math.round(nx * 16); t[k + 2] = Math.round(nz * 16); t[k + 1] = Math.round(high(nx, nz) * 16); moved++; break;
+    }
+  }
+  return moved;
+}
 /** What the tile worker is asked for a tile's yards, and gives back. */
 export interface YardJob { info: Int16Array; walls: Float32Array; streets: Float32Array; ground: Uint8Array; /** the file of the tile's real lots, where the city has one */ url?: string }
 /** The real lots of a tile, in tenths of a metre: outlines, and the lines two of them share, the second lot on the right hand; see city.json "lots". */

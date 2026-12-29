@@ -1,6 +1,6 @@
 import { BED, gardens, WALK } from '../web/src/engine/gardens.ts';
 import { describe, expect, it } from 'vitest';
-import { beyond, CELLS, drives, groundMap, halls, lots, nextDoor, paving, platted, spread } from '../web/src/engine/yards.ts';
+import { beyond, CELLS, drives, freeDrives, groundMap, halls, lots, nextDoor, paving, platted, spread } from '../web/src/engine/yards.ts';
 
 // a house 14 by 10 m with its front to a street 20 m south of it; walls as wallsOf() gives them, x0 z0 x1 z1 foot and the way out
 const house = (x: number, z: number) => ({ info: [(x - 7) * 4, -(z + 5) * 4, (x + 7) * 4, -(z - 5) * 4, 400, 428, 0], walls: [[x - 7, z + 5, x + 7, z + 5, 100, 0, 1], [x - 7, z - 5, x + 7, z - 5, 100, 0, -1], [x - 7, z - 5, x - 7, z + 5, 100, -1, 0], [x + 7, z - 5, x + 7, z + 5, 100, 1, 0]] });
@@ -46,6 +46,14 @@ describe('driveways', () => {
   it('lie on the ground, facing up', () => { const q = paving(run([house(0, 0)], STREET).drives, (_, z) => 100 + z / 10)!; for (let v = 0; v < q.p.length; v += 4) expect(q.p[v + 1] / 16).toBeCloseTo(100 + q.p[v + 2] / 160 + 0.07, 0); for (let t = 0; t < q.i.length; t += 3) { const [a, b, c] = [q.i[t] * 4, q.i[t + 1] * 4, q.i[t + 2] * 4]; expect((q.p[b + 2] - q.p[a + 2]) * (q.p[c] - q.p[a]) - (q.p[b] - q.p[a]) * (q.p[c + 2] - q.p[a + 2])).toBeGreaterThan(0); } });
 });
 
+describe('trees in driveways', () => {
+  const d = { x: 0, z: 0, sx: 0, sz: 12, wide: 5.4, paved: 'concrete' as const };
+  it('step to the nearer edge and stand on the ground there; the others stay', () => {
+    const t = Int16Array.from([[1, 5, 4, 80], [-2, 5, 9, 90], [4, 5, 4, 70], [0, 5, 20, 60]].flatMap(([x, y, z, h]) => [x * 16, y * 16, z * 16, h])), was = t.slice();
+    expect(freeDrives(t, [d], () => 7)).toBe(2); expect(t[0] / 16).toBeCloseTo(3.3, 1); expect(t[4] / 16).toBeCloseTo(-3.3, 1); expect([t[2], t[6]]).toEqual([64, 144]); expect([t[1], t[5]]).toEqual([112, 112]); expect([...t.slice(8)]).toEqual([...was.slice(8)]); expect(t[3]).toBe(80);
+    expect(freeDrives(t, [d], () => 7)).toBe(0); // once is enough
+  });
+});
 describe('front gardens', () => {
   const at = [-420, -300, -180, -60, 60, 180, 300, 420], list = at.map((x) => house(x, 0)), r = run(list, [-499, 25, 499, 25]), walls = Float32Array.from(list.flatMap((h) => h.walls.flat())), g = gardens(r.homes, walls, r.drives, new Uint8Array(CELLS * CELLS));
   const driveAt = (x: number) => r.drives.find((d) => Math.abs(d.x - x) < 14)!;

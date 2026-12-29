@@ -17,7 +17,7 @@ import { lampsOf, shadeMesh, shades } from './lightmap.ts';
 import { poleMesh } from './poles.ts';
 import { plainer, doorMesh, shrubMesh } from './shrubs.ts';
 import { porches } from './porches.ts';
-import { CELLS, nextDoor, paving, type Drive, type Home, type Lots, type Yards } from './yards.ts';
+import { CELLS, freeDrives, nextDoor, paving, type Drive, type Home, type Lots, type Yards } from './yards.ts';
 import { CITY } from '../../../shared/city.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
 import { glowMesh, lampGlow } from './glow.ts';
@@ -264,7 +264,7 @@ export class City {
   private drop(t: Tile) { const at = `${t.tx}_${t.ty}`; if (this.floors.get(at)?.now === t) this.floors.delete(at); if (this.houses.get(at)?.now === t || this.houses.get(at)?.was === t) this.houses.delete(at); this.strip(t); t.state = 0; t.old = false; }
   /** What was asked for did not come, or came too late: one that shows something goes on showing it. */
   private unasked(t: Tile) { t.asked = false; if (t.state === 1) t.state = 0; }
-  private strip(t: Tile) { for (const o of t.objs) { this.group.remove(o); if (o.userData.boughs) for (const k of ['position', 'off', 'leaf']) (o as THREE.Mesh).geometry.deleteAttribute(k); /* every tile's boughs share these */ (o as THREE.Mesh).geometry.dispose(); (o.userData.over as THREE.Texture | undefined)?.dispose(); } (t as any).lots?.forEach((x: THREE.Texture) => x.dispose()); for (const k of ['homes', 'edges', 'beside', 'lots', 'under', 'walls', 'paved', 'lit', 'lampAt', 'shaded', 'masts', 'masted']) (t as any)[k] = undefined; t.objs = []; t.info = undefined; }
+  private strip(t: Tile) { for (const o of t.objs) { this.group.remove(o); if (o.userData.boughs) for (const k of ['position', 'off', 'leaf']) (o as THREE.Mesh).geometry.deleteAttribute(k); /* every tile's boughs share these */ (o as THREE.Mesh).geometry.dispose(); (o.userData.over as THREE.Texture | undefined)?.dispose(); } (t as any).lots?.forEach((x: THREE.Texture) => x.dispose()); for (const k of ['homes', 'edges', 'beside', 'lots', 'under', 'walls', 'paved', 'lit', 'lampAt', 'shaded', 'masts', 'masted', 'drives', 'freed']) (t as any)[k] = undefined; t.objs = []; t.info = undefined; }
   private near(t: Tile, [x, z, r]: Circle) { const h = (t.kind === 'f' || t.kind === 'l' ? 2000 : 500) + r + 30; return Math.abs(x - t.cx) < h && Math.abs(z - t.cz) < h; }
   private within(t: Tile): Circle[] | undefined { if (!'bmlt'.includes(t.kind)) return undefined; const l = this.clear.filter((q) => this.near(t, q)); return l.length ? l.map(([x, z, r, trees]) => [x - t.cx, z - t.cz, r, trees]) : undefined; }
   private show(t: Tile | null, on: boolean) { if (t && t.state === 2) for (const o of t.objs) o.visible = on; }
@@ -294,7 +294,7 @@ export class City {
       if (lawn.value && d < DRIVES * q) { const b = this.tiles.get(`b${tx}_${ty}`), g = this.tiles.get(`g${tx}_${ty}`); if (b?.state === 2 && g?.state === 2) this.drivesOf(b, g); if (b?.state === 2 && (b as any).edges) this.edgesOf(b); }
       if (glowOn() && d < POOLS) for (const kind of ['b', 't']) { const p = this.tiles.get(`${kind}${tx}_${ty}`); if (p?.state !== 2) continue; if (kind === 't') this.shadeOf(p); else this.porchesOf(p); for (const o of p.objs) if (o.userData.upto) { if (this.showDecor && (!o.userData.tree || this.showTrees)) this.strings.push(o as THREE.Points); } else if (o.userData.glow || (o.userData.shade && this.showTrees)) this.pools.push(o as THREE.Mesh); }
       const gt = this.tiles.get(`g${tx}_${ty}`); if (gt?.state === 2 && d < NEAR_G) for (const o of gt.objs) if (o.userData.cast) this.casters.push(o);
-      if (d < TREE) { const t = this.get('t', tx, ty); this.want(t, pri + 400); if (t?.state === 2 && gt?.state === 2) this.mastsOf(t, gt); if (t?.state === 2) for (const o of t.objs) { if (o.userData.glow) { o.visible = vis && glowOn(); continue; } if (o.userData.pole) { o.visible = vis && d < POLES * q * this.more; continue; } if (o.userData.boughs || o.userData.shade) continue; if (o.userData.lamp) { o.visible = vis && U.uLamps.value > 0.02; if (U.uLamps.value > 0.02) this.lights.push(o); } else if (!this.showTrees) o.visible = false; else { o.visible = vis; const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry, src = this.treeGeo[d < (g.getAttribute('crown') ? TREE1 * 0.32 : TREE1) ? 0 : 1] /* surveyed woods are dense: the plain shape sooner */.getAttribute('position'); if (g.getAttribute('position') !== src) g.setAttribute('position', src); const k = Math.min(1, treeKeep(Math.max(0, d - 210), TREE) * (1 + TREE_GROW)); g.instanceCount = Math.ceil(o.userData.n * k * (0.4 + 0.6 * Math.min(1, q))); if (d < (TREE / this.reach) * 0.6) this.casters.push(o); if (vis && d < (q < 0.7 ? SLOW_TREE : NEAR_TREE) * q * more.near) wood.push(o as THREE.Mesh);
+      if (d < TREE) { const t = this.get('t', tx, ty); this.want(t, pri + 400); if (t?.state === 2) this.freeOf(t); if (t?.state === 2 && gt?.state === 2) this.mastsOf(t, gt); if (t?.state === 2) for (const o of t.objs) { if (o.userData.glow) { o.visible = vis && glowOn(); continue; } if (o.userData.pole) { o.visible = vis && d < POLES * q * this.more; continue; } if (o.userData.boughs || o.userData.shade) continue; if (o.userData.lamp) { o.visible = vis && U.uLamps.value > 0.02; if (U.uLamps.value > 0.02) this.lights.push(o); } else if (!this.showTrees) o.visible = false; else { o.visible = vis; const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry, src = this.treeGeo[d < (g.getAttribute('crown') ? TREE1 * 0.32 : TREE1) ? 0 : 1] /* surveyed woods are dense: the plain shape sooner */.getAttribute('position'); if (g.getAttribute('position') !== src) g.setAttribute('position', src); const k = Math.min(1, treeKeep(Math.max(0, d - 210), TREE) * (1 + TREE_GROW)); g.instanceCount = Math.ceil(o.userData.n * k * (0.4 + 0.6 * Math.min(1, q))); if (d < (TREE / this.reach) * 0.6) this.casters.push(o); if (vis && d < (q < 0.7 ? SLOW_TREE : NEAR_TREE) * q * more.near) wood.push(o as THREE.Mesh);
         if (d < MIDT) { const w = this.boughsOf(t, o as THREE.Mesh); (w.geometry as THREE.InstancedBufferGeometry).instanceCount = g.instanceCount; w.visible = vis; if (d < SHADE_TREE * q * this.more) this.casters.push(w); if (d + 1420 < MIDT * 0.8) o.visible = false; /* every tree here has its boughs */ } } } }
     }
     for (const kind of ['f', 'l'] as const) for (const k of this.have[kind] ?? []) {
@@ -329,6 +329,7 @@ export class City {
   }
   /** The shade that lamps make behind a tile's trees. Worked out at night only, once, and one tile at a time. */
   private shadeOf(t: Tile) {
+    const at = `${t.tx}_${t.ty}`, b = this.tiles.get(`b${at}`) as any; if (lawn.value && this.workers.length && this.have.b?.has(at) && (b?.state !== 2 || (b.paved && !b.drives))) return; this.freeOf(t); // bulbs and shade go where the trees end up
     const l = (t as any).lampAt, o = t.objs.find((o) => o.userData.n && !o.userData.boughs) as THREE.Mesh | undefined; if (!l || !o || (t as any).shaded || this.frame % SHADE_EVERY) return; if (this.shadedAt === this.frame) return;
     this.shadedAt = this.frame; (t as any).shaded = true; const a = o.geometry.getAttribute('inst').array as Int16Array, c = o.geometry.getAttribute('crown')?.array as Uint8Array | undefined, n = a.length / 4, rows = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) { const h = a[i * 4 + 3] * 0.1; rows.set([a[i * 4] * TREE_UNIT, a[i * 4 + 2] * TREE_UNIT, h, c?.[i] ? c[i] * 0.1 : Math.min(h * 0.35, 6)], i * 4); }
@@ -349,6 +350,11 @@ export class City {
     if (!near.length || near.length === (t as any).beside) return; (t as any).beside = near.length; this.edging = true;
     const id = ++this.jid; new Promise<any>((ok, no) => { this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, edges: { homes: [...own, ...near], url: this.platOf(t), ground } }); }).then((d) => this.ready.push(() => { this.edging = false; if (t.state === 2 && (t as any).homes === own) this.lotsOf(t, d.l); })).catch(() => { this.edging = false; });
   }
+  /** Moves the trees of a tile out of its driveways, once both are there. */
+  private freeOf(t: Tile) {
+    const drives = (this.tiles.get(`b${t.tx}_${t.ty}`) as any)?.drives as Drive[] | undefined; if (!drives || (t as any).shaded || (t as any).freed === drives) return; (t as any).freed = drives;
+    const a = (t.objs.find((o) => o.userData.n && !o.userData.boughs) as THREE.Mesh | undefined)?.geometry.getAttribute('inst') as THREE.InstancedBufferAttribute | undefined; if (a && freeDrives(a.array as Int16Array, drives, (x, z) => this.height(x + t.cx, z + t.cz))) a.needsUpdate = true;
+  }
   /** The driveways of a tile's houses: once, one tile at a time, when both its houses and its streets are there. */
   private drivesOf(t: Tile, g: Tile) {
     const w = (t as any).walls as Float32Array | undefined, u = (g as any).under as Uint8Array | undefined, s = (g as any).streets as Float32Array | undefined; if (!w || !t.info || !u || !s || (t as any).paved || !this.workers.length || !platted) return;
@@ -359,7 +365,7 @@ export class City {
       const high = (x: number, z: number) => this.height(x + t.cx, z + t.cz); for (const s of [shrubMesh(y.garden.plants, high), doorMesh(y.garden.doors, high)]) if (s) { s.position.set(t.cx, 0, t.cz); s.renderOrder = 8; s.visible = false; s.matrixAutoUpdate = false; s.updateMatrix(); this.group.add(s); t.objs.push(s); s.updateMatrixWorld(true); }
       const q = paving(y.drives, high, y.garden.strips); if (!q) return;
       const o = new THREE.Mesh(geom(q.p, q.a, q.i, 740), this.mats.overlay); o.userData.yard = { at: performance.now() }; this.parted(o, t); o.position.set(t.cx, 0, t.cz); o.scale.setScalar(SC); o.renderOrder = 2; o.matrixAutoUpdate = false; o.updateMatrix(); o.visible = false; this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true); this.built++;
-    })).catch(() => { /* the houses stay without */ });
+    })).catch(() => { if ((t as any).paved === asked) (t as any).drives = []; /* the houses stay without */ });
   }
   /** The outside lights of a tile's houses, which need its streets to know the front. Like the shade: at night, once, one tile at a time. */
   private porchesOf(t: Tile) {
