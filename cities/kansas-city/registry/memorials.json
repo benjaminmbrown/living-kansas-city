@@ -1,0 +1,26 @@
+[
+ {
+  "id": "kc-memorials",
+  "name": "Memorials and historical markers (OpenStreetMap)",
+  "provider": "OpenStreetMap contributors",
+  "category": "culture",
+  "docs": "https://wiki.openstreetmap.org/wiki/Key:historic",
+  "endpoint": "https://download.geofabrik.de/north-america/us.html",
+  "dataType": "OpenStreetMap nodes and ways, baked to a JSON file in the repo",
+  "coverage": "The whole map",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none while serving",
+  "updateFrequency": "re-bake by hand with cities/kansas-city/bake/memorials.py",
+  "observedLatency": null,
+  "license": "ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/)",
+  "class": "static",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-28",
+   "result": "looked at on the map"
+  },
+  "limitations": "Only what somebody has mapped. Some markers have no subject there, and the card says so. Inscriptions are not copied. Graves, roadside memorials and memorials to private persons are left out.",
+  "adapter": "cities/kansas-city/adapters/culture/memorials.ts"
+ }
+]

@@ -14,7 +14,7 @@ export const load = () => JSON.parse(readFileSync(new URL('../../play/art.json',
 
 export default defineAdapter({
   id: 'kc-art',
-  version: 1,
+  version: 2,
   intervalMs: 86400e3,
   async poll(ctx) {
     const d = load(), out = d.works.map((r) => toEntity(r, d.asOf)).filter(Boolean) as Entity[];

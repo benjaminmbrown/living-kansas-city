@@ -8,7 +8,7 @@ describe('kc-art', () => {
   });
   it('never puts an unnamed statue of an unnamed place on the map: it may stand in somebody\'s yard', () => { for (const w of d.works) if (w.unnamed) { expect(w.name).toMatch(/ at \S/); expect(toEntity(w, d.asOf)!.props.note).toMatch(/no name/); } });
   it('shows no picture of a work, says when the facts were read, and links only to web pages', () => {
-    for (const w of d.works) { const p = toEntity(w, d.asOf)!.props as any; expect(p.image).toBeUndefined(); expect(p.lastUpdated).toBe('December 19, 2026'); if (p.url) expect(p.url).toMatch(/^https?:\/\//); if (p.year) expect(p.year).toMatch(/^\d{4}$/); expect(p.at).toBeTruthy(); }
+    for (const w of d.works) { const p = toEntity(w, d.asOf)!.props as any; expect(p.image).toBeUndefined(); expect(p.lastUpdated).toBe('December 19, 2026'); if (p.url) expect(p.url).toMatch(/^https?:\/\//); if (p.year) expect(p.year).toMatch(/^\d{4}$/); expect(p.at).toMatch(/, (Missouri|Kansas)$/); }
     expect(new Set(d.works.map((w) => w.id)).size).toBe(d.works.length);
   });
 });

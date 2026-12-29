@@ -707,6 +707,7 @@
     { "id": "bike-trails", "name": "Mountain bike & park trails", "group": "Play", "on": true, "kinds": ["place"], "sources": "^kc-trails$", "icon": "bike", "color": "#8c6b3f", "far": 10, "size": 11, "filled": true },
     { "id": "themepark", "name": "Theme park", "group": "Play", "on": true, "kinds": ["place"], "sources": "^kc-rides$", "icon": "star", "color": "#94503e", "far": 1.6, "size": 10, "filled": true, "quiet": true },
     { "id": "zoo", "name": "Zoo and farmstead", "group": "Play", "on": true, "kinds": ["place"], "sources": "^kc-(zoo|farmstead)$", "icon": "leaf", "color": "#8a5a2c", "far": 1.6, "size": 10, "filled": true, "quiet": true },
+    { "id": "memorials", "name": "Memorials and historical markers", "group": "City life", "on": false, "kinds": ["place"], "sources": "^kc-memorials$", "icon": "stone", "color": "#8c7a5c", "far": 2.4, "size": 10 },
     { "id": "gardens", "name": "Arboretum & gardens", "group": "Play", "on": true, "kinds": ["place"], "sources": "^kc-gardens$", "icon": "leaf", "color": "#4f7d4c", "far": 1.6, "size": 11, "filled": true },
     { "id": "complexes", "name": "Sports complex maps", "group": "Play", "on": true, "kinds": ["place"], "sources": "^kc-complexes$", "icon": "goal", "color": "#4f6d8a", "far": 4, "size": 12, "filled": true },
     { "id": "schoolfields", "name": "School sports fields", "group": "Play", "on": true, "kinds": ["place"], "sources": "^kc-schoolfields$", "icon": "goal", "color": "#7a6a3f", "far": 2, "size": 11, "filled": true },
