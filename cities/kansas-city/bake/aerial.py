@@ -1,6 +1,7 @@
 """Fetch the public aerial over the land of shops, offices and works, for tools/bake/greens.py.
 
     CITY=kansas-city python cities/kansas-city/bake/aerial.py layers.pkl FOLDER
+    CITY=kansas-city python cities/kansas-city/bake/aerial.py region.osm.pbf FOLDER   # over the shores by dams, for tools/bake/riprap.py
 
 Source: the USGS National Map, "free and in the public domain" (https://www.usgs.gov/faqs/what-are-terms-uselicensing-map-services-and-data-national-map). It asks for the credit
 "Map services and data available from U.S. Geological Survey, National Geospatial Program.", which city.json gives. The pictures are only read for where the ground is green; none is
@@ -14,15 +15,19 @@ import geo
 URL = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{j}/{i}'
 ZOOM, PAUSE, LEAST = 15, 1.2, 5000 # some 3.7 m to a pixel here; seconds between two pictures; square metres of such land for which a picture is worth fetching
 
-def wanted(land):
+def wanted(land, least=LEAST):
     """The squares of the web map, as column and row, that hold enough of the land; metres east and north."""
     m = 2 ** ZOOM; x0, y0, x1, y1 = land.bounds; lon, lat = geo.inv(np.array([x0, x1]), np.array([y0, y1])); X = lambda a: (a + 180) / 360 * m; Y = lambda b: (1 - math.asinh(math.tan(math.radians(b))) / math.pi) / 2 * m
     B = np.array([(i, j) for i in range(int(X(lon[0])), int(X(lon[1])) + 1) for j in range(int(Y(lat[1])), int(Y(lat[0])) + 1)])
     at = lambda i, j: geo.fwd(i / m * 360 - 180, np.degrees(np.arctan(np.sinh(math.pi * (1 - 2 * j / m))))); (w, s), (e, n) = at(B[:, 0], B[:, 1] + 1), at(B[:, 0] + 1, B[:, 1])
-    shapely.prepare(land); return B[shapely.area(shapely.intersection(shapely.box(w, s, e, n), land)) > LEAST].tolist()
+    shapely.prepare(land); return B[shapely.area(shapely.intersection(shapely.box(w, s, e, n), land)) > least].tolist()
 
-def main(layers, out):
-    os.makedirs(out, exist_ok=True); T = wanted(shapely.union_all([r[0] for r in pickle.load(open(layers, 'rb'))['area'] if r[1] in ('commercial', 'industrial')])); new = trouble = 0
+def shores(pbf):
+    from riprap import lakes
+    return lakes(pbf)[3]
+
+def main(source, out):
+    os.makedirs(out, exist_ok=True); dams = source.endswith('.pbf'); T = wanted(shores(source) if dams else shapely.union_all([r[0] for r in pickle.load(open(source, 'rb'))['area'] if r[1] in ('commercial', 'industrial')]), 0 if dams else LEAST); new = trouble = 0
     for i, j in T:
         f = f'{out}/{ZOOM}_{i}_{j}.jpg'
         if os.path.exists(f): continue

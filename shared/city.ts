@@ -198,6 +198,8 @@ export interface City {
   beds?: string;
   /** The index.json of a folder among the static files with headstones, made by tools/bake/graves.py. Drawn with the layer of `parkland`, which it needs. */
   graves?: string;
+  /** A file among the static files with the stone on the water side of dams, made by tools/bake/riprap.py from an aerial picture. Part of the ground, so in no layer. */
+  riprap?: string;
   /** The index.json of a folder among the static files with bus stops, bollards, gates and other things of the street, made by tools/bake/roadside.py. Drawn with the layer of `parkland`, which it needs. */
   roadside?: string;
   /** A file among the static files with fountains (see web/src/live/fountains.ts), made by tools/bake/fountains.py. */

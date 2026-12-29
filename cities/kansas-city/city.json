@@ -218,6 +218,7 @@
   "lawns": true,
   "roundabouts": "pavers",
   "stalls": true,
+  "riprap": "/riprap/index.json",
   "driveways": "/driveways/index.json",
   "tracks": true,
   "daylight": true,
