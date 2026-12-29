@@ -9,6 +9,7 @@ import { Batch, MODELS } from './models.ts';
 import { crosses, LONGEST, trip, type Trip, where } from './parking.ts';
 import { calling, CIVIC, EVENTS, FOOD, HOMES, inTerm, type Now, SCHOOL, SEASON, WORSHIP } from './people.ts';
 import { Seen, WORDS } from './movers.ts';
+import type { Drive } from '../engine/yards.ts';
 
 const COATS = PAINT.map((c) => new THREE.Color(c).multiplyScalar(0.8));
 const KINDS: [string, number][] = [['sedanparked', 0.34], ['suvparked', 0.68], ['pickupstill', 0.84], ['hatchparked', 0.93], ['minivanparked', 1]];
@@ -26,11 +27,27 @@ export function fullBy(kind: number, n: Now, own: number): number {
   /* open in the warm months, as far as anyone knows here; and no calendar says when there is a game */ if (kind === SEASON) return size * (day && n.month > 4 && n.month < 10 ? 0.6 : 0.03); if (kind === EVENTS) return size * 0.03;
   return size * Math.max(0.02, calling(kind, { ...n, rain: 0 }) * (kind === WORSHIP ? 0.85 : kind === FOOD ? 0.8 : kind === CIVIC ? 1 : 0.9));
 }
+const /** the share of driveways with a car, and of those with room for two that have both */ ONE = 0.42, BOTH = 0.38, /** metres of a driveway that a car takes, and that stay free for the walk along the street */ CAR = 5.6, WALK = 1.6;
+/**
+ * Cars left standing in the driveways of a tile: x, z, the way they point, and two numbers of their own from 0 to 1. Which driveways have one is drawn by lot for each `day`, and stays so all day long: the
+ * map knows nothing of who lives where, and nobody is to read from it when a home is empty.
+ */
+export function inDrives(drives: Drive[], cx: number, cz: number, day: number): [number, number, number, number, number][] {
+  const out: [number, number, number, number, number][] = [];
+  for (const d of drives) {
+    const L = Math.hypot(d.sx - d.x, d.sz - d.z); if (L < CAR + WALK) continue; const a = Math.round((cx + d.x) * 2) * 13, b = Math.round((cz + d.z) * 2) * 7 + (day % 977) * 131; if (h21(a, b) >= ONE) continue;
+    const ux = (d.sx - d.x) / L, uz = (d.sz - d.z) / L, two = h21(a + 5, b + 3) < BOTH, wide = d.wide >= 5, side = !wide ? 0 : h21(a + 9, b) < 0.5 ? 1.35 : -1.35;
+    const put = (along: number, over: number, k: number) => { const u = h21(a + k, b + 11), v = h21(a + k + 4, b + 17), s = along + (u - 0.5) * 0.5, o = over + (v - 0.5) * 0.25, out1 = h21(a + k + 8, b + 23) < 0.15 ? 1 : -1; out.push([d.x + ux * s - uz * o, d.z + uz * s + ux * o, Math.atan2(ux * out1, -uz * out1) + (v - 0.5) * 0.06, u, v]); };
+    /* most stand close before the garage; on a long one some are left further out */ const from = 3.1 + (L > 3 * CAR && h21(a + 2, b + 29) < 0.3 ? CAR : 0); put(from, side, 1);
+    if (two && wide) put(3.1, -side, 31); else if (two && from + 1.5 * CAR + WALK < L) put(from + CAR, 0, 31);
+  }
+  return out;
+}
 /** metres per pixel beyond which they are not drawn, how many at most, and metres in a square of the table of them */
 const FAR = 0.6, MOST = 2600, CELL = 8, /** seconds until a stall may change hands */ TURN = 3000;
 interface Mover { o: Trip; cx: number; cz: number; x: number; z: number; head: number; k: string; coat: THREE.Color; seed: number; comes: boolean; /** when it starts, in seconds */ from: number }
 export class Parked {
-  movers = new Seen('parked');
+  movers = new Seen('parked'); /** those in the driveways of a tile, on one day */ private left = new WeakMap<Drive[], { day: number; at: ReturnType<typeof inDrives> }>();
   group = new THREE.Group(); count = 0; private batch = new Map<string, Batch>(); private at = { x: 0, z: 0, dist: 0, slot: -1, tiles: 0, hour: -1, day: -1 }; private shown = new Map<number, [number, number][]>(); private taken = new Set<number>(); private M = new THREE.Matrix4(); private drawn = false;
   /** how many drive now */ going = 0; private moving: Mover[] = []; private trips = new Map<number, Trip | null>(); private wheels = new Map<string, Batch>(); private E = new THREE.Euler(0, 0, 0, 'YXZ');
   constructor(private en: Engine, private on: () => boolean, private clock: () => number, private now: () => Now, /** what is behind the door nearest to a place */ private kind: (x: number, z: number) => number | null = () => null, /** is something else going on there at that time, such as a market? */ private busy: (x: number, z: number, n: Now) => boolean = () => false) { this.group.visible = false; en.scene.add(this.group); }
@@ -46,9 +63,9 @@ export class Parked {
   private clear() { if (!this.drawn) return; this.drawn = false; this.count = this.going = 0; this.moving.length = 0; this.shown.clear(); this.at.slot = -1; for (const m of [this.batch, this.wheels]) for (const b of m.values()) b.flush(); }
   update() {
     const en = this.en, p = en.rig.pose, more = en.city.more, show = this.on() && !!en.city.heightData && en.mpp < FAR * more; this.group.visible = show; if (!show) { this.clear(); return; }
-    const reach = Math.min(900 * more, p.dist * 1.4 + 120), slot = Math.floor(this.clock() / 60000), n0 = this.now(), { hour, day } = n0, tiles = [...en.city.stalls(p.x, p.z, reach)], was = this.at;
-    if (was.slot === slot && was.tiles === tiles.length && Math.abs(was.hour - hour) < 0.2 && was.day === day && Math.hypot(p.x - was.x, p.z - was.z) < was.dist * 0.12 && Math.abs(p.dist / was.dist - 1) < 0.15) { this.move(); return; } this.at = { x: p.x, z: p.z, dist: p.dist, slot, tiles: tiles.length, hour, day };
-    this.count = 0; this.shown.clear(); this.drawn = true; let far = reach * 1.15; const most = MOST * more; /* too many: only the nearest */ { const steps = 24, n = new Array<number>(steps).fill(0); for (const { cx, cz, at } of tiles) for (let i = 0; i < at.length; i += 5) { const d = Math.max(Math.abs(cx + at[i] - p.x), Math.abs(cz + at[i + 2] - p.z)); if (d < far) n[Math.floor((d / far) * steps)]++; } let sum = 0; for (let k = 0; k < steps; k++) if ((sum += n[k] * 0.6) > most) { far *= Math.max(1, k) / steps; break; } }
+    const reach = Math.min(900 * more, p.dist * 1.4 + 120), slot = Math.floor(this.clock() / 60000), n0 = this.now(), { hour, day } = n0, tiles = [...en.city.stalls(p.x, p.z, reach)], homes = [...en.city.driveways(p.x, p.z, reach)], loaded = tiles.length + homes.length * 1000, was = this.at;
+    if (was.slot === slot && was.tiles === loaded && Math.abs(was.hour - hour) < 0.2 && was.day === day && Math.hypot(p.x - was.x, p.z - was.z) < was.dist * 0.12 && Math.abs(p.dist / was.dist - 1) < 0.15) { this.move(); return; } this.at = { x: p.x, z: p.z, dist: p.dist, slot, tiles: loaded, hour, day };
+    this.count = 0; this.shown.clear(); this.drawn = true; const today = Math.floor(n0.month * 31 + n0.date), standing = homes.map(({ cx, cz, drives }) => { const l = this.left.get(drives); if (l?.day === today) return { cx, cz, at: l.at }; const at = inDrives(drives, cx, cz, today); this.left.set(drives, { day: today, at }); return { cx, cz, at }; }); let far = reach * 1.15; const most = MOST * more; /* too many: only the nearest */ { const steps = 24, n = new Array<number>(steps).fill(0); for (const { cx, cz, at } of tiles) for (let i = 0; i < at.length; i += 5) { const d = Math.max(Math.abs(cx + at[i] - p.x), Math.abs(cz + at[i + 2] - p.z)); if (d < far) n[Math.floor((d / far) * steps)] += 0.6; } for (const { cx, cz, at } of standing) for (const q of at) { const d = Math.max(Math.abs(cx + q[0] - p.x), Math.abs(cz + q[1] - p.z)); if (d < far) n[Math.floor((d / far) * steps)]++; } let sum = 0; for (let k = 0; k < steps; k++) if ((sum += n[k]) > most) { far *= Math.max(1, k) / steps; break; } }
     const sec = this.clock() / 1000, rest = day === 0 || day === 6, n1 = { ...n0 }, old = this.trips; this.trips = new Map(); this.moving.length = 0;
     for (const { cx, cz, at, out } of tiles) for (let i = 0; i < at.length; i += 5) {
       const x = cx + at[i], z = cz + at[i + 2]; if (Math.abs(x - p.x) > far || Math.abs(z - p.z) > far) continue; const id = Math.round(x * 2) % 8191, on = Math.round(z * 2) % 8191; if (this.taken.has(Math.floor(x / 4) * 1e6 + Math.floor(z / 4))) continue;
@@ -58,6 +75,11 @@ export class Parked {
       if ((soon || late) && out) { const comes = soon ? !is : is, key = ((id + 8191) * 16384 + on + 8191) * 2 + Number(comes); let o = old.get(key); if (o === undefined) { o = trip(out, X - cx, Z - cz, turn, comes, v >= 0.2); if (o && crosses(o, at, X - cx, Z - cz)) o = null; } this.trips.set(key, o); if (o) { this.moving.push({ o, cx, cz, x: X, z: Z, head, k, coat, seed: u, comes, from: soon ? sec + until : sec - since }); continue; } } if (!is) continue;
       this.M.set(n, 0, -s, X, 0, 1, 0, Math.max(0, en.city.height(x, z)) + 0.04, s, 0, n, Z, 0, 0, 0, 1);
       this.put(k, coat, -1); this.count++; const key = Math.floor(x / CELL) * 1e6 + Math.floor(z / CELL), l = this.shown.get(key); if (l) l.push([x, z]); else this.shown.set(key, [[x, z]]);
+    }
+    for (const { cx, cz, at } of standing) for (const [dx, dz, head, u, v] of at) {
+      const x = cx + dx, z = cz + dz; if (Math.abs(x - p.x) > far || Math.abs(z - p.z) > far || this.taken.has(Math.floor(x / 4) * 1e6 + Math.floor(z / 4))) continue;
+      const s = Math.sin(head), n = Math.cos(head), a = en.city.height(x + s * 1.4, z - n * 1.4), b = en.city.height(x - s * 1.4, z + n * 1.4); this.E.set(Math.atan2(a - b, 2.8), -head, 0); this.M.makeRotationFromEuler(this.E).setPosition(x, Math.max(0, (a + b) / 2) + 0.09, z);
+      this.put(KINDS.find((q) => u < q[1])![0], COATS[Math.floor(v * COATS.length)], -1); this.count++;
     }
     for (const b of this.batch.values()) b.flush(); this.move();
   }

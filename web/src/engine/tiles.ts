@@ -17,7 +17,7 @@ import { lampsOf, shadeMesh, shades } from './lightmap.ts';
 import { poleMesh } from './poles.ts';
 import { plainer, doorMesh, shrubMesh } from './shrubs.ts';
 import { porches } from './porches.ts';
-import { CELLS, nextDoor, paving, type Home, type Lots, type Yards } from './yards.ts';
+import { CELLS, nextDoor, paving, type Drive, type Home, type Lots, type Yards } from './yards.ts';
 import { CITY } from '../../../shared/city.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
 import { glowMesh, lampGlow } from './glow.ts';
@@ -175,6 +175,8 @@ export class City {
   *lanes(x: number, z: number, r: number): Generator<{ cx: number; cz: number; lanes: Lanes[]; paths?: Lanes[]; feet?: Float32Array }> { for (const t of this.tiles.values()) if (t.kind === 'g' && t.state === 2 && t.lanes && (t.lanes.length || t.paths?.length) && Math.abs(t.cx - x) < r + 700 && Math.abs(t.cz - z) < r + 700) yield { cx: t.cx, cz: t.cz, lanes: t.lanes, paths: t.paths, feet: t.feet }; }
   /** The stalls of car parks in the loaded tiles around a place, as middles() in stalls.ts gives them, and the ways out to a street, as waysOut() in drives.ts does. */
   *stalls(x: number, z: number, r: number): Generator<{ cx: number; cz: number; at: Float32Array; out?: Float32Array }> { for (const t of this.tiles.values()) { const at = (t as any).stalls as Float32Array | undefined; if (at && t.kind === 'g' && t.state === 2 && Math.abs(t.cx - x) < r + 500 && Math.abs(t.cz - z) < r + 500) yield { cx: t.cx, cz: t.cz, at, out: (t as any).out }; } }
+  /** The driveways of houses in the loaded tiles around a place, from the middle of each tile; none while yards are not drawn. */
+  *driveways(x: number, z: number, r: number): Generator<{ cx: number; cz: number; drives: Drive[] }> { if (lawn.value) for (const t of this.tiles.values()) { const drives = (t as any).drives as Drive[] | undefined; if (drives?.length && t.state === 2 && Math.abs(t.cx - x) < r + 500 && Math.abs(t.cz - z) < r + 500) yield { cx: t.cx, cz: t.cz, drives }; } }
   /** 0 to 1: how far a square that has just arrived has faded in. */
   private floors = new Map<string, Swap<Tile>>(); private houses = new Map<string, Swap<Tile>>();
   /** Tells the shaders, before an object is drawn, what share of its square it has: see part.ts. */
@@ -352,7 +354,7 @@ export class City {
     const w = (t as any).walls as Float32Array | undefined, u = (g as any).under as Uint8Array | undefined, s = (g as any).streets as Float32Array | undefined; if (!w || !t.info || !u || !s || (t as any).paved || !this.workers.length || !platted) return;
     const asked = {}; (t as any).paved = asked; if ((t as any).lit) (t as any).walls = undefined; // a tile let go and loaded again asks anew: what comes for the old one is dropped
     const id = ++this.jid; new Promise<any>((ok, no) => { this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, yards: { info: t.info, walls: w, streets: s, ground: u, url: this.platOf(t) } }); }).then((d) => this.ready.push(() => {
-      const y = d.y as Yards; if ((t as any).paved !== asked || t.state !== 2) return; (t as any).tally = y.tally;
+      const y = d.y as Yards; if ((t as any).paved !== asked || t.state !== 2) return; (t as any).tally = y.tally; (t as any).drives = y.drives;
       (t as any).homes = y.homes; this.lotsOf(t, y.lots); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const n = this.tiles.get(`b${t.tx + a}_${t.ty + b}`) as any; if (n?.homes) n.edges = true; }
       const high = (x: number, z: number) => this.height(x + t.cx, z + t.cz); for (const s of [shrubMesh(y.garden.plants, high), doorMesh(y.garden.doors, high)]) if (s) { s.position.set(t.cx, 0, t.cz); s.renderOrder = 8; s.visible = false; s.matrixAutoUpdate = false; s.updateMatrix(); this.group.add(s); t.objs.push(s); s.updateMatrixWorld(true); }
       const q = paving(y.drives, high, y.garden.strips); if (!q) return;
