@@ -1,11 +1,12 @@
 """Silos, grain bins, storage tanks and chimneys, for "vats" of city.json (web/src/live/tanks.ts).
 
-    CITY=<id> python tools/bake/vats.py area.osm.pbf HEIGHTS OUT.json [--aerial DIR] [--towers tanks.json] [--chimneys LIST.json] [--measured FILE.json]
+    CITY=<id> python tools/bake/vats.py area.osm.pbf HEIGHTS OUT.json [--aerial DIR] [--towers tanks.json] [--chimneys LIST.json] [--measured FILE.json] [--tiles TILES]
 
 Without this a round tank is a building of the tiles like any other, with windows and a gable. Where one stands and how wide it is are OpenStreetMap's; its height, and whether its roof is a cone, a dome or flat, come from a laser survey: HEIGHTS is
 the folder that pitch.py reads. One that the survey did not find, or that is not round, stays as it is.
 A chimney is mapped as a point; where it really stands, how high and how wide it is come from the survey.
-HEIGHTS may not have all of a high one: FILE has better numbers, { id: { lon, lat, height, r } }, and LIST gets { id: [lon, lat] } of all, from which to measure them. DIR has aerial tiles, as greens.py reads them, from which the wider ones get a light, middle or dark paint; the others get the usual one.
+With TILES, a building there that is nothing but the chimney makes way for it.
+HEIGHTS may not have all of a high one: FILE has better numbers, { id: { lon, lat, height, r } }, and with beacons, lights and record the warning lights as in "towers" of city.json, in words, and the FAA's number for it, and LIST gets { id: [lon, lat] } of all, from which to measure them. DIR has aerial tiles, as greens.py reads them, from which the wider ones get a light, middle or dark paint; the others get the usual one.
 tanks.json names water towers, which are drawn already. Needs cargo in PATH, as osm_cut.py does.
 """
 import collections, glob, json, math, os, sys
@@ -46,6 +47,15 @@ def stack(h, e, s):
     far = np.hypot(e - e[on].mean(), s - s[on].mean()); ring = (far > 6) & (far < 7.5)
     if (h[ring] > base + .8 * (top - base)).mean() > .3: return None
     return float(e[on].mean()), float(s[on].mean()), top, min(4., max(.45, math.sqrt(ndimage.binary_fill_holes(on).sum() / math.pi) - .45))
+
+def swaps(houses, x, n, top=0):
+    """How far around x, n (metres) buildings of the tiles must go for a chimney there: those with an outline that is the chimney itself, not a hall that it rises from."""
+    p = shapely.Point(x, n); own = [g for g, _ in houses.on(p.buffer(1)) if g.area < 160 and g.contains(p) and g.centroid.distance(p) < 2]
+    if not own: return 0
+    far = max(math.dist((x, n), c) for g in own for c in shapely.get_coordinates(g)); tx, ty = int(x // 1000), int(n // 1000); f = f'{getattr(houses, "dir", "")}/m/{tx}_{ty}.bin.gz'
+    if os.path.exists(f): # from further off it is drawn with rougher corners
+        p = houses.load(f)[1]['p'].astype(float); d = np.hypot(p[:, 0] / 16 + tx * 1000 + 500 - x, ty * 1000 + 500 - p[:, 2] / 16 - n); far = max([far, *d[(d < far + 3.5) & (p[:, 3] / 8 > .4 * top)]])
+    return round(float(far) - 1.5, 1) # clearing.ts adds two
 
 class Survey:
     def __init__(self, folder): self.dir, self.kept = folder, {}
@@ -94,6 +104,8 @@ def main():
         rows.append({'x': x, 'n': n, 'id': f'w{i}', 'name': (t.get('name') or kind)[:70], 'kind': kind, 'lat': round(float(lat), 6), 'lon': round(float(lon), 6), 'height': round(top, 1), 'eave': round(eave, 1), 'r': round(r, 1), 'shape': shape, 'paint': paint(silo, r, top, air and air.at(x, n)), 'over': round(r * 1.12 + .5, 1), 'rows': [['Height', 'About ' + F(top)], ['Across', 'About ' + F(r * 2)], ['Drawn', 'Outline from OpenStreetMap, height from a laser survey, the paint a guess']]})
     stacks = [(f'n{i}', *map(float, geo.fwd(lo, la)), t) for i, (lo, la, t) in points.items()] + [(f'w{i}', *map(float, geo.fwd(*np.mean([q[:2] for q in p[:-1]], 0))), t) for i, (_, p, t) in ways.items() if len(p) > 3]; stacks = [s for s in stacks if s[3].get('man_made') == 'chimney']; known = json.load(open(opt('--measured'), encoding='utf8')) if opt('--measured') else {}
     if opt('--chimneys'): json.dump({s[0]: [round(float(v), 7) for v in geo.inv(s[1], s[2])] for s in stacks}, open(opt('--chimneys'), 'w'))
+    if opt('--tiles'): from parkland import Houses; houses = Houses(opt('--tiles'))
+    else: houses = None
     for i, x, n, t in stacks:
         m = known.get(i); s = None if m else survey.around(x, n, 13); f = s and stack(s[0], *survey.steps)
         if m: u, v = geo.fwd(m['lon'], m['lat']); f = float(u) - x, n - float(v), m['height'], m['r']
@@ -101,7 +113,8 @@ def main():
         x += f[0]; n -= f[1]; top, r = f[2:]
         if r > .3 * top: left['as wide as a building'] += 1; continue
         if any(q['kind'] == 'Chimney' and math.hypot(x - q['x'], n - q['n']) < 2 for q in rows): left['twice'] += 1; continue
-        lon, lat = geo.inv(x, n); newest = max(newest, int(t.get('@', 0))); rows.append({'x': x, 'n': n, 'id': i, 'name': (t.get('name') or 'Chimney')[:70], 'kind': 'Chimney', 'lat': round(float(lat), 6), 'lon': round(float(lon), 6), 'height': round(top, 1), 'r': round(r, 1), 'shape': 'stack', 'paint': '#8f5d49' if t.get('material') == 'brick' else STEEL if r < .9 else CONCRETE, 'over': 0, 'rows': [['Height', 'About ' + F(top)], ['Drawn', 'Place from OpenStreetMap, height and width from a laser survey, shape and paint a guess']]})
+        lon, lat = geo.inv(x, n); newest = max(newest, int(t.get('@', 0))); rows.append({'x': x, 'n': n, 'id': i, 'name': (t.get('name') or 'Chimney')[:70], 'kind': 'Chimney', 'lat': round(float(lat), 6), 'lon': round(float(lon), 6), 'height': round(top, 1), 'r': round(r, 1), 'shape': 'stack', 'paint': '#8f5d49' if t.get('material') == 'brick' else STEEL if r < .9 else CONCRETE, 'over': swaps(houses, x, n, top) if houses else 0, 'rows': [['Height', 'About ' + F(top)], ['Drawn', 'Place from OpenStreetMap, height and width from a laser survey, shape and paint a guess']]})
+        if m and 'beacons' in m: rows[-1] |= {'beacons': m['beacons']}; rows[-1]['rows'][1:1] = [['Warning lights', m['lights']], ['FAA record', m['record']]]
     d = day(newest); json.dump({'asOf': d, 'tanks': [{**{k: v for k, v in q.items() if k not in 'xn'}, 'asOf': d} for q in rows]}, open(out, 'w', encoding='utf8', newline='\n'), ensure_ascii=False, separators=(',', ':'))
     print(len(rows), dict(collections.Counter((q['kind'], q['shape']) for q in rows)), collections.Counter(q['paint'] for q in rows), 'left out', dict(left), os.path.getsize(out) // 1000, 'kB'); [print({k: q[k] for k in ('id', 'kind', 'height', 'r', 'shape', 'paint')}) for q in rows[::len(rows) // 9 or 1]]
 

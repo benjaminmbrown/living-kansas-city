@@ -61,3 +61,12 @@ describe('the night', () => {
   const season = { leaf: 0, autumn: 0, spring: 0, grass: 1, snow: 0, wet: 0 }, sky = (iso: string) => { applySky(Date.parse(iso), { cloud: 0.1 }, season); return U.uSkyCol.value.y as number; };
   it('is darker here than the usual, and the day is not', () => { expect(sky('2026-12-25T06:00:00Z')).toBeLessThan(0.021 * 0.6); expect(sky('2026-12-24T18:30:00Z')).toBeGreaterThan(0.4); });
 });
+
+describe('the warning lights of a chimney', () => {
+  const t = { name: 'Chimney', kind: 'Chimney', lat: 39, lon: -94.5, height: 100, antenna: 0, base: 10, top: 7, taper: 100 / 0.3, paint: '#b3ac9e', bare: true, beacons: { levels: [50], perMinute: 30 }, rows: [], asOf: '' } as unknown as Parameters<typeof beacons>[0];
+  it('stand clear of the chimney on every side, as it is solid, and bring no steel of their own', () => {
+    expect(members(t)).toEqual([]); const b = beacons(t); expect(b).toHaveLength(6);
+    for (const [x, h, z] of b) { const r = 5 * (1 - (0.3 * h) / 100); expect(Math.hypot(x, z)).toBeGreaterThan(r); expect(Math.hypot(x, z)).toBeLessThan(r + 1.5); expect(h).toBeLessThan(100); }
+    for (let a = 0; a < 360; a += 10) { const e = (a * Math.PI) / 180, top = b.filter((q) => q[1] > 90); expect(Math.max(...top.map(([x, , z]) => (x * Math.cos(e) + z * Math.sin(e)) / Math.hypot(x, z)))).toBeGreaterThan(0.45); } // one shows from any side
+  });
+});

@@ -17,7 +17,7 @@ describe('a chimney', () => { it('gets narrower on the way up and is open at the
 describe.runIf(vats.length)('the silos and tanks of this city', () => {
   it('stand clear of the water towers, once each, with walls no higher than the top', () => {
     const near = (a: Tank, b: Tank) => Math.hypot((a.lat - b.lat) * 111000, (a.lon - b.lon) * 86500);
-    for (const t of vats) { if (t.shape === 'stack') { expect(t.over).toBe(0); expect(t.r, t.id).toBeLessThanOrEqual(t.height * 0.3); expect(t.r, t.id).toBeLessThan(9); expect(t.height, t.id).toBeGreaterThan(8); expect(t.height, t.id).toBeLessThan(260); continue; } expect(t.eave!, t.id).toBeLessThanOrEqual(t.height); expect(t.eave!, t.id).toBeGreaterThan(1); expect(t.height, t.id).toBeLessThan(90); expect(all.some((w) => near(t, w) < w.r), t.id).toBe(false); }
+    for (const t of vats) { if (t.shape === 'stack') { expect(t.over, t.id).toBeLessThan(12); expect(t.r, t.id).toBeLessThanOrEqual(t.height * 0.3); expect(t.r, t.id).toBeLessThan(9); expect(t.height, t.id).toBeGreaterThan(8); expect(t.height, t.id).toBeLessThan(260); continue; } expect(t.eave!, t.id).toBeLessThanOrEqual(t.height); expect(t.eave!, t.id).toBeGreaterThan(1); expect(t.height, t.id).toBeLessThan(90); expect(all.some((w) => near(t, w) < w.r), t.id).toBe(false); }
     for (let i = 0; i < vats.length; i++) for (let j = 0; j < i; j++) expect(near(vats[i], vats[j]), `${vats[i].id} ${vats[j].id}`).toBeGreaterThan(0.5 * Math.max(vats[i].r, vats[j].r));
   });
 });

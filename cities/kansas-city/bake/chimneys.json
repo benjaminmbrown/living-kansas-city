@@ -4,7 +4,15 @@
   "lat": 39.13071,
   "height": 183.4,
   "r": 6.0,
-  "survey": "MO_FEMANRCS_1_2020"
+  "survey": "MO_FEMANRCS_1_2020",
+  "beacons": {
+   "levels": [
+    92
+   ],
+   "perMinute": 30
+  },
+  "lights": "Red, flashing at night",
+  "record": "29-000513"
  },
  "n880303058": {
   "lon": -94.476797,
@@ -25,21 +33,46 @@
   "lat": 39.151067,
   "height": 108.4,
   "r": 2.8,
-  "survey": "MO_FEMANRCS_1_2020"
+  "survey": "MO_FEMANRCS_1_2020",
+  "beacons": {
+   "levels": [
+    54
+   ],
+   "perMinute": 30
+  },
+  "lights": "Red, flashing at night",
+  "record": "20-000336"
  },
  "n1139239047": {
   "lon": -94.636591,
   "lat": 39.150784,
   "height": 108.3,
   "r": 3.3,
-  "survey": "MO_FEMANRCS_1_2020"
+  "survey": "MO_FEMANRCS_1_2020",
+  "beacons": {
+   "levels": [
+    54
+   ],
+   "perMinute": 30
+  },
+  "lights": "Red, flashing at night",
+  "record": "20-000336"
  },
  "n1144660392": {
   "lon": -94.697182,
   "lat": 39.171092,
   "height": 122.7,
   "r": 5.3,
-  "survey": "KS_Statewide_B16_2018"
+  "survey": "KS_Statewide_B16_2018",
+  "beacons": {
+   "levels": [
+    61
+   ],
+   "perMinute": 30,
+   "white": "always"
+  },
+  "lights": "Bright white strobes day and night",
+  "record": "20-000675"
  },
  "n1195328529": {
   "lon": -94.661513,
@@ -165,7 +198,16 @@
   "lat": 39.092085,
   "height": 77.0,
   "r": 3.2,
-  "survey": "MO_WestCentral_1_2018"
+  "survey": "MO_WestCentral_1_2018",
+  "beacons": {
+   "levels": [],
+   "perMinute": 30,
+   "side": [
+    39
+   ]
+  },
+  "lights": "Red, flashing at night",
+  "record": "29-000286"
  },
  "n10254995160": {
   "lon": -94.57726,
@@ -214,14 +256,32 @@
   "lat": 39.112311,
   "height": 71.6,
   "r": 3.0,
-  "survey": "KS_Statewide_B16_2018"
+  "survey": "KS_Statewide_B16_2018",
+  "beacons": {
+   "levels": [],
+   "perMinute": 30,
+   "side": [
+    36
+   ]
+  },
+  "lights": "Red, flashing at night",
+  "record": "29-000712"
  },
  "n12496737453": {
   "lon": -94.580246,
   "lat": 39.112349,
   "height": 72.5,
   "r": 3.7,
-  "survey": "MO_FEMANRCS_1_2020"
+  "survey": "MO_FEMANRCS_1_2020",
+  "beacons": {
+   "levels": [],
+   "perMinute": 30,
+   "side": [
+    36
+   ]
+  },
+  "lights": "Red, flashing at night",
+  "record": "29-000712"
  },
  "n12628797905": {
   "lon": -94.464173,
