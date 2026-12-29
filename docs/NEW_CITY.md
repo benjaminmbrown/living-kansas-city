@@ -83,6 +83,7 @@ There is nothing to set up for walks, bike rides and drives (`web/src/live/outin
   with a heading in degrees as a third number if the outline does not give it away. `python tools/bake/test_pitches.py` checks the rule.
 - **`text.can`.** What a visitor can do on the map, as `["A few words.", "A sentence."]` pairs. With it, a first visit opens the list until the visitor asks not to see it
   again, and About starts with it. Left out, the short welcome card shows.
+- **`silt`.** A color of its own for each lake and river, `{ "url": "/waters/silt.png", "box": [x, z, width, height] }`, measured on aerial pictures: `CITY=<id> python tools/bake/silt.py region.osm.pbf <tiles dir> cities/<id>/static/waters/silt.png AERIAL`, which prints the box. With `--missing` it lists the pictures it still needs. It takes `lakeColor` for the rest.
 - **`lakeColor`.** The color of lakes, ponds, creeks and rivers seen from above, such as `"#3a4536"` for silty green water. Left out, they are a clear blue-green.
 - **`herds`.** Made-up cattle, horses, bison and elk on the pastures around the city (the last two only where the map says they are kept): the path of a file among the static files, made by `tools/bake/herds.py` from
   OpenStreetMap extracts. The layer and each herd's card say that they are simulated, and whether the pasture is mapped or assumed.

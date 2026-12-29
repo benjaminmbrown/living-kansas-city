@@ -5,7 +5,7 @@ import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 
 const FRAG = COMMON_FRAG + /* glsl */ `
 varying vec3 vW; varying vec2 vL;
-uniform float uMode,uInland; ${PART_GLSL} uniform vec3 uLake; uniform sampler2D uShore,uReflTex; uniform vec4 uShoreBox; uniform vec2 uRes;
+uniform float uMode,uInland; ${PART_GLSL} uniform vec3 uLake; uniform sampler2D uSilt; uniform vec4 uSiltBox; uniform sampler2D uShore,uReflTex; uniform vec4 uShoreBox; uniform vec2 uRes;
 
 // Surface slope from three drifting octaves of the shared noise.
 vec2 slope(vec2 p,float t){
@@ -24,7 +24,7 @@ void main(){
 
   // body: green-grey in the shallows, deepening to a cold Atlantic blue
   vec3 wc=mix(vec3(.100,.200,.205),vec3(.040,.118,.150),smoothstep(0.,.13,sd)); wc=mix(wc,vec3(.020,.066,.104),smoothstep(.2,1.,sd));
-  bool lake=uInland>.5&&uLake.x>=0.; if(lake) wc=uLake*(.86+.28*noise(vW.xz*.004)); // the silt and green of the city's own lakes and rivers
+  bool lake=uInland>.5&&uLake.x>=0.; if(lake){ vec3 own=uLake; if(uSiltBox.z>0.){ vec4 s=texture(uSilt,(vW.xz-uSiltBox.xy)/uSiltBox.zw); if(s.a>.02) own=mix(uLake,pow(s.rgb/s.a,vec3(2.2)),smoothstep(.02,.5,s.a)); } wc=own*(.86+.28*noise(vW.xz*.004)); } // the silt and green of the city's own lakes and rivers, each its own where a picture tells (tools/bake/silt.py)
   wc*=.94+.12*noise(vW.xz*.0006+uCloudOff*.3);
   float sh=shadowAt(vW,vec3(0.,1.,0.)); sh=mix(1.,sh,clamp(dot(uSunCol,vec3(.333))*.75-.1,0.,1.))*cloudShadow(vW); /* tower shadows leave the water as the sun does */
   vec3 c=wc*(uSunCol*(.22+.5*max(uSunDir.y,0.))*(.35+.65*sh)+uSkyCol*1.05);
@@ -69,8 +69,13 @@ export function hasSea(raster: Uint8Array | null): boolean {
 }
 /** What lakes, ponds, creeks and rivers look like from above (city.json "lakeColor"); below 0 where a city does not say. */
 const lake = CITY.lakeColor ? new THREE.Vector3(...new THREE.Color(CITY.lakeColor).toArray()) : new THREE.Vector3(-1, -1, -1);
+/** The colour of each water, clear where none is known: city.json "silt". */
+const silt = { uSilt: { value: null as THREE.Texture | null }, uSiltBox: { value: new THREE.Vector4(0, 0, 0, 0) } };
+export async function loadSilt(o: { url: string; box: [number, number, number, number] }) {
+  const t = await new THREE.TextureLoader().loadAsync(o.url); t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.colorSpace = THREE.NoColorSpace; silt.uSilt.value = t; silt.uSiltBox.value.set(...o.box);
+}
 export function waterMaterial(kind: 'sea' | 'inland' | 'far') {
-  const m = new THREE.ShaderMaterial({ uniforms: { ...U, ...shore, uInland: { value: kind === 'sea' ? 0 : 1 }, uLake: { value: lake }, uMode: { value: kind === 'far' ? 2 : 0 }, ...partUniforms() }, vertexShader: VERT, fragmentShader: FRAG });
+  const m = new THREE.ShaderMaterial({ uniforms: { ...U, ...shore, ...silt, uInland: { value: kind === 'sea' ? 0 : 1 }, uLake: { value: lake }, uMode: { value: kind === 'far' ? 2 : 0 }, ...partUniforms() }, vertexShader: VERT, fragmentShader: FRAG });
   if (kind === 'sea') { m.polygonOffset = true; m.polygonOffsetFactor = 2.5; m.polygonOffsetUnits = 16; } else m.side = THREE.DoubleSide;
   return m;
 }

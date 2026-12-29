@@ -206,6 +206,7 @@
   "stands": "/stands/index.json",
   "monuments": "/monuments/index.json",
   "lakeColor": "#364649",
+  "silt": { "url": "/waters/silt.png", "box": [-42508.4, -27954.2, 70544.6, 69580.1] },
   "pitches": "/pitches/index.json",
   "parkland": "/parkland/index.json",
   "furniture": "/furniture/index.json",

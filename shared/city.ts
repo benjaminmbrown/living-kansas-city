@@ -188,6 +188,8 @@ export interface City {
   monuments?: string;
   /** The color of lakes, ponds, creeks and rivers seen from above, such as "#36402f". Left out, they are a clear blue-green. */
   lakeColor?: string;
+  /** A picture among the static files with the colour of each lake and river, made by tools/bake/silt.py, and where it lies: its north-west corner in metres (x, z), how wide and how high. Waters it leaves clear have `lakeColor`, which it needs. */
+  silt?: { url: string; box: [number, number, number, number] };
   /** A file among the static files with the fences, docks, open shelters and playgrounds of the parks (see web/src/live/parkland.ts), made by tools/bake/parkland.py. */
   parkland?: string;
   /** A file among the static files with benches, picnic tables, racks, hydrants and the like (see web/src/live/furniture.ts), made by tools/bake/furniture.py. Drawn with the layer of `parkland`, which it needs. */
