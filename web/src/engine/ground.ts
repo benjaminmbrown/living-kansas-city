@@ -165,7 +165,8 @@ void main(){
     } else if(m==33){ float c=band(d,0.,.45,aa)*step(.45,fract(vAlong/60.)); alb=mix(alb,vec3(.95),max(c,band(abs(d),hw-1.2,.4,aa))*.8*smoothstep(6.,1.,px)); float el=step(.93,fract(vAlong/60.))*step(.96,ax); emit+=vec3(1.,.95,.7)*el*uLamps*6.; }
     else if(m==34){ alb=mix(alb,vec3(.8,.62,.15),band(d,0.,.18,aa)*.8*smoothstep(2.5,.5,px)); float el=step(.9,fract(vAlong/30.))*step(.93,ax); emit+=vec3(.15,.35,1.)*el*uLamps*3.; }
 #else
-    if(m>=30&&m<=32&&vW8>63.4) discard; /* paint and joints are for a closer look */
+    if(m>=30&&m<=32&&vW8>63.4) discard; /* paint and joints are for a closer look, lamps are not */
+    if(m==33) emit+=vec3(1.,.95,.7)*step(.93,fract(vAlong/60.))*step(.96,ax)*uLamps*6.; else if(m==34) emit+=vec3(.15,.35,1.)*step(.9,fract(vAlong/30.))*step(.93,ax)*uLamps*3.;
 #endif
     if(m==39) alb=mix(vec3(.52,.36,.31),vec3(.45),.35);
   }
@@ -215,7 +216,6 @@ void main(){
     emit+=lc*lum*k*uLamps*.8*(alb+.12);
   } else if(uLamps>.01&&(m==27||m==16||m==43||(m==17&&vInfo>63.5&&abs(vInfo-65.)>.5)||m==19||m==20||m==11)) emit+=vec3(1.,.75,.5)*alb*uLamps*(m==19?.22:m==27?(vInfo>63.5&&vInfo<127.5?0.:mod(floor(vInfo+.5),64.)>1.5?.035:.09):.045); // a sidewalk along an unlit street is dark too
   ${'' /* representative traffic: simulated, density follows observed/typical conditions */}
-#ifndef PLAIN
   if(uTrafficOn>.5&&m>=30&&m<=32&&vW8<63.4&&vInfo<250.&&distance(vW.xz,uCars.xy)>=uCars.z){
     float n=max(1.,floor(mod(vInfo,16.)+.5)), one=step(15.5,mod(vInfo,32.)), hw=vW8*.5, lw=(hw*2.-(m==32?2.4:m==31?1.6:2.))/n, d=vAcross*hw+lw*n*.5, ln=floor(d/lw);
     if(ln>=0.&&ln<n){
@@ -228,17 +228,18 @@ void main(){
       float den=m==30?(n>2.5?.3:mix(.02,.2,thru))*uTraffic:clamp(uTraffic*(m==32?.92:.72)*(1.+.4*uLean*in1),0.,.95);
       if(r<den){
         float o=fract(s/gap)*gap-gap*.5+(h11(cell*3.7+ln)-.5)*gap*.4, x=d-(ln+.5)*lw, big=step(.93,h11(cell+9.)); float L=2.2+big*2.4, W=.92+big*.25;
+#ifndef PLAIN
         float vis=smoothstep(2.6,.9,px); float body=(1.-smoothstep(L-.1,L+px*.6,abs(o)))*(1.-smoothstep(W-.1,W+px*.6,abs(x)));
         float sh=(1.-smoothstep(L,L+.6+px,abs(o+.3)))*(1.-smoothstep(W,W+.6+px,abs(x-.3))); c*=1.-sh*.4*vis;
         vec3 cc=h11(cell*7.3)<.24?vec3(.82):h11(cell*5.1)<.35?vec3(.12,.13,.15):h11(cell*2.9)<.4?vec3(.42,.44,.47):mix(vec3(.36,.07,.06),vec3(.10,.17,.32),step(.5,h11(cell*1.7)));
         float cab=(1.-smoothstep(1.1,1.2,abs(o+.2)))*(1.-smoothstep(.7,.8,abs(x))); cc=mix(cc,vec3(.05,.06,.08),cab*.55); c=mix(c,lit(cc,vec3(0.,1.,0.),vW,1.),body*vis);
+#endif
         ${'' /* head and tail lamps */}
         float hl=exp(-pow(max(0.,o-L)/7.,2.)-x*x*.5)*step(L-.3,o); float tl=exp(-pow((o+L)/1.1,2.)-x*x*.9); float gl=max(uLamps,uWet*.35); float k=mix(1.,2.1,smoothstep(1.,5.,px));
         emit+=(vec3(1.,.92,.76)*hl*.8+vec3(1.,.06,.03)*tl*.9)*gl*k;
       }
     }
   }
-#endif
   if(uArea>0.&&(m<29||m>35)){ vec4 k=areaAt(vW.xz,px); float l=dot(c,vec3(.3,.59,.11)); c=mix(c,k.rgb/max(k.a,.001)*(l*2.1+.012),k.a*uArea); }
   if(uGlowOn>.5&&uLamps>.01&&uLampR>0.){ // the lamps too far off to be drawn, all of them from the edge of the map
     float far=mix(1.,smoothstep(uLampR*.4,uLampR*.97,distance(cameraPosition,vW)),uTreesIn); if(far>.002){ vec3 g=texture2D(uCityGlow,(vW.xz-uGlowBox.xy)/uGlowBox.zw).rgb; emit+=g*g*(.5+.7*road)*uLamps*far*1.1; } }

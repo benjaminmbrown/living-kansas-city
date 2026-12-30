@@ -96,18 +96,19 @@ if (matchMedia('(pointer: coarse)').matches && cutOff(() => sessionStorage, wind
 if (+(sess('lost') ?? 0) >= 2 && !sess('force')) fallback('This device ran out of graphics memory. Here is a short film of the city instead.', 'Try it anyway', 'memory');
 const pref = (k: string, d: any) => { try { return JSON.parse(localStorage.getItem('lb.' + k) ?? 'null') ?? d; } catch { return d; } };
 const canvas = document.getElementById('city') as HTMLCanvasElement;
+// (the engine builds its shaders at once, and for a view right above a street other ones: see City.straight)
+const hash = readView(location.hash.slice(1)) ?? readView(new URLSearchParams(location.search).get('v') ?? ''); 
 let en!: Engine;
-try { en = new Engine(canvas, !!sess('force')); } catch (e) { fallback(e instanceof SoftwareOnly ? 'This browser is drawing without a graphics card, so the live city would crawl. Here is a short film of it.' : /* also what a browser says for a while after the graphics driver was reset, by a game for one */ 'The live city needs WebGL 2 and could not get it from this browser. If the city has worked here before, restart the browser and try again. Here is a short film of it.', e instanceof SoftwareOnly ? 'Try it anyway' : 'Try again', e instanceof SoftwareOnly ? 'software' : 'no-webgl'); }
+try { en = new Engine(canvas, !!sess('force'), !!hash && hash.pose.dist < 2500); } catch (e) { fallback(e instanceof SoftwareOnly ? 'This browser is drawing without a graphics card, so the live city would crawl. Here is a short film of it.' : /* also what a browser says for a while after the graphics driver was reset, by a game for one */ 'The live city needs WebGL 2 and could not get it from this browser. If the city has worked here before, restart the browser and try again. Here is a short film of it.', e instanceof SoftwareOnly ? 'Try it anyway' : 'Try again', e instanceof SoftwareOnly ? 'software' : 'no-webgl'); }
 if (sess('lost') && pref('quality', 'auto') === 'ultra') try { localStorage.setItem('lb.quality', JSON.stringify('high')); } catch { /* ignore */ }
 en.setQuality(sess('lost') ? 'mini' : pref('quality', 'auto')); en.city.reach = sess('lost') ? 1 : Math.min(3, Math.max(1, Number(pref('reach', 1)) || 1)); U.uGlow.value = pref('glow', en.tier === 'high' || en.tier === 'ultra') ? 1 : 0; { const kept = readChosen(pref('effects', null)); if (!kept.focus && !pref('dof', true)) kept.focus = [false, 1]; en.post.fx = amounts(kept); } U.uPlain.value = pref('plain', false) ? 1 : 0;
 // first view: the city's own choice, with a wider one for a phone if it gives one
 const OPENING = isPhone() ? CITY.view.openPhone ?? CITY.view.open : CITY.view.open, OPEN_FROM = CITY.view.from ?? { dist: OPENING.dist * 1.22, az: OPENING.az - 16, tilt: OPENING.tilt + 5 }, FLY = CITY.view.flySeconds ?? 7;
 // shareable camera in the URL hash
 // shared links carry it in ?v= too, because Facebook and others drop the hash
-const hash = readView(location.hash.slice(1)) ?? readView(new URLSearchParams(location.search).get('v') ?? ''); en.rig.snap(hash ? hash.pose : { ...OPENING, ...OPEN_FROM });
+en.rig.snap(hash ? hash.pose : { ...OPENING, ...OPEN_FROM });
 { const m = pref('decorMoves', null); if (typeof m === 'boolean') setPlays(m); }
 if (SEASON) { en.city.decor = { share: SEASON.share, trees: SEASON.trees, all: (SEASON.all ?? []).map((p) => [toX(p.lon), toZ(p.lat), p.r]) }; paintBulbs(SEASON.sets, SEASON.all?.[0]?.colors); en.onFrame.push(() => { en.city.showDecor = layer('decor').on; }); }
-en.city.straight = !!hash && hash.pose.dist < 2500;
 try { await en.city.init((s) => prog(s === 'terrain' ? 'Raising the land' : s, 0.3)); } catch (e) { prog('The city files could not be loaded. Retrying shortly.', 0.06); setTimeout(() => location.reload(), 12000); throw e; }
 prog('Finding everyone', 0.5);
 const live = new Live(), fleet = new Fleet(en), world = new World(en, live, fleet), weather = new Weather(en), labels = new Labels(en), clock = new Clock(live, fleet, world); world.time = () => clock.now(); setPresence((id) => live.entities.has(id) || live.events.has(id));

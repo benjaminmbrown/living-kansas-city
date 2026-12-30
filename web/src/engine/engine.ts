@@ -36,7 +36,8 @@ export class Engine {
     const to = MODES[this.mode].edges ? 1 : 0; if (this.modeK === to) return;
     this.modeK = to ? Math.min(1, this.modeK + dt / MODE_FADE.in) : Math.max(0, this.modeK - dt / MODE_FADE.out); this.post.edgeK = this.modeK; if (this.modeK === 0) this.post.dropEdges();
   }
-  constructor(public canvas: HTMLCanvasElement, allowSoftware = false) {
+  constructor(public canvas: HTMLCanvasElement, allowSoftware = false, /** the first view is right above a street */ straight = false) {
+    this.city.straight = straight;
     this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false }); this.r.autoClear = false; /* asking the card for each shader's messages waits for it to finish; only a developer reads them */ this.r.debug.checkShaderErrors = !import.meta.env.PROD; this.r.outputColorSpace = THREE.LinearSRGBColorSpace; this.r.toneMapping = THREE.NoToneMapping; this.r.info.autoReset = false; this.r.sortObjects = true;
     const gl = this.r.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info'); this.gpu = String(gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? ''); if (guessTier(this.gpu) === 'software' && !allowSoftware) { this.r.dispose(); throw new SoftwareOnly(this.gpu); }
     this.post = new Post(this.r); this.lightMap = new LightMap(this.r); U.uNoise.value = makeNoise(); this.rig = new CameraRig(canvas, (ray, o) => this.city.ground(ray, o), (x, z) => this.city.height(x, z)); this.scene.add(this.city.group); this.scene.matrixAutoUpdate = false;
