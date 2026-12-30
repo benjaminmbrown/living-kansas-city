@@ -7,7 +7,7 @@ import type { Engine } from '../engine/engine.ts';
 import { U } from '../engine/env.ts';
 import { THROUGH, type Lanes } from '../engine/roads.ts';
 import { Batch, MODELS } from './models.ts';
-import { clear, Lane, type Line, linesOn, type Mover } from './queues.ts';
+import { clear, crossable, Lane, type Line, linesOn, type Mover } from './queues.ts';
 import type { Sign } from './signs.ts';
 import { Outing, Streets } from './outing.ts';
 import { Seen, WORDS } from './movers.ts';
@@ -70,7 +70,7 @@ interface Way { /** its signals either way, once looked up, and its lanes */ sto
 export class Cars {
   movers = new Seen('traffic'); /** seed, kind of road and speed of each of those */ private more: [number, number, number][] = [];
   /** the one that somebody follows. It has a way of its own from there on, round corners and to where the streets end, instead of leaving with its piece of road */ private led: { out: Outing; key: number; look: Look; driver: NonNullable<Cars['driver']>; /** metres from its way when it set out, which it makes up for */ off: [number, number]; since: number; last: number; start: [number, number, number, number, number] } | null = null; private streets = new Streets((x, z, r) => this.en.city.lanes(x, z, r));
-  group = new THREE.Group(); /** how many are drawn */ count = 0; /** someone who drives among them: no car is drawn where they are, `gap` is how far off the next one in their lane is, and `line` the next line to stop at on their road, `left` metres away */ driver: { x: number; z: number; ux: number; uz: number; gap: number; line: { on: Line; left: number } | null } | null = null; private batch = new Map<string, Batch>(); private beams: THREE.InstancedMesh; private ways = new WeakMap<Lanes, Way[]>(); private list: Spot[] = []; /** those on the ground, as they were in the last picture and as they are now */ private was: Mover[] = []; private are: Mover[] = []; private free = (l: Line) => clear(l, this.was);
+  group = new THREE.Group(); /** how many are drawn */ count = 0; /** someone who drives among them: no car is drawn where they are, `gap` is how far off the next one in their lane is, and `line` the next line to stop at on their road, `left` metres away */ driver: { x: number; z: number; ux: number; uz: number; gap: number; line: { on: Line; left: number } | null } | null = null; private batch = new Map<string, Batch>(); private beams: THREE.InstancedMesh; private ways = new WeakMap<Lanes, Way[]>(); private list: Spot[] = []; /** those on the ground, as they were in the last picture and as they are now */ private was: Mover[] = []; private are: Mover[] = []; free = (l: Line) => clear(l, this.was); crossable = (a: [number, number], b: [number, number]) => crossable(a, b, this.was);
   private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(0, 0, 0, 'YXZ'); private V = new THREE.Vector3(); private S = new THREE.Vector3(1, 1, 1); private C = new THREE.Color(); private A = [0, 0, 0]; private B = [0, 0, 0]; private view = new THREE.Frustum(); private ball = new THREE.Sphere();
   /** seconds of the clock the lamps go by, and how fast each kind of road is now */ pace: [number, number, number] = [7.5, 10, 24]; /** when it is enough of looking up signals and filling lanes for one picture */ private enough = 0;
   constructor(private en: Engine, private on: () => boolean, /** the signals and signs round a spot; null until they are there */ private signs: (x: number, z: number, r: number) => Sign[] | null = () => null) {
@@ -110,7 +110,7 @@ export class Cars {
   /** Somebody follows one of those drawn: it gets a way of its own, from where it is. */
   private follow(i: number) {
     const m = this.movers, key = m.key[i], [seed, road, v] = this.more[i], x = m.x[i], z = m.z[i], ux = m.ux[i], uz = m.uz[i]; if (this.led?.key === key) return; this.drop(); if (this.driver) return; const arm = this.streets.under(x, z, ux, uz); if (!arm) return;
-    const out = new Outing(this.streets, 'drive', arm), p = out.point(0), driver = { x, z, ux, uz, gap: Infinity, line: null }; out.speed = v; this.driver = driver; this.led = { out, key, look: look(road, seed), driver, off: [x - p.x, z - p.z], since: 0, last: U.uTime.value, start: [p.x, p.y, p.z, ux, uz] };
+    const out = new Outing(this.streets, 'drive', arm), p = out.point(0), driver = { x, z, ux, uz, gap: Infinity, line: null }; out.speed = v; out.free = this.free; this.driver = driver; this.led = { out, key, look: look(road, seed), driver, off: [x - p.x, z - p.z], since: 0, last: U.uTime.value, start: [p.x, p.y, p.z, ux, uz] };
   }
   /** Where the followed one is, `ahead` metres from its middle. */
   private spot(ahead: number, out: number[]) {
@@ -127,7 +127,7 @@ export class Cars {
   private seen(x: number, y: number, z: number, r: number) { this.ball.center.set(x, y, z); this.ball.radius = r + 25; return this.view.intersectsSphere(this.ball); }
   update() {
     const en = this.en, p = en.rig.pose, reach = en.mpp < FAR * en.city.more && this.on() && !!en.city.heightData ? Math.min(1500 * en.city.quality * en.city.more, p.dist * 1.4 + 180) : 0; this.movers.clear(); U.uCars.value.set(p.x, p.z, reach); this.group.visible = reach > 0; this.count = 0; let beams = 0; this.enough = performance.now() + 2.5;
-    if (this.led && (!reach || this.driver !== this.led.driver)) this.drop(); if (!reach) { for (const b of this.batch.values()) b.flush(); return; }
+    if (this.led && (!reach || this.driver !== this.led.driver)) this.drop(); if (!reach) { this.was.length = this.are.length = 0; /* nobody waits for cars that are not there */ for (const b of this.batch.values()) b.flush(); return; }
     [this.was, this.are] = [this.are, this.was]; this.are.length = 0; if (this.driver) { this.driver.gap = Infinity; this.driver.line = null; this.was.push({ x: this.driver.x, z: this.driver.z, vx: this.driver.ux * 8, vz: this.driver.uz * 8 }); } const D = U.uDrive.value, drive: [number, number, number] = [D.x, D.y, D.z], busy = U.uTraffic.value, lean = U.uLean.value, lit = Math.max(U.uLamps.value, U.uWet.value * 0.35) > 0.02, cam = en.rig.cam; this.view.setFromProjectionMatrix(this.M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     for (const t of en.city.lanes(p.x, p.z, reach)) for (const l of t.lanes) for (const w of this.of(l)) { const flat = l === t.lanes[0];
       if (Math.hypot(t.cx + w.x - p.x, t.cz + w.z - p.z) > reach + w.r || !this.seen(t.cx + w.x, l.at[w.from * 4 + 1], t.cz + w.z, w.r)) continue;

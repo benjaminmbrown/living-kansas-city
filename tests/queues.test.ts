@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Lanes } from '../web/src/engine/roads.ts';
 import { type Hold, spots, type Spot } from '../web/src/live/cars.ts';
-import { clear, Lane, type Line, linesOn } from '../web/src/live/queues.ts';
+import { clear, crossable, Lane, type Line, linesOn } from '../web/src/live/queues.ts';
 import { lampOn, SIGNAL, STOP, type Sign } from '../web/src/live/signs.ts';
 
 const AVENUE = 31, PACE = 10, LONG = 5, long = (seed: number) => (seed < 0.1 ? 20 : LONG), sig = (across: number, own: number, heads = 2) => across | (own << 1) | ((heads - 1) << 6);
@@ -29,6 +29,12 @@ describe('giving way after a stop sign', () => {
   it('does not mind those who go the same way or come towards them', () => { expect(go([0, 12, 0, -8], [4, -40, 0, 8])).toBe(true); });
   const left = (free: () => boolean) => { const lane = new Lane([{ ...sign, s: 100 }], 0, 200), feed = { place: (c: number) => (c === 0 ? 60 : null), number: () => 0, long: () => 5 }; for (let t = 0; t < 60; t += 0.1) { lane.run(1000 + t, 0.001, feed, 0, free); if (!t) { lane.cars.splice(0, 9, { s: 97.5, v: 0, long: 5, c: 0 }); } if (lane.cars[0]?.ok) return t; } return Infinity; };
   it('stands for as long as the street is busy, but not for ever', () => { expect(left(() => true)).toBeLessThan(2); const long = left(() => false); expect(long).toBeGreaterThan(10); expect(long).toBeLessThan(20); });
+});
+describe('crossing a street on foot', () => {
+  // from the curb at 0,0 north over a street 12 m wide: nine seconds' walk
+  const go = (...o: [number, number, number, number][]) => crossable([0, 0], [0, -12], o.map(([x, z, vx, vz]) => ({ x, z, vx, vz })));
+  it('waits for a car that would come by just then, in the near lane or the far one', () => { expect(go([-20, -3, 10, 0])).toBe(false); expect(go([65, -9, -10, 0])).toBe(false); });
+  it('goes when it will have passed, comes long after, stands, or drives along the way one walks', () => { expect(go([-20, -10, 10, 0])).toBe(true); expect(go([-90, -3, 10, 0])).toBe(true); expect(go([-20, -3, 0.2, 0])).toBe(true); expect(go([5, 40, 0, -9])).toBe(true); expect(go([-20, -30, 10, 0])).toBe(true); expect(go()).toBe(true); });
 });
 describe('where the line is', () => {
   // an avenue east through 0,0, 15 m wide, and a cross street 10 m wide; both cut in the middle of the crossing or not

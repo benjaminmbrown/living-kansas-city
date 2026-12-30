@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Lanes } from '../web/src/engine/roads.ts';
 import { type Mode, Outing, type Square, Streets } from '../web/src/live/outing.ts';
+import { crossable } from '../web/src/live/queues.ts';
 import { lampOn } from '../web/src/live/signs.ts';
 import { rng } from '../web/src/sound/clips.ts';
 
@@ -37,6 +38,14 @@ describe('paths through a park', () => {
   it('are never driven on', () => { const st = new Streets(town(park())); for (const seed of [1, 2]) for (const p of go(st, 'drive', seed, 300, 480, 900).out) expect(p.z).toBeGreaterThan(885); });
   it('are where one sets out in the middle of a park', () => { const st = new Streets(town(park())); expect(st.start(510, 700, 'walk')!.r.path).toBe(true); });
   it('are not where a drive sets out, and are still there for the walk after it', () => { const st = new Streets(town(park())), a = st.start(510, 700, 'drive')!; expect(a.r.path).toBe(false); new Outing(st, 'drive', a, rng(1)); expect(st.start(510, 700, 'walk')!.r.path).toBe(true); });
+});
+describe('traffic', () => {
+  /** cars that go by every nine seconds or so on one street of the grid after another, and how often one walks into the side of one */
+  const hits = (heed: boolean) => { let hit = 0, crossed = 0, t = 0; const st = new Streets(town(grid())), o = new Outing(st, 'walk', st.start(1000, 1010, 'walk')!, rng(5)); const cars = () => { const out: { x: number; z: number; vx: number; vz: number }[] = []; for (let k = 100; k < 2400; k += 200) for (let c = -1; c < 27; c++) { const at = c * 90 + ((t * 10 + k * 3.7) % 90); out.push({ x: at, z: k + 2, vx: 10, vz: 0 }, { x: k - 2, z: at, vx: 0, vz: 10 }); } return out; };
+    if (heed) o.crossable = (a, b) => crossable(a, b, cars()); let was = 9; for (; t < 1500; t += 0.1) { const p = o.step(0.1)!; const d = off(p); if (d < 3.9 && was >= 3.9) crossed++; was = d; if (o.speed > 0.5 && cars().some((c) => Math.abs(c.x - p.x) < (c.vx ? 2.3 : 1) && Math.abs(c.z - p.z) < (c.vz ? 2.3 : 1))) hit++; } return { hit, crossed }; };
+  it('is let by before somebody on foot steps off the curb', () => { const without = hits(false), with_ = hits(true); expect(without.hit).toBeGreaterThan(0); expect(with_.crossed).toBeGreaterThan(4); expect(with_.hit).toBe(0); });
+  it('does not hold them for ever', () => { const st = new Streets(town(grid())), o = new Outing(st, 'walk', st.start(1000, 1010, 'walk')!, rng(5)); o.crossable = () => false; let stood = 0, most = 0; for (let k = 0; k < 6000; k++) { o.step(0.1); stood = o.speed < 0.01 ? stood + 0.1 : 0; most = Math.max(most, stood); } expect(most).toBeGreaterThan(20); expect(most).toBeLessThan(32); expect(o.at).toBeGreaterThan(300); });
+  it('on the street ahead keeps a driver at a stop sign, though not for ever', () => { const stand = (free: (() => boolean) | null) => { const st = new Streets(town([{ p: [[100, 500], [900, 500]] }])), o = new Outing(st, 'drive', st.start(110, 500, 'drive')!, rng(1)), on = { kind: 1, value: 0 }; o.free = free; let stood = 0; for (let k = 0; k < 2400; k++) { const p = o.step(0.05)!, left = 300 - p.x; o.line = left > -1 ? { on, left } : null; if (o.speed < 0.02 && k > 40 && left > -1) stood += 0.05; } return stood; }; expect(stand(() => true)).toBeLessThan(4); const long = stand(() => false); expect(long).toBeGreaterThan(20); expect(long).toBeLessThan(30); });
 });
 describe('someone who drives', () => {
   it('keeps to the right lane and slows down for corners', () => { const { out } = go(new Streets(town(grid())), 'drive', 2, 400); let right = 0, n = 0; for (const p of out) { const a = (p.az * Math.PI) / 180, ux = Math.sin(a), uz = -Math.cos(a); if (Math.max(Math.abs(ux), Math.abs(uz)) < 0.999) continue; const near = Math.abs(ux) > 0.9 ? [0, p.z - Math.round((p.z - 100) / 200) * 200 - 100] : [p.x - Math.round((p.x - 100) / 200) * 200 - 100, 0], side = near[0] * -uz + near[1] * ux; n++; if (side > 0.8 && side < 7) right++; } expect(right / n).toBeGreaterThan(0.97); const turning = out.filter((_, k) => k > 20 && Math.abs(((out[k].az - out[k - 20].az + 540) % 360) - 180) > 25); expect(turning.length).toBeGreaterThan(10); expect(Math.max(...turning.map((p) => p.v))).toBeLessThan(8); expect(Math.max(...out.map((p) => p.v))).toBeGreaterThan(9); });

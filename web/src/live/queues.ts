@@ -11,12 +11,18 @@ export interface Line { s: number; kind: number; value: number; /** of a stop si
 /** One on the road as others see them: where, and metres a second each way. */
 export interface Mover { x: number; z: number; vx: number; vz: number }
 
-const /** m/s² to get away and to brake with */ AWAY = 2.2, BRAKE = 2.6, /** the hardest one brakes for a yellow light */ HARD = 3.4, /** metres left between two that stand, and seconds between two that drive */ ROOM = 2.4, APART = 1.1, /** seconds in one step, and in one of those that go before the first picture */ STEP = 0.1, FIRST = 0.4, WARM = 100, /** seconds one stands at a stop sign */ DWELL = 1.2, /** and at most, however busy the street ahead is */ PATIENCE = 14, /** metres past the line that count as the crossing, and seconds one looks ahead */ DEEP = 30, AHEAD = 3.8;
+const /** m/s² to get away and to brake with */ AWAY = 2.2, BRAKE = 2.6, /** the hardest one brakes for a yellow light */ HARD = 3.4, /** metres left between two that stand, and seconds between two that drive */ ROOM = 2.4, APART = 1.1, /** seconds in one step, and in one of those that go before the first picture */ STEP = 0.1, FIRST = 0.4, WARM = 100, /** seconds one stands at a stop sign */ DWELL = 1.2, /** and at most, however busy the street ahead is */ PATIENCE = 14, /** metres past the line that count as the crossing, and seconds one looks ahead */ DEEP = 30, AHEAD = 3.8, /** seconds between somebody on foot and a car that goes by before or after them */ MISS = 2.2;
 interface Car { /** its nose */ s: number; v: number; long: number; c: number; /** the stop sign it has stood at, and for how long */ ok?: Line; stood?: number }
 /** May one who has stood at a stop sign go? Not while the way of somebody who is moving crosses theirs in the next few seconds. */
 export function clear(l: Line, others: Iterable<Mover>): boolean {
   const a = l.at; if (!a) return true;
   for (const o of others) { const v = Math.hypot(o.vx, o.vz); if (v < 1) continue; const D = a.ux * o.vz - a.uz * o.vx; if (Math.abs(D) < 0.5 * v) continue; const x = o.x - a.x, z = o.z - a.z, on = (x * o.vz - z * o.vx) / D, t = (x * a.uz - z * a.ux) / D; if (on > 0 && on < DEEP && t > -5 / v && t < AHEAD) return false; }
+  return true;
+}
+/** May somebody on foot step off the curb at `a` to go over to `b` (x, z)? Not while a vehicle that moves would be where they are within a second or two of them. */
+export function crossable(a: [number, number], b: [number, number], others: Iterable<Mover>, pace = 1.4): boolean {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1) return true; const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
+  for (const o of others) { const v = Math.hypot(o.vx, o.vz); if (v < 1) continue; const D = ux * o.vz - uz * o.vx; if (Math.abs(D) < 0.3 * v) continue; const x = o.x - a[0], z = o.z - a[1], on = (x * o.vz - z * o.vx) / D, t = (x * uz - z * ux) / D; if (on > -0.5 && on < L + 0.5 && Math.abs(t - on / pace) < MISS) return false; }
   return true;
 }
 /** What the lane is fed from: the place of the car of number `c` if none ever waited, at the time of the call, or null for a gap; the numbers fall from the front to the back. */
