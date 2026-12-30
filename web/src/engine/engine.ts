@@ -60,9 +60,13 @@ export class Engine {
   private warming: Promise<unknown>[] = [];
   warm(scene: THREE.Scene = this.scene) { const had: THREE.Object3D[] = []; scene.traverse((o) => had.push(o)); /* now: what joins the scene meanwhile has no program yet */ try { this.warming.push(this.r.compileAsync(scene, this.rig.cam).then(() => this.arrivals.learn(had)).catch(() => {})); } catch { /* then the first frames build them, as before */ } }
   /** what is new waits for its program, see arrivals.ts */ private arrivals = new Arrivals((o) => this.r.compileAsync(o, this.rig.cam, this.scene), () => { this.sDirty = true; });
+  /** builds the whole ground shader, then draws with it */ private floors?: () => Promise<void>; private standIns?: THREE.Scene;
   private warmCity() {
     // three.js builds a shader again for a shape with other attributes (normals, position), so each stand-in has just what the real shape has
-    const s = new THREE.Scene(), one = (name: string) => new THREE.BufferGeometry().setAttribute(name, new THREE.Float32BufferAttribute(new Float32Array(12), 4)), sheet = new THREE.PlaneGeometry(2, 2), tile = one('pos4'), plant = one('position'), city = this.city.materials();
+    const s = new THREE.Scene(), one = (name: string) => new THREE.BufferGeometry().setAttribute(name, new THREE.Float32BufferAttribute(new Float32Array(12), 4)), sheet = new THREE.PlaneGeometry(2, 2), tile = one('pos4'), plant = one('position');
+    // without this the browser builds shaders while the page waits, and a second round would stop a city that already moves
+    if (!this.city.straight /* right above a street the plain ground would show, and to build both takes longer */ && this.r.extensions.has('KHR_parallel_shader_compile')) { this.city.plain(true); this.floors = () => { const f = new THREE.Scene(); for (const m of this.city.wholeFloors()) f.add(new THREE.Mesh(tile, m)); this.floors = undefined; this.standIns = f; /* kept, for a program nobody uses is thrown away */ return this.r.compileAsync(f, this.rig.cam).catch(() => {}).then(() => this.city.plain(false)); }; }
+    const city = this.city.materials();
     for (const [g, mats] of [[sheet, [...this.post.materials(), ...city.sheet]], [tile, [...city.tiles, depthMaterial]], [plant, [treeMaterial, foliageMaterial, boughMaterial, treeDepth, boughDepth]]] as const) for (const m of mats) s.add(new THREE.Mesh(g, m));
     s.add(new THREE.Points(plant, lampMaterial)); this.warm(s);
   }
@@ -121,7 +125,7 @@ export class Engine {
       requestAnimationFrame(loop); if (document.hidden || this.manual) { last = performance.now(); acc = n = 0; return; } const now = performance.now(), raw = now - last, behind = resting(document.hasFocus(), now - moved); if (behind && raw < 30) return; last = now; const dt = Math.min(0.1, raw / 1000); if (behind) acc = n = 0; else { acc += raw; n++; } if (acc > 500) { this.fps = (n * 1000) / acc; this.frameMs = acc / n; acc = 0; n = 0; this.adapt(now); } this.frame(dt, now);
     };
     this.look(0); /* the city's files are asked for now, and arrive while the shaders are built */
-    void Promise.race([Promise.all(this.warming), new Promise((r) => setTimeout(r, 6000))]).then(() => { last = performance.now(); loop(); });
+    void Promise.race([Promise.all(this.warming), new Promise((r) => setTimeout(r, 6000))]).then(() => { last = performance.now(); loop(); void this.floors?.(); });
   }
   /**
    * Every half second. The target is the display's own rhythm: below ~50 fps a frame straddles two refreshes and motion judders,

@@ -5,7 +5,7 @@ import { heightFile, shoreFile, tileList, tilesVersion } from '../../../shared/t
 import { ready, unpackRough } from '../../../shared/heights.ts';
 import * as THREE from 'three';
 import { U } from './env.ts';
-import { groundMaterial, lawn } from './ground.ts';
+import { groundMaterial, lawn, plainGround } from './ground.ts';
 import { buildingMaterial, depthMaterial } from './buildings.ts';
 import { hasSea, waterMaterial, shore } from './water.ts';
 import { decodeHeight, type Sections } from './codec.ts';
@@ -105,6 +105,10 @@ export class City {
   private tiles = new Map<string, Tile>();
   private queue: Tile[] = []; private inflight = 0; private ready: (() => void)[] = [];
   private mats = { base: groundMaterial('base'), overlay: groundMaterial('overlay'), crops: cropMaterial(), structure: groundMaterial('structure'), far: groundMaterial('far'), farov: groundMaterial('faroverlay'), bld: buildingMaterial(false), bldFar: buildingMaterial(true), water: waterMaterial('inland'), waterFar: waterMaterial('far'), sea: waterMaterial('sea') }; /** for building the shaders early: `tiles` are drawn on shapes with pos4 only, `sheet` on a plain plane */ materials() { const { sea, ...tiles } = this.mats; return { tiles: Object.values(tiles) as THREE.Material[], sheet: [sea] as THREE.Material[] }; }
+  /** the materials of the ground, which have a plain form to open on */ private floorMats() { const { base, overlay, structure, far, farov } = this.mats; return [base, overlay, structure, far, farov]; }
+  plain(on: boolean) { for (const m of this.floorMats()) plainGround(m, on); }
+  /** Stand-ins with the whole shader, to have it built while the plain one is drawn. */
+  wholeFloors() { return this.floorMats().map((m) => { const c = m.clone(); plainGround(c, false); return c; }); }
   private treeGeo = [treeGeometry(1), treeGeometry(0)]; private close = new CloseTrees(); private boughs = foliageGeometry(true);
   /** holiday lights: what share of the houses have them, and the places (x, z, metres) where every building does; null for none. Set before tiles are built. */ decor: { share: number; trees?: number; all: [number, number, number][] } | null = null; showDecor = true;
   quality = 1; /** off, only the trees go: the street lamps in the same tiles stay lit */ showTrees = true; frame = 0; /** counts tiles built, so dependants know the city changed */ built = 0; sea!: THREE.Mesh; loadedOnce = false; /** the first view has everything big enough to see, though specks on the horizon may still be on their way */ whole = false; pending = 0;
