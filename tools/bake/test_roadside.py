@@ -1,11 +1,22 @@
 """python tools/bake/test_roadside.py: what roadside.py makes of tags, and which way a gate lies."""
 import numpy as np
 
-from roadside import ARM, BAGS, BILLBOARD, BOLLARD, CHARGER, CLOCK, FITNESS, GATE, GUN, STONE, STOP, WELL, across, gantry, kind, width
+from roadside import ARM, BAGS, BILLBOARD, BOLLARD, CHARGER, CLOCK, FITNESS, GATE, GUN, STONE, STOP, WELL, across, gantry, kind, pad, public, width
 
 def test_a_gate_is_shut_only_if_it_is_mapped_so():
     """A shut gate across a public path would look as if the park were closed."""
     assert kind({'barrier': 'gate'})[:2] == (GATE, 0) and all(kind({'barrier': 'gate', **t})[1] == 1 for t in ({'locked': 'yes'}, {'access': 'private'}, {'motor_vehicle': 'no'}))
+
+def test_only_a_public_campground_gets_campers():
+    """A scout or church camp and a business are not shown with guests."""
+    assert public({}, True) and public({'operator': 'Jackson County Parks + Rec'}, False) and not public({'access': 'private'}, True) and not public({'operator': 'Boy Scouts of America'}, False) and not public({'name': 'Scout Campsite #1'}, True) and not public({'name': 'Organized Youth Campground'}, True) and not public({}, False)
+
+def test_a_camper_stands_on_its_pad_not_on_the_road():
+    """On a spur near its blind end, whichever way it was drawn; not on the loop road itself, which goes on at both ends."""
+    at, _ = pad([(0, 0), (0, 15)], (True, False)); assert at[1] > 9
+    at, _ = pad([(0, 15), (0, 0)], (False, True)); assert at[1] > 9
+    assert pad([(0, 0), (200, 0)], (True, True)) is None and pad([(0, 0), (0, 80)], (True, False)) is None and pad([(0, 0), (0, 15)], (False, False)) is None
+    at, _ = pad([(0, 0), (10, 8), (20, 8), (30, 0)], (True, True)); assert at[1] > 7
 
 def test_what_is_mapped_at_a_stop_stands_there():
     assert kind({'highway': 'bus_stop'})[1] == 0 and kind({'highway': 'bus_stop', 'bench': 'yes', 'shelter': 'yes'})[1] == 3 and kind({'highway': 'bus_stop', 'shelter': 'no', 'bench': 'no'})[1] == 0

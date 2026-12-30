@@ -1,11 +1,12 @@
+import { U } from '../engine/env.ts';
 import { Barriers } from './furniture.ts';
 import type { Kit, P3, RGB } from './pitches.ts';
 
 /**
- * What stands beside and across streets and paths, from the files of tools/bake/roadside.py: bus stops, bollards, gates, barrier arms, billboards, storm sirens, utility cabinets, charging stations, concrete blocks, shared bookcases, repair stands for bicycles, fitness stations, clocks on a post, memorial stones, old guns, cabooses, obelisks, planters, bag stations for dogs, water taps, oil wells and the gantries of highway signs.
+ * What stands beside and across streets and paths, from the files of tools/bake/roadside.py: bus stops, bollards, gates, barrier arms, billboards, storm sirens, utility cabinets, charging stations, concrete blocks, shared bookcases, repair stands for bicycles, fitness stations, clocks on a post, memorial stones, old guns, cabooses, obelisks, planters, bag stations for dogs, water taps, oil wells, campers and tents in public campgrounds and the gantries of highway signs.
  * That one is there is OpenStreetMap's; what it looks like is the usual for its kind. Billboards, highway signs and plaques are blank and nothing bears a name; statues are not drawn.
  */
-export const ROADSIDE = ['bus stop', 'bollard', 'gate', 'barrier arm', 'billboard', 'siren', 'cabinet', 'charging station', 'block', 'bookcase', 'repair stand', 'fitness station', 'clock', 'memorial stone', 'gun', 'caboose', 'obelisk', 'planter', 'bag station', 'tap', 'oil well', 'sign gantry'];
+export const ROADSIDE = ['bus stop', 'bollard', 'gate', 'barrier arm', 'billboard', 'siren', 'cabinet', 'charging station', 'block', 'bookcase', 'repair stand', 'fitness station', 'clock', 'memorial stone', 'gun', 'caboose', 'obelisk', 'planter', 'bag station', 'tap', 'oil well', 'sign gantry', 'camper', 'tent'];
 type Up = (x: number, z: number) => number;
 const STEEL: RGB = [0.3, 0.31, 0.32], ZINC: RGB = [0.38, 0.39, 0.39], DARK: RGB = [0.05, 0.055, 0.06], WHITE: RGB = [0.6, 0.6, 0.58], YELLOW: RGB = [0.5, 0.34, 0.03], RED: RGB = [0.36, 0.04, 0.035], BLUE: RGB = [0.05, 0.12, 0.3], GREEN: RGB = [0.1, 0.16, 0.1], BROWN: RGB = [0.2, 0.13, 0.08], CONCRETE: RGB = [0.42, 0.41, 0.38], STONE: RGB = [0.36, 0.32, 0.25], GLASS: RGB = [0.3, 0.38, 0.39], PAPER: RGB = [0.5, 0.5, 0.47];
 const BRONZE: RGB = [0.16, 0.105, 0.05], OLIVE: RGB = [0.13, 0.14, 0.085], GRANITE: RGB = [0.33, 0.32, 0.31], ROSE: RGB = [0.34, 0.24, 0.2], WOOD: RGB = [0.27, 0.18, 0.1], BOOKISH: RGB[] = [[0.42, 0.08, 0.06], [0.08, 0.2, 0.34], [0.1, 0.26, 0.15], [0.5, 0.36, 0.08], [0.46, 0.45, 0.4], [0.26, 0.1, 0.24]];
@@ -95,8 +96,26 @@ export function roadside(kit: Kit, r: number[], up: Up) {
         const u = -L + 0.8 + ((i + 0.5) / many) * (2 * L - 1.6), h = 1.25 + ((own + i * 5) % 3) * 0.2, y = (y0 + y1) / 2, v = s * (d + 0.14), face = (m: number, o: number): P3[] => [at(u - w + m, v + s * o, y - h + m), at(u + w - m, v + s * o, y - h + m), at(u + w - m, v + s * o, y + h - m), at(u - w + m, v + s * o, y + h - m)]; block(u - w, u + w, Math.min(v - s * 0.05, v), Math.max(v - s * 0.05, v), y - h, y + h, ZINC); kit.board(face(0, 0.012), WHITE); kit.board(face(0.07, 0.03), g);
       } break;
     }
+    case 22: { // a trailer, a small one or a motor home, with its door on the side and an awning out; along v, the front at +v
+      const van = how === 2, L = how === 1 ? 1.9 : 3.2, w = how === 1 ? 0.95 : 1.2, top = how === 1 ? 2.25 : 2.95, t = ([[0.58, 0.57, 0.54], [0.62, 0.62, 0.61], [0.5, 0.47, 0.4]] as RGB[])[own % 3], band = ([[0.12, 0.2, 0.34], [0.35, 0.1, 0.07], [0.2, 0.26, 0.16], [0.24, 0.18, 0.12]] as RGB[])[(own >> 1) % 4], tyre: RGB = [0.03, 0.03, 0.032];
+      block(-w, w, -L, L, 0.5, top, t); block(-w - 0.006, w + 0.006, -L - 0.006, L + 0.006, 0.95, 1.12, band); block(-0.35, 0.35, -0.4, 0.4, top, top + 0.22, WHITE);
+      for (const e of [-1, 1]) { const o = e * (w + 0.012), pane = (v0: number, v1: number, y0: number, y1: number, c: RGB) => kit.board([at(o, v0, y0), at(o, v1, y0), at(o, v1, y1), at(o, v0, y1)], c); pane(-L * 0.78, -L * 0.42, 1.45, 2.05, DARK); if (how !== 1) pane(L * 0.45, L * 0.75, 1.45, 2.05, DARK); if (e > 0) pane(L * 0.02, L * 0.02 + 0.7, 0.55, 2.15, WHITE); for (const v of van ? [-L * 0.55, L + 0.9] : how === 1 ? [0] : [-0.45, 0.45]) { kit.bar(at(e * (w - 0.28), v, 0.36), at(e * (w - 0.04), v, 0.36), 0.36, tyre, 10); disc(e * (w - 0.035), v, 0.36, 0.36, tyre, 10); } }
+      if (van) { block(-0.98, 0.98, L, L + 1.7, 0.45, 1.25, t); kit.board([at(-0.95, L + 0.75, 1.25), at(0.95, L + 0.75, 1.25), at(0.9, L, 2.1), at(-0.9, L, 2.1)], DARK); block(-w, w, L, L + 0.95, 2.1, top, t); } else { kit.bar(at(-0.6, L, 0.5), at(0, L + 1.15, 0.5), 0.05, DARK, 4); kit.bar(at(0.6, L, 0.5), at(0, L + 1.15, 0.5), 0.05, DARK, 4); post(0, L + 1.1, 0.55, DARK, 0.04, 4); }
+      if (own % 3) { const a = w + 2.1, y = Math.min(2.5, top - 0.15), q = [at(w, -L * 0.6, y), at(w, L * 0.6, y), at(a, L * 0.6, y - 0.35), at(a, -L * 0.6, y - 0.35)]; kit.board(q, band); for (const v of [-L * 0.6, L * 0.6]) kit.bar(at(a, v, 0), at(a, v, y - 0.35), 0.018, ZINC, 3); for (const v of [-0.7, 0.4]) { block(w + 1, w + 1.45, v, v + 0.45, 0.38, 0.43, band); kit.board([at(w + 1, v, 0.43), at(w + 1, v + 0.45, 0.43), at(w + 0.9, v + 0.45, 0.9), at(w + 0.9, v, 0.9)], band); } } break;
+    }
+    case 23: { // a dome over crossed poles, with a dark door
+      const t = ([[0.4, 0.14, 0.04], [0.08, 0.18, 0.3], [0.13, 0.21, 0.09], [0.36, 0.3, 0.16], [0.24, 0.25, 0.26]] as RGB[])[how % 5], R = 1.2 + (own % 4) * 0.18, h = R * 0.95, N = 8, ring = (i: number, y: number, r: number) => at(Math.cos((i / N) * 6.2832 + 0.39) * r, Math.sin((i / N) * 6.2832 + 0.39) * r, y), low = t.map((v) => v * 0.6) as RGB;
+      for (let i = 0; i < N; i++) { kit.board([ring(i, 0, R), ring(i + 1, 0, R), ring(i + 1, h * 0.55, R * 0.84), ring(i, h * 0.55, R * 0.84)], i % 2 ? t : low); kit.board([ring(i, h * 0.55, R * 0.84), ring(i + 1, h * 0.55, R * 0.84), ring(i + 1, h * 0.88, R * 0.46), ring(i, h * 0.88, R * 0.46)], t); kit.board([ring(i, h * 0.88, R * 0.46), ring(i + 1, h * 0.88, R * 0.46), at(0, 0, h), at(0, 0, h)], t); }
+      const v = R * 0.935; kit.board([at(-0.36, v, 0.04), at(0.36, v, 0.04), at(0.2, v * 0.92, h * 0.6), at(-0.2, v * 0.92, h * 0.6)], DARK); break;
+    }
     case 16: { const h = (size || 60) / 10, w = Math.min(0.9, h * 0.075), b = w * 1.7, q = (k: number, y: number) => [[-k, -k], [k, -k], [k, k], [-k, k]].map(([u, v]) => at(u, v, y)); block(-b, b, -b, b, -0.3, h * 0.1, GRANITE); const lo = q(w, h * 0.1), hi = q(w * 0.68, h * 0.93), side = STONE.map((n) => n * 1.1) as RGB; for (let i = 0; i < 4; i++) { kit.board([lo[i], lo[(i + 1) % 4], hi[(i + 1) % 4], hi[i]], side); kit.board([hi[i], hi[(i + 1) % 4], at(0, 0, h), at(0, 0, h)], side); } break; }
   }
 }
 /** They are fetched and put together near the camera, as the fences are. */
-export class Roadside extends Barriers { protected draw(kit: Kit, r: number[], up: Up) { roadside(kit, r, up); } }
+/** Who camps there is made up: about half the pads in the months with leaves on the trees, hardly any in the others, and then nobody in a tent. */
+export const camped = (r: number[], warm: boolean) => { const own = Math.abs(r[2] * 31 + r[3] * 17) % 100; return r[0] === 22 ? own < (warm ? 55 : 6) : warm && own < 60; };
+export class Roadside extends Barriers {
+  private warm = true;
+  protected draw(kit: Kit, r: number[], up: Up) { if (r[0] < 22 || camped(r, this.warm)) roadside(kit, r, up); }
+  update() { const warm = U.uLeaf.value > 0.5; if (warm !== this.warm) { this.warm = warm; this.again(); } super.update(); }
+}

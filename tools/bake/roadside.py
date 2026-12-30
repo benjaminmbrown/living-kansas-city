@@ -1,4 +1,4 @@
-"""What stands beside and across streets and paths: bus stops, bollards, gates, barrier arms, billboards, storm sirens, utility cabinets, charging stations, concrete blocks, shared bookcases, repair stands, fitness stations, clocks on a post, memorial stones, old guns, cabooses, obelisks, planters, bag stations for dogs, water taps, oil wells and the gantries of highway signs, for "roadside" of city.json (web/src/live/roadside.ts).
+"""What stands beside and across streets and paths: bus stops, bollards, gates, barrier arms, billboards, storm sirens, utility cabinets, charging stations, concrete blocks, shared bookcases, repair stands, fitness stations, clocks on a post, memorial stones, old guns, cabooses, obelisks, planters, bag stations for dogs, water taps, oil wells, campers and tents of public campgrounds and the gantries of highway signs, for "roadside" of city.json (web/src/live/roadside.ts).
 
     CITY=<id> python tools/bake/roadside.py area.osm.pbf TILES_DIR OUT_DIR [--drawn PARKLAND.json]
 
@@ -13,11 +13,11 @@ from shapely import LineString as Line, Point
 
 import geo
 from furniture import HALF, PATHS, beside, faces, outdoors, turn
-from osm_cut import cut, day
+from osm_cut import cut, day, outlines
 
 CELL = 8000
-STOP, BOLLARD, GATE, ARM, BILLBOARD, SIREN, CABINET, CHARGER, BLOCK, BOOKS, REPAIR, FITNESS, CLOCK, STONE, GUN, CABOOSE, OBELISK, PLANTER, BAGS, TAP, WELL, GANTRY = range(22) # as in roadside.ts
-KEYS = ['highway', 'barrier', 'advertising=billboard', 'emergency=siren', 'man_made=street_cabinet', 'amenity=charging_station', 'amenity=public_bookcase', 'amenity=bicycle_repair_station', 'amenity=clock', 'leisure=fitness_station', 'man_made=obelisk', 'historic', 'man_made=planter', 'barrier=planter', 'amenity=vending_machine', 'man_made=water_tap', 'man_made=petroleum_well', 'man_made=gantry', '@']
+STOP, BOLLARD, GATE, ARM, BILLBOARD, SIREN, CABINET, CHARGER, BLOCK, BOOKS, REPAIR, FITNESS, CLOCK, STONE, GUN, CABOOSE, OBELISK, PLANTER, BAGS, TAP, WELL, GANTRY, CAMPER, TENT = range(24) # as in roadside.ts
+KEYS = ['tourism=camp_site', 'tourism=caravan_site', 'tourism=camp_pitch', 'leisure=park', 'leisure=nature_reserve', 'r/leisure=park', 'r/leisure=nature_reserve', 'highway', 'barrier', 'advertising=billboard', 'emergency=siren', 'man_made=street_cabinet', 'amenity=charging_station', 'amenity=public_bookcase', 'amenity=bicycle_repair_station', 'amenity=clock', 'leisure=fitness_station', 'man_made=obelisk', 'historic', 'man_made=planter', 'barrier=planter', 'amenity=vending_machine', 'man_made=water_tap', 'man_made=petroleum_well', 'man_made=gantry', '@']
 GYM = {'parallel_bars': 1, 'box': 2, 'sit-up': 3, 'sit_up': 3, 'bench': 3}
 OTHER = ('fountain', 'garden', 'grove', 'tree', 'bench', 'bridge', 'bell', 'capsule', 'mausoleum', 'statue', 'sign', 'mural', 'sculpture', 'flag', 'building', 'house', 'trail of', 'plaza') # a memorial of that name is something else than a stone
 TONES = {'yellow': 1, 'black': 2, 'red': 3, 'white': 4, 'silver': 5, 'gray': 5, 'grey': 5, 'green': 6, 'brown': 7, 'beige': 4}
@@ -83,11 +83,27 @@ def gantry(a, b, over):
     for _, _, d, _ in over: how |= 1 if float(np.dot(d, front)) < 0 else 2
     lanes = max(sum(n for _, _, d, n in over if (float(np.dot(d, front)) < 0) == s) for s in (True, False)); return a + e * ends[0], a + e * ends[1], how + 16 * max(1, min(4, round(lanes * .6)))
 
+def public(t, inside):
+    """Is a campground everybody's: in a park, or run by one's keeper, and neither private nor a scout or church camp?"""
+    return t.get('access') not in ('private', 'no') and not any(w in t.get('name', '').lower() for w in ('scout', 'youth', 'church')) and (inside or any(w in t.get('operator', '') for w in ('Parks', 'County', 'City', 'Department')))
+
+def pad(c, joined):
+    """Where a camper stands on a way within a campground, and the way it faces, (east, north) each, or None: at the end of a spur, or in the middle of a short loop beside the road. `joined`: does each end meet another way?"""
+    c = np.asarray(c, float); g = Line(c); L = g.length
+    if joined[0] and joined[1]:
+        if not 18 < L < 70 or math.dist(c[0], c[-1]) < 8: return None
+        at = L / 2
+    elif joined[0] or joined[1]:
+        if not 9 < L < 45: return None
+        at = max(L - 5.5, L / 2) if joined[0] else min(5.5, L / 2)
+    else: return None
+    p, q, m = (np.array(g.interpolate(d).coords[0]) for d in (at - 1, at + 1, at)); return tuple(m), tuple(q - p)
+
 def main():
     from parkland import Houses
     a = sys.argv[1:]; drawn = []
     if '--drawn' in a: i = a.index('--drawn'); drawn = [(sum(r[4:12:2]) / 40, -sum(r[5:12:2]) / 40) for r in json.load(open(a[i + 1], encoding='utf8'))['roofs']]; del a[i:i + 2]
-    pbf, tiles, out = a; nodes, ways, _ = cut([pbf], (geo.S, geo.W, geo.N, geo.E), KEYS); homes = Houses(tiles); under, bare = [], []; streets, half, at_node = [], [], collections.defaultdict(list); left, cells, newest, seen = collections.Counter(), collections.defaultdict(list), 0, collections.defaultdict(set)
+    pbf, tiles, out = a; nodes, ways, rels = cut([pbf], (geo.S, geo.W, geo.N, geo.E), KEYS); green = [geo.to_local(s) for _, t, s in outlines(ways, rels, ['leisure=park', 'leisure=nature_reserve']) if t.get('access') != 'private']; homes = Houses(tiles); under, bare = [], []; streets, half, at_node = [], [], collections.defaultdict(list); left, cells, newest, seen = collections.Counter(), collections.defaultdict(list), 0, collections.defaultdict(set)
     things = {k: q for k, q in nodes.items() if q[2] and kind(q[2])}
     for ids, p, t in ways.values():
         if t.get('historic') == 'railway_car' and t.get('railway_car', 'caboose') == 'caboose' and len(p) > 4: # the outline of a car on show
@@ -110,6 +126,20 @@ def main():
         q = None if high else gantry(c[0], c[-1], over) # on a bridge the ground is far below what it stands on
         if q is None: left['a gantry on a bridge' if high else 'a gantry over no street'] += 1; continue
         a, b, how = q; e = b - a; bare += [[round(float(x)), round(-float(y)), 5] for x, y in (a + e * k / 8 for k in range(9))]; X, Z = round(float(a[0] + b[0]) * 5), round(-float(a[1] + b[1]) * 5); cells[math.floor(X / 10 / CELL), math.floor(Z / 10 / CELL)].append([GANTRY, how, X, Z, turn(float(e[1]), float(-e[0])), round(float(np.hypot(*e)) * 10)]); newest = max(newest, int(t.get('@', 0)))
+    area = lambda p: shapely.make_valid(shapely.Polygon(np.column_stack(geo.fwd(*np.array([q[:2] for q in p], float).T)))); ring = [(area(p), t) for ids, p, t in ways.values() if len(ids) > 3 and ids[0] == ids[-1]]
+    parks = shapely.union_all([g for g, t in ring if t.get('leisure') in ('park', 'nature_reserve') and t.get('access') != 'private'] + [shapely.make_valid(g) for g in green]); camps = [g for g, t in ring if t.get('tourism') in ('camp_site', 'caravan_site') and public(t, parks.intersects(g.representative_point()))]
+    shapely.prepare(parks); meets = collections.Counter(k for ids, _, t in ways.values() if 'highway' in t for k in set(ids)); spot = lambda v, how, x, n, f, L: cells[math.floor(x / CELL), math.floor(-n / CELL)].append([v, how, round(x * 10), round(-n * 10), turn(*map(float, f)), round(L * 10)])
+    for w, (ids, p, t) in sorted(ways.items()):
+        if t.get('highway') not in ('service', 'track') or len(p) < 2 or t.get('service') == 'parking_aisle': continue
+        c = np.column_stack(geo.fwd(*np.array([q[:2] for q in p], float).T))
+        if not any(g.contains(Point(c.mean(0))) for g in camps): continue
+        q = pad(c, (meets[ids[0]] > 1, meets[ids[-1]] > 1))
+        if q: spot(CAMPER, w % 3, *map(float, q[0]), q[1], 0); bare.append([round(float(q[0][0])), round(-float(q[0][1])), 2])
+    for k, (lo, la, t) in sorted(nodes.items()):
+        if t.get('tourism') not in ('camp_site', 'camp_pitch') or t.get('tents') == 'no': continue
+        x, n = map(float, geo.fwd(lo, la))
+        if not public(t, parks.intersects(Point(x, n))) or any(q.buffer(3).intersects(Point(x, n)) for q, _ in homes.on(Point(x, n).buffer(5))): left['a private camp'] += 1; continue
+        for i in range(1 if t['tourism'] == 'camp_pitch' else 4): a = i * 1.9 + k % 7; e, o = x + math.cos(a) * i * 3.2, n + math.sin(a) * i * 3.2; spot(TENT, (k + i) % 5, e, o, (math.sin(k + i), math.cos(k + i)), 0); bare.append([round(e), round(-o), 1])
     roofs = shapely.STRtree([Point(q) for q in drawn])
     for k, (lo, la, t) in sorted(things.items()):
         v, how, size = kind(t); x, n = map(float, geo.fwd(lo, la)); f = faces(t)

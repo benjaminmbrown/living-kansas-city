@@ -61,6 +61,9 @@ abstract class Near {
   group = new THREE.Group(); private squares = new Map<string, number[][]>(); private built = new Map<string, { mesh: THREE.Mesh; used: number }>(); private frame = 0; private mats: THREE.Material[] | null = null; private shade: THREE.Material | null = null;
   constructor(protected en: Engine, protected on: () => boolean) { this.group.visible = false; en.scene.add(this.group); }
   protected abstract draw(kit: Kit, r: number[], up: Up): void;
+  /** Puts all of it together anew, as in another season. */
+  protected again() { for (const k of [...this.built.keys()]) this.drop(k); }
+  private drop(k: string) { const m = this.built.get(k)!.mesh; this.group.remove(m); this.en.casters.splice(this.en.casters.indexOf(m), 1); m.geometry.dispose(); for (const c of m.children) (c as THREE.Mesh).geometry.dispose(); this.built.delete(k); }
   /** Keeps a row that stands at x, z, in tenths of a metre. */
   protected keep(x: number, z: number, r: number[]) { const k = `${Math.floor(x / 10 / this.side)},${Math.floor(z / 10 / this.side)}`, l = this.squares.get(k); if (l) l.push(r); else this.squares.set(k, [r]); }
   private make(l: number[][]) {
@@ -73,7 +76,7 @@ abstract class Near {
     for (const b of this.built.values()) b.mesh.visible = false; const end = performance.now() + 2, close: [number, string][] = [], x = p.dist < far ? p.x : e.x, z = p.dist < far ? p.z : e.z, R = far + this.side;
     for (let i = Math.floor((x - R) / this.side); i <= Math.floor((x + R) / this.side); i++) for (let j = Math.floor((z - R) / this.side); j <= Math.floor((z + R) / this.side); j++) { const k = `${i},${j}`; if (!this.squares.has(k)) continue; const cx = (i + 0.5) * this.side, cz = (j + 0.5) * this.side, d = Math.hypot(Math.max(0, Math.abs(cx - e.x) - this.side / 2), e.y - Math.max(0, this.en.city.height(cx, cz)), Math.max(0, Math.abs(cz - e.z) - this.side / 2)); if (d < far) close.push([d, k]); }
     close.sort((a, b) => a[0] - b[0]); for (const [, k] of close) { let b = this.built.get(k); if (!b) { if (performance.now() > end) continue; b = { mesh: this.make(this.squares.get(k)!), used: 0 }; this.built.set(k, b); } b.used = this.frame; b.mesh.visible = true; }
-    if (this.built.size > this.kept) for (const [k, b] of [...this.built].sort((a, c) => a[1].used - c[1].used).slice(0, this.built.size - this.kept)) { if (b.used === this.frame) break; this.group.remove(b.mesh); this.en.casters.splice(this.en.casters.indexOf(b.mesh), 1); b.mesh.geometry.dispose(); for (const c of b.mesh.children) (c as THREE.Mesh).geometry.dispose(); this.built.delete(k); }
+    if (this.built.size > this.kept) for (const [k, b] of [...this.built].sort((a, c) => a[1].used - c[1].used).slice(0, this.built.size - this.kept)) { if (b.used === this.frame) break; this.drop(k); }
   }
 }
 export class Furniture extends Near {
