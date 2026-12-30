@@ -1,7 +1,7 @@
 """python tools/bake/test_roadside.py: what roadside.py makes of tags, and which way a gate lies."""
 import numpy as np
 
-from roadside import ARM, BAGS, BILLBOARD, BOLLARD, CHARGER, CLOCK, FITNESS, GATE, GUN, STONE, STOP, WELL, across, gantry, kind, pad, public, width
+from roadside import ARM, BAGS, BILLBOARD, BOLLARD, CHARGER, CLOCK, FITNESS, GATE, GUN, STONE, STOP, WELL, across, gantry, kind, pad, pitch, public, width
 
 def test_a_gate_is_shut_only_if_it_is_mapped_so():
     """A shut gate across a public path would look as if the park were closed."""
@@ -17,6 +17,12 @@ def test_a_camper_stands_on_its_pad_not_on_the_road():
     at, _ = pad([(0, 15), (0, 0)], (False, True)); assert at[1] > 9
     assert pad([(0, 0), (200, 0)], (True, True)) is None and pad([(0, 0), (0, 80)], (True, False)) is None and pad([(0, 0), (0, 15)], (False, False)) is None
     at, _ = pad([(0, 0), (10, 8), (20, 8), (30, 0)], (True, True)); assert at[1] > 7
+
+def test_nobody_pitches_a_tent_on_a_path_or_into_another():
+    """Campgrounds are mapped as a point, often on the lane that leads there: tents once stood half on it."""
+    from shapely import LineString as Line
+    lane = Line([(-50, 0), (50, 0)]); at = pitch(0, 0, [(lane, 2.2)], []); assert at[1] ** 2 >= 4.8 ** 2 and at[0] == 0
+    assert pitch(0, 0, [], []) == (0, 0) and np.hypot(*np.subtract(pitch(0, 0, [], [(1, 0)]), (1, 0))) >= 4.2 and pitch(0, 0, [(lane, 12)], []) is None
 
 def test_what_is_mapped_at_a_stop_stands_there():
     assert kind({'highway': 'bus_stop'})[1] == 0 and kind({'highway': 'bus_stop', 'bench': 'yes', 'shelter': 'yes'})[1] == 3 and kind({'highway': 'bus_stop', 'shelter': 'no', 'bench': 'no'})[1] == 0

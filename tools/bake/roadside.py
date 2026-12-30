@@ -99,6 +99,14 @@ def pad(c, joined):
     else: return None
     p, q, m = (np.array(g.interpolate(d).coords[0]) for d in (at - 1, at + 1, at)); return tuple(m), tuple(q - p)
 
+def pitch(x, n, near, tents, room=2.6):
+    """The nearest place to (x, n) for a tent, within nine metres: beside the roads and paths, `near`: [(line, half its width)], and not into another tent. None if there is none."""
+    for r in range(10):
+        for i in range(max(1, r * 6)):
+            a = i / max(1, r * 6) * 2 * math.pi; e, o = x + math.sin(a) * r, n + math.cos(a) * r
+            if all(l.distance(Point(e, o)) >= h + room for l, h in near) and all(math.dist(q, (e, o)) >= 4.2 for q in tents): return e, o
+    return None
+
 def main():
     from parkland import Houses
     a = sys.argv[1:]; drawn = []
@@ -135,11 +143,17 @@ def main():
         if not any(g.contains(Point(c.mean(0))) for g in camps): continue
         q = pad(c, (meets[ids[0]] > 1, meets[ids[-1]] > 1))
         if q: spot(CAMPER, w % 3, *map(float, q[0]), q[1], 0); bare.append([round(float(q[0][0])), round(-float(q[0][1])), 2])
+    walks = [(Line(np.column_stack(geo.fwd(*np.array([q[:2] for q in p], float).T))), width(t) / 2) for _, p, t in ways.values() if 'highway' in t and len(p) > 1]; W, tents = shapely.STRtree([l for l, _ in walks]), []
     for k, (lo, la, t) in sorted(nodes.items()):
         if t.get('tourism') not in ('camp_site', 'camp_pitch') or t.get('tents') == 'no': continue
         x, n = map(float, geo.fwd(lo, la))
         if not public(t, parks.intersects(Point(x, n))) or any(q.buffer(3).intersects(Point(x, n)) for q, _ in homes.on(Point(x, n).buffer(5))): left['a private camp'] += 1; continue
-        for i in range(1 if t['tourism'] == 'camp_pitch' else 4): a = i * 1.9 + k % 7; e, o = x + math.cos(a) * i * 3.2, n + math.sin(a) * i * 3.2; spot(TENT, (k + i) % 5, e, o, (math.sin(k + i), math.cos(k + i)), 0); bare.append([round(e), round(-o), 1])
+        for i in range(1 if t['tourism'] == 'camp_pitch' else 4): a = i * 1.9 + k % 7; tents += [(k, i, x + math.cos(a) * i * 3.2, n + math.sin(a) * i * 3.2)]
+    put = []
+    for k, i, x, n in tents:
+        at = pitch(x, n, [walks[j] for j in W.query(Point(x, n).buffer(22))], put)
+        if at is None or any(q.buffer(2.5).intersects(Point(at)) for q, _ in homes.on(Point(at).buffer(5))): left['no room for a tent'] += 1; continue
+        put.append(at); spot(TENT, (k + i) % 5, *at, (math.sin(k + i), math.cos(k + i)), 0); bare.append([round(at[0]), round(-at[1]), 1])
     roofs = shapely.STRtree([Point(q) for q in drawn])
     for k, (lo, la, t) in sorted(things.items()):
         v, how, size = kind(t); x, n = map(float, geo.fwd(lo, la)); f = faces(t)
