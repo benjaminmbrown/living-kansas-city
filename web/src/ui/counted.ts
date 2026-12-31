@@ -1,6 +1,7 @@
 /**
  * Everything the map may count, in one list: each event, what it may say, and the words it may use for it. What is not here is
- * not sent (see actions.ts), so nothing a visitor typed, and no name, address or position, can slip out by mistake.
+ * not sent (see actions.ts), so no address or position can slip out by mistake. Names of public places, and words that were searched
+ * for in vain, are sent only for a city that says so on its privacy page.
  *
  * To count something new: add it here, then call `track`, or put `data-use="control"` or `data-use="control:choice"` on the
  * button, box or slider (see usage.ts). docs/COUNTING.md explains the events to whoever reads the numbers.
@@ -39,7 +40,22 @@ const MOVERS: readonly string[] = [...MOVING];
 const PANELS = ['search', 'layers', 'places', 'time', 'sources', 'settings', 'activity', 'about'];
 const AREAS = [...Object.keys(CONTROLS), 'search', 'about', 'sources', 'activity', 'kind', 'feature', 'title', 'other'];
 
-type Say = readonly string[] | 'yes-no' | 'count' | 'layer' | 'card' | 'tour' | 'control' | 'choice';
+/**
+ * The layers whose places may be counted by name, for a city that says so on its privacy page (`"places": true`): where anybody may go. Never homes, streets, subdivisions, schools or houses of
+ * worship, and nothing about crime, health or work: which of those someone looks at says something about them.
+ */
+export const PUBLIC: ReadonlySet<string> = new Set(['venues', 'culture', 'featured', 'bbq', 'coffee', 'taprooms', 'basketball-courts', 'tennis-courts', 'pickleball-courts', 'volleyball-courts', 'golf', 'disc-golf', 'ball-fields', 'fields', 'skate-parks', 'bike-trails', 'themepark', 'zoo', 'memorials', 'gardens', 'complexes', 'sportsfields', 'more-play', 'art']);
+/** Courts and fields lie beside schools, churches and apartments as well, so of these only the ones that a park, a playground or a sports complex names. */
+const PLAY: ReadonlySet<string> = new Set(['basketball-courts', 'tennis-courts', 'pickleball-courts', 'volleyball-courts', 'ball-fields', 'fields', 'skate-parks', 'sportsfields', 'more-play']);
+const OPEN = /\b(park|playground|sports complex|soccer complex|baseball complex|softball complex|tennis complex|athletic complex)\b(?! (hill|place|university)\b)/i;
+const CLOSED = /school|academy|elementary|college|universit|seminary|montessori|kindergarten|early education|grade center|campus|day ?care|church|chapel|cathedral|temple|synagogue|mosque|masjid|islamic|parish|abbey|convent|monaster|shrine|lutheran|baptist|catholic|methodist|christian|presbyterian|episcopal|jewish|apartment|condo|townho|\bhomes?\b (park|owners)|\bhomes\b|\bhoa\b|homeowner|subdivision|estates|villas|residen|marked private|access unknown/i;
+/** Whether the name of a place in one of the PUBLIC layers may be sent: not that of a school, a house of worship or homes, which some of them have too. */
+export const nameable = (layer: string, name: string) => PUBLIC.has(layer) && name.length > 1 && name.length <= 60 && !CLOSED.test(name) && (!PLAY.has(layer) || OPEN.test(name));
+const STREET = /\b(st|street|ave?|avenue|rd|road|dr|drive|ln|lane|blvd|boulevard|ct|court|cir|circle|pl|place|ter|terrace|pkwy|parkway|hwy|highway|apt|unit|suite|po box)\b/;
+/** The words of a search that found nothing, or null where they look like an address, a number, a mail address, a link or a sentence. A name of a person cannot be told from that of a place, so the privacy page says that these words are kept. */
+export function missed(q: string): string | null { const w = q.toLowerCase().replace(/\s+/g, ' ').trim(); return w.length < 3 || w.length > 40 || w.split(' ').length > 4 || /[\d@/\\:]|www\.|\.(com|org|net)\b/.test(w) || STREET.test(w) ? null : w; }
+
+type Say = readonly string[] | 'yes-no' | 'count' | 'layer' | 'card' | 'tour' | 'control' | 'choice' | 'public' | 'place' | 'missed';
 /** Every event and what it may say. */
 export const EVENTS: Record<string, Record<string, Say>> = {
   // what a visitor does
@@ -50,6 +66,8 @@ export const EVENTS: Record<string, Record<string, Say>> = {
   move: { how: ['drag', 'turn', 'wheel', 'pinch', 'keys', 'look'] },
   search: {},
   'search-end': { result: ['picked', 'none', 'left'], kind: 'card', rank: ['first', 'second', 'third', 'lower'] },
+  /** what was searched for in vain, see `missed` */ missed: { words: 'missed' },
+  /** a public place whose card was opened, see PUBLIC */ popular: { layer: 'public', place: 'place' },
   link: { to: ['website', 'wikipedia', 'photo', 'source', 'featured', 'maker', 'credit', 'project', 'other'], area: AREAS, card: 'card' },
   layer: { layer: 'layer', on: 'yes-no' }, layers: { count: 'count', on: 'yes-no' },
   highlight: { layer: 'layer', on: 'yes-no' }, highlights: { count: 'count', on: 'yes-no' },
@@ -81,6 +99,9 @@ function may(s: Say, v: unknown, all: Record<string, unknown>): boolean {
   if (typeof v !== 'string') return false;
   if (s === 'layer') return LAYERS.some((l) => l.id === v);
   if (s === 'card') return CARDS.includes(v) || LAYERS.some((l) => l.id === v);
+  if (s === 'public') return PUBLIC.has(v);
+  if (s === 'place') return nameable(String(all.layer), v);
+  if (s === 'missed') return missed(v) === v;
   if (s === 'tour') return tours.has(v);
   if (s === 'control') return AREA.has(v);
   if (s === 'choice') { const c = String(all.control); return !!AREA.get(c)?.choices.some((x) => v === `${c}-${x}`); }
@@ -88,7 +109,7 @@ function may(s: Say, v: unknown, all: Record<string, unknown>): boolean {
 }
 /** What may be sent of this event: only what is in the list. Null when the event itself is not, or this city does not count it. */
 export function allowed(name: string, data: Record<string, unknown>): Record<string, string | number | boolean> | null {
-  const says = Object.hasOwn(EVENTS, name) ? EVENTS[name] : null; if (!says || (VISITS.has(name) && CITY.analytics?.umami?.visits !== true)) return null;
+  const says = Object.hasOwn(EVENTS, name) ? EVENTS[name] : null; if (!says || (VISITS.has(name) && CITY.analytics?.umami?.visits !== true) || (name === 'popular' && CITY.analytics?.umami?.places !== true) || (name === 'missed' && CITY.analytics?.umami?.searches !== true)) return null;
   const out: Record<string, string | number | boolean> = {}; for (const [k, v] of Object.entries(data)) if (Object.hasOwn(says, k) && may(says[k], v, data)) out[k] = v as string; else if (typeof location !== 'undefined' && location.hostname === 'localhost') console.warn(`not in counted.ts: ${name} ${k}`, v); return out;
 }
 export const areaOf = (control: string) => AREA.get(control)?.area;
