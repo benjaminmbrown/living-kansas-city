@@ -104,6 +104,7 @@ export function makeNoise(n = 256): THREE.DataTexture {
   let lo = Infinity, hi = -Infinity; for (const a of acc) { lo = Math.min(lo, a); hi = Math.max(hi, a); }
   for (let i = 0; i < acc.length; i++) d[i] = ((acc[i] - lo) / (hi - lo)) * 255;
   const t = new THREE.DataTexture(d, n, n, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
+  // The ground reads this dozens of times for every pixel. To blend two of its sizes, or to read it finer at a slant (which blends them too), took two fifths of the graphics card's time for the opening view (a tenth on a flight through the city), and the pictures show no difference
+  t.minFilter = THREE.LinearMipmapNearestFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 1; t.needsUpdate = true;
   return t;
 }
