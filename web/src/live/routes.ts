@@ -18,11 +18,13 @@ const SHORT: Record<string, string> = { Business: 'Bus', Alternate: 'Alt', Expre
 /** What a shield says: the number alone, as on the signs, but with its state on a state's highway. */
 export function shieldText(f: RouteFile, i: number) { const [s, n, more] = f.roads[i]; return `${rank(s) === 2 ? `${s} ` : ''}${n}${more ? ` ${SHORT[more] ?? more}` : ''}`; }
 /** Shields along every highway: a few that show from afar, more between them the nearer one is, never two of one highway close together. */
+/** Is none of them nearer than that, squared? Plainly written: a hundred thousand pairs while the page opens. */
+function clearOf(l: [number, number][], p: [number, number], d2: number) { for (let k = 0; k < l.length; k++) { const x = l[k][0] - p[0], z = l[k][1] - p[1]; if (x * x + z * z < d2) return false; } return true; }
 export function shields(f: RouteFile, net: NetLine[], off: () => boolean): Place[] {
   const out: Place[] = []; f.roads.forEach(([s], i) => {
     const spots: [number, number][] = []; for (const l of net) if (l.whole!.includes(i)) { let left = 200; for (let k = 1; k < l.q.length; k++) { const [a, b] = l.q[k - 1], [c, d] = l.q[k], m = Math.hypot(c - a, d - b); let at = left; for (; at < m; at += 400) spots.push([a + ((c - a) * at) / m, b + ((d - b) * at) / m]); left = at - m; } if (l.q.length > 1 && left === 200) spots.push([l.q[0][0], l.q[0][1]]); }
     if (!spots.length) for (const l of net) if (l.whole!.includes(i)) { const m = l.q[l.q.length >> 1]; spots.push([m[0], m[1]]); break; }
-    const taken: [number, number][] = [], r = rank(s); for (const apart of [16000, 8000, 4000, 2000, 1000]) for (const p of spots) if (taken.every((t) => Math.hypot(t[0] - p[0], t[1] - p[1]) >= apart)) { taken.push(p); out.push({ n: shieldText(f, i), x: p[0], z: p[1], rank: 1 + r * 2, cls: `sh sh-${['i', 'us', 'st'][r]}`, lo: 0, hi: apart === 16000 && r < 2 ? 999 : apart / (r === 2 ? 130 : 90), pad: 4, open: { kind: routeKind(f, i), road: i }, off }); }
+    const taken: [number, number][] = [], r = rank(s); for (const apart of [16000, 8000, 4000, 2000, 1000]) for (const p of spots) if (clearOf(taken, p, apart * apart)) { taken.push(p); out.push({ n: shieldText(f, i), x: p[0], z: p[1], rank: 1 + r * 2, cls: `sh sh-${['i', 'us', 'st'][r]}`, lo: 0, hi: apart === 16000 && r < 2 ? 999 : apart / (r === 2 ? 130 : 90), pad: 4, open: { kind: routeKind(f, i), road: i }, off }); }
   }); return out;
 }
 /** What people put before the number, besides the state's name, its two letters or, as Kansans say K-10, its first one. */

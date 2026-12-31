@@ -39,6 +39,20 @@ export function wayMesh(min: number, depthTest: boolean, order: number, faint = 
   const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest, side: THREE.DoubleSide, uniforms: { uFaint: { value: faint }, uMpp: { value: 1 }, uMin: { value: min }, uDay: { value: 0 }, uDrop: { value: 0 }, uCase: { value: new THREE.Vector4(0.1, 0.02, 0.1, 0.85) } }, vertexShader: 'attribute vec4 col; attribute vec3 off; uniform float uMpp,uMin,uDay,uDrop; uniform vec4 uCase; varying vec4 vC; void main(){ vC=off.z<0.?mix(col,uCase,uDay):vec4(mix(col.rgb,pow(col.rgb,vec3(2.4)),uDay),col.a); vec3 p=position; float near=uDrop>0.?1.-smoothstep(.12,.9,uMpp):0.; p.y-=uDrop*near; float edge=off.z<0.?3.5:0.; p.xz+=off.xy*max(min(abs(off.z)*(1.-.45*near),(12.+edge)*uMpp),(uMin+edge)*uMpp)*.5; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); gl_Position.z-=(.0008+.0025*near)*gl_Position.w; }', fragmentShader: 'precision highp float; uniform float uFaint; varying vec4 vC; void main(){ gl_FragColor=vec4(vC.rgb,vC.a*uFaint); }' }));
   if (!depthTest) onTop.push(m.material); m.frustumCulled = false; m.renderOrder = order; m.visible = false; return m;
 }
+/** The same ribbons as strip() lays, for very many lines: pieces share their corners, which is a fourth of the numbers, and it stops after every few thousand points, so that whoever asks can let a picture be drawn in between. */
+export function* sheet(lines: readonly { q: [number, number, number][]; c: { r: number; g: number; b: number } }[], alpha: number, w: number): Generator<void, THREE.BufferGeometry, void> {
+  let n = 0, m = 0; for (const { q } of lines) if (q.length > 1) { n += q.length; m += q.length - 1; } const P = new Float32Array(n * 6), O = new Float32Array(n * 6), C = new Uint16Array(n * 8), I = new Uint32Array(m * 6), a = Math.round(alpha * 65535); let v = 0, i = 0, since = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const { q, c } of lines) {
+    const N = q.length; if (N < 2) continue; const r = Math.round(c.r * 65535), g = Math.round(c.g * 65535), b = Math.round(c.b * 65535);
+    for (let k = 0; k < N; k++, v += 2) {
+      const [x, y, z] = q[k], s = q[k ? k - 1 : 0], e = q[k + 1 < N ? k + 1 : k], dx = e[0] - s[0], dz = e[2] - s[2], L = Math.sqrt(dx * dx + dz * dz) || 1, nx = -dz / L, nz = dx / L, p = v * 3, t = v * 4; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+      P[p] = P[p + 3] = x; P[p + 1] = P[p + 4] = y; P[p + 2] = P[p + 5] = z; O[p] = nx; O[p + 1] = nz; O[p + 3] = -nx; O[p + 4] = -nz; O[p + 2] = O[p + 5] = w; C[t] = C[t + 4] = r; C[t + 1] = C[t + 5] = g; C[t + 2] = C[t + 6] = b; C[t + 3] = C[t + 7] = a;
+      if (k + 1 < N) { I[i++] = v; I[i++] = v + 1; I[i++] = v + 2; I[i++] = v + 1; I[i++] = v + 3; I[i++] = v + 2; }
+    }
+    if ((since += N) > 4000) { since = 0; yield; }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('col', new THREE.BufferAttribute(C, 4, true)); g.setAttribute('off', new THREE.BufferAttribute(O, 3)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.boundingSphere = n ? new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2) : new THREE.Sphere(); return lean(g);
+}
 export function fillWay(m: THREE.Mesh, P: number[], C: number[], O: number[]) {
   m.geometry.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(C, 4)); g.setAttribute('off', new THREE.Float32BufferAttribute(O, 3)); m.geometry = lean(g); m.visible = P.length > 0;
 }

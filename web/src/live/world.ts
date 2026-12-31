@@ -8,7 +8,7 @@ import type { Engine } from '../engine/engine.ts';
 import { LAYERS, layerOfEntity, layerOfEvent, type Layer } from './layers.ts';
 import { Fans, type Fan } from './cones.ts';
 import { Walk } from './slices.ts';
-import { fillWay, insideWay, nearWay, showThrough, strip, through, wayMesh } from './ways.ts';
+import { fillWay, insideWay, nearWay, sheet, showThrough, strip, through, wayMesh } from './ways.ts';
 import { Ribbons } from './ribbons.ts';
 import type { Live } from './store.ts';
 import type { Fleet } from './fleet.ts';
@@ -105,13 +105,14 @@ export class World {
       if (live && v) { const a = activeVenues.get(String(ev.props.venue)) ?? []; a.push(ev); activeVenues.set(String(ev.props.venue), a); if (l.on && ['sports', 'concert', 'theater', 'festival', 'fireworks'].includes(ev.kind) && a.length === 1) { const x = toX(v.lon), z = toZ(v.lat), cap = Number(v.props.capacity) || 1500; beamList.push({ x, z, y: this.en.city.height(x, z), c: this.col(ev.kind === 'sports' ? '#ffe2b0' : ev.kind === 'concert' ? '#e07ac0' : '#f0b070'), r: 22 + Math.sqrt(cap) * 0.55, h: 110 + Math.sqrt(cap) * 2.2 }); } }
       if (!l.on && ev.id !== this.selected) continue; const pth = (ev.props as any).path ?? (ev.props as any).polygon; if (pth && l.id !== 'weatheralerts' && (ev.id === this.selected || (!['marine', 'fireworks', 'community', 'port-call'].includes(ev.kind) && (!ev.start || ev.start < t + 3 * 3600e3)))) line(pth, this.col(l.color), 0.75); if (lat == null || lon == null) continue; if (['sports', 'concert', 'theater', 'film', 'museum', 'lecture', 'university', 'community', 'market', 'festival'].includes(ev.kind) && ev.start && (ev.start > t + 20 * 3600e3)) continue; put(ev.id, lat, lon, l, { ev, state: live || ev.severity >= 2 ? 1 : 0, size: live ? 11.5 : ev.severity >= 2 ? 11 : l.icon === 'dot' ? 6.5 : 9, far: ev.kind === 'elevator-outage' ? 1.5 : ev.kind === 'transit-alert' && ev.severity < 2 ? 2.4 : undefined });
     }
-    const order = [...marks.values()].sort((a, b) => b.state - a.state); this.ripe = true; yield; this.ripe = false;
+    const order = [...marks.values()].sort((a, b) => b.state - a.state), drawn = this.ribbons.changed(); let lines: THREE.BufferGeometry | null = null; if (drawn) for (const it = sheet(drawn, 0.75, 3); ; ) { const r = it.next(); if (r.done) { lines = r.value; break; } if (late()) { yield; go(); } }
+    this.ripe = true; yield; this.ripe = false;
     // all of it is ready: from here on in one go
     for (const m of order) m.a = this.marks.get(m.id)?.a ?? 0;
     this.marks = marks; this.order = order; this.activeVenues = activeVenues; this.venues = venues; this.wayList = wayList; this.beamList = beamList; this.litKey = '?';
     this.fans.set(fans);
     this.paths.geometry.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(C, 4)); this.paths.geometry = g; this.paths.visible = P.length > 0;
-    const drawn = this.ribbons.changed(); if (drawn) { const WP: number[] = [], WC: number[] = [], WO: number[] = []; for (const { q, c } of drawn) strip(q, [c.r, c.g, c.b, 0.75], 3, WP, WC, WO); fillWay(this.ways, WP, WC, WO); } this.through.geometry = this.ways.geometry; 
+    if (lines) { this.ways.geometry.dispose(); this.ways.geometry = lines; this.ways.visible = lines.index!.count > 0; } this.through.geometry = this.ways.geometry; 
     const M = new THREE.Matrix4(); this.beamList.slice(0, 160).forEach((b, i) => { M.makeScale(b.r, b.h, b.r).setPosition(b.x, b.y, b.z); this.beams.setMatrixAt(i, M); this.beams.setColorAt(i, b.c); }); this.beams.count = Math.min(160, this.beamList.length); this.beams.instanceMatrix.needsUpdate = true; if (this.beams.instanceColor) this.beams.instanceColor.needsUpdate = true;
   }
   private ahead: Walk<Entity> | null = null; private work: Generator<void, void, void> | null = null;

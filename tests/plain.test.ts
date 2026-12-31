@@ -10,7 +10,7 @@ describe('places left as the plain map draws them', () => {
     const c = check({ ...raw, rides: '/rides.json', zoo: '/zoo.json', plain: ['rides', 'Big Hall'] }, raw.id); expect(c.rides).toBeUndefined(); expect(c.zoo).toBe('/zoo.json'); expect(isPlain('Big Hall, north', c)).toBe(true); expect(isPlain('The Big Hall', c)).toBe(false); expect(isPlain(undefined, c)).toBe(false);
   });
   it('refuses a list of anything but names', () => { expect(() => check({ ...raw, plain: 'rides' }, raw.id)).toThrow(/plain/); });
-  it('reads no source and shows no layer that is on the list', async () => { const ids = new Set(CITY.plain ?? []); expect((await loadAdapters()).filter((a) => ids.has(a.id))).toEqual([]); expect(loadRegistry().filter((r) => ids.has(r.id))).toEqual([]); expect((CITY.layers ?? []).filter((l) => ids.has(l.id))).toEqual([]); });
+  it('reads no source and shows no layer that is on the list', async () => { const ids = new Set(CITY.plain ?? []); expect((await loadAdapters()).filter((a) => ids.has(a.id))).toEqual([]); expect(loadRegistry().filter((r) => ids.has(r.id))).toEqual([]); expect((CITY.layers ?? []).filter((l) => ids.has(l.id))).toEqual([]); }, /* reads every source's module, which takes long while other tests run beside it */ 60000);
   it('names what this city really has, so that a misspelt name does not leave a place on', () => {
     const names = ['stands', 'monuments', 'listings'].flatMap((k) => { const f = raw[k] && new URL(`../cities/${CITY.id}/static${raw[k]}`, import.meta.url); return f && existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')).places as { name: string }[]).map((p) => p.name) : []; });
     for (const p of (CITY.plain ?? []).filter((q) => /^[A-Z]/.test(q))) expect(names.some((n) => n.startsWith(p)), p).toBe(true);
