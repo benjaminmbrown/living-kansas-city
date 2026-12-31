@@ -129,6 +129,12 @@ export class Cars {
   room(x: number, z: number, head: number, kind: string, seed: number, calm: number): Car | null | undefined { const w = this.was; return !this.group.visible || !w.r || Math.hypot(x - w.x, z - w.z) > w.r * 0.85 ? undefined : this.trips.keep(x, z, Math.sin(head), -Math.cos(head), MODELS[kind].len, seed, U.uTime.value, calm); }
   /** It is there now. */
   enter(q: Car, x: number, y: number, z: number, head: number, v: number, as: NonNullable<Car['as']>) { q.as = as; this.trips.go(q, x, y - 0.04, z, head, v, U.uTime.value); }
+  /** Somebody who is about to turn off here into a drive, in one of the `kinds`, see Trips.turnOff. */
+  turnOff(x: number, z: number, head: number, v: number, kinds: ReadonlySet<string>): Car | null | undefined { const w = this.was; return !this.group.visible || !w.r || Math.hypot(x - w.x, z - w.z) > w.r * 0.85 ? undefined : this.trips.turnOff(x, z, Math.sin(head), -Math.cos(head), v, U.uTime.value, (q) => kinds.has(this.look(q).kind)); }
+  there(q: Car) { return this.trips.there(q, U.uTime.value); }
+  /** It turns off now: where it is, which way it points, and what it looks like. */
+  turned(q: Car): { x: number; z: number; head: number; as: NonNullable<Car['as']> } { const now = U.uTime.value, [x, , z, ux, uz] = this.trips.place(q, q.long / 2, now), { kind, paint, own } = this.look(q); this.trips.turned(q, now); return { x, z, head: Math.atan2(ux, -uz), as: { kind, paint, own } }; }
+  clear(q: Car) { this.trips.clear(q); }
   private look(q: Car): Look { if (q.as) return { ...q.as, haul: '', hauled: '' }; const snow = U.uSnow.value > 0.25, l = this.looks.get(q); if (l && l.snow === snow) return l.look; const n = look(q.road, q.seed); this.looks.set(q, { snow, look: n }); return n; }
   update() {
     const en = this.en, p = en.rig.pose, reach = en.mpp < FAR * en.city.more && this.on() && !!en.city.heightData ? Math.min(1500 * en.city.quality * en.city.more, p.dist * 1.4 + 520) * this.span : 0, now = U.uTime.value; this.movers.clear(); U.uCars.value.set(p.x, p.z, reach); this.group.visible = reach > 0; this.count = 0; let beams = 0; this.enough = performance.now() + 2.5;

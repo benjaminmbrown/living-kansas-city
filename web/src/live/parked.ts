@@ -16,6 +16,7 @@ const COATS = PAINT.map((c) => new THREE.Color(c).multiplyScalar(0.8));
 const KINDS: [string, number][] = [['sedanparked', 0.34], ['suvparked', 0.68], ['pickupstill', 0.84], ['hatchparked', 0.93], ['minivanparked', 1]];
 /** what each is once it drives, with its lights */
 export const DRIVEN: Record<string, string> = { sedanparked: 'sedan', suvparked: 'suv', pickupstill: 'pickup', hatchparked: 'hatch', minivanparked: 'minivan' };
+const STILL = new Map(Object.entries(DRIVEN).map(([a, b]) => [b, a])), TAKES: ReadonlySet<string> = new Set(STILL.keys());
 /** The share of a lot's stalls that are taken where nothing is known of it: nearly none at night. `own` 0 to 1 is the lot's own number. */
 export function full(hour: number, weekend: boolean, own: number): number {
   const S = (a: number, b: number) => { const k = Math.min(1, Math.max(0, (hour - a) / (b - a))); return k * k * (3 - 2 * k); }, day = S(6, 10) * (1 - S(17, 22)), size = 0.35 + h21(own * 977, 5) * 0.65;
@@ -46,7 +47,8 @@ export function inDrives(drives: Drive[], cx: number, cz: number, day: number): 
 }
 /** metres per pixel beyond which they are not drawn, how many at most, and metres in a square of the table of them */
 const FAR = 0.6, MOST = 2600, CELL = 8, /** seconds until a stall may change hands */ TURN = 3000;
-interface Mover { o: Trip; cx: number; cz: number; x: number; z: number; head: number; k: string; coat: THREE.Color; paint: string; seed: number; comes: boolean; /** when it starts, in seconds */ from: number }
+const NONE = [0, 0, 0];
+interface Mover { /** its stall */ key: number; o: Trip; cx: number; cz: number; x: number; z: number; head: number; k: string; coat: THREE.Color; paint: string; seed: number; comes: boolean; /** when it starts, in seconds */ from: number }
 /** What tools/bake/driveways.py writes: an index, and files of rows of x, z at the house's end of a driveway and metres from there to its other end, all in tenths of a metre. */
 export interface DrivewayIndex { asOf: string; cell: number; cells: string[] }
 export const mapped = (rows: number[][]): Drive[] => rows.map(([x, z, dx, dz]) => ({ x: x / 10, z: z / 10, sx: (x + dx) / 10, sz: (z + dz) / 10, wide: 3, paved: 'concrete' }));
@@ -65,6 +67,7 @@ export class Parked {
   movers = new Seen('parked'); /** those in the driveways of a tile, on one day */ private left = new WeakMap<Drive[], { day: number; at: ReturnType<typeof inDrives> }>();
   group = new THREE.Group(); count = 0; private batch = new Map<string, Batch>(); private at = { x: 0, z: 0, dist: 0, slot: -1, tiles: 0, hour: -1, day: -1 }; private shown = new Map<number, [number, number][]>(); private taken = new Set<number>(); private M = new THREE.Matrix4(); private drawn = false;
   /** those who drive out onto the street */ leaving = new Leaving((x, z) => Math.max(0, this.en.city.height(x, z)));
+  /** what stands in a stall if it came from the street traffic, by stall */ private guests = new Map<number, { k: string; coat: THREE.Color; paint: string; seed: number }>();
   /** how many drive now */ going = 0; private moving: Mover[] = []; private trips = new Map<number, Trip | null>(); private wheels = new Map<string, Batch>(); private E = new THREE.Euler(0, 0, 0, 'YXZ');
   constructor(private en: Engine, private on: () => boolean, private clock: () => number, private now: () => Now, /** what is behind the door nearest to a place */ private kind: (x: number, z: number) => number | null = () => null, /** is something else going on there at that time, such as a market? */ private busy: (x: number, z: number, n: Now) => boolean = () => false) { this.group.visible = false; en.scene.add(this.group); }
   /** A place where something else stands, such as a police car of a station's lot. */
@@ -95,9 +98,9 @@ export class Parked {
       if (late0()) { yield; end = performance.now() + slice; }
       const x = cx + at[i], z = cz + at[i + 2]; if (Math.abs(x - p.x) > far || Math.abs(z - p.z) > far) continue; const id = Math.round(x * 2) % 8191, on = Math.round(z * 2) % 8191; if (this.taken.has(Math.floor(x / 4) * 1e6 + Math.floor(z / 4))) continue;
       /* one stall after another changes, each every fifty minutes; whether a car comes is decided by the hour at which it does, so that nothing changes in between */ const u0 = sec / TURN + h21(id, on), e = Math.floor(u0), since = (u0 - e) * TURN, until = TURN - since, lot = h21(at[i + 4] + 1, Math.abs(Math.round(cx)) % 997), here = (k: number) => { n1.hour = (hour + ((k - u0) * TURN) / 3600 + 48) % 24; return h21(id + (k % 997), on + 3) < this.share(x, z, n1, rest, lot); };
-      const is = here(e), soon = until < 66 && here(e + 1) !== is, late = !soon && since < LONGEST + PATIENT && here(e - 1) !== is; if (!is && !soon && !late) continue;
-      const u = h21(id + 1, on + 7), v = h21(id + 5, on + 2), k = KINDS.find((q) => u < q[1])![0], turn = at[i + 3], head = turn + (v < 0.2 ? Math.PI : 0) + (v - 0.5) * 0.05, s = Math.sin(head), n = Math.cos(head), off = (h21(id + 9, on) - 0.5) * 0.3, X = x + n * off, Z = z + s * off, coat = COATS[Math.floor(v * COATS.length)];
-      if ((soon || late) && out) { const comes = soon ? !is : is, key = ((id + 8191) * 16384 + on + 8191) * 2 + Number(comes); let o = old.get(key); if (o === undefined) { o = trip(out, X - cx, Z - cz, turn, comes, v >= 0.2); if (o && crosses(o, at, X - cx, Z - cz)) o = null; } trips.set(key, o); if (o) { moving.push({ o, cx, cz, x: X, z: Z, head, k, coat, paint: PAINT[Math.floor(v * COATS.length)], seed: u, comes, from: soon ? sec + until : sec - since }); continue; } } if (!is) continue;
+      const is = here(e), soon = until < 66 && here(e + 1) !== is, late = !soon && since < LONGEST + PATIENT && here(e - 1) !== is; const stall = (id + 8191) * 16384 + on + 8191; if (!is && !late) this.guests.delete(stall); if (!is && !soon && !late) continue; const guest = this.guests.get(stall);
+      const u = h21(id + 1, on + 7), v = h21(id + 5, on + 2), k = guest?.k ?? KINDS.find((q) => u < q[1])![0], turn = at[i + 3], head = turn + (v < 0.2 ? Math.PI : 0) + (v - 0.5) * 0.05, s = Math.sin(head), n = Math.cos(head), off = (h21(id + 9, on) - 0.5) * 0.3, X = x + n * off, Z = z + s * off, coat = guest?.coat ?? COATS[Math.floor(v * COATS.length)];
+      if ((soon || late) && out) { const comes = soon ? !is : is, key = ((id + 8191) * 16384 + on + 8191) * 2 + Number(comes); let o = old.get(key); if (o === undefined) { o = trip(out, X - cx, Z - cz, turn, comes, v >= 0.2); if (o && crosses(o, at, X - cx, Z - cz)) o = null; } trips.set(key, o); if (o) { moving.push({ key: stall, o, cx, cz, x: X, z: Z, head, k, coat, paint: guest?.paint ?? PAINT[Math.floor(v * COATS.length)], seed: guest?.seed ?? u, comes, from: soon ? sec + until : sec - since }); continue; } } if (!is) continue;
       this.M.set(n, 0, -s, X, 0, 1, 0, Math.max(0, en.city.height(x, z)) + 0.04, s, 0, n, Z, 0, 0, 0, 1);
       this.put(k, coat); count++; const key = Math.floor(x / CELL) * 1e6 + Math.floor(z / CELL), l = shown.get(key); if (l) l.push([x, z]); else shown.set(key, [[x, z]]);
     }
@@ -113,7 +116,7 @@ export class Parked {
   private move() {
     const sec = this.clock() / 1000, height = (x: number, z: number) => Math.max(0, this.en.city.height(x, z)); this.going = 0; this.movers.clear();
     this.leaving.begin(); for (const c of this.moving) {
-      let t = sec - c.from; if (!c.comes) { t = this.leaving.step(c.o, t, c.cx, c.cz, { kind: DRIVEN[c.k], paint: c.paint, own: c.seed }, (id) => this.movers.passed.set(c.x * 1e4 + c.z, [this.leaving.traffic!.movers, id])); if (t === Infinity) continue; } const stands = c.comes ? t >= c.o.T : t < 0; if (!stands && (t < 0 || t >= c.o.T)) continue; let { x, z, head } = c; if (!stands) { const q = where(c.o, t); x = c.cx + q[0]; z = c.cz + q[1]; head = q[2]; this.going++; }
+      let t = sec - c.from; if (!c.comes) { t = this.leaving.step(c.o, t, c.cx, c.cz, { kind: DRIVEN[c.k], paint: c.paint, own: c.seed }, (id) => this.movers.passed.set(c.x * 1e4 + c.z, [this.leaving.traffic!.movers, id])); } else t = this.leaving.come(c.o, t, c.cx, c.cz, TAKES, (as, id) => { c.k = STILL.get(as.kind)!; c.paint = as.paint; c.coat = new THREE.Color(as.paint).multiplyScalar(0.8); c.seed = as.own; this.guests.set(c.key, { k: c.k, coat: c.coat, paint: c.paint, seed: c.seed }); this.leaving.traffic!.movers.passed.set(id, [this.movers, c.x * 1e4 + c.z + 0.5]); }); if (t === Infinity) continue; const stands = c.comes ? t >= c.o.T : t < 0; if (!stands && (t < 0 || t >= c.o.T)) continue; let { x, z, head } = c; if (!stands) { const q = where(c.o, t), r = c.comes ? this.leaving.rest(c.o, t) : NONE; x = c.cx + q[0] + r[0]; z = c.cz + q[1] + r[1]; head = q[2] + r[2]; this.going++; }
       const s = Math.sin(head), n = Math.cos(head), k = stands ? c.k : DRIVEN[c.k], a = height(x + s * 1.4, z - n * 1.4), b = height(x - s * 1.4, z + n * 1.4); this.E.set(stands ? 0 : Math.atan2(a - b, 2.8), -head, 0); this.M.makeRotationFromEuler(this.E).setPosition(x, (stands ? height(x, z) : (a + b) / 2) + 0.04, z);
       this.movers.add(c.x * 1e4 + c.z + Number(c.comes) * 0.5, x, this.M.elements[13] + 0.8, z, MODELS[k].len, WORDS[DRIVEN[c.k]]);
       let q = this.wheels.get(k); if (!q) this.wheels.set(k, (q = new Batch(MODELS[k].geo, false, this.group, (o) => this.en.casters.push(o)))); q.add(this.M, c.coat, stands ? -1 : c.seed, 0);
