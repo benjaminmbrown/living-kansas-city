@@ -1,7 +1,9 @@
 import { RATE } from './clips.ts';
+import { fold, recorded } from './rec.ts';
 import type { Loop, Shot } from './scene.ts';
 
-/** Plays what scene.ts says is to be heard. Sounds are made in a worker when first wanted, and kept. */
+const FILES = import.meta.glob('./rec/*.mp3', { eager: true, query: '?url', import: 'default' });
+/** Plays what scene.ts says is to be heard. A recording is fetched when first wanted, any other sound is made in a worker, and both are kept. */
 export class Player {
   private ctx = new AudioContext(); private out: GainNode; private kept = new Map<string, AudioBuffer | null>(); private worker = new Worker(new URL('./clips.worker.ts', import.meta.url), { type: 'module' });
   private on = new Map<string, { src: AudioBufferSourceNode; g: GainNode; f: BiquadFilterNode; p: StereoPannerNode }>(); private ear = this.ctx.createAnalyser(); private shots = 0; private said = new Map<string, number[]>(); private last = 0;
@@ -12,7 +14,12 @@ export class Player {
   /** what a check in the browser asks for */ get state() { const a = new Float32Array(this.ear.fftSize); this.ear.getFloatTimeDomainData(a); return { level: Math.sqrt(a.reduce((s, v) => s + v * v, 0) / a.length), running: this.ctx.state, playing: [...this.on.keys()], kept: [...this.kept].filter(([, b]) => b).map(([k]) => k), shots: this.shots }; }
   /** Fades in or out, and rests while it is off. */
   volume(v: number) { const t = this.ctx.currentTime; if (v) void this.ctx.resume(); this.out.gain.cancelScheduledValues(t); this.out.gain.setTargetAtTime(v, t, 0.25); if (!v) setTimeout(() => { if (this.out.gain.value < 0.02) void this.ctx.suspend(); }, 1500); }
-  private get(name: string) { const b = this.kept.get(name); if (b === undefined) { this.kept.set(name, null); this.worker.postMessage(name); } return b; }
+  private get(name: string) { const b = this.kept.get(name); if (b === undefined) { this.kept.set(name, null); const r = recorded(name); if (r) void this.fetch(name, r.file, r.loop); else this.worker.postMessage(name); } return b; }
+  /** A recording that does not come is not replaced by a made-up voice: it is silent, and asked for again after a while. */
+  private async fetch(name: string, file: string, loop: boolean) {
+    try { const r = await fetch(FILES[`./rec/${file}.mp3`]); if (!r.ok) throw new Error(String(r.status)); let b = await this.ctx.decodeAudioData(await r.arrayBuffer()); if (loop) { const s = fold(b.getChannelData(0), b.sampleRate); b = this.ctx.createBuffer(1, s.length, b.sampleRate); b.copyToChannel(s, 0); } this.kept.set(name, b); }
+    catch { setTimeout(() => { if (!this.kept.get(name)) this.kept.delete(name); }, 20000); }
+  }
   private chain(gain: number, pan: number, cut: number) { const g = this.ctx.createGain(), f = this.ctx.createBiquadFilter(), p = this.ctx.createStereoPanner(); g.gain.value = gain; f.type = 'lowpass'; f.frequency.value = cut; p.pan.value = pan; g.connect(f).connect(p).connect(this.out); return { g, f, p }; }
   /** Has three of a sound made, so that one is at hand when it is due. */ ready(clip: string, many: number) { for (let k = 0; k < Math.min(3, many); k++) this.get(clip + k); }
   /** One of `many` like it, now, and another one is made for the next time; false if none is made yet. */

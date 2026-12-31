@@ -1,5 +1,5 @@
 /**
- * Every sound of the city, worked out from numbers: no recording is in here, so there is nothing to download and nobody's work to license. Pure functions from a name to samples between -1 and 1,
+ * The sounds of machines, bells, birds and bands, worked out from numbers: people and weather are recordings instead (rec.ts), as nobody is fooled by a voice made this way. Pure functions from a name to samples between -1 and 1,
  * which the tests can look at and a worker can run. Loops join their own beginning. A name may end in a number, which makes another one of its kind.
  */
 export const RATE = 24000;
@@ -33,21 +33,6 @@ export function voice({ s, f0, v, env, breath = 0.08, rough = 0, size = 1, seed 
   return o;
 }
 const rise = (t: number, s: number, a: number, b: number) => clamp(Math.min(t / a, (s - t) / b), 0, 1);
-/** talk without words: a syllable about every fifth of a second, in groups with pauses */
-function talk(o: Float32Array, from: number, r: Rnd, size: number, pitch: number, g: number) {
-  const K = Object.keys(VOWEL); let t = from; const n = 3 + Math.floor(r() * 7); for (let k = 0; k < n; k++) { const s = 0.09 + r() * 0.16, f = pitch * (1.12 - (0.25 * k) / n + (r() - 0.5) * 0.16), a = K[Math.floor(r() * K.length)], b = K[Math.floor(r() * K.length)]; lay(o, voice({ s, f0: (q) => f * (1 + 0.08 * Math.sin((q / s) * 3)), v: [a, b], env: (q) => rise(q, s, 0.025, 0.05), breath: 0.12, size, seed: Math.floor(r() * 1e6) }), t, g * (0.7 + r() * 0.3)); t += s + 0.02 + (r() < 0.2 ? 0.12 : 0); }
-}
-/** ha ha ha */
-function laugh(seed: number) { const r = rng(seed), kid = r() < 0.6, size = kid ? 1.32 + r() * 0.1 : 1.05 + r() * 0.15, f = kid ? 330 + r() * 160 : 170 + r() * 110, n = 4 + Math.floor(r() * 5), step = 0.17 + r() * 0.05, o = buf(n * step + 0.35); for (let k = 0; k < n; k++) { const s = 0.13, top = f * (1.25 - (0.45 * k) / n); lay(o, voice({ s, f0: (t) => top * (1.08 - t * 1.2), v: ['a', 'x'], env: (t) => rise(t, s, 0.03, 0.06), breath: 0.5, size, seed: seed * 31 + k }), k * step, 1 - (0.5 * k) / n); } return o; }
-/** one long scream, up and then down */
-function scream(seed: number, kid = false) { const r = rng(seed), s = 1 + r() * 1.3, top = (kid ? 1050 : 820) * (0.8 + r() * 0.45), size = kid ? 1.35 : 1.12 + r() * 0.12, a = r() < 0.6 ? 'a' : 'x'; return voice({ s, f0: (t) => top * (0.72 + 0.28 * Math.min(1, t / 0.18) - 0.2 * Math.max(0, t / s - 0.55) + 0.02 * Math.sin(t * 38)), v: [a, 'a'], env: (t) => rise(t, s, 0.06, 0.35), breath: 0.35, rough: 0.35 + r() * 0.5, size, seed }); }
-/** a car full of people going over the top */
-function screams(seed: number) { const r = rng(seed + 900), o = buf(3), n = 6 + Math.floor(r() * 4); for (let k = 0; k < n; k++) lay(o, scream(seed * 50 + k, r() < 0.3), r() * r() * 0.8, 0.45 + r() * 0.55); for (let i = 0; i < o.length; i++) o[i] *= rise(i / RATE, 3, 0.01, 0.4); return o; }
-const kids = (seed: number) => { const o = buf(11), r = rng(seed); for (let k = 0; k < 26; k++) talk(o, r() * 11, r, 1.3 + r() * 0.14, 290 + r() * 190, 0.25 + r() * 0.5); for (let k = 0; k < 5; k++) lay(o, laugh(seed * 7 + k), r() * 11, 0.7); for (let k = 0; k < 6; k++) { const s = 0.35 + r() * 0.5, f = 430 + r() * 330; lay(o, voice({ s, f0: (t) => f * (1 + 0.25 * Math.sin((t / s) * 2.6)), v: ['x', 'i'], env: (t) => rise(t, s, 0.05, 0.2), breath: 0.2, rough: 0.2, size: 1.38, seed: seed + k }), r() * 11, 0.6); } return o; };
-const murmur = (seed: number, n: number, s = 12) => { const o = buf(s), r = rng(seed); for (let k = 0; k < n; k++) { const w = r(); talk(o, r() * s, r, w < 0.5 ? 1 : 1.17, w < 0.5 ? 95 + r() * 50 : 180 + r() * 60, 0.3 + r() * 0.7); } return o; };
-/** thousands at once: no voice stands out, so it is breath through open mouths that swells and sinks, with some voices on top */
-function crowd(seed: number, up: F, s: number, loop: boolean) { const R = [430, 800, 1250, 2500].map((f, i) => { const q = new Ring([260, 320, 420, 900][i]); q.to(f); return q; }), l = low(3200), o = noise(s, seed, (x, t) => l(R.reduce((y, q, i) => y + q.go(x) * [1, 0.9, 0.6, 0.35][i], 0)) * up(t) * 9), r = rng(seed + 5); for (let k = 0; k < s * 5; k++) { const d = 0.5 + r() * 0.9, f = (r() < 0.5 ? 210 : 380) * (0.8 + r() * 0.5), at = r() * (loop ? s : s - d); lay(o, voice({ s: d, f0: (t) => f * (1 + 0.12 * Math.sin((t / d) * 3)), v: ['a', r() < 0.5 ? 'o' : 'x'], env: (t) => rise(t, d, 0.1, 0.3), breath: 0.4, rough: 0.3, size: 1 + r() * 0.2, seed: seed + k }), at, 0.13 * up(at)); } return o; }
-function clap(seed: number) { const s = 5, o = buf(s), r = rng(seed); for (let k = 0; k < 900; k++) { const at = r() * (s - 0.1), g = rise(at, s, 0.5, 2.4) * (0.2 + r() * r()), q = new Ring(700), c = buf(0.03); q.to(900 + r() * 1500); for (let i = 0; i < c.length; i++) c[i] = q.go(r() * 2 - 1) * Math.exp(-i / 110); lay(o, c, at, g); } return o; }
 
 // ---- machines
 /** pulses of a motor: every cylinder a little different, so that it growls; `n` rounds fill the loop exactly */
@@ -67,8 +52,6 @@ function clank(seed: number) { const r = rng(seed), n = 4 + Math.floor(r() * 9),
 function drill(seed: number) { const r = rng(seed), o = buf(4.2), rate = 15 + r() * 6, f = 110 + r() * 60; let at = 0; for (let b = 0; b < 3; b++) { const s = 0.5 + r() * 0.8; for (let t = 0; t < s && at + t < 3.9; t += 1 / rate) lay(o, blow(r, 0.09, [[f, 0.02, 1], [f * 3.4, 0.01, 0.6]], 120, 2200), at + t, 0.7 + r() * 0.3); at += s + 0.25 + r() * 0.4; } return o; }
 /** three or four quick shots of a nail gun, and its breath */
 function nails(seed: number) { const r = rng(seed), n = 2 + Math.floor(r() * 5), o = buf(n * 0.55 + 0.5); let at = 0; for (let k = 0; k < n; k++) { lay(o, blow(r, 0.12, [[210, 0.015, 1.2], [1300, 0.005, 0.6]], 70, 5000), at, 0.8 + r() * 0.2); at += 0.28 + r() * 0.3; } return o; }
-/** a few words between men at work, too far off to make out: another man and other words for every number, now and then a call */
-function words(seed: number) { const r = rng(seed * 13), o = buf(2.6), size = 0.94 + r() * 0.16, f = 88 + r() * 75; if (seed % 4 === 0) { const s = 0.3 + r() * 0.3; lay(o, voice({ s, f0: (t) => f * 1.9 * (1.1 - 0.35 * (t / s)), v: [['e', 'o', 'a'][Math.floor(r() * 3)], ['o', 'a', 'i'][Math.floor(r() * 3)]], env: (t) => rise(t, s, 0.04, 0.12), breath: 0.15, size, seed }), 0.05, 1); } else talk(o, 0.05, r, size, f, 0.8); const a = low(850), b = low(1100); for (let i = 0; i < o.length; i++) o[i] = b(a(o[i])) * rise(i / RATE, 2.6, 0.01, 0.2); return o; }
 function saw(seed: number) { const r = rng(seed), s = 2.4, o = buf(s), q = new Ring(900); let p = 0; for (let i = 0; i < o.length; i++) { const t = i / RATE, cut = t > 0.7 && t < 1.7 ? 1 : 0, f = 900 * Math.min(1, t / 0.4) * (t > 1.9 ? 1 - (t - 1.9) * 1.6 : 1) * (1 - 0.14 * cut); p += f / RATE; if (i % 32 === 0) q.to(2600 + cut * 700); o[i] = (Math.sin(TAU * p) * 0.35 + Math.sin(TAU * p * 2.01) * 0.2 + q.go(r() * 2 - 1) * (0.5 + cut * 3)) * rise(t, s, 0.1, 0.4); } return o; }
 /** wheels on a coaster's rail */
 const roll = (seed: number) => { const a = new Ring(90), b = new Ring(260), c = new Ring(1300); a.to(70); b.to(310); c.to(1500); const o = noise(4, seed, (x) => a.go(x) * 5 + b.go(x) * 3.2 + c.go(x) * 0.9); for (let i = 0; i < o.length; i++) { const u = ((i / o.length) * 36) % 1; o[i] *= 0.65 + 0.7 * Math.exp(-u * 7); } return o; };
@@ -76,11 +59,6 @@ const roll = (seed: number) => { const a = new Ring(90), b = new Ring(260), c = 
 const chain = (seed: number) => { const o = buf(2), r = rng(seed); for (let k = 0; k < 14; k++) { const c = buf(0.09), f = 1500 + r() * 200; for (let i = 0; i < c.length; i++) { const t = i / RATE; c[i] = (r() * 2 - 1) * Math.exp(-t * 200) + Math.sin(TAU * f * t) * 0.4 * Math.exp(-t * 80) + Math.sin(TAU * 240 * t) * 0.8 * Math.exp(-t * 60); } lay(o, c, (k * 2) / 14, 0.8 + r() * 0.2); } return o; };
 
 // ---- out of doors
-const wind = (seed: number) => { const a = new Ring(260), b = new Ring(500), l = low(240), S = 16; return noise(S, seed, (x, t) => { const g = 0.55 + 0.25 * Math.sin((TAU * t) / S) + 0.2 * Math.sin((TAU * 3 * t) / S + 1); a.to(330 + 170 * g); b.to(900 + 500 * g); return (l(x) * 2.4 + a.go(x) * 3.4 * g + b.go(x) * 1.1 * g * g) * (0.4 + g); }); };
-const rain = (seed: number) => { const h = high(900), r = rng(seed), o = noise(6, seed, (x) => h(x) * 0.22); for (let k = 0; k < 1500; k++) { const c = buf(0.012), f = 1500 + r() * 5000; for (let i = 0; i < c.length; i++) c[i] = Math.sin((TAU * f * i) / RATE) * Math.exp(-i / 60); lay(o, c, r() * 6, r() * r() * 0.6); } return o; };
-/** falling water: a soft rush with drops in it */
-const splash = (seed: number) => { const a = new Ring(900), b = new Ring(2600), h = high(380), S = 7, r = rng(seed + 3); a.to(950); b.to(3000); const o = noise(S, seed, (x, t) => h(a.go(x) * 1.5 + b.go(x) * 0.8 + x * 0.05) * (0.85 + 0.15 * Math.sin((TAU * 3 * t) / S))); for (let k = 0; k < 420; k++) { const c = buf(0.03), f = 700 + r() * 1700, up = 1 + r() * 0.7; for (let i = 0; i < c.length; i++) { const u = i / RATE; c[i] = Math.sin(TAU * f * u * (1 + up * u * 9)) * Math.exp(-u * 170) * Math.min(1, i / 20); } lay(o, c, r() * (S - 0.05), r() * r() * 0.5); } return o; };
-const hum = (seed: number) => { const a = low(130), b = low(420), h = high(35); return noise(10, seed, (x) => h(a(x) * 4 + b(x) * 0.9)); };
 /** a whistle that follows a pitch */
 const whistle = (s: number, f: F, env: F) => { const o = buf(s); let p = 0; for (let i = 0; i < o.length; i++) { const t = i / RATE; p += f(t) / RATE; o[i] = (Math.sin(TAU * p) + 0.12 * Math.sin(TAU * 2 * p)) * env(t); } return o; };
 /** birds of these parts: a cardinal's falling whistles, a chickadee's two notes, a robin's carol, a sparrow's trill, a crow */
@@ -94,7 +72,6 @@ function bird(k: number) {
   else for (let i = 0; i < 3; i++) { const s = 0.32; lay(o, voice({ s, f0: () => 520, v: ['x', 'a'], env: (t) => rise(t, s, 0.03, 0.1), breath: 0.9, rough: 0.9, size: 1.5, seed: k + i }), i * 0.55, 3); }
   return o;
 }
-const crickets = (seed: number) => { const S = 8, o = buf(S), r = rng(seed); for (let k = 0; k < 7; k++) { const f = 4100 + r() * 900, n = 12 + Math.floor(r() * 9), g = 0.25 + r() * 0.6, off = r(); for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) lay(o, whistle(0.018, () => f, (t) => Math.sin((Math.PI * t) / 0.018)), ((i + off) * S) / n + j * 0.031, g); } return o; };
 
 // ---- a band: eight bars of our own, another key, pace and tune for every number
 function band(seed: number) {
@@ -115,11 +92,6 @@ function drive(seed: number) { const r = rng(seed), o = buf(0.75), q = new Ring(
 function putt(seed: number) { const r = rng(seed), f = 1050 + r() * 350; return blow(r, 0.12, [[f, 0.007, 1], [f * 2.3, 0.004, 0.5]], 300, 4200); }
 /** A ball falls into the cup and rattles. */
 function cup(seed: number) { const r = rng(seed), o = buf(0.55), f = 520 + r() * 120; [0, 0.09, 0.15, 0.19, 0.215].forEach((t, k) => lay(o, blow(r, 0.09, [[f * (1 + k * 0.03), 0.014, 1], [f * 2.6, 0.007, 0.5]], 160, 3000), t + 0.005, 0.72 ** k)); return o; }
-/** Three or four friends who are pleased with a shot: a shout each, not quite together, and a little applause. */
-function yell(seed: number) {
-  const r = rng(seed), o = buf(2.6), n = 3 + Math.floor(r() * 1.6); for (let k = 0; k < n; k++) { const s = 0.5 + r() * 0.5, f = 165 + r() * 110, woo = r() < 0.5, size = 0.98 + r() * 0.14; lay(o, voice({ s, f0: (t) => (woo ? f * (1.25 + 0.55 * Math.sin((Math.PI * t) / s)) : f * (1.7 - (0.6 * t) / s)), v: woo ? ['u', 'u'] : ['e', 'a'], env: (t) => rise(t, s, 0.06, 0.22), breath: 0.2, rough: 0.35, size, seed: seed * 17 + k }), 0.05 + r() * 0.35, 0.7 + r() * 0.4); }
-  for (let k = 0; k < n - 1; k++) { const step = 0.2 + r() * 0.05, f = 1000 + r() * 700; for (let j = 0; j < 7; j++) lay(o, blow(r, 0.06, [[f, 0.004, 0.8], [f * 0.5, 0.006, 0.6]], 260, 5200), 0.55 + r() * 0.03 + j * step, 0.45 * (1 - j / 9)); } return o;
-}
 /** The bell of a railroad crossing: four strokes a second and a half, each ringing on into the next, also from the end of the loop into its start. */
 function bell(seed: number) { const r = rng(seed), n = 4, o = buf(1.5), step = o.length / n, f = 760 + r() * 160, part = [[1, 0.5, 0.42], [1.52, 0.34, 0.3], [2.41, 0.3, 0.2], [3.3, 0.18, 0.11], [4.9, 0.1, 0.05]].map(([q, g, t]) => [2 * Math.PI * f * q / RATE, g, t * RATE]); for (let k = 0; k < n; k++) { const loud = 0.9 + r() * 0.1; for (let i = 0; i < 1.2 * RATE; i++) { let y = 0; for (const [w, g, t] of part) y += Math.sin(w * i) * g * Math.exp(-i / t); o[Math.round(k * step + i) % o.length] += y * loud * Math.min(1, i / 24); } } return o; }
 /** An air horn: five trumpets, each a little rough, in one of four tunings of our own. Every pitch goes into the loop a whole number of times. */
@@ -130,10 +102,8 @@ function horn(seed: number) {
 }
 
 const MAKE: Record<string, (n: number) => Float32Array> = {
-  scream: screams, laugh, kids: (n) => kids(n + 11), murmur: (n) => murmur(n + 21, 42),
-  crowd: (n) => crowd(n + 51, (t) => 0.7 + 0.3 * Math.sin((TAU * t) / 14), 14, true), cheer: (n) => crowd(n + 61, (t) => rise(t, 5, 0.7, 3) ** 1.4, 5, false), clap: (n) => clap(n + 71),
-  race: (n) => race(n + 81), horn, bell: (n) => bell(n + 221), drive: (n) => drive(n + 231), putt: (n) => putt(n + 241), cup: (n) => cup(n + 251), yell: (n) => yell(n + 261), diesel: (n) => diesel(n + 91), bang: (n) => bang(n + 101), hammer: (n) => hammer(n + 111), clank: (n) => clank(n + 191), drill: (n) => drill(n + 201), nails: (n) => nails(n + 211), words: (n) => words(n + 1), saw: (n) => saw(n + 121), roll: (n) => roll(n + 131), chain: (n) => chain(n + 141),
-  wind: (n) => wind(n + 151), rain: (n) => rain(n + 161), hum: (n) => hum(n + 171), splash: (n) => splash(n + 191), bird, cricket: (n) => crickets(n + 181), band,
+  race: (n) => race(n + 81), horn, bell: (n) => bell(n + 221), drive: (n) => drive(n + 231), putt: (n) => putt(n + 241), cup: (n) => cup(n + 251), diesel: (n) => diesel(n + 91), bang: (n) => bang(n + 101), hammer: (n) => hammer(n + 111), clank: (n) => clank(n + 191), drill: (n) => drill(n + 201), nails: (n) => nails(n + 211), saw: (n) => saw(n + 121), roll: (n) => roll(n + 131), chain: (n) => chain(n + 141),
+  bird, band,
 };
 export const NAMES = Object.keys(MAKE);
 /** The samples for a name such as "scream3". */

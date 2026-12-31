@@ -13,6 +13,7 @@ import { amounts, readChosen } from './engine/effects.ts';
 import { applySky, DAYLIGHT, leaves, fieldDay, phenology } from './engine/sky.ts';
 import { Weather } from './engine/weather.ts';
 import { Outings } from './ui/outings.ts';
+import { KINDS as VOICES } from './sound/rec.ts';
 import { Sounds, type Sources } from './sound/sounds.ts';
 import { blowing, drops, falling, flakes, radarRate, snowTry, TRIES } from './live/falling.ts';
 import { agrees, cover, storm, usable, type CloudFeed, type Radar } from './live/clouds.ts';
@@ -295,7 +296,7 @@ const dated = () => { const t = performance.now(); if (t > calendar.till) { cons
 const moment = (): Now => { const d = dated(), s = clock.season as string | null; return { hour: clock.lightHour(), day: d.day, month: s ? { winter: 1, spring: 4, summer: 7, autumn: 10 }[s] ?? 4 : d.month, date: s ? 15 : d.date, light: U.uLamps.value < 0.35, temp: s ? { winter: 1, spring: 16, summer: 27, autumn: 14 }[s] ?? 15 : clock.day != null ? 13 - 14 * Math.cos(((clock.day - 20) / 365) * 6.283) : clock.weather()?.tempC ?? 12, rain: weather.rain, snow: U.uSnow.value }; };
 const parked: Parked | null = CITY.stalls ? new Parked(en, () => layer('parked')?.on === true, () => clock.now(), () => moment(), (x, z) => people?.kind(x, z) ?? null, (x, z, n) => layer('people')?.on === true && people?.trades(x, z, n) === true) : null; if (parked) en.onFrame.push(() => parked.update()); if (parked && CITY.driveways) { const at = CITY.driveways.replace(/[^/]*$/, ''); void patiently<DrivewayIndex>(CITY.driveways).then((d) => parked.driveways(d, (k) => fetched<number[][]>(`${at}${k}.json`))).catch(() => {}); }
 const people: People | null = CITY.people ? new People(en, () => layer('people')?.on === true, () => clock.now(), () => moment(), { play: () => layer('parkland')?.on === true, pitch: () => layer('pitches')?.on === true }, (x, z) => parked?.near(x, z) ?? null) : null;
-const SHOT: Record<Heard, [string, number, number, number]> = { drive: ['drive', 6, 0.6, 130], putt: ['putt', 4, 0.35, 45], cup: ['cup', 3, 0.4, 45], cheer: ['yell', 8, 0.6, 150] };
+const SHOT: Record<Heard, [string, number, number, number]> = { drive: ['drive', 6, 0.6, 130], putt: ['putt', 4, 0.35, 45], cup: ['cup', 3, 0.4, 45], cheer: ['yell', VOICES.yell.n, 0.6, 150] };
 const golfers = CITY.golf && golf ? new Golfers(en, () => layer('people')?.on === true, () => clock.now(), () => moment(), () => golf.courses, (id) => fetched<CourseFile>(`${CITY.golf}/${id}.json`), (what, x, z) => { const [clip, many, gain, reach] = SHOT[what]; app.sounds?.once(clip, many, gain, reach, x, z); }) : null; if (golfers) en.onFrame.push(() => { golfers.update(); if (golfers.count) app.sounds?.soon(Object.values(SHOT)); });
 /* their places only matter from close by, so they are fetched when someone first looks from there */ if (people) { let asked = false; en.onFrame.push(() => { if (!asked && en.mpp < 0.7) { asked = true; void patiently<PeopleFile>(CITY.people!).then((d) => { people.load(d); parked?.again(); layer('people')!.asOf = d.asOf; }).catch(() => {}); } people.update(); }); }
 const fountains = CITY.fountains ? new Fountains(en, () => layer('fountains')?.on === true, () => { const n = moment(); return n.month * 100 + n.date; }) : null; app.fountains = fountains;

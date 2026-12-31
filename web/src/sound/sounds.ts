@@ -20,7 +20,7 @@ export interface Sources { rides?: Rides; raceway?: Raceway | null; sites?: Site
 const OUTSIDE = /stadium|district|park|plaza|outdoor|amphi|zoo|garden|lawn/i, EVENTS: Record<string, Kind> = { concert: 'concert', festival: 'festival', sports: 'game' };
 
 /**
- * The sounds of the city: made up, and off until someone asks for them, as a browser wants it and most people do too. It only listens to what is drawn: a coaster whose layer is off makes no noise,
+ * The sounds of the city: people, weather and streets are recordings from elsewhere (rec.ts), the rest is made up (clips.ts), and none is what is heard there now. Off until someone asks for them, as a browser wants it and most people do too. It only listens to what is drawn: a coaster whose layer is off makes no noise,
  * a venue is heard only while its calendar says that something is on.
  */
 export class Sounds {

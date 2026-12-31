@@ -29,6 +29,11 @@ The city to come is a separate layer beside the tiles, made from:
 - City of Boston Planning Department: 3D models of development projects. No licence is stated on the layer; its sibling, the model of existing
   buildings, is PDDL. Shown with credit
 
+Sounds of people, weather and streets are recordings from Wikimedia Commons, cut, mixed and levelled by `tools/sounds/cut.py` and shipped with the page (`web/src/sound/rec/`):
+
+- Every recording, its maker, page and licence: `web/src/sound/recordings.json`, which also makes the credits in About. They are in the public domain, CC BY or CC BY-SA
+- Clips made from a CC BY-SA recording are under CC BY-SA too, in the version of that recording; they are not covered by the MIT license
+
 What Wikipedia says about a building is fetched when its card is opened, and shown with its source:
 
 - Wikidata (CC0): which buildings have an article or a picture
