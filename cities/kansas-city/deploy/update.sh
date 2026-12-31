@@ -17,10 +17,12 @@ REV=$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.
 [ -n "$REV" ] || { log "the :main image has no revision label"; exit 1; }
 PREV=$(cat "$STATE" 2>/dev/null || true)
 if [ "$REV" = "$PREV" ] && [ -z "${FORCE:-}" ]; then exit 0; fi
+git fetch -q origin
+# the registry has once handed out an image that was days old as :main (2026-12-31): never go back to a commit that the running one already contains
+if [ -n "$PREV" ] && [ -z "${FORCE:-}" ] && git merge-base --is-ancestor "$REV" "$PREV" 2>/dev/null; then log "the registry offers $REV, older than $PREV which is running: left alone"; exit 0; fi
 log "deploying $REV (was ${PREV:-nothing})"
 
 # the compose file and tiles.env must match the image, so check out the commit the image was built from
-git fetch -q origin
 git checkout -q --detach "$REV"
 
 # tiles: install when the pinned version differs from the installed one
