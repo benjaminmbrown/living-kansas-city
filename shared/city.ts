@@ -9,6 +9,8 @@ export type RunwayPair = [a: string, alat: number, alon: number, b: string, blat
 export interface Featured { name: string; /** the small label at the start, "Featured" when unset */ tag?: string; tagline?: string; logo?: string; url: string; chip?: string; cta?: { label: string; url: string }; at?: 'top' | 'bottom'; /** a paid placement: its links say so to search engines (rel="sponsored") */ sponsored?: boolean }
 /** Who made a map that a layer shows, where to find them, and a line to go with it on every card. */
 export interface MapCredit { from: string; url: string; note?: string }
+/** Something to look up elsewhere; see `text.official`. */
+export interface Official { name: string; words: string[]; say: string; links: [string, string][] }
 export interface City {
   /** format of this file; the engine refuses one it does not know */
   v: 1;
@@ -276,6 +278,8 @@ export interface City {
     privacy?: string;
     /** the address of the city's terms of use; About links this and the privacy policy when they are set */
     terms?: string;
+    /** Records that belong in the official place and are not copied onto the map, such as a state's registry of offenders: the filter of the layers finds them by `name` and `words`, and gives the links. */
+    official?: Official[];
     /** short paragraphs for About, on what else this city has to find */
     more?: string[];
   };
@@ -390,6 +394,7 @@ export function check(c: any, id: string): City {
     bad('"analytics" takes umami: { script: https address, website: id } and ga4: "G-..."');
   if (c.labels?.names !== undefined && !/^(\/[a-z0-9-]+)+$/.test(c.labels.names)) bad('"labels.names" is a folder among the city\'s static files, such as "/names"');
   if (c.text?.privacy !== undefined && !web(c.text.privacy)) bad('"text.privacy" is an https address');
+  for (const o of c.text?.official ?? []) if (!o?.name || !o.say || !Array.isArray(o.words) || !o.links?.length || !o.links.every((l: unknown) => Array.isArray(l) && l[0] && web(l[1]))) bad('each of "text.official" needs a "name", "words", a "say" and https "links"');
   if (c.text?.terms !== undefined && !web(c.text.terms)) bad('"text.terms" is an https address');
   const n = c.newsletter;
   if (n !== undefined && (!web(n?.action) || typeof n.label !== 'string' || !n.label || (n.tag !== undefined && !/^[a-z0-9-]+$/.test(n.tag)) || (n.credit !== undefined && !(Array.isArray(n.credit) && typeof n.credit[0] === 'string' && web(n.credit[1]))))) bad('"newsletter" needs an https "action" and a "label"; "tag" is lowercase letters, digits and hyphens; "credit" is [text, https address]');
