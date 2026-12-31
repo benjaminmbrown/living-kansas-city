@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { layerActions, layerState, plainUrl } from '../web/src/ui/actions.ts';
-import { allowed, band, CONTROLS, EVENTS, partOfDay, placeKind, seasonOfDay, VISITS } from '../web/src/ui/counted.ts';
+import { allowed, band, CONTROLS, EVENTS, missed, partOfDay, placeKind, seasonOfDay, VISITS } from '../web/src/ui/counted.ts';
 import { CITY } from '../shared/city.ts';
 
 /** The privacy page promises that actions are counted without what they were about. These fail if that stops being true. */
@@ -33,6 +33,18 @@ describe('counting actions', () => {
       for (const visits of [undefined, false]) { (CITY as any).analytics = { umami: { script: 'https://a.example/s.js', website: 'x', visits } }; for (const n of VISITS) expect(allowed(n, {})).toBeNull(); }
       (CITY as any).analytics = { umami: { script: 'https://a.example/s.js', website: 'x', visits: true } }; expect(allowed('stay', { minutes: '3' })).toEqual({ minutes: '3' });
     } finally { (CITY as any).analytics = was; }
+  });
+  describe('places and searches', () => {
+    const at = (umami: object, f: () => void) => { const was = CITY.analytics; try { (CITY as any).analytics = { umami: { script: 'https://a.example/s.js', website: 'x', ...umami } }; f(); } finally { (CITY as any).analytics = was; } };
+    it('names a public place, and only where the city says so', () => { const p = { layer: 'venues', place: 'Union Station' }; at({}, () => { expect(allowed('popular', p)).toBeNull(); expect(allowed('missed', { words: 'ice rink' })).toBeNull(); }); at({ places: true }, () => { expect(allowed('popular', p)).toEqual(p); expect(allowed('missed', { words: 'ice rink' })).toBeNull(); }); });
+    it('never names a home, a school, a house of worship or anything about crime', () => at({ places: true }, () => { for (const layer of ['building', 'subdivision', 'complex', 'street', 'hoas', 'lotlines', 'yards', 'worship', 'schoolfields', 'school-grounds', 'crime-violent', 'police', 'alpr', 'hiring', 'community', 'place', 'other', undefined]) expect(allowed('popular', { layer, place: 'The Waldo family' }), String(layer)).toEqual({}); }));
+    it('names it only through that one event', () => at({ places: true, searches: true }, () => { expect(allowed('select', { kind: 'venues', place: 'Union Station', layer: 'venues' })).toEqual({ kind: 'venues' }); }));
+    it('keeps a search that found nothing, but not one that looks like an address, a number, a mail address or a sentence', () => {
+      expect(missed('  Ice  Rink ')).toBe('ice rink'); expect(missed("arthur bryant's")).toBe("arthur bryant's");
+      for (const q of ['1234 main', 'Main Street', 'ward pkwy', '816-555-0100', 'me@mail.example', 'https://a.example', 'a.com', 'ab', 'who lives in the blue house', 'x'.repeat(41), 'unit b']) expect(missed(q), q).toBeNull();
+      at({ searches: true }, () => { expect(allowed('missed', { words: 'ice rink' })).toEqual({ words: 'ice rink' }); expect(allowed('missed', { words: '1234 Main St' })).toEqual({}); });
+    });
+    it('is said on the privacy page of every city that does it', () => { for (const d of readdirSync('cities')) { const u = JSON.parse(readFileSync(join('cities', d, 'city.json'), 'utf8')).analytics?.umami; if (!u?.places && !u?.searches) continue; const t = readFileSync(join('cities', d, 'static', 'privacy.html'), 'utf8').replace(/\s+/g, ' '); if (u.places) expect(t).toContain('count which public places are opened, by name'); if (u.searches) expect(t).toContain('When a search finds nothing, we keep the words'); } });
   });
   it('has every event and control the code uses in the list, and none that nothing uses', () => {
     const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(join(d, f.name)) : f.name.endsWith('.ts') ? [join(d, f.name)] : []));
