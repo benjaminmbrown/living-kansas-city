@@ -14,7 +14,7 @@ export const WORDS: Record<string, string> = {
 };
 export class Seen {
   n = 0; /** which picture this is */ turn = 0; key: number[] = []; x: number[] = []; y: number[] = []; z: number[] = []; size: number[] = []; what: string[] = []; /** which way it goes */ ux: number[] = []; uz: number[] = []; tag: number[] = [];
-  /** told when somebody follows one */ followed: ((i: number) => void) | null = null;
+  /** those now drawn by another list, and their number there */ passed = new Map<number, [Seen, number]>(); /** told when somebody follows one */ followed: ((i: number) => void) | null = null;
   /** `layer` is the layer it is drawn with. */
   constructor(public layer: string) { MOVERS.push(this); }
   clear() { this.n = 0; this.turn++; }
@@ -38,13 +38,13 @@ export function pickMover(px: number, py: number, w: number, h: number, cam: THR
 /** One of them, as long as it is drawn. */
 export class Chase {
   what: string; private at: THREE.Vector3; private key: number; private i: number; private turn: number; private gone = 0;
-  constructor(private list: Seen, i: number, private now: () => number = () => performance.now()) { this.what = list.what[i]; this.key = list.key[i]; this.i = i; this.turn = list.turn; this.at = new THREE.Vector3(list.x[i], list.y[i], list.z[i]); }
+  constructor(public list: Seen, i: number, private now: () => number = () => performance.now()) { this.what = list.what[i]; this.key = list.key[i]; this.i = i; this.turn = list.turn; this.at = new THREE.Vector3(list.x[i], list.y[i], list.z[i]); }
   private take(i: number) { const l = this.list; this.i = i; this.key = l.key[i]; this.what = l.what[i]; this.at.set(l.x[i], l.y[i], l.z[i]); this.gone = 0; }
   /** Where it is now. For a second after it was last seen that is where it was, and then null. */
   pos = (): THREE.Vector3 | null => {
     const l = this.list; if (l.turn === this.turn) return this.gone && this.now() - this.gone > 1000 ? null : this.at; this.turn = l.turn;
     if (this.i < l.n && l.key[this.i] === this.key && Math.hypot(l.x[this.i] - this.at.x, l.z[this.i] - this.at.z) < 3) { this.take(this.i); return this.at; }
     let b = -1, bd = Infinity; for (let i = 0; i < l.n; i++) if (l.key[i] === this.key) { const d = Math.hypot(l.x[i] - this.at.x, l.z[i] - this.at.z); if (d < bd) { bd = d; b = i; } }
-    if (b >= 0) { this.take(b); return this.at; } this.gone ||= this.now(); return this.now() - this.gone > 1000 ? null : this.at;
+    if (b >= 0) { this.take(b); return this.at; } const to = l.passed.get(this.key); if (to && to[0] !== l) { [this.list, this.key] = to; this.turn = -1; this.i = 0; return this.pos(); } this.gone ||= this.now(); return this.now() - this.gone > 1000 ? null : this.at;
   };
 }

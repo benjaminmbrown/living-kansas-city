@@ -6,7 +6,7 @@ import type { Line } from './joins.ts';
 import { place } from './joins.ts';
 
 const SERVICE = 29, HIGHWAY = 32, /** metres from one place to the next: on drives, on streets */ STEP = 3, FAR = 6, /** drives this near one another meet */ MEET = 2.6, /** nothing at another height does */ LEVEL = 1.5, /** half a tile */ HALF = 500, /** what leaving over the edge of the tile costs against reaching a street, metres */ EDGE = 120;
-/** numbers for each place: x, z, the number of the next place (-1 at the end, -2 where no street is reached), metres to the right of the middle to drive, and 1 where the way back may not be driven */
+/** numbers for each place: x, z, the number of the next place (-1 at the end, -2 where no street is reached), metres to the right of the middle to drive, and what it is: 0 on a drive, 1 on a street whose way back may not be driven, 2 on any other street */
 export const WAY = 5;
 
 export function waysOut(lines: Line[]): Float32Array {
@@ -22,7 +22,7 @@ export function waysOut(lines: Line[]): Float32Array {
   }
   const far = new Float32Array(drives).fill(Infinity), line: number[] = [], streets = new Map<Line, [number, number]>();
   /** The places along a street, first one way, then the other. */
-  const street = (l: Line) => { let v = streets.get(l); if (v) return v; const n = Math.max(1, Math.ceil(end(l) / FAR)), w = l.one ? l.half * 0.4 : l.half * 0.5, a = X.length; for (let k = 0; k <= n; k++) { const [x, y, z] = place(l, (end(l) * k) / n); next[put(x, y, z, w, l.one ? 1 : 0)] = k < n ? a + k + 1 : -1; } const b = X.length; if (!l.one) for (let k = 0; k <= n; k++) { const [x, y, z] = place(l, end(l) * (1 - k / n)); next[put(x, y, z, w, 0)] = k < n ? b + k + 1 : -1; } streets.set(l, (v = [a, b])); return v; };
+  const street = (l: Line) => { let v = streets.get(l); if (v) return v; const n = Math.max(1, Math.ceil(end(l) / FAR)), w = l.one ? l.half * 0.4 : l.half * 0.5, a = X.length; for (let k = 0; k <= n; k++) { const [x, y, z] = place(l, (end(l) * k) / n); next[put(x, y, z, w, l.one ? 1 : 2)] = k < n ? a + k + 1 : -1; } const b = X.length; if (!l.one) for (let k = 0; k <= n; k++) { const [x, y, z] = place(l, end(l) * (1 - k / n)); next[put(x, y, z, w, 2)] = k < n ? b + k + 1 : -1; } streets.set(l, (v = [a, b])); return v; };
   for (const [q, { l, s }] of best) { // turn right, or the way it is driven
     const [cx, , cz, ux, uz] = place(l, s); let dx = cx - X[q], dz = cz - Z[q]; if (Math.hypot(dx, dz) < 1.5) { const o = to[q].find((k) => !best.has(k)) ?? to[q][0]; dx = X[q] - X[o]; dz = Z[q] - Z[o]; }
     const ahead = l.one || -dz * ux + dx * uz > 0, n = Math.max(1, Math.ceil(end(l) / FAR)), [a, b] = street(l), k = ((ahead ? s : end(l) - s) / end(l)) * n; far[q] = 0; next[q] = (ahead ? a : b) + Math.min(n, Math.ceil(k + 0.6)); line.push(q);
