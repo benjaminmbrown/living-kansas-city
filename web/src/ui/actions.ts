@@ -1,8 +1,9 @@
 /**
  * Counts which features are used, in the city's own Umami (city.json "analytics"). Without Umami nothing is sent.
  *
- * Say what was used, never what it was about: no search words, no names or addresses, no positions. An event and each word it
- * may use has to be in the list in counted.ts, or it is not sent. The privacy page promises this. A browser that sends Global
+ * Say what was used, not what it was about: no names of people, no addresses, no positions. An event and each word it may use has
+ * to be in the list in counted.ts, or it is not sent. Two things say more, only where city.json allows them and the privacy page
+ * says so: which public places are opened, and the words of a search that found nothing (see `PUBLIC` and `missed`). A browser that sends Global
  * Privacy Control is not counted.
  */
 import { allowed } from './counted.ts';
