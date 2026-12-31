@@ -8,7 +8,7 @@ import { U } from '../engine/env.ts';
 import { THROUGH, type Lanes } from '../engine/roads.ts';
 import { Batch, MODELS } from './models.ts';
 import { clear, crossable, type Crossing, type Line, linesOn, type Mover } from './queues.ts';
-import type { Sign } from './signs.ts';
+import { lightOver, type Sign, walkOn } from './signs.ts';
 import { Seen, WORDS } from './movers.ts';
 import { along, type Square, StreetNet, type Strip } from './streetnet.ts';
 import { type Car, type Slot, Trips } from './trips.ts';
@@ -73,6 +73,7 @@ export class Cars {
   private batch = new Map<string, Batch>(); private beams: THREE.InstancedMesh; private list: Spot[] = []; /** when it is enough of looking up signals for one picture */ private enough = 0; /** the circle as it was when painted ones last came in, and when that was */ private was = { x: 0, z: 0, r: 0, t: 0 }; private counted = 0; private then = 0; private missed = 0; private lag = 0; /** the share of the circle that this machine keeps up with, see `keep` */ private span = 1; private frame = 0; /** how busy it was when all roads were last filled */ private busy = 0; private fresh = new Set<Square>(); /** painted ones still to come in: not all in one picture */ private queue: Slot[] = [];
   private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(0, 0, 0, 'YXZ'); private V = new THREE.Vector3(); private S = new THREE.Vector3(1, 1, 1); private C = new THREE.Color(); private view = new THREE.Frustum(); private ball = new THREE.Sphere();
   /** Is the street ahead of a stop sign free, for the one who drives among them? */ freeForMe = (l: Line) => clear(l, this.trips.cars); crossable = (a: [number, number], b: [number, number]) => crossable(a, b, this.guest ? [...this.trips.cars, this.guest] : this.trips.cars, 1.4, 6);
+  /** Does the traffic light let one walk from curb to curb? null where there is none. */ light = (a: [number, number], b: [number, number]): boolean | null => { const s = lightOver(a, b, this.signs((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 60) ?? []); return s && walkOn(s.value, U.uTime.value, Math.hypot(b[0] - a[0], b[1] - a[1])); };
   constructor(private en: Engine, private on: () => boolean, /** the signals and signs round a spot; null until they are there */ private signs: (x: number, z: number, r: number) => Sign[] | null = () => null) {
     const q = new THREE.PlaneGeometry(1, 1); q.rotateX(-Math.PI / 2); q.translate(0, 0, -0.5);
     this.beams = new THREE.InstancedMesh(q, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...U }, vertexShader: 'varying vec2 vU; void main(){ vU=vec2(position.x*2.,-position.z); gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.); gl_Position.z-=.0012*gl_Position.w; }', fragmentShader: 'precision highp float; uniform float uLamps,uWet; varying vec2 vU; void main(){ float w=.22+.6*max(0.,vU.y), x=abs(vU.x)/w; gl_FragColor=vec4(vec3(1.,.94,.80)*exp(-x*x*2.)*smoothstep(0.,.06,vU.y)*pow(max(0.,1.-vU.y),1.6)*(1.-smoothstep(.8,1.,abs(vU.x)))*max(uLamps,uWet*.35)*.55,1.); }' }), 4000);

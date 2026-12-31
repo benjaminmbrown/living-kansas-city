@@ -22,6 +22,13 @@ export function lampOn(value: number, time: number): 0 | 1 | 2 {
   const { across, own } = signalOf(value), all = 60 + 15 * (own % 3), t = (time + own * 7.3) % all, half = Math.floor(all * 0.55);
   if (across) return t < half ? 0 : t < all - 6 ? 2 : t < all - 2 ? 1 : 0; return t < half - 6 ? 2 : t < half - 2 ? 1 : 0;
 }
+/** The signal that the drivers on the street between two curbs go by: the nearest one that faces along it. */
+export function lightOver(a: [number, number], b: [number, number], signs: Iterable<Sign>): Sign | null {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2; let best: Sign | null = null, near = 20 + L / 2;
+  for (const s of signs) { if (s.kind !== SIGNAL || Math.abs((Math.sin(s.head) * (b[0] - a[0]) - Math.cos(s.head) * (b[1] - a[1])) / L) > 0.5) continue; const d = Math.hypot(s.x - x, s.z - z); if (d < near) { near = d; best = s; } } return best;
+}
+/** May one walk over in front of those drivers? While their lamp is red, and stays so until one is over, or for 15 seconds, which is as much as every signal has to spare. */
+export const walkOn = (value: number, time: number, metres: number) => [0, 0.5, 1].every((k) => lampOn(value, time + k * Math.min(15, metres / 1.4)) === 0);
 const LAMP = `float lampOn(float v,float time){ float across=mod(v,2.), own=mod(floor(v/2.),32.), all=60.+15.*mod(own,3.), t=mod(time+own*7.3,all), h=floor(all*.55);
   if(across>.5) return t<h?0.:t<all-6.?2.:t<all-2.?1.:0.; return t<h-6.?2.:t<h-2.?1.:0.; }
 vec3 lampCol(float s){ return s<.5?vec3(1.,.07,.03):s<1.5?vec3(1.,.58,.05):vec3(.08,1.,.52); }`;

@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { crossable, type Crossing, givesWay, type Line } from '../web/src/live/queues.ts';
-import { SIGNAL } from '../web/src/live/signs.ts';
+import { lampOn, lightOver, SIGNAL, type Sign, walkOn } from '../web/src/live/signs.ts';
 import { StreetNet } from '../web/src/live/streetnet.ts';
 import { type Car, Trips } from '../web/src/live/trips.ts';
-import { Outing } from '../web/src/live/outing.ts';
 import { make } from './helpers/streets.ts';
 
 /** An avenue with two lanes each way and a car every three seconds in each direction. Somebody wants to go over it at x = 0 from the 70th second on, when there are cars all along, as live/outing.ts does it: they step off when it is clear, or after 14 seconds in any case. */
@@ -29,4 +28,9 @@ describe('cars and somebody on foot', () => {
     go(25); expect(c.v).toBeLessThan(0.1); expect(c.x).toBeLessThan(0); const x = c.x; f = { ...f!, a: [x + 0.7, 9], b: [x + 0.7, -9], on: 1 }; go(3); expect(c.x - x).toBeLessThan(0.1); f = null; go(8); expect(c.x).toBeGreaterThan(20);
   });
   it('do not stop at a green light for one who waits there', () => { const lines: Line[] = [{ s: 492, kind: SIGNAL, value: 0, shut: () => false }]; const { east, west } = avenue(true, { lines, from: 71.4 }); expect(east).toBe(0); expect(west).toBeGreaterThan(5); /* the other way has no light */ });
+});
+describe('the light one walks by', () => {
+  const sign = (x: number, z: number, head: number, value: number, kind = SIGNAL): Sign => ({ x, z, head, value, kind, guess: false });
+  it('is that of the street one goes over, not that of the street one goes along', () => { const a: [number, number] = [0, 9], b: [number, number] = [0, -9], l = [sign(12, 10, 0, 1), sign(16, 9, Math.PI / 2, 2), sign(-9, -10, -Math.PI / 2, 4), sign(3, 9, Math.PI / 2, 8, 1)]; expect(lightOver(a, b, l)!.value).toBe(4); expect(lightOver([-9, 0], [9, 0], l)!.value).toBe(1); expect(lightOver(a, b, [sign(80, 9, Math.PI / 2, 2)])).toBeNull(); });
+  it('lets one go in every cycle, never while cars have green or yellow, nor so late that they would get it', () => { for (let v = 0; v < 64; v++) for (const L of [9, 20, 45]) { let on = 0, late = 0; for (let t = 0; t < 180; t += 0.5) if (walkOn(v, t, L)) { on++; for (let k = 0; k <= Math.min(15, L / 1.4); k += 0.5) if (lampOn(v, t + k) !== 0) late++; } expect(late).toBe(0); expect(on, `${v} ${L}`).toBeGreaterThan(8); } });
 });
