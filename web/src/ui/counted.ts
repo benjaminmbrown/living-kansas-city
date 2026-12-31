@@ -14,7 +14,7 @@ import { MOVING } from '../../../shared/model.ts';
 /** What can be used, by the part of the page it is in; after a control, the choices it has. */
 export const CONTROLS: Record<string, Record<string, readonly string[]>> = {
   card: { follow: [], unfollow: [], ride: [], 'go-there': [], 'based-on': [], 'on-here': [], nearby: [], boundaries: [], gallery: ['back', 'next'], close: [] },
-  layers: { 'layer-filter': [], 'all-visuals': [], 'layers-all': [], group: [], 'group-highlight': [], 'layer-list': [], names: [], trails: [], plain: [], 'light-patterns': [], 'set-save': [], 'set-open': [], 'set-remove': [], 'get-ultra': [] },
+  layers: { mode: ['normal', 'sim'], 'layer-filter': [], 'all-visuals': [], 'layers-all': [], group: [], 'group-highlight': [], 'layer-list': [], names: [], trails: [], plain: [], 'light-patterns': [], 'set-save': [], 'set-open': [], 'set-remove': [], 'get-ultra': [] },
   list: { 'list-pick': [], 'list-narrow': [], 'list-back': [] },
   kinds: { 'kind-list': [], 'kind-fit': [], 'kind-clear': [], 'kind-pick': [], 'kind-close': [] },
   places: { view: [], 'saved-view': [], 'save-view': [], 'remove-view': [], neighborhood: [], 'leave-neighborhood': [] },

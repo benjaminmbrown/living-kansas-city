@@ -110,6 +110,25 @@ for (const l of LAYERS) if (CITY.layersOffAtStart?.includes(l.id)) l.on = false;
 /** The order of the panel: by the alphabet, whatever the case, and numbers by their size. */
 export const byName = (a: string, b: string) => a.localeCompare(b, 'en', { sensitivity: 'base', numeric: true });
 export const layer = (id: string) => LAYERS.find((l) => l.id === id)!;
+/**
+ * Two ways to see the city. "Sim" has all the made-up life in it: people, driving and parked cars as models, crews, boats, freight trains. "Normal" leaves
+ * that out, as working it out for every picture is most of what the map asks of a phone; the street traffic is then the one painted on the roads.
+ * What is live is the same in both. A phone starts in normal, everything else in sim, and each way keeps its own choice of these layers.
+ */
+export type Mode = 'normal' | 'sim';
+/** Not among them: the coasters and the zoo, which are buildings and fences as much as rides and animals, and only cost something beside them. */
+const STAY = new Set(['traffic', 'rides', 'zoolife']);
+export const simulated = (ls: readonly Layer[] = LAYERS) => ls.filter((l) => /^simulated/.test(l.note ?? '') && (l.group === 'Moving' || l.id === 'parked') && !STAY.has(l.id));
+const MODE = 'lb.mode', PLAIN = 'lb.layers.normal'; let way: Mode = 'sim';
+const kept = (k: string): Record<string, boolean> => { try { return JSON.parse(localStorage.getItem(k) ?? '{}') ?? {}; } catch { return {}; } };
+export const mode = () => way;
+/** Whether there is a choice: a city without made-up life has only one way to be seen. */
+export const twoModes = () => simulated().length > 0;
+/** The made-up layers as the visitor last had them in this way of seeing; by themselves none in normal, and the city's own choice in sim. */
+function dress() { const s = kept(way === 'normal' ? PLAIN : KEY); for (const l of simulated()) { if (way === 'normal') l.on = false; else { l.on = true; cityOn(l); } if (l.id in s) l.on = !!s[l.id]; } }
+export function setMode(m: Mode) { if (m === way) return; saveLayers(); way = m; try { localStorage.setItem(MODE, m); } catch { /* ignore */ } dress(); saveLayers(); }
+/** The way to start: the visitor's own, or by the kind of screen. */
+export const firstMode = (saved: string | null, phone: boolean): Mode => (saved === 'normal' || saved === 'sim' ? saved : phone ? 'normal' : 'sim');
 /** A layer that arrives after start (a baked overlay): placed before the last group, with the choice the visitor saved for it. */
 /** A link with a set of layers in it says what is on for this visit, over what this browser remembers. */
 const LINK = typeof location === 'undefined' ? null : setFrom(location.search);
@@ -120,9 +139,11 @@ export function addLayer(l: Layer) { if (LAYERS.some((x) => x.id === l.id)) retu
 export const sections = (folded = !!CITY.layersFolded) => ({ name: folded ? 'layersOpen' : 'layersShut', open: (kept: string[], g: string) => kept.includes(g) === folded, keep: (kept: string[], g: string, open: boolean) => (open === folded ? [...new Set([...kept, g])] : kept.filter((x) => x !== g)) });
 const HI = 'lb.highlight';
 try { const s: string[] = JSON.parse(localStorage.getItem(HI) ?? '[]'); for (const l of LAYERS) if (s.includes(l.id)) l.hi = true; } catch { /* private mode */ }
+{ let saved: string | null = null; try { saved = localStorage.getItem(MODE); } catch { /* private mode */ } way = firstMode(saved, typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches); if (!twoModes()) way = 'sim'; if (way === 'normal') dress(); }
 for (const l of LAYERS) fromLink(l);
+/* a link that shows made-up life is seen as it was sent */ if (LINK && simulated().some((l) => l.on)) way = 'sim';
 export const saveHighlights = () => { try { localStorage.setItem(HI, JSON.stringify(LAYERS.filter((l) => l.hi).map((l) => l.id))); } catch { /* ignore */ } };
-export const saveLayers = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(LAYERS.map((l) => [l.id, l.on])))); } catch { /* ignore */ } };
+export const saveLayers = () => { try { const now = Object.fromEntries(LAYERS.map((l) => [l.id, l.on])); if (way === 'normal') { const sims = simulated(), was = kept(KEY); localStorage.setItem(PLAIN, JSON.stringify(Object.fromEntries(sims.map((l) => [l.id, l.on])))); for (const l of sims) if (l.id in was) now[l.id] = was[l.id]; else delete now[l.id]; } localStorage.setItem(KEY, JSON.stringify(now)); } catch { /* ignore */ } };
 /** Drawn overlays, the weather and the simulated street cars have nothing to single out. Moving things glow; markers grow. */
 const QUIET = new Set((CITY.outlines ?? []).filter((o) => o.quiet).map((o) => o.id));
 export const canHighlight = (l: Layer) => !l.overlay && (!DRAWN.has(l.id) || QUIET.has(l.id) || l.id === 'power' || l.id === 'rails' || l.id === 'highways');

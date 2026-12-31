@@ -159,6 +159,10 @@ There is nothing to set up for walks, bike rides and drives (`web/src/live/outin
   drawn by lot and the layer says it is simulated. `all` lists places where every building is lit, such as a shopping district known for it, with `lat`, `lon`, `r` in metres,
   `colors` and, if they differ, its own `from` and `to`. Left out, there are none.
   `rides: true` strings the rides of a theme park with them as well (see `rides`).
+- **Normal and Sim.** Nothing to set: a city with simulated life gets two buttons at the top of the layers panel. Sim shows all of it. Normal
+  leaves out the people, the driving and parked cars as models, the crews, the boats and the freight trains, which are most of what the map asks of a
+  phone, and paints the street traffic on the roads. Phones start in Normal, everything else in Sim. Each keeps its own choice of these layers
+  (`simulated` and `setMode` in `web/src/live/layers.ts`).
 - **`layersFolded`.** `true` starts every section of the layers panel closed, which helps when there are many. What a visitor opens stays open for them.
 - **`treeLayer`.** `true` lists the trees as a layer, so that a visitor can switch them off. The street lamps stay.
 - **`districts`.** Outlines to switch on and click, such as tax districts: a `file` among the static files, in the form at the top of

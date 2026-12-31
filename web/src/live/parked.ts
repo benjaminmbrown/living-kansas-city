@@ -49,6 +49,7 @@ interface Mover { o: Trip; cx: number; cz: number; x: number; z: number; head: n
 /** What tools/bake/driveways.py writes: an index, and files of rows of x, z at the house's end of a driveway and metres from there to its other end, all in tenths of a metre. */
 export interface DrivewayIndex { asOf: string; cell: number; cells: string[] }
 export const mapped = (rows: number[][]): Drive[] => rows.map(([x, z, dx, dz]) => ({ x: x / 10, z: z / 10, sx: (x + dx) / 10, sz: (z + dz) / 10, wide: 3, paved: 'concrete' }));
+/** milliseconds of one frame that go into the next picture of parked cars at least */ const SLICE = 2;
 export class Parked {
   /** driveways that the map has, by squares of `cell` metres, those not asked for yet, and how to ask */ private real = new Map<string, Drive[]>(); private cell = 0; private unasked = new Set<string>(); private get: ((k: string) => Promise<number[][]>) | null = null;
   driveways(d: DrivewayIndex, get: (k: string) => Promise<number[][]>) { this.cell = d.cell; this.unasked = new Set(d.cells); this.get = get; }
@@ -72,29 +73,39 @@ export class Parked {
   /** The nearest car within `r` metres that is drawn now. */
   near(x: number, z: number, r = 9): [number, number] | null { if (!this.group.visible) return null; let best: [number, number] | null = null; const i = Math.floor(x / CELL), j = Math.floor(z / CELL), n = Math.ceil(r / CELL); for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) for (const q of this.shown.get((i + a) * 1e6 + j + b) ?? []) { const d = Math.hypot(q[0] - x, q[1] - z); if (d < r) { r = d; best = q; } } return best; }
   private share(x: number, z: number, n: Now, weekend: boolean, own: number) { if (this.busy(x, z, n)) return 0; const k = this.what(x, z); return k === null ? full(n.hour, weekend, own) : fullBy(k, n, own); }
-  private put(k: string, c: THREE.Color, seed: number) { let b = this.batch.get(k); if (!b) this.batch.set(k, (b = new Batch(MODELS[k].geo, false, this.group, (o) => this.en.casters.push(o)))); b.add(this.M, c, seed, 0); }
-  private clear() { if (!this.drawn) return; this.drawn = false; this.count = this.going = 0; this.moving.length = 0; this.shown.clear(); this.at.slot = -1; for (const m of [this.batch, this.wheels]) for (const b of m.values()) b.flush(); }
+  /** The next picture of those that stand, put together over some frames so that none of them waits for it; the last one stays until it is done. */
+  private work: Generator<void> | null = null; private next: { k: string; c: THREE.Color; m: THREE.Matrix4 }[] = [];
+  private put(k: string, c: THREE.Color) { this.next.push({ k, c, m: this.M.clone() }); }
+  private lay(k: string, c: THREE.Color, m: THREE.Matrix4) { let b = this.batch.get(k); if (!b) this.batch.set(k, (b = new Batch(MODELS[k].geo, false, this.group, (o) => this.en.casters.push(o)))); b.add(m, c, -1, 0); }
+  private clear() { this.work = null; if (!this.drawn) { this.at.slot = -1; return; } this.drawn = false; this.count = this.going = 0; this.moving.length = 0; this.shown.clear(); this.at.slot = -1; for (const m of [this.batch, this.wheels]) for (const b of m.values()) b.flush(); }
   update() {
     const en = this.en, p = en.rig.pose, more = en.city.more, show = this.on() && !!en.city.heightData && en.mpp < FAR * more; this.group.visible = show; if (!show) { this.clear(); return; }
     const reach = Math.min(900 * more, p.dist * 1.4 + 120), slot = Math.floor(this.clock() / 60000), n0 = this.now(), { hour, day } = n0, tiles = [...en.city.stalls(p.x, p.z, reach)], homes = [...en.city.driveways(p.x, p.z, reach), ...this.around(p.x, p.z, reach)], loaded = tiles.length + homes.length * 1000, was = this.at;
+    if (this.work) { if (this.work.next().done) this.work = null; this.move(); return; }
     if (was.slot === slot && was.tiles === loaded && Math.abs(was.hour - hour) < 0.2 && was.day === day && Math.hypot(p.x - was.x, p.z - was.z) < was.dist * 0.12 && Math.abs(p.dist / was.dist - 1) < 0.15) { this.move(); return; } this.at = { x: p.x, z: p.z, dist: p.dist, slot, tiles: loaded, hour, day };
-    this.count = 0; this.shown.clear(); this.drawn = true; const today = Math.floor(n0.month * 31 + n0.date), standing = homes.map(({ cx, cz, drives }) => { const l = this.left.get(drives); if (l?.day === today) return { cx, cz, at: l.at }; const at = inDrives(drives, cx, cz, today); this.left.set(drives, { day: today, at }); return { cx, cz, at }; }); let far = reach * 1.15; const most = MOST * more; /* too many: only the nearest */ { const steps = 24, n = new Array<number>(steps).fill(0); for (const { cx, cz, at } of tiles) for (let i = 0; i < at.length; i += 5) { const d = Math.max(Math.abs(cx + at[i] - p.x), Math.abs(cz + at[i + 2] - p.z)); if (d < far) n[Math.floor((d / far) * steps)] += 0.6; } for (const { cx, cz, at } of standing) for (const q of at) { const d = Math.max(Math.abs(cx + q[0] - p.x), Math.abs(cz + q[1] - p.z)); if (d < far) n[Math.floor((d / far) * steps)]++; } let sum = 0; for (let k = 0; k < steps; k++) if ((sum += n[k]) > most) { far *= Math.max(1, k) / steps; break; } }
-    const sec = this.clock() / 1000, rest = day === 0 || day === 6, n1 = { ...n0 }, old = this.trips; this.trips = new Map(); this.moving.length = 0;
+    this.work = this.build({ x: p.x, z: p.z }, reach, n0, tiles, homes); if (this.work.next().done) this.work = null; this.move();
+  }
+  private *build(p: { x: number; z: number }, reach: number, n0: Now, tiles: { cx: number; cz: number; at: Float32Array; out?: Float32Array }[], homes: { cx: number; cz: number; drives: Drive[] }[]): Generator<void> {
+    const en = this.en, more = en.city.more, { hour, day } = n0, slice = Math.max(SLICE, Math.min(250, en.frameMs) * 0.08); let end = performance.now() + slice, c = 0; const late0 = () => (++c & 31) === 0 && performance.now() > end;
+    let count = 0; const shown: typeof this.shown = new Map(), moving: Mover[] = []; this.next = []; const today = Math.floor(n0.month * 31 + n0.date), standing = homes.map(({ cx, cz, drives }) => { const l = this.left.get(drives); if (l?.day === today) return { cx, cz, at: l.at }; const at = inDrives(drives, cx, cz, today); this.left.set(drives, { day: today, at }); return { cx, cz, at }; }); let far = reach * 1.15; const most = MOST * more; /* too many: only the nearest */ { const steps = 24, n = new Array<number>(steps).fill(0); for (const { cx, cz, at } of tiles) for (let i = 0; i < at.length; i += 5) { const d = Math.max(Math.abs(cx + at[i] - p.x), Math.abs(cz + at[i + 2] - p.z)); if (d < far) n[Math.floor((d / far) * steps)] += 0.6; } for (const { cx, cz, at } of standing) for (const q of at) { const d = Math.max(Math.abs(cx + q[0] - p.x), Math.abs(cz + q[1] - p.z)); if (d < far) n[Math.floor((d / far) * steps)]++; } let sum = 0; for (let k = 0; k < steps; k++) if ((sum += n[k]) > most) { far *= Math.max(1, k) / steps; break; } }
+    const sec = this.clock() / 1000, rest = day === 0 || day === 6, n1 = { ...n0 }, old = this.trips, trips: typeof this.trips = new Map();
     for (const { cx, cz, at, out } of tiles) for (let i = 0; i < at.length; i += 5) {
+      if (late0()) { yield; end = performance.now() + slice; }
       const x = cx + at[i], z = cz + at[i + 2]; if (Math.abs(x - p.x) > far || Math.abs(z - p.z) > far) continue; const id = Math.round(x * 2) % 8191, on = Math.round(z * 2) % 8191; if (this.taken.has(Math.floor(x / 4) * 1e6 + Math.floor(z / 4))) continue;
       /* one stall after another changes, each every fifty minutes; whether a car comes is decided by the hour at which it does, so that nothing changes in between */ const u0 = sec / TURN + h21(id, on), e = Math.floor(u0), since = (u0 - e) * TURN, until = TURN - since, lot = h21(at[i + 4] + 1, Math.abs(Math.round(cx)) % 997), here = (k: number) => { n1.hour = (hour + ((k - u0) * TURN) / 3600 + 48) % 24; return h21(id + (k % 997), on + 3) < this.share(x, z, n1, rest, lot); };
       const is = here(e), soon = until < 66 && here(e + 1) !== is, late = !soon && since < LONGEST && here(e - 1) !== is; if (!is && !soon && !late) continue;
       const u = h21(id + 1, on + 7), v = h21(id + 5, on + 2), k = KINDS.find((q) => u < q[1])![0], turn = at[i + 3], head = turn + (v < 0.2 ? Math.PI : 0) + (v - 0.5) * 0.05, s = Math.sin(head), n = Math.cos(head), off = (h21(id + 9, on) - 0.5) * 0.3, X = x + n * off, Z = z + s * off, coat = COATS[Math.floor(v * COATS.length)];
-      if ((soon || late) && out) { const comes = soon ? !is : is, key = ((id + 8191) * 16384 + on + 8191) * 2 + Number(comes); let o = old.get(key); if (o === undefined) { o = trip(out, X - cx, Z - cz, turn, comes, v >= 0.2); if (o && crosses(o, at, X - cx, Z - cz)) o = null; } this.trips.set(key, o); if (o) { this.moving.push({ o, cx, cz, x: X, z: Z, head, k, coat, seed: u, comes, from: soon ? sec + until : sec - since }); continue; } } if (!is) continue;
+      if ((soon || late) && out) { const comes = soon ? !is : is, key = ((id + 8191) * 16384 + on + 8191) * 2 + Number(comes); let o = old.get(key); if (o === undefined) { o = trip(out, X - cx, Z - cz, turn, comes, v >= 0.2); if (o && crosses(o, at, X - cx, Z - cz)) o = null; } trips.set(key, o); if (o) { moving.push({ o, cx, cz, x: X, z: Z, head, k, coat, seed: u, comes, from: soon ? sec + until : sec - since }); continue; } } if (!is) continue;
       this.M.set(n, 0, -s, X, 0, 1, 0, Math.max(0, en.city.height(x, z)) + 0.04, s, 0, n, Z, 0, 0, 0, 1);
-      this.put(k, coat, -1); this.count++; const key = Math.floor(x / CELL) * 1e6 + Math.floor(z / CELL), l = this.shown.get(key); if (l) l.push([x, z]); else this.shown.set(key, [[x, z]]);
+      this.put(k, coat); count++; const key = Math.floor(x / CELL) * 1e6 + Math.floor(z / CELL), l = shown.get(key); if (l) l.push([x, z]); else shown.set(key, [[x, z]]);
     }
     for (const { cx, cz, at } of standing) for (const [dx, dz, head, u, v] of at) {
+      if (late0()) { yield; end = performance.now() + slice; }
       const x = cx + dx, z = cz + dz; if (Math.abs(x - p.x) > far || Math.abs(z - p.z) > far || this.taken.has(Math.floor(x / 4) * 1e6 + Math.floor(z / 4))) continue;
       const s = Math.sin(head), n = Math.cos(head), a = en.city.height(x + s * 1.4, z - n * 1.4), b = en.city.height(x - s * 1.4, z + n * 1.4); this.E.set(Math.atan2(a - b, 2.8), -head, 0); this.M.makeRotationFromEuler(this.E).setPosition(x, Math.max(0, (a + b) / 2) + 0.09, z);
-      this.put(KINDS.find((q) => u < q[1])![0], COATS[Math.floor(v * COATS.length)], -1); this.count++;
+      this.put(KINDS.find((q) => u < q[1])![0], COATS[Math.floor(v * COATS.length)]); count++;
     }
-    for (const b of this.batch.values()) b.flush(); this.move();
+    this.count = count; this.shown = shown; this.trips = trips; this.moving = moving; this.drawn = true; for (const { k, c, m } of this.next) this.lay(k, c, m); this.next = []; for (const b of this.batch.values()) b.flush();
   }
   /** Those that come and go. They have batches of their own, as they are put together again for every picture. */
   private move() {
