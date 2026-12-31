@@ -8,24 +8,24 @@ import type { Car } from './trips.ts';
 
 export type As = NonNullable<Car['as']>;
 /** The traffic that a car joins on the street, see live/cars.ts. */
-export interface Traffic { movers: Seen; room(x: number, z: number, head: number, kind: string, seed: number, calm: number): Car | null | undefined; enter(q: Car, x: number, y: number, z: number, head: number, v: number, as: As): void; turnOff(x: number, z: number, head: number, v: number, kinds: ReadonlySet<string>): Car | null | undefined; there(q: Car): boolean | null; turned(q: Car): { x: number; z: number; head: number; as: As }; clear(q: Car): void }
+export interface Traffic { movers: Seen; room(x: number, z: number, head: number, kind: string, seed: number, calm: number): Car | null | undefined; enter(q: Car, x: number, y: number, z: number, head: number, v: number, as: As): void; turnOff(x: number, z: number, head: number, v: number, kinds: ReadonlySet<string>): Car | null | undefined; there(q: Car): boolean | null; turned(q: Car): { x: number; z: number; head: number; as: As }; clear(q: Car): void; /** can nobody see a car there now? */ hidden(x: number, z: number): boolean }
 /** How far one has got: seconds they had to wait, how long they had driven when last looked at, the place kept for them on the street, and whether they are part of the traffic by now or go on without it. */
 interface Way { held: number; last: number; place: Car | null; done: '' | 'joined' | 'alone' }
 /** seconds one waits for a gap at most, seconds after which a smaller one will do, and seconds that the next car behind has to be away, at first and then */
 export const PATIENT = 90; const SOON = 12, CALM = 5, BRISK = 1.7, /** metres between the middles of two that leave: from here on the one behind is slower, and stands */ LOOK = 11, NEAR = 5.5;
 
 /** One who comes: the car of the traffic that is to turn off here, how far it was from its way then, and whether it is on its way in, off the street, or comes without the traffic. */
-interface Come { held: number; q: Car | null; x: number; z: number; turn: number; done: '' | 'in' | 'off' | 'alone' }
-/** seconds one looks for somebody who comes along; after that a car comes by itself */
-const SEEK = 80;
+interface Come { held: number; q: Car | null; x: number; z: number; turn: number; done: '' | 'in' | 'off' | 'alone' | 'none' }
+/** seconds one looks for somebody who comes along before a car may set out by itself, but only from where nobody sees it, and after which none comes at all */
+const SEEK = 20, LAST = 110;
 export class Leaving {
-  private comes = new WeakMap<Trip, Come>(); /** how many turned off the street, and how many came without the traffic */ came = { turned: 0, alone: 0 };
+  private comes = new WeakMap<Trip, Come>(); /** how many turned off the street, and how many came without the traffic, and how many not at all */ came = { turned: 0, alone: 0, none: 0 };
   /** The same for one who comes: a car of the traffic slows down, turns off and parks. Infinity as long as there is none. `took` is told what it looks like, and its number there. */
-  come(o: Trip, t: number, cx: number, cz: number, kinds: ReadonlySet<string>, took: (as: As, id: number) => void): number {
-    const f = this.traffic; let w = this.comes.get(o); if (!w) { if (t < 0) return t; this.comes.set(o, (w = { held: 0, q: null, x: 0, z: 0, turn: 0, done: !f || o.turns === undefined || t > 2 ? 'alone' : '' })); } if (w.done === 'alone' || !f) return t - w.held;
+  come(o: Trip, t: number, cx: number, cz: number, kinds: ReadonlySet<string>, took: (as: As, id: number) => void, none: () => void = () => {}): number {
+    const f = this.traffic; let w = this.comes.get(o); if (!w) { if (t < 0) return t; this.comes.set(o, (w = { held: 0, q: null, x: 0, z: 0, turn: 0, done: !f || o.turns === undefined || t > 2 ? 'alone' : '' })); } if (w.done === 'none') return Infinity; if (w.done === 'alone' || !f) return t - w.held;
     if (!w.done) {
       const [x, z, h] = where(o, o.turns!); if (w.q) { const on = f.there(w.q); if (on === null) w.q = null; else if (on) { const c = f.turned(w.q); w.x = c.x - cx - x; w.z = c.z - cz - z; w.turn = Math.atan2(Math.sin(c.head - h), Math.cos(c.head - h)); w.held = t - o.turns!; w.done = 'in'; this.came.turned++; took(c.as, w.q.id); return o.turns!; } }
-      if (!w.q) { const q = f.turnOff(cx + x, cz + z, h, speed(o, o.turns!), kinds); if (q === undefined || (!q && t > SEEK)) { w.done = 'alone'; w.held = t; this.came.alone++; return 0; } w.q = q; } return Infinity;
+      if (!w.q) { const q = f.turnOff(cx + x, cz + z, h, speed(o, o.turns!), kinds); const [sx, sz] = where(o, 0); if (!q && t > LAST) { w.done = 'none'; this.came.none++; none(); return Infinity; } if (q === undefined || (!q && t > SEEK && f.hidden(cx + sx, cz + sz))) { w.done = 'alone'; w.held = t; this.came.alone++; return 0; } w.q = q; } return Infinity;
     }
     t -= w.held; if (w.done === 'in' && t > o.off!) { w.done = 'off'; f.clear(w.q!); } return t;
   }

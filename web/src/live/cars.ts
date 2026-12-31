@@ -134,7 +134,7 @@ export class Cars {
   there(q: Car) { return this.trips.there(q, U.uTime.value); }
   /** It turns off now: where it is, which way it points, and what it looks like. */
   turned(q: Car): { x: number; z: number; head: number; as: NonNullable<Car['as']> } { const now = U.uTime.value, [x, , z, ux, uz] = this.trips.place(q, q.long / 2, now), { kind, paint, own } = this.look(q); this.trips.turned(q, now); return { x, z, head: Math.atan2(ux, -uz), as: { kind, paint, own } }; }
-  clear(q: Car) { this.trips.clear(q); }
+  clear(q: Car) { this.trips.clear(q); } hidden(x: number, z: number) { return !this.seen(x, Math.max(0, this.en.city.height(x, z)), z, 10); }
   private look(q: Car): Look { if (q.as) return { ...q.as, haul: '', hauled: '' }; const snow = U.uSnow.value > 0.25, l = this.looks.get(q); if (l && l.snow === snow) return l.look; const n = look(q.road, q.seed); this.looks.set(q, { snow, look: n }); return n; }
   update() {
     const en = this.en, p = en.rig.pose, reach = en.mpp < FAR * en.city.more && this.on() && !!en.city.heightData ? Math.min(1500 * en.city.quality * en.city.more, p.dist * 1.4 + 520) * this.span : 0, now = U.uTime.value; this.movers.clear(); U.uCars.value.set(p.x, p.z, reach); this.group.visible = reach > 0; this.count = 0; let beams = 0; this.enough = performance.now() + 2.5;
