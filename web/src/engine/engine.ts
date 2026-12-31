@@ -100,7 +100,7 @@ export class Engine {
   }
   /** Render a hand-picked list of objects, whatever their current visibility. */
   private drawList(list: THREE.Object3D[], cam: THREE.Camera, rt: THREE.WebGLRenderTarget, depthOnly: boolean) {
-    const saved: [any, any, boolean][] = []; for (const o of list as any[]) { saved.push([o, o.material, o.visible]); if (depthOnly) o.material = o.userData.depth ?? depthMaterial; o.visible = true; }
+    const saved: [any, any, boolean][] = []; for (const o of list as any[]) { saved.push([o, o.material, o.visible]); if (depthOnly) { o.material = o.userData.depth ?? depthMaterial; /* what hangs on it, such as the net of a goal, would be drawn in its colours and read the shadows that are being written: it throws none */ for (const c of o.children) { saved.push([c, c.material, c.visible]); c.visible = false; } } o.visible = true; }
     this.sScene.children = list as any; this.sScene.matrixWorldAutoUpdate = false; this.r.setRenderTarget(rt); this.r.clear(); this.r.render(this.sScene, cam); this.sScene.children = []; for (const [o, m, v] of saved) { o.material = m; o.visible = v; }
   }
   /** The city mirrored about the waterline, for the water to reflect. Vertical flip in clip space keeps triangle winding. */
