@@ -219,7 +219,7 @@ void main(){
   if(uTrafficOn>.5&&m>=30&&m<=32&&vW8<63.4&&vInfo<250.&&distance(vW.xz,uCars.xy)>=uCars.z){
     float n=max(1.,floor(mod(vInfo,16.)+.5)), one=step(15.5,mod(vInfo,32.)), hw=vW8*.5, lw=(hw*2.-(m==32?2.4:m==31?1.6:2.))/n, d=vAcross*hw+lw*n*.5, ln=floor(d/lw);
     if(ln>=0.&&ln<n){
-      float dir=one>.5?1.:(ln>=n*.5?1.:-1.); float gone=(m==32?uDrive.z:m==31?uDrive.y:uDrive.x)*(.9+.2*h11(ln+3.)); float gap=m==32?42.:m==31?38.:74.;
+      float dir=one>.5?1.:(ln>=floor(n*.5)?1.:-1.); /* as the yellow line is painted */ float gone=(m==32?uDrive.z:m==31?uDrive.y:uDrive.x)*(.9+.2*h11(ln+3.)); float gap=m==32?42.:m==31?38.:74.;
       float s=dir*vAlong-gone; float cell=floor(s/gap); float rd=floor(vRoad+.5), thru=step(127.5,rd), r=h21(vec2(cell+ln*17.+rd*61.,floor(vInfo)+7.+rd*3.)); // each piece of road draws its own lot (roads.ts)
       // which way the road runs here, from how the distance along it changes, and so whether this lane leads towards the middle of the city (0,0) or away from it
       vec2 px1=dFdx(vW.xz), py1=dFdy(vW.xz); float det=px1.x*py1.y-px1.y*py1.x; vec2 way=vec2(dFdx(vAlong)*py1.y-dFdy(vAlong)*px1.y,dFdy(vAlong)*px1.x-dFdx(vAlong)*py1.x)/(abs(det)<1e-9?1e-9:det);

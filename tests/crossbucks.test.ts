@@ -2,11 +2,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CITY } from '../shared/city.ts';
 import type { Lanes } from '../web/src/engine/roads.ts';
-import { type Hold, spots, type Spot } from '../web/src/live/cars.ts';
 import { type CrossingFile, flash, swing, taken } from '../web/src/live/crossbucks.ts';
-import { type Line, linesOn } from '../web/src/live/queues.ts';
+import { linesOn } from '../web/src/live/queues.ts';
 import { RAIL } from '../web/src/live/signs.ts';
 import { Timetable, type TrainFile } from '../web/src/live/trains.ts';
+import { road } from './helpers/streets.ts';
 
 const read = <T>(path?: string): T | null => { const u = new URL(`../cities/${CITY.id}/static${path ?? '/none'}`, import.meta.url); return path && existsSync(u) ? (JSON.parse(readFileSync(u, 'utf8')) as T) : null; };
 describe('a railroad crossing', () => {
@@ -19,10 +19,9 @@ describe('a railroad crossing', () => {
   it('flashes its two lamps in turn', () => { const l = Array.from({ length: 12 }, (_, k) => flash(k * 0.6 + 0.1, 0)); expect(l).toEqual([0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]); });
 });
 describe('the traffic at a railroad crossing', () => {
-  const drive = (shut: (t: number) => boolean, see: (t: number, noses: Map<number, number>) => void) => { let now = 0; const on: Hold['lanes'] = new Map(), lines: Line[] = [{ s: 600, kind: RAIL, value: 0, shut: () => shut(now) }]; for (let k = 0; k < 2400; k++) { now = k * 0.1; const t = 1000 + now, out: Spot[] = []; spots(31, 60, 4, 9, 0, 1000, [0, t * 10, 0], () => 0.8, out, { lines: (d) => (d > 0 ? lines : []), now: t, pace: 10, long: () => 5, lanes: on }); see(now, new Map(out.filter((c) => c.dir > 0).map((c) => [c.seed, c.at + 2.5]))); } };
-  const passes = (shut: (t: number) => boolean) => { const at: number[] = []; let was = new Map<number, number>(); drive(shut, (t, is) => { for (const [k, s] of is) { const p = was.get(k); if (p !== undefined && p < 599.9 && s >= 599.9 && s - p < 5) at.push(t); } was = is; }); return at; };
-  it('waits while it is closed, and goes on when it opens', () => { const at = passes((t) => t > 60 && t < 140); expect(at.filter((t) => t < 60).length).toBeGreaterThan(5); expect(at.filter((t) => t > 66 && t < 140)).toEqual([]); expect(at.filter((t) => t > 141 && t < 170).length).toBeGreaterThan(5); });
-  it('does not slow down for one that is open', () => { const open = passes(() => false).length; let n = 0, was = new Map<number, number>(); const on: Hold['lanes'] = new Map(); for (let k = 0; k < 2400; k++) { const out: Spot[] = []; spots(31, 60, 4, 9, 0, 1000, [0, (1000 + k * 0.1) * 10, 0], () => 0.8, out, { lines: () => [], now: 0, pace: 10, long: () => 5, lanes: on }); const is = new Map(out.filter((c) => c.dir > 0).map((c) => [c.seed, c.at + 2.5])); for (const [i, s] of is) { const p = was.get(i); if (p !== undefined && p < 599.9 && s >= 599.9 && s - p < 5) n++; } was = is; } expect(Math.abs(open - n)).toBeLessThan(4); });
+  const passes = (shut: (t: number) => boolean) => { const at: number[] = []; let now = 0; road([{ s: 600, kind: RAIL, value: 0, shut: () => shut(now) }], 240, (t, _, over) => { now = t; for (const s of over) if (s === 600) at.push(t); }); return at; };
+  it('waits while it is closed, and goes on when it opens', () => { const at = passes((t) => t > 90 && t < 170); expect(at.filter((t) => t < 90).length).toBeGreaterThan(4); expect(at.filter((t) => t > 96 && t < 170)).toEqual([]); expect(at.filter((t) => t > 171 && t < 200).length).toBeGreaterThan(5); });
+  it('does not slow down for one that is open', () => { let slow = 99; road([{ s: 600, kind: RAIL, value: 0, shut: () => false }], 120, (_, cars) => { for (const c of cars) if (c.x > 0 && c.x < 200) slow = Math.min(slow, c.v); }); expect(slow).toBeGreaterThan(7); });
   it('stops before the signs on its own side only', () => { // a road to the east, z south: those who go east have the signs to the south
     const l = { at: new Float32Array([0, 0, 0, 0, 200, 0, 0, 200]) } as unknown as Lanes, w = { from: 0, to: 2, mat: 31, wide: 32, info: 2, a: 0, b: 200 }, s = [{ x: 95, z: 5, head: Math.PI / 2, kind: RAIL, guess: true, value: 0, shut: () => true }]; const [q] = linesOn(l, w, 1, s, [], 0, 0); expect(q.s).toBeGreaterThan(90); expect(q.s).toBeLessThan(95); expect(q.shut!()).toBe(true); expect(linesOn(l, w, -1, s, [], 0, 0)).toEqual([]);
   });

@@ -14,6 +14,7 @@ describe('simulated vehicles as models', () => {
     const two = all(30, 31, 2, 5, 4000, 0, 1); expect(two.length).toBeGreaterThan(90); for (const s of two) expect(Math.sign(s.side)).toBe(s.dir); // to the right as seen along the road is the right of who drives along it
     expect(new Set(all(32, 60, 3 + 16, 5, 3000, 0, 1).map((s) => s.dir))).toEqual(new Set([1]));
   });
+  it('paints them on the same side of the yellow line as the lanes they get when they come near', () => { for (const n of [2, 3, 5]) { const line = (Math.floor(n / 2) - n / 2) * ((60 / 4 - 1.6) / n); for (const s of all(31, 60, n, 5, 3000, 0, 1)) expect(Math.sign(s.side - line), `${n} lanes`).toBe(s.dir); } });
   it('moves each vehicle forward in its lane, and leaves room for a big rig behind another', () => {
     const a = all(32, 60, 4, 9, 2000, 100, 1), b = all(32, 60, 4, 9, 2000, 101, 1), next = (s: Spot) => b.find((t) => t.seed === s.seed && t.side === s.side);
     let moved = 0; for (const s of a) { const t = next(s); if (t) { expect((t.at - s.at) * s.dir).toBeGreaterThan(0.8); expect((t.at - s.at) * s.dir).toBeLessThan(1.2); moved++; } } expect(moved).toBeGreaterThan(100);

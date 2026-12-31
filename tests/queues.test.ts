@@ -1,26 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Lanes } from '../web/src/engine/roads.ts';
-import { type Hold, spots, type Spot } from '../web/src/live/cars.ts';
-import { clear, crossable, Lane, type Line, linesOn } from '../web/src/live/queues.ts';
-import { lampOn, SIGNAL, STOP, type Sign } from '../web/src/live/signs.ts';
+import { clear, crossable, type Line, linesOn } from '../web/src/live/queues.ts';
+import { SIGNAL, STOP, type Sign } from '../web/src/live/signs.ts';
 
-const AVENUE = 31, PACE = 10, LONG = 5, long = (seed: number) => (seed < 0.1 ? 20 : LONG), sig = (across: number, own: number, heads = 2) => across | (own << 1) | ((heads - 1) << 6);
-/** The vehicles of a 1 km avenue with two lanes each way, over time. `lines` are those of the drivers who go along it. */
-function run(lines: Line[], from: number, secs: number, dt: number, see: (t: number, cars: Spot[]) => void, busy = 0.72, pace = PACE) {
-  const on: Hold['lanes'] = new Map(); for (let k = 0; k * dt <= secs; k++) { const t = from + k * dt, out: Spot[] = []; spots(AVENUE, 60, 4, 9, 0, 1000, [0, (t * pace) % 60000, 0], () => busy, out, { lines: (d) => (d > 0 ? lines : []), now: t % 3600, pace, long, lanes: on }); see(t % 3600, out); }
-}
-const lanes = (cars: Spot[]) => { const m = new Map<number, Spot[]>(); for (const c of cars) if (c.dir > 0) m.set(c.side, [...(m.get(c.side) ?? []), c]); for (const l of m.values()) l.sort((a, b) => b.at - a.at); return [...m.values()]; };
-
-describe('cars at a red light', () => {
-  const one = [{ s: 600, kind: SIGNAL, value: sig(0, 3) }], three = [{ s: 200, kind: SIGNAL, value: sig(0, 3) }, { s: 420, kind: SIGNAL, value: sig(1, 4) }, { s: 800, kind: SIGNAL, value: sig(0, 5) }];
-  it('do not cross the line while the lamp is red', () => { for (const L of [one, three]) { const was = new Map<number, number>(); let crossed = 0; run(L, 1000, 240, 0.1, (t, cars) => { for (const c of cars) { if (c.dir < 0) continue; const nose = c.at + long(c.seed) / 2, k = c.seed, p = was.get(k); if (p != null) for (const l of L) if (p < l.s - 0.05 && nose >= l.s - 0.05 && nose - p < 5) { crossed++; expect(lampOn(l.value, t) === 0, `at ${t.toFixed(1)}`).toBe(false); } was.set(k, nose); } }); expect(crossed).toBeGreaterThan(40); } });
-  it('never go backwards, nor faster than the lane, nor jump, also where the clock starts over', () => { for (const from of [1000, 3500]) { const was = new Map<number, number>(); let most = 0, least = 0; run(three, from, 200, 0.05, (t, cars) => { for (const c of cars) { if (c.dir < 0) continue; const p = was.get(c.seed); if (p != null && Math.abs(p - c.at) < 500) { most = Math.max(most, c.at - p); least = Math.min(least, c.at - p); } was.set(c.seed, c.at); } }); expect(least).toBeGreaterThan(-0.001); expect(most).toBeLessThan(PACE * 1.11 * 0.05 + 0.02); expect(most).toBeGreaterThan(0.4); } });
-  it('never stand or drive in one another', () => { let least = 99; run(three, 1000, 400, 0.5, (t, cars) => { for (const l of lanes(cars)) for (let k = 1; k < l.length; k++) least = Math.min(least, l[k - 1].at - l[k].at - (long(l[k - 1].seed) + long(l[k].seed)) / 2); }, 0.95); expect(least).toBeGreaterThan(1); });
-  it('stand in a row before the line, and are off again when it is green', () => { let red = 0, green = 0; const p = new Map<number, number>(); run(one, 1000, 400, 0.5, (t, cars) => { let n = 0; for (const c of cars) if (c.dir > 0) { if (c.at < 600 && c.at > 500 && Math.abs((p.get(c.seed) ?? -9) - c.at) < 0.02) n++; p.set(c.seed, c.at); } const lamp = lampOn(one[0].value, t); if (lamp === 0 && lampOn(one[0].value, t + 2) === 2) { red++; expect(n).toBeGreaterThan(5); } if (lamp === 2 && lampOn(one[0].value, t + 2) === 1) { green++; expect(n).toBe(0); } }); expect(red).toBeGreaterThan(3); expect(green).toBeGreaterThan(3); });
-  it('come through in the same number as without a light', () => { const pass = (L: Line[]) => { const by = new Set<number>(); run(L, 1000, 900, 1, (_, cars) => { for (const c of cars) if (c.dir > 0 && c.at > 950) by.add(c.seed); }); return by.size; }; expect(pass(one) / pass([])).toBeGreaterThan(0.94); expect(pass(one) / pass([])).toBeLessThan(1.03); });
-  it('each stand at a stop sign before they pass it, and go on', () => { const was = new Map<number, number>(), slow = new Map<number, number>(); let passed = 0; run([{ s: 600, kind: STOP, value: 0 }], 1000, 300, 0.1, (_, cars) => { for (const c of cars) { if (c.dir < 0) continue; const nose = c.at + long(c.seed) / 2, p = was.get(c.seed); if (p != null && nose > 596 && nose < 600) slow.set(c.seed, Math.min(slow.get(c.seed) ?? 99, (nose - p) / 0.1)); if (p != null && p < 600 && nose >= 600) { passed++; expect(slow.get(c.seed) ?? 99).toBeLessThan(0.5); } was.set(c.seed, nose); } }, 0.15); expect(passed).toBeGreaterThan(10); });
-  it('leave a road without signals as it was', () => { const a: Spot[] = [], b: Spot[] = []; spots(AVENUE, 60, 4, 9, 0, 1000, [0, 777, 0], () => 0.7, a); spots(AVENUE, 60, 4, 9, 0, 1000, [0, 777, 0], () => 0.7, b, { lines: () => [], now: 5, pace: 10, long, lanes: new Map() }); expect(b).toEqual(a); });
-});
+const sig = (across: number, own: number, heads = 2) => across | (own << 1) | ((heads - 1) << 6);
 describe('giving way after a stop sign', () => {
   // one stands at 0,0 and wants to go north (z falls); the street ahead runs east and west some 12 m on
   const sign: Line = { s: 0, kind: STOP, value: 0, at: { x: 0, z: 0, ux: 0, uz: -1 } }, go = (...o: [number, number, number, number][]) => clear(sign, o.map(([x, z, vx, vz]) => ({ x, z, vx, vz })));
@@ -28,8 +11,6 @@ describe('giving way after a stop sign', () => {
   it('goes when they are far off, gone by, standing, driving away, or on another street further on', () => { expect(go([-80, -12, 10, 0])).toBe(true); expect(go([9, -12, 10, 0])).toBe(true); expect(go([-12, -12, 0.2, 0])).toBe(true); expect(go([-20, -12, -10, 0])).toBe(true); expect(go([-20, -60, 10, 0])).toBe(true); expect(go([-20, 15, 10, 0])).toBe(true); });
   it('does not mind those who go the same way or come towards them', () => { expect(go([0, 12, 0, -8], [4, -40, 0, 8])).toBe(true); });
   it('does not wait for oneself, who already looks round the corner', () => { for (const deg of [30, 45, 60, -45]) { const a = (deg * Math.PI) / 180, me = { x: 0.8, z: 2, vx: Math.sin(a) * 8, vz: -Math.cos(a) * 8 }; expect(clear(sign, [me], me)).toBe(true); expect(clear(sign, [me, { x: -30, z: -12, vx: 10, vz: 0 }], me)).toBe(false); } });
-  const left = (free: () => boolean) => { const lane = new Lane([{ ...sign, s: 100 }], 0, 200), feed = { place: (c: number) => (c === 0 ? 60 : null), number: () => 0, long: () => 5 }; for (let t = 0; t < 60; t += 0.1) { lane.run(1000 + t, 0.001, feed, 0, free); if (!t) { lane.cars.splice(0, 9, { s: 97.5, v: 0, long: 5, c: 0 }); } if (lane.cars[0]?.ok) return t; } return Infinity; };
-  it('stands for as long as the street is busy, but not for ever', () => { expect(left(() => true)).toBeLessThan(2); const long = left(() => false); expect(long).toBeGreaterThan(10); expect(long).toBeLessThan(20); });
 });
 describe('crossing a street on foot', () => {
   // from the curb at 0,0 north over a street 12 m wide: nine seconds' walk

@@ -1,9 +1,8 @@
 import type { Lanes } from '../engine/roads.ts';
-import { lampOn, RAIL, SIGNAL, STOP, type Sign } from './signs.ts';
+import { RAIL, SIGNAL, STOP, type Sign } from './signs.ts';
 
 /**
- * How the simulated traffic waits at red lights, stop signs and closed railroad crossings. On a road without signals a vehicle goes on at the pace of its lane for ever (live/cars.ts). On one that has some, each follows the one ahead, keeps
- * its distance, stops for a light that is not green unless it is too near to, and for a moment at a stop sign. When a light is green is made up, as the lamps are (live/signs.ts). No browser parts in here. x is east, z south, in metres.
+ * Where the simulated traffic (live/trips.ts) stops for red lights, stop signs and closed railroad crossings, and when the way is free. When a light is green is made up, as the lamps are (live/signs.ts). No browser parts in here. x is east, z south, in metres.
  */
 export interface Piece { from: number; to: number; mat: number; wide: number; info: number; a: number; b: number }
 /** A line to stop at: metres along the road, counted the way one drives on it (so against a road that is drawn the other way they are negative). */
@@ -11,8 +10,7 @@ export interface Line { s: number; kind: number; value: number; /** of a stop si
 /** One on the road as others see them: where, and metres a second each way. */
 export interface Mover { x: number; z: number; vx: number; vz: number }
 
-const /** m/s² to get away and to brake with */ AWAY = 2.2, BRAKE = 2.6, /** the hardest one brakes for a yellow light */ HARD = 3.4, /** metres left between two that stand, and seconds between two that drive */ ROOM = 2.4, APART = 1.1, /** seconds in one step, and in one of those that go before the first picture */ STEP = 0.1, FIRST = 0.4, WARM = 100, /** seconds one stands at a stop sign */ DWELL = 1.2, /** and at most, however busy the street ahead is */ PATIENCE = 14, /** metres past the line that count as the crossing, and seconds one looks ahead */ DEEP = 30, AHEAD = 3.8, /** seconds between somebody on foot and a car that goes by before or after them */ MISS = 2.2;
-interface Car { /** its nose */ s: number; v: number; long: number; c: number; /** the stop sign it has stood at, and for how long */ ok?: Line; stood?: number }
+export const /** m/s² to get away and to brake with */ AWAY = 2.2, BRAKE = 2.6, /** the hardest one brakes for a yellow light */ HARD = 3.4, /** metres left between two that stand, and seconds between two that drive */ ROOM = 2.4, APART = 1.1,  STEP = 0.1, FIRST = 0.4, WARM = 100, /** seconds one stands at a stop sign */ DWELL = 1.2, /** and at most, however busy the street ahead is */ PATIENCE = 14, /** metres past the line that count as the crossing, and seconds one looks ahead */ DEEP = 30, AHEAD = 3.8, /** seconds between somebody on foot and a car that goes by before or after them */ MISS = 2.2;
 /** May one who has stood at a stop sign go? Not while the way of somebody who is moving crosses theirs in the next few seconds. */
 export function clear(l: Line, others: Iterable<Mover>, /** oneself, if among them */ me?: Mover | null): boolean {
   const a = l.at; if (!a) return true;
@@ -25,34 +23,6 @@ export function crossable(a: [number, number], b: [number, number], others: Iter
   for (const o of others) { const v = Math.hypot(o.vx, o.vz); if (v < 1) continue; const D = ux * o.vz - uz * o.vx; if (Math.abs(D) < 0.3 * v) continue; const x = o.x - a[0], z = o.z - a[1], on = (x * o.vz - z * o.vx) / D, t = (x * uz - z * ux) / D; if (on > -0.5 && on < L + 0.5 && Math.abs(t - on / pace) < MISS) return false; }
   return true;
 }
-/** What the lane is fed from: the place of the car of number `c` if none ever waited, at the time of the call, or null for a gap; the numbers fall from the front to the back. */
-export interface Feed { place: (c: number) => number | null; number: (s: number) => number; long: (c: number) => number }
-
-/** One lane of a road with signals, over time. */
-export class Lane {
-  cars: Car[] = []; private t = NaN; private next = 0; private was = NaN;
-  /** `a` and `b` are where the lane begins and ends. It is run from a little before a line that lies before its beginning, so that nobody comes out of a crossing while the light is red. */
-  constructor(private lines: readonly Line[], a: number, private b: number) { this.a = Math.min(a, ...lines.map((l) => l.s - 45)); }
-  private a: number;
-  /** Brings it to the time `now`. Seen for the first time, or again after a while, it begins some way back, so that the queues are there. */
-  run(now: number, v: number, feed: Feed, gone: number, /** whether the street ahead of a stop sign is free */ free: (l: Line) => boolean = () => true) {
-    let past = now - this.t; if (past < -3500) past += 3600; const same = past >= 0 && past < 4 && Math.abs(gone - this.was - v * past) < 20; this.was = gone; this.t = now;
-    if (!same) { this.cars = []; const back = WARM * v; for (let c = feed.number(this.b + back); ; c--) { const s = feed.place(c); if (s != null && s - back < this.a) { this.next = c; break; } if (s == null) { if (c < feed.number(this.a + back) - 2) { this.next = c; break; } continue; } if (s - back <= this.b) this.cars.push({ s: s - back, v, long: feed.long(c), c }); } for (let left = WARM; left > 1e-6; left -= FIRST) this.step(now - left + FIRST, FIRST, v, feed, left - FIRST); return; }
-    for (let left = past; left > 1e-6; left -= STEP) { const dt = Math.min(STEP, left); this.step(now - left + dt, dt, v, feed, left - dt, free); }
-  }
-  /** To the time `t`, which is `ago` seconds before the feed's. */
-  private step(t: number, dt: number, v0: number, feed: Feed, ago: number, free: (l: Line) => boolean = () => true) {
-    let tail = Infinity, fast = 0;
-    for (const q of this.cars) {
-      const room = (gap: number, dv: number) => { const want = ROOM + Math.max(0, q.v * APART + (q.v * dv) / (2 * Math.sqrt(AWAY * BRAKE))); return (want / Math.max(0.1, gap)) ** 2; }; let r = tail < Infinity ? room(tail - q.s, q.v - fast) : 0;
-      for (const l of this.lines) if (l.s > q.s) { if (l.shut && !l.shut()) continue; if (l.kind === STOP) { if (q.ok === l) continue; const gap = l.s - q.s; if (gap < 80) r = Math.max(r, room(gap + 1.6, q.v)); if (gap < 3 && q.v < 0.4 && (q.stood = (q.stood ?? 0) + dt) > DWELL && (q.stood > PATIENCE || free(l))) { q.ok = l; q.stood = 0; } break; } const gap = l.s - q.s; if (gap < 120 && (l.shut || lampOn(l.value, (t + 3600) % 3600) !== 2) && (q.v * q.v) / (2 * HARD) < gap) r = Math.max(r, room(gap + 1.6, q.v)); break; }
-      const pull = AWAY * (1 - (q.v / v0) ** 4 - r); q.v = Math.min(v0, Math.max(0, q.v + Math.max(-7, pull) * dt)); q.s = Math.max(q.s, Math.min(q.s + q.v * dt, tail - 1.2)); tail = q.s - q.long; fast = q.v;
-    }
-    while (this.cars.length && this.cars[0].s - this.cars[0].long > this.b) this.cars.shift();
-    for (let n = 0; n < 40; n++) { const s = feed.place(this.next); if (s == null) { if (this.next < feed.number(this.a) - 3) break; this.next--; continue; } if (s - v0 * ago < this.a) break; const long = feed.long(this.next); if (tail > this.a + ROOM) { this.cars.push({ s: this.a, v: Math.min(v0, Math.max(0, (tail - this.a) / 2)), long, c: this.next }); tail = this.a - long; } this.next--; /* one that finds no room stays away */ }
-  }
-}
-
 const NEAR = 48, /** metres from the edge of the street that is crossed to the line, with the crosswalk between them */ BEFORE = 5.4;
 /** The signals and stop signs along a piece of road, one way (`dir` 1) or the other. A signal's pole stands on the far right corner, so its line is before the streets that are crossed there. `others` are the roads around. */
 export function linesOn(l: Lanes, w: Piece, dir: 1 | -1, signs: Iterable<Sign>, others: readonly [Lanes, Piece][], cx: number, cz: number): Line[] {
