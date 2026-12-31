@@ -3,62 +3,88 @@
     "party": {"title": "Vrolijk geroezemoes tijdens een 5 mei viering", "by": "Netherlands Institute for Sound and Vision", "page": "https://commons.wikimedia.org/wiki/File:Vrolijk_geroezemoes_tijdens_een_5_mei_viering_-_SoundCloud_-_Beeld_en_Geluid.ogg", "licence": "CC BY-SA 3.0", "terms": "https://creativecommons.org/licenses/by-sa/3.0"},
     "garden": {"title": "Artis, geroezemoes van publiek in een tuin", "by": "Netherlands Institute for Sound and Vision", "page": "https://commons.wikimedia.org/wiki/File:Artis,_geroezemoes_van_publiek_in_een_tuin_-_SoundCloud_-_Beeld_en_Geluid.ogg", "licence": "CC BY-SA 3.0", "terms": "https://creativecommons.org/licenses/by-sa/3.0"},
     "square": {"title": "Algemeen rumoer en geroezemoes", "by": "Netherlands Institute for Sound and Vision", "page": "https://commons.wikimedia.org/wiki/File:Algemeen_rumoer_en_geroezemoes_-_SoundCloud_-_Beeld_en_Geluid.ogg", "licence": "CC BY-SA 3.0", "terms": "https://creativecommons.org/licenses/by-sa/3.0"},
-    "canteen": {"title": "High school cafeteria", "by": "aradlaw", "page": "https://commons.wikimedia.org/wiki/File:High_school_cafeteria.ogg", "licence": "Public domain"},
     "race": {"title": "Circuit Zandvoort, rumoerige menigte bij een wielerwedstrijd", "by": "Netherlands Institute for Sound and Vision", "page": "https://commons.wikimedia.org/wiki/File:Circuit_Zandvoort,_rumoerige_menigte_bij_een_wielerwedstrijd_-_SoundCloud_-_Beeld_en_Geluid.ogg", "licence": "CC BY-SA 3.0", "terms": "https://creativecommons.org/licenses/by-sa/3.0"},
     "store": {"title": "Rumoerige menigte voor een warenhuis", "by": "Netherlands Institute for Sound and Vision", "page": "https://commons.wikimedia.org/wiki/File:Rumoerige_menigte_voor_een_warenhuis_-_SoundCloud_-_Beeld_en_Geluid.ogg", "licence": "CC BY-SA 3.0", "terms": "https://creativecommons.org/licenses/by-sa/3.0"},
     "stadium": {"title": "Match amical France-USA - 58241 spectateurs - Action ratée sur faute 21h38", "by": "Romainbehar", "page": "https://commons.wikimedia.org/wiki/File:Match_amical_France-USA_-_58241_spectateurs_-_Action_rat%C3%A9e_sur_faute_21h38.ogg", "licence": "CC0", "terms": "https://creativecommons.org/publicdomain/zero/1.0/deed.en"},
-    "hurray": {"title": "Clapping hurray", "by": "starlite", "page": "https://commons.wikimedia.org/wiki/File:Clapping_hurray.ogg", "licence": "Public domain"},
     "clapa": {"title": "Applause i", "by": "thore", "page": "https://commons.wikimedia.org/wiki/File:Applause_i.ogg", "licence": "Public domain"},
     "clapb": {"title": "Applause ii", "by": "thore", "page": "https://commons.wikimedia.org/wiki/File:Applause_ii.ogg", "licence": "Public domain"},
     "laugher": {"title": "Bursting out laughing", "by": "ezwa", "page": "https://commons.wikimedia.org/wiki/File:Bursting_out_laughing.ogg", "licence": "Public domain"},
     "laughter": {"title": "Laughter", "by": "ezwa", "page": "https://commons.wikimedia.org/wiki/File:Laughter.ogg", "licence": "Public domain"},
-    "zinger": {"title": "Worlds Of Fun Zambezi Zinger On-Ride", "by": "Valley Thrills", "page": "https://commons.wikimedia.org/wiki/File:Worlds_Of_Fun_Zambezi_Zinger_On-Ride.webm", "licence": "CC BY 3.0", "terms": "https://creativecommons.org/licenses/by/3.0"},
+    "yard": {"title": "Douzen kids on playground", "by": "stephan", "page": "https://commons.wikimedia.org/wiki/File:Douzen_kids_on_playground.ogg", "licence": "Public domain"},
+    "cheerkids": {"title": "Het joelen van kinderen", "by": "Netherlands Institute for Sound and Vision", "page": "https://commons.wikimedia.org/wiki/File:Het_joelen_van_kinderen_-_SoundCloud_-_Beeld_en_Geluid.ogg", "licence": "CC BY-SA 3.0", "terms": "https://creativecommons.org/licenses/by-sa/3.0"},
+    "company": {"title": "Het praten en lachen van een middelgroot gezelschap", "by": "Netherlands Institute for Sound and Vision", "page": "https://commons.wikimedia.org/wiki/File:Het_praten_en_lachen_van_een_middelgroot_gezelschap_-_SoundCloud_-_Beeld_en_Geluid.ogg", "licence": "CC BY-SA 3.0", "terms": "https://creativecommons.org/licenses/by-sa/3.0"},
+    "track": {"title": "Wielerstadion Amsterdam, algemene sfeer van een wielerwedstrijd", "by": "Netherlands Institute for Sound and Vision", "page": "https://commons.wikimedia.org/wiki/File:Wielerstadion_Amsterdam,_algemene_sfeer_van_een_wielerwedstrijd_-_SoundCloud_-_Beeld_en_Geluid.ogg", "licence": "CC BY-SA 3.0", "terms": "https://creativecommons.org/licenses/by-sa/3.0"},
     "patriot": {"title": "Worlds of Fun Patriot On-Ride (No Copyright)", "by": "Valley Thrills", "page": "https://commons.wikimedia.org/wiki/File:Worlds_of_Fun_Patriot_On-Ride_(No_Copyright).webm", "licence": "CC BY 3.0", "terms": "https://creativecommons.org/licenses/by/3.0"},
-    "rain": {"title": "Rain (1)", "by": "ezwa", "page": "https://commons.wikimedia.org/wiki/File:Rain_(1).ogg", "licence": "Public domain"}
+    "street": {"title": "Sunday in the city street noise2", "by": "cori", "page": "https://commons.wikimedia.org/wiki/File:Sunday_in_the_city_street_noise2.ogg", "licence": "Public domain"},
+    "wind": {"title": "Het ruisen van de wind", "by": "Netherlands Institute for Sound and Vision", "page": "https://commons.wikimedia.org/wiki/File:Het_ruisen_van_de_wind_-_SoundCloud_-_Beeld_en_Geluid.ogg", "licence": "CC BY-SA 3.0", "terms": "https://creativecommons.org/licenses/by-sa/3.0"},
+    "rain": {"title": "Het kletteren van regen op straat", "by": "Netherlands Institute for Sound and Vision", "page": "https://commons.wikimedia.org/wiki/File:Het_kletteren_van_regen_op_straat_-_SoundCloud_-_Beeld_en_Geluid.ogg", "licence": "CC BY-SA 3.0", "terms": "https://creativecommons.org/licenses/by-sa/3.0"},
+    "frogs": {"title": "Krekels en kikkers", "by": "Netherlands Institute for Sound and Vision", "page": "https://commons.wikimedia.org/wiki/File:Krekels_en_kikkers_-_SoundCloud_-_Beeld_en_Geluid.ogg", "licence": "CC BY-SA 3.0", "terms": "https://creativecommons.org/licenses/by-sa/3.0"},
+    "fountain": {"title": "Fountain in toulouse", "by": "aldor", "page": "https://commons.wikimedia.org/wiki/File:Fountain_in_toulouse.ogg", "licence": "Public domain"}
   },
   "kinds": {
-    "murmur": {"n": 3, "s": 24, "loop": true, "rms": 0.115, "from": ["canteen", "garden", "party", "square"], "takes": [
-      [["party", 60, 1], ["canteen", 5, 0.7], ["garden", 150, 0.6]],
-      [["party", 150, 1], ["canteen", 40, 0.8], ["square", 100, 0.6]],
+    "murmur": {"n": 3, "s": 24, "loop": true, "rms": 0.115, "from": ["company", "garden", "party", "square"], "takes": [
+      [["party", 60, 1], ["company", 5, 0.6], ["garden", 150, 0.6]],
+      [["party", 150, 1], ["garden", 90, 0.8], ["square", 100, 0.6]],
       [["party", 250, 1], ["garden", 30, 0.7], ["square", 60, 0.7]]
+    ]},
+    "kids": {"n": 2, "s": 20, "loop": true, "rms": 0.154, "from": ["cheerkids", "yard"], "takes": [
+      [["yard", 5, 0.7], ["yard", 26, 1]],
+      [["yard", 22, 1], ["cheerkids", 20, 0.35]]
     ]},
     "crowd": {"n": 2, "s": 20, "loop": true, "rms": 0.15, "from": ["race", "stadium", "store"], "takes": [
       [["stadium", 3, 1], ["store", 60, 0.5]],
       [["store", 110, 1], ["race", 150, 0.8]]
     ]},
-    "cheer": {"n": 3, "s": 6, "rms": 0.17, "in": 0.8, "out": 2.5, "from": ["race", "stadium"], "takes": [
-      [["stadium", 32, 1]],
-      [["stadium", 21, 1], ["race", 14, 0.6]],
-      [["race", 14.5, 1], ["stadium", 37, 0.7]]
+    "cheer": {"n": 3, "s": 6, "rms": 0.17, "in": 0.8, "out": 2.5, "from": ["cheerkids", "stadium"], "takes": [
+      [["cheerkids", 149, 1], ["stadium", 37, 0.7]],
+      [["cheerkids", 59, 1], ["stadium", 31, 0.7]],
+      [["cheerkids", 150, 1, 0.88], ["stadium", 36.5, 0.8]]
     ]},
-    "clap": {"n": 2, "s": 6, "rms": 0.09, "in": 0.4, "out": 2, "from": ["clapa", "clapb"], "takes": [
+    "clap": {"n": 3, "s": 6, "rms": 0.09, "in": 0.4, "out": 2, "from": ["clapa", "clapb", "track"], "takes": [
       [["clapa", 1.5, 1]],
-      [["clapb", 2.3, 1], ["clapa", 3, 0.6]]
+      [["clapb", 2.3, 1], ["clapa", 3, 0.6]],
+      [["track", 14, 1]]
     ]},
-    "laugh": {"n": 8, "s": 1.9, "rms": 0.11, "out": 0.25, "from": ["laugher", "laughter"], "takes": [
-      [["laugher", 0.35, 1]],
-      [["laugher", 0.35, 1, 1.14]],
-      [["laugher", 9.4, 1, 0.9]],
-      [["laughter", 0, 1, 1.08]],
+    "laugh": {"n": 6, "s": 1.9, "rms": 0.11, "out": 0.25, "from": ["laugher", "laughter"], "takes": [
       [["laughter", 2.85, 1, 0.86]],
-      [["laughter", 6.95, 1]],
       [["laughter", 0.7, 1, 1.2]],
-      [["laugher", 9.4, 1, 1.18]]
+      [["laughter", 2.85, 1, 1.05]],
+      [["laughter", 0.7, 1, 0.95]],
+      [["laugher", 0.35, 1, 1.14]],
+      [["laughter", 0.7, 1, 1.08]]
     ]},
-    "scream": {"n": 4, "s": 3, "rms": 0.18, "in": 0.1, "out": 0.6, "low": 250, "from": ["patriot", "zinger"], "takes": [
-      [["zinger", 57, 1]],
+    "scream": {"n": 3, "s": 3, "rms": 0.18, "in": 0.1, "out": 0.6, "low": 250, "from": ["patriot"], "takes": [
       [["patriot", 48, 1]],
-      [["zinger", 56, 1, 1.08], ["patriot", 48.6, 0.7]],
-      [["patriot", 47.4, 1, 0.94]]
+      [["patriot", 48.4, 1, 0.92]],
+      [["patriot", 47.8, 1, 1.09]]
     ]},
-    "rain": {"n": 1, "s": 16, "loop": true, "rms": 0.15, "low": 200, "from": ["rain"], "takes": [
-      [["rain", 4, 1], ["rain", 24, 0.8]]
+    "words": {"n": 6, "s": 2.6, "rms": 0.14, "in": 0.15, "out": 0.6, "high": 2600, "from": ["company", "party"], "takes": [
+      [["company", 20, 1], ["company", 96.5, 0.8]],
+      [["company", 54, 1], ["company", 71, 0.8]],
+      [["company", 58, 1], ["party", 90, 0.7]],
+      [["company", 83, 1], ["company", 26, 0.7]],
+      [["company", 36, 1], ["party", 200, 0.7]],
+      [["company", 90, 1], ["company", 45, 0.8]]
     ]},
-    "yell": {"n": 4, "s": 2.4, "rms": 0.1, "in": 0.02, "out": 0.8, "from": ["hurray"], "takes": [
-      [["hurray", 0.1, 1]],
-      [["hurray", 2.3, 1, 0.95]],
-      [["hurray", 6.9, 1]],
-      [["hurray", 9.2, 1, 0.95]]
+    "yell": {"n": 3, "s": 2.4, "rms": 0.09, "in": 0.05, "out": 0.8, "from": ["cheerkids"], "takes": [
+      [["cheerkids", 150.5, 1, 0.82]],
+      [["cheerkids", 60.5, 1, 0.85]],
+      [["cheerkids", 152, 1, 0.92]]
+    ]},
+    "wind": {"n": 1, "s": 24, "loop": true, "rms": 0.131, "low": 50, "from": ["wind"], "takes": [
+      [["wind", 30, 1], ["wind", 180, 0.7]]
+    ]},
+    "rain": {"n": 1, "s": 16, "loop": true, "rms": 0.15, "low": 150, "from": ["rain"], "takes": [
+      [["rain", 60, 1], ["rain", 200, 0.7]]
+    ]},
+    "hum": {"n": 1, "s": 24, "loop": true, "rms": 0.222, "low": 40, "high": 1800, "from": ["street"], "takes": [
+      [["street", 30, 1], ["street", 140, 0.8]]
+    ]},
+    "cricket": {"n": 1, "s": 16, "loop": true, "rms": 0.123, "low": 400, "from": ["frogs"], "takes": [
+      [["frogs", 41, 1]]
+    ]},
+    "splash": {"n": 1, "s": 14, "loop": true, "rms": 0.2, "from": ["fountain"], "takes": [
+      [["fountain", 5, 1], ["fountain", 30, 0.8]]
     ]}
   }
 }
