@@ -139,7 +139,7 @@ export function addLayer(l: Layer) { if (LAYERS.some((x) => x.id === l.id)) retu
 export const sections = (folded = !!CITY.layersFolded) => ({ name: folded ? 'layersOpen' : 'layersShut', open: (kept: string[], g: string) => kept.includes(g) === folded, keep: (kept: string[], g: string, open: boolean) => (open === folded ? [...new Set([...kept, g])] : kept.filter((x) => x !== g)) });
 const HI = 'lb.highlight';
 try { const s: string[] = JSON.parse(localStorage.getItem(HI) ?? '[]'); for (const l of LAYERS) if (s.includes(l.id)) l.hi = true; } catch { /* private mode */ }
-{ let saved: string | null = null; try { saved = localStorage.getItem(MODE); } catch { /* private mode */ } way = firstMode(saved, typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches); if (way === 'normal') dress(); }
+{ let saved: string | null = null; try { saved = localStorage.getItem(MODE); } catch { /* private mode */ } way = firstMode(saved, typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches); if (!twoModes()) way = 'sim'; if (way === 'normal') dress(); }
 for (const l of LAYERS) fromLink(l);
 /* a link that shows made-up life is seen as it was sent */ if (LINK && simulated().some((l) => l.on)) way = 'sim';
 export const saveHighlights = () => { try { localStorage.setItem(HI, JSON.stringify(LAYERS.filter((l) => l.hi).map((l) => l.id))); } catch { /* ignore */ } };

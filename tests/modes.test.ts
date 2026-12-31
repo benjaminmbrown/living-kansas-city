@@ -12,6 +12,10 @@ describe.runIf(CITY.id === 'kansas-city')('normal and sim', () => {
     const c = await open(false); expect(c.mode()).toBe('sim'); expect(c.simulated().filter((l) => !l.on)).toEqual([]);
     for (const id of ['air', 'bus', 'traffic', 'rides', 'zoolife', 'trees', 'parkland', 'venues']) { expect(p.layer(id).on, id).toBe(true); expect(p.simulated().some((l) => l.id === id), id).toBe(false); }
   });
+  it('stays in sim where nothing is made up, as there would be no button to leave normal by', async () => {
+    vi.resetModules(); vi.stubGlobal('matchMedia', () => ({ matches: true })); vi.doMock('../shared/city.ts', async (orig) => { const m = await orig<typeof import('../shared/city.ts')>(); const bare: any = { ...m.CITY }; for (const k of ['trains', 'boats', 'stalls', 'people', 'herds', 'rides', 'zoo', 'sites', 'airports', 'waste', 'fleets', 'raceway']) delete bare[k]; return { ...m, CITY: bare }; });
+    try { const p = await import('../web/src/live/layers.ts'); expect(p.twoModes()).toBe(false); expect(p.mode()).toBe('sim'); } finally { vi.doUnmock('../shared/city.ts'); }
+  });
   it('only takes for made up what says so of itself', async () => { const p = await open(true); for (const l of p.simulated()) { expect(l.note).toMatch(/^simulated/); expect(l.kinds ?? l.events ?? []).toEqual([]); } });
   it('keeps the choice of each way apart, through a switch and a new visit', async () => {
     const a = await open(false); a.layer('people').on = false; a.layer('trees').on = false; a.saveLayers(); a.setMode('normal'); expect(a.layer('boats').on).toBe(false); expect(a.layer('trees').on).toBe(false);

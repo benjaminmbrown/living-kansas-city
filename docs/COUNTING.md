@@ -19,7 +19,7 @@ when that happened.
 | `move` | `how` | how the view is moved, each way once a page: `drag`, `turn`, `wheel`, `pinch`, `keys`, `look` |
 | `search`, `search-end` | `result`, `kind`, `rank` | a search began; how it ended: `picked` (what kind, how far down the list), `none` (no match), `left` (matches, none taken) |
 | `link` | `to`, `area`, `card` | a link that leads out, by its kind; never its address |
-| `layer`, `layers`, `highlight`, `highlights` | `layer` or `count`, `on` | layers switched, one or many at once |
+| `layer`, `layers`, `highlight`, `highlights` | `layer` or `count`, `on` | layers switched, one or many at once; the Normal and Sim buttons are counted as controls, `mode:normal` and `mode:sim` |
 | `share` | `how`, `of` | a link shared, of the `view`, an `item` or a set of `layers` |
 | `ride`, `outing`, `tour`, `tour-end` | `kind`, `mode`, `tour`, `stop` | rides, walks and drives, tours and where they were left |
 | `sound`, `freelook`, `underground`, `radio`, `explore`, `play-years`, `ambient`, `feedback` | `on`, `kind` | these features |

@@ -1,6 +1,6 @@
 # The simulated street traffic
 
-Every vehicle is made up. Near the camera each one is a model with somewhere to go; farther off the ground shader paints them on the road.
+Every vehicle is made up. Near the camera each one is a model with somewhere to go; farther off the ground shader paints them on the road. In the Normal mode of the layers panel (see `layers.ts`) all are painted ones, except while a visitor walks, rides or drives.
 
 | File | What it does |
 |---|---|

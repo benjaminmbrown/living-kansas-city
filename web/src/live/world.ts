@@ -49,7 +49,9 @@ export class World {
       if (snapshot) this.ahead = new Walk(live.entities.values(), (e) => { if (!MOVING.has(e.kind) && layerOfEntity(e)) this.at(e, e.lat, e.lon); });
     }); setInterval(() => (this.dirty = true), 30000);
   }
-  private soon = false;
+  /** Where pictures come slowly there are few of them to spread it over, so each takes a part of its time; else it would go on for ten seconds. */
+  private slice() { const f = Math.min(250, this.en.frameMs); return this.soon ? Math.max(SOON, f * 0.5) : Math.max(SLICE, f * 0.15); }
+  private soon = false; /** the marks are all found, and what is left takes a turn like the other heavy work of a frame */ private ripe = false;
   invalidate() { this.dirty = this.soon = true; }
   /** the ground is known better now: everything is set on it again */ settle() { this.spot = new WeakMap(); this.dirty = true; }
   /** the atlas cell of a marker's own sign, `props.mark`: the name of an icon, or up to three letters or digits, drawn the first time they are asked for */
@@ -88,7 +90,7 @@ export class World {
   });
   /** Everything made anew, a few milliseconds in a frame: there are many thousands of things, and at once they held up the picture each time news came in. What was there stays until all of it is ready. */
   private *rebuild(): Generator<void, void, void> {
-    this.dirty = false; let end = performance.now() + (this.soon ? SOON : SLICE); const late = () => performance.now() > end, go = () => { end = performance.now() + (this.soon ? SOON : SLICE); };
+    this.dirty = false; let end = performance.now() + this.slice(); const late = () => performance.now() > end, go = () => { end = performance.now() + this.slice(); };
     const t = this.time(), marks = new Map<string, Mark>(), activeVenues = new Map<string, CityEvent[]>(), venues = new Map<string, Entity>(), wayList: World['wayList'] = new Map(), beamList: World['beamList'] = []; let k = 0; const P: number[] = [], C: number[] = []; this.ribbons.begin(this.en.city.heightData);
     /** a trail, or the edge of a field: a ribbon on the ground, `w` metres wide and never too thin to see */
     const ribbon = (id: string, path: [number, number][], c: THREE.Color, quiet?: boolean) => { const l = wayList.get(id) ?? []; l.push(this.ribbons.add(path, c, quiet)); wayList.set(id, l); };
@@ -103,7 +105,7 @@ export class World {
       if (live && v) { const a = activeVenues.get(String(ev.props.venue)) ?? []; a.push(ev); activeVenues.set(String(ev.props.venue), a); if (l.on && ['sports', 'concert', 'theater', 'festival', 'fireworks'].includes(ev.kind) && a.length === 1) { const x = toX(v.lon), z = toZ(v.lat), cap = Number(v.props.capacity) || 1500; beamList.push({ x, z, y: this.en.city.height(x, z), c: this.col(ev.kind === 'sports' ? '#ffe2b0' : ev.kind === 'concert' ? '#e07ac0' : '#f0b070'), r: 22 + Math.sqrt(cap) * 0.55, h: 110 + Math.sqrt(cap) * 2.2 }); } }
       if (!l.on && ev.id !== this.selected) continue; const pth = (ev.props as any).path ?? (ev.props as any).polygon; if (pth && l.id !== 'weatheralerts' && (ev.id === this.selected || (!['marine', 'fireworks', 'community', 'port-call'].includes(ev.kind) && (!ev.start || ev.start < t + 3 * 3600e3)))) line(pth, this.col(l.color), 0.75); if (lat == null || lon == null) continue; if (['sports', 'concert', 'theater', 'film', 'museum', 'lecture', 'university', 'community', 'market', 'festival'].includes(ev.kind) && ev.start && (ev.start > t + 20 * 3600e3)) continue; put(ev.id, lat, lon, l, { ev, state: live || ev.severity >= 2 ? 1 : 0, size: live ? 11.5 : ev.severity >= 2 ? 11 : l.icon === 'dot' ? 6.5 : 9, far: ev.kind === 'elevator-outage' ? 1.5 : ev.kind === 'transit-alert' && ev.severity < 2 ? 2.4 : undefined });
     }
-    const order = [...marks.values()].sort((a, b) => b.state - a.state); yield;
+    const order = [...marks.values()].sort((a, b) => b.state - a.state); this.ripe = true; yield; this.ripe = false;
     // all of it is ready: from here on in one go
     for (const m of order) m.a = this.marks.get(m.id)?.a ?? 0;
     this.marks = marks; this.order = order; this.activeVenues = activeVenues; this.venues = venues; this.wayList = wayList; this.beamList = beamList; this.litKey = '?';
@@ -128,7 +130,7 @@ export class World {
     return (this.few = this.order.filter((m) => { if (m.a > 0.01 || m.layer.hi || m.id === this.selected) return true; const reach = (m.reach ??= spread((m.far ?? m.layer.far) * (m.state === 1 ? 2.6 : 1), own(m.id))); return near < reach && (free || near * away(Math.max(0, Math.hypot(m.x - eye.x, m.z - eye.z) - give), dist) < reach); }));
   }
   update(dt: number) {
-    if (this.ahead?.step(10)) this.ahead = null; if (this.dirty && !this.ahead && !this.work) this.work = this.rebuild(); if (this.work && this.en.turn() && this.work.next().done) { this.work = null; if (!this.dirty) this.soon = false; } this.showFans();
+    if (this.ahead?.step(10)) this.ahead = null; if (this.dirty && !this.ahead && !this.work) this.work = this.rebuild(); if (this.work && (!this.ripe || this.en.turn()) && this.work.next().done) { this.work = null; if (!this.dirty) this.soon = false; } this.showFans();
     this.light(); { const cam = this.en.rig.cam, seen = through(cam.position.y - Math.max(0, this.en.city.height(cam.position.x, cam.position.z)), -cam.getWorldDirection(this.dir).y); showThrough(seen); this.through.material.uniforms.uFaint.value = 0.6 * seen; this.through.visible = this.ways.visible && seen > 0.01; }
     for (const m of [this.ways, this.through, this.lit]) (m.material as THREE.ShaderMaterial).uniforms.uMpp.value = this.en.mpp;
     const mpp = this.en.mpp, fr = this.en.frustum, p = new THREE.Vector3(), cam = this.en.rig.cam, W = this.en.canvas.clientWidth, H = this.en.canvas.clientHeight; this.mat.uniforms.uRes.value.set(W, H); const A = this.geo.getAttribute('iPos') as THREE.InstancedBufferAttribute, B = this.geo.getAttribute('iCol') as THREE.InstancedBufferAttribute, I = this.geo.getAttribute('iInf') as THREE.InstancedBufferAttribute, sp = this.stem.geometry.getAttribute('position') as THREE.BufferAttribute, sc = this.stem.geometry.getAttribute('col') as THREE.BufferAttribute; let n = 0; this.shown.length = 0; const occ = new Map<number, Mark>();
