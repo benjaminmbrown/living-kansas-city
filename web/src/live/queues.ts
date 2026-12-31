@@ -8,7 +8,7 @@ export interface Piece { from: number; to: number; mat: number; wide: number; in
 /** A line to stop at: metres along the road, counted the way one drives on it (so against a road that is drawn the other way they are negative). */
 export interface Line { s: number; kind: number; value: number; /** of a stop sign: where it is on the map, and the way one drives there */ at?: { x: number; z: number; ux: number; uz: number }; /** of a railroad crossing: is it closed? One that is open is as if it were not there */ shut?: () => boolean }
 /** One on the road as others see them: where, and metres a second each way. */
-export interface Mover { x: number; z: number; vx: number; vz: number }
+export interface Mover { x: number; z: number; vx: number; vz: number; /** stops, or stands, for somebody on foot, and can do so in time */ lets?: boolean }
 
 export const /** m/s² to get away and to brake with */ AWAY = 2.2, BRAKE = 2.6, /** the hardest one brakes for a yellow light */ HARD = 3.4, /** metres left between two that stand, and seconds between two that drive */ ROOM = 2.4, APART = 1.1,  STEP = 0.1, FIRST = 0.4, WARM = 100, /** seconds one stands at a stop sign */ DWELL = 1.2, /** and at most, however busy the street ahead is */ PATIENCE = 14, /** metres past the line that count as the crossing, and seconds one looks ahead */ DEEP = 30, AHEAD = 3.8, /** seconds between somebody on foot and a car that goes by before or after them */ MISS = 2.2;
 /** May one who has stood at a stop sign go? Not while the way of somebody who is moving crosses theirs in the next few seconds. */
@@ -18,11 +18,15 @@ export function clear(l: Line, others: Iterable<Mover>, /** oneself, if among th
   return true;
 }
 /** May somebody on foot step off the curb at `a` to go over to `b` (x, z)? Not while a vehicle that moves would be where they are within a second or two of them. */
-export function crossable(a: [number, number], b: [number, number], others: Iterable<Mover>, pace = 1.4): boolean {
+export function crossable(a: [number, number], b: [number, number], others: Iterable<Mover>, pace = 1.4, /** seconds: those who are farther off than that see them in time and stop */ far = Infinity): boolean {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1) return true; const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
-  for (const o of others) { const v = Math.hypot(o.vx, o.vz); if (v < 1) continue; const D = ux * o.vz - uz * o.vx; if (Math.abs(D) < 0.3 * v) continue; const x = o.x - a[0], z = o.z - a[1], on = (x * o.vz - z * o.vx) / D, t = (x * uz - z * ux) / D; if (on > -0.5 && on < L + 0.5 && Math.abs(t - on / pace) < MISS) return false; }
+  for (const o of others) { const v = Math.hypot(o.vx, o.vz); if (v < 1 || o.lets) continue; const D = ux * o.vz - uz * o.vx; if (Math.abs(D) < 0.3 * v) continue; const x = o.x - a[0], z = o.z - a[1], on = (x * o.vz - z * o.vx) / D, t = (x * uz - z * ux) / D; if (on > -0.5 && on < L + 0.5 && t < far && Math.abs(t - on / pace) < MISS) return false; }
   return true;
 }
+/** Somebody on foot who goes over a street from curb to curb: `on` metres from `a`, or null as long as they stand at the curb, `waits` seconds longer than it takes to look both ways. */
+export interface Crossing { a: [number, number]; b: [number, number]; on: number | null; waits: number }
+/** Does a driver stop for them, whose lane they cross `at` metres from `a`? For whoever is on the street, until they are past the lane. And for whoever has had to wait at the curb, but not at a traffic light (`lit`), where each has their turn, nor on a highway (`road` 2). Those many seconds away from the lane need not hold up a driver, but one who stands already (`stands`) lets them pass first. */
+export function givesWay(w: Crossing, at: number, road: number, lit: boolean, stands = false): boolean { return w.on == null ? w.waits > 0.8 && road < 2 && !lit : at > w.on - 2 && (stands || at < w.on + 10); }
 const NEAR = 48, /** metres from the edge of the street that is crossed to the line, with the crosswalk between them */ BEFORE = 5.4;
 /** The signals and stop signs along a piece of road, one way (`dir` 1) or the other. A signal's pole stands on the far right corner, so its line is before the streets that are crossed there. `others` are the roads around. */
 export function linesOn(l: Lanes, w: Piece, dir: 1 | -1, signs: Iterable<Sign>, others: readonly [Lanes, Piece][], cx: number, cz: number): Line[] {

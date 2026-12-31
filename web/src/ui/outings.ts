@@ -14,7 +14,7 @@ export class Outings {
   el = h('div', { class: 'outing', hidden: true, role: 'group', 'aria-label': 'Go through the streets yourself' }); private out: Outing | null = null; private wait = 0;
   private streets: Streets;
   constructor(private en: Engine, private cars: Cars | null, private say: (s: string, ms?: number) => void, /** closes what covers the map */ private clear: () => void) {
-    this.streets = new Streets((x, z, r) => en.city.lanes(x, z, r)); en.rig.onRideOver = () => { const over = this.out?.over; this.out = null; if (this.cars) this.cars.driver = null; this.draw(); if (over) this.say('That is as far as the streets go.'); }; this.draw();
+    this.streets = new Streets((x, z, r) => en.city.lanes(x, z, r)); en.rig.onRideOver = () => { const over = this.out?.over; this.out = null; if (this.cars) this.cars.driver = this.cars.walker = null; this.draw(); if (over) this.say('That is as far as the streets go.'); }; this.draw();
   }
   get mode(): Mode | null { return this.out?.mode ?? null; }
   get open() { return !this.el.hidden; }
@@ -33,7 +33,7 @@ export class Outings {
       const from = rig.pose.dist > 1200 && !rig.free ? null : this.streets.start(x, z, mode); if (!from) { if (left > 0) this.wait = window.setTimeout(() => set(left - 1), 300); else this.say('There is no street near here to set out on. Move the map and try again.', 4500); return; }
       const o = (this.out = new Outing(this.streets, mode, from)), eye = MODES[mode].eye, driver: Cars['driver'] = mode !== 'walk' ? { x: from.r.x[0], z: from.r.z[0], ux: 0, uz: 0, gap: Infinity, line: null } : null;
       if (this.cars) { o.free = this.cars.freeForMe; o.crossable = this.cars.crossable; }
-      rig.board((dt) => { if (driver) { if (mode === 'drive') o.gap = driver.gap; o.line = driver.line; o.clock = U.uTime.value; } const p = o.step(Math.min(dt, 0.1)); if (p && driver) { const a = (p.az * Math.PI) / 180; Object.assign(driver, { x: p.x, z: p.z, ux: Math.sin(a), uz: -Math.cos(a) }); } return p && { ...p, y: Math.max(0, p.y) + eye }; });
+      rig.board((dt) => { if (driver) { if (mode === 'drive') o.gap = driver.gap; o.line = driver.line; o.clock = U.uTime.value; } const p = o.step(Math.min(dt, 0.1)); if (this.cars) this.cars.walker = o.crossing; if (p && driver) { const a = (p.az * Math.PI) / 180; Object.assign(driver, { x: p.x, z: p.z, ux: Math.sin(a), uz: -Math.cos(a) }); } return p && { ...p, y: Math.max(0, p.y) + eye }; });
       if (this.cars) this.cars.driver = driver; this.draw(); this.say(matchMedia('(pointer: coarse)').matches ? 'Drag to look around.' : 'Drag to look around. The arrow keys pick the next turn, Esc stops.', 5000);
     }; set(50);
   }

@@ -7,7 +7,7 @@ import type { Engine } from '../engine/engine.ts';
 import { U } from '../engine/env.ts';
 import { THROUGH, type Lanes } from '../engine/roads.ts';
 import { Batch, MODELS } from './models.ts';
-import { clear, crossable, type Line, linesOn, type Mover } from './queues.ts';
+import { clear, crossable, type Crossing, type Line, linesOn, type Mover } from './queues.ts';
 import type { Sign } from './signs.ts';
 import { Seen, WORDS } from './movers.ts';
 import { along, type Square, StreetNet, type Strip } from './streetnet.ts';
@@ -68,16 +68,16 @@ interface Known { square: Square; /** the middle of the strip, and half its leng
 /** The next share of the circle, when drivers miss the share `lag` of their time. */
 export const shrink = (span: number, lag: number, dt: number) => (lag > 0.1 ? Math.max(0.4, span - 0.1 * dt) : lag < 0.02 ? Math.min(1, span + 0.01 * dt) : span);
 export class Cars {
-  movers = new Seen('traffic'); group = new THREE.Group(); /** how many are drawn */ count = 0; driver: Driver | null = null; /** how fast each kind of road is now, in metres a second */ pace: [number, number, number] = [7.5, 10, 24];
+  movers = new Seen('traffic'); group = new THREE.Group(); /** how many are drawn */ count = 0; driver: Driver | null = null; /** somebody who goes over a street on foot */ walker: Crossing | null = null; /** how fast each kind of road is now, in metres a second */ pace: [number, number, number] = [7.5, 10, 24];
   net = new StreetNet(); trips: Trips; private known = new WeakMap<Strip, Known>(); private looks = new WeakMap<Car, { snow: boolean; look: Look }>(); private guest: Mover | null = null;
   private batch = new Map<string, Batch>(); private beams: THREE.InstancedMesh; private list: Spot[] = []; /** when it is enough of looking up signals for one picture */ private enough = 0; /** the circle as it was when painted ones last came in, and when that was */ private was = { x: 0, z: 0, r: 0, t: 0 }; private counted = 0; private then = 0; private missed = 0; private lag = 0; /** the share of the circle that this machine keeps up with, see `keep` */ private span = 1; private frame = 0; /** how busy it was when all roads were last filled */ private busy = 0; private fresh = new Set<Square>(); /** painted ones still to come in: not all in one picture */ private queue: Slot[] = [];
   private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(0, 0, 0, 'YXZ'); private V = new THREE.Vector3(); private S = new THREE.Vector3(1, 1, 1); private C = new THREE.Color(); private view = new THREE.Frustum(); private ball = new THREE.Sphere();
-  /** Is the street ahead of a stop sign free, for the one who drives among them? */ freeForMe = (l: Line) => clear(l, this.trips.cars); crossable = (a: [number, number], b: [number, number]) => crossable(a, b, this.guest ? [...this.trips.cars, this.guest] : this.trips.cars);
+  /** Is the street ahead of a stop sign free, for the one who drives among them? */ freeForMe = (l: Line) => clear(l, this.trips.cars); crossable = (a: [number, number], b: [number, number]) => crossable(a, b, this.guest ? [...this.trips.cars, this.guest] : this.trips.cars, 1.4, 6);
   constructor(private en: Engine, private on: () => boolean, /** the signals and signs round a spot; null until they are there */ private signs: (x: number, z: number, r: number) => Sign[] | null = () => null) {
     const q = new THREE.PlaneGeometry(1, 1); q.rotateX(-Math.PI / 2); q.translate(0, 0, -0.5);
     this.beams = new THREE.InstancedMesh(q, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...U }, vertexShader: 'varying vec2 vU; void main(){ vU=vec2(position.x*2.,-position.z); gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.); gl_Position.z-=.0012*gl_Position.w; }', fragmentShader: 'precision highp float; uniform float uLamps,uWet; varying vec2 vU; void main(){ float w=.22+.6*max(0.,vU.y), x=abs(vU.x)/w; gl_FragColor=vec4(vec3(1.,.94,.80)*exp(-x*x*2.)*smoothstep(0.,.06,vU.y)*pow(max(0.,1.-vU.y),1.6)*(1.-smoothstep(.8,1.,abs(vU.x)))*max(uLamps,uWet*.35)*.55,1.); }' }), 4000);
     this.beams.frustumCulled = false; this.beams.renderOrder = 7; this.beams.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(this.beams); this.group.visible = false; en.scene.add(this.group); const self = this;
-    this.trips = new Trips(this.net, { lines: (t, dir) => this.stops(t)?.[dir > 0 ? 0 : 1] ?? null, get pace() { return self.pace; }, get lean() { return U.uLean.value; }, get guest() { return self.guest; }, long: longOf, want: (r) => { const t = r.strip, w = this.known.get(t); return w ? (filled(t.mat, Math.max(1, t.info % 16), t.id, U.uTraffic.value, U.uLean.value, w.inward * r.dir) * r.lanes * r.len) / GAPS[r.road] : 0; }, seen: (x, z) => this.seen(x, en.city.height(x, z) || 0, z, 10) });
+    this.trips = new Trips(this.net, { lines: (t, dir) => this.stops(t)?.[dir > 0 ? 0 : 1] ?? null, get pace() { return self.pace; }, get lean() { return U.uLean.value; }, get guest() { return self.guest; }, get walker() { return self.walker; }, long: longOf, want: (r) => { const t = r.strip, w = this.known.get(t); return w ? (filled(t.mat, Math.max(1, t.info % 16), t.id, U.uTraffic.value, U.uLean.value, w.inward * r.dir) * r.lanes * r.len) / GAPS[r.road] : 0; }, seen: (x, z) => this.seen(x, en.city.height(x, z) || 0, z, 10) });
   }
   private b(k: string) { let b = this.batch.get(k); if (!b) this.batch.set(k, (b = new Batch(MODELS[k].geo, false, this.group, (o) => this.en.casters.push(o)))); return b; }
   /** Is any of a ball in the picture? What is just outside may still throw its shadow or its light in. */
