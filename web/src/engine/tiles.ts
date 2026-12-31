@@ -72,7 +72,7 @@ export class CloseTrees {
   mesh: THREE.Mesh; private g = new THREE.InstancedBufferGeometry(); private inst = new Int16Array(NEAR_MOST * MOST * 4); private crown = new Uint8Array(NEAR_MOST * MOST); private org = new Float32Array(NEAR_MOST * MOST * 3); private key = '';
   constructor() {
     const f = foliageGeometry(); for (const k of ['position', 'off', 'leaf']) this.g.setAttribute(k, f.getAttribute(k));
-    this.g.setAttribute('inst', new THREE.InstancedBufferAttribute(this.inst, 4, true)); this.g.setAttribute('crown', new THREE.InstancedBufferAttribute(this.crown, 1, false)); this.g.setAttribute('org', new THREE.InstancedBufferAttribute(this.org, 3)); this.g.instanceCount = 0;
+    this.g.setAttribute('inst', new THREE.InstancedBufferAttribute(this.inst, 4, true)); this.g.setAttribute('crown', new THREE.InstancedBufferAttribute(this.crown, 1, true)); this.g.setAttribute('org', new THREE.InstancedBufferAttribute(this.org, 3)); this.g.instanceCount = 0;
     this.mesh = new THREE.Mesh(this.g, foliageMaterial); this.mesh.frustumCulled = false; this.mesh.renderOrder = 8; this.mesh.visible = false; this.mesh.userData.n = 1;
   }
   pick(cam: THREE.PerspectiveCamera, frustum: THREE.Frustum, wood: THREE.Mesh[], quality: number, built: number, reach = 1) {
@@ -201,7 +201,7 @@ export class City {
       const yards = (o: THREE.Mesh) => { o.onBeforeRender = (_r, _s, _c, _g, mat: any) => { const u = mat.uniforms, l = (this.tiles.get(`b${t.tx}_${t.ty}`) as any)?.lots; if (!u?.uHasLots) return; { const w = this.tiles.get(`t${t.tx}_${t.ty}`); say(mat, 'uTreesIn', w ? this.come(w) : this.have.t?.has(`${t.tx}_${t.ty}`) ? 0 : 1); } say(mat, 'uHasLots', l ? 1 : 0); if (l) { say(mat, 'uLots', l[0]); say(mat, 'uHomes', l[1]); } }; return o; };
       if (s.bp) add(yards(new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.base)), 0);
       if (s.wp) { add(new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.water), 4); (t as any).wet = this.atSea(t); }
-      if (s.op) { const g = geom(s.op, s.oa, s.oi, R); if (s.road) g.setAttribute('road', once(new THREE.BufferAttribute(s.road, 1))); add(yards(new THREE.Mesh(g, this.mats.overlay)), 1); }
+      if (s.op) { const g = geom(s.op, s.oa, s.oi, R); if (s.road) g.setAttribute('road', once(new THREE.BufferAttribute(s.road, 1, true))); add(yards(new THREE.Mesh(g, this.mats.overlay)), 1); }
       if (s.jp) add(new THREE.Mesh(geom(s.jp, s.ja, s.ji, R), this.mats.overlay), 1.5); if (s.jq) { let k = 0; const o = shrubMesh(s.jq as Float32Array, () => (s.jh as Float32Array)[k++] ?? s.jh[0]); if (o) { add(o, 8); o.scale.setScalar(1); o.updateMatrix(); o.updateMatrixWorld(true); } } { const own = this.listed(t)?.plants, o = own?.length ? shrubMesh(new Float32Array(own), (x, z) => this.height(x + t.cx, z + t.cz)) : null; if (o) { add(o, 8); o.scale.setScalar(1); o.updateMatrix(); o.updateMatrixWorld(true); } } // where streets meet, over the roads of the tiles beside too
       if (s.fp) { const f = { p: s.fp, a: s.fa, i: s.fi, over: s.fo } as unknown as Fields; (t as any).fields = f; add(cropMesh(f, this.mats.crops, R / SC), 5); }
       if (s.sp) add(new THREE.Mesh(geom(s.sp, s.sa, s.si, R + 500), this.mats.structure), 6, true);
@@ -217,7 +217,7 @@ export class City {
     } else if (t.kind === 'l') { const o = new THREE.Mesh(geom(s.p, s.a, s.i, R), this.mats.bldFar); masked(o, 'bcell'); add(o, 7, true); (t as any).bmesh = o; (t as any).dated = false; if (this.yearOn) void this.dated(t); }
     else if (t.kind === 't') {
       if (s.t) {
-        const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.treeGeo[0].getAttribute('position')); g.setAttribute('inst', new THREE.InstancedBufferAttribute(s.t, 4, true)); /* kept on this side too: CloseTrees picks from it */ if (s.c) g.setAttribute('crown', new THREE.InstancedBufferAttribute(s.c, 1, false)); { const n = s.t.length / 4, rank = new Uint8Array(n); for (let i = 0; i < n; i++) rank[i] = (i * 255) / n; g.setAttribute('rank', new THREE.InstancedBufferAttribute(rank, 1, true)); } /* they are stored in no order, so the first of them are a fair sample */ g.instanceCount = s.t.length / 4; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 20, 0), R);
+        const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.treeGeo[0].getAttribute('position')); g.setAttribute('inst', new THREE.InstancedBufferAttribute(s.t, 4, true)); /* kept on this side too: CloseTrees picks from it */ if (s.c) g.setAttribute('crown', new THREE.InstancedBufferAttribute(s.c, 1, true)); { const n = s.t.length / 4, rank = new Uint8Array(n); for (let i = 0; i < n; i++) rank[i] = (i * 255) / n; g.setAttribute('rank', new THREE.InstancedBufferAttribute(rank, 1, true)); } /* they are stored in no order, so the first of them are a fair sample */ g.instanceCount = s.t.length / 4; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 20, 0), R);
         const o = new THREE.Mesh(g, treeMaterial); this.fadesIn(o, t); o.position.set(t.cx, 0, t.cz); o.renderOrder = 8; o.visible = false; o.matrixAutoUpdate = false; o.updateMatrix(); o.userData.cast = true; o.userData.depth = treeDepth; o.userData.n = s.t.length / 4; this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true);
       }
       if (s.l) this.lampsTo(t, s.l);
@@ -320,7 +320,7 @@ export class City {
   /** Pools of light and shade around the view, for the light map. */ readonly pools: THREE.Mesh[] = []; /** Holiday lights there. */ readonly strings: THREE.Points[] = [];
   /** Lamps, their light on the ground and their posts, on a tile of trees: x, height of the ground and z over SC, and the kind. */
   private lampsTo(t: Tile, l: Int16Array) {
-    const kinds = new Uint8Array(l.length / 4).map((_, i) => lampKind(l[i * 4 + 3])), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(l, 4, true)); /* kept on this side too: the posts are made from it */ g.setAttribute('lamp', new THREE.BufferAttribute(kinds, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 20 / SC, 0), LAMPS_IN / SC);
+    const kinds = new Uint8Array(l.length / 4).map((_, i) => lampKind(l[i * 4 + 3])), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(l, 4, true)); /* kept on this side too: the posts are made from it */ g.setAttribute('lamp', new THREE.BufferAttribute(kinds, 1, true)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 20 / SC, 0), LAMPS_IN / SC);
     const o = new THREE.Points(g, lampMaterial); o.position.set(t.cx, 0, t.cz); o.scale.setScalar(SC); o.renderOrder = 30; o.visible = false; o.matrixAutoUpdate = false; o.updateMatrix(); o.userData.lamp = true; this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true);
     const lg = lampGlow(l, SC, 32767, (x, z) => this.height(x + t.cx, z + t.cz)), gm = glowMesh(lg.rows, lg.kinds, new THREE.Vector3(t.cx, 0, t.cz), LAMPS_IN); if (gm) { this.group.add(gm); t.objs.push(gm); gm.updateMatrixWorld(true); (t as any).lampAt = [...((t as any).lampAt ?? []), ...lampsOf(l, SC, 32767)]; }
     if (this.meta.lamps) { const po = poleMesh(o); this.group.add(po); t.objs.push(po); }

@@ -13,7 +13,7 @@ export const treeKeep = (d: number, R: number) => { const t = Math.min(1, Math.m
 export const TREE_GROW = 0.15;
 const V_BODY = /* glsl */ `
 attribute float rank; uniform float uTreeR,uBorn; ${TREE_KEEP}
-attribute vec4 inst; attribute float crown; uniform float uNearR,uMidR,uShadR,uPx,uCastR; uniform vec3 uEye; varying float vNear; varying float vFar; varying float vRad; varying vec2 vM; varying vec4 vMid;
+attribute vec4 inst; attribute float crown; /* 0 to 1 for 0 to 25.5 m, see whole.test.ts */ uniform float uNearR,uMidR,uShadR,uPx,uCastR; uniform vec3 uEye; varying float vNear; varying float vFar; varying float vRad; varying vec2 vM; varying vec4 vMid;
 #ifdef NEAR
 #ifndef MID
 attribute vec3 org;
@@ -24,7 +24,7 @@ varying vec3 vW; varying vec3 vN; varying float vR; varying float vY; varying ve
 float hh(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
 void main(){
   vec4 I=inst*32767.; float r=hh(I.xyz*.01); float H=I.w*.1; vec3 p=position; float rad=min(H*(.30+.14*r),6.4); bool con=r>.86;
-  if(crown>0.){ rad=crown*.1; con=r>.93&&rad<H*.3; if(!con&&r>.86) r-=.5; }
+  if(crown>0.){ rad=crown*25.5; con=r>.93&&rad<H*.3; if(!con&&r>.86) r-=.5; }
   else if(!con) rad*=mix(.84,1.,uLeaf); vR=r; vY=position.y;
   if(con){ float t=clamp((p.y-.12)/.88,0.,1.); p.xz*=mix(1.25,.18,t)*.62; rad*=.85; H*=1.08; }
   else { float w=.82+.36*hh(position*3.1+I.xyz*.01);
@@ -203,6 +203,6 @@ export function treeGeometry(detail: number): THREE.BufferGeometry {
 
 export const lampMaterial = new THREE.ShaderMaterial({
   uniforms: { ...U }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  vertexShader: COMMON_VERT + LAMP_GLSL + `attribute float lamp; uniform float uPx; uniform vec4 uLightBox; uniform float uLampR,uGlowOn; varying float vA; varying vec3 vC; void main(){ int k=int(lamp+.5); vec4 L=LAMP[k]; vec4 w=modelMatrix*vec4(position.xyz,1.); w.y+=LAMP_H[k].x; vec4 mv=viewMatrix*w; gl_Position=projectionMatrix*mv; float s=2.4*sqrt(L.w)/(uPx*-mv.z); gl_PointSize=clamp(s,1.6,22.); vA=min(1.,s/1.6)*min(1.4,L.w); vC=L.rgb; /* a cap hides the bulb from above; from far off a lamp and its lit ground are one speck, so there it stays */ if(LAMP_OPEN[k]<.5&&uLightBox.w>.5){ float d=length(mv.xyz), up=(cameraPosition.y-w.y)/d; vA*=mix(1.,.04,smoothstep(.04,.3,up)*(1.-smoothstep(1500.,4500.,d))); } if(uGlowOn>.5&&uLampR>0.) vA*=1.-smoothstep(uLampR*.4,uLampR*.97,length(mv.xyz)); /* the glow of the ground takes over */ }`,
+  vertexShader: COMMON_VERT + LAMP_GLSL + `attribute float lamp; uniform float uPx; uniform vec4 uLightBox; uniform float uLampR,uGlowOn; varying float vA; varying vec3 vC; void main(){ int k=int(lamp*255.+.5); vec4 L=LAMP[k]; vec4 w=modelMatrix*vec4(position.xyz,1.); w.y+=LAMP_H[k].x; vec4 mv=viewMatrix*w; gl_Position=projectionMatrix*mv; float s=2.4*sqrt(L.w)/(uPx*-mv.z); gl_PointSize=clamp(s,1.6,22.); vA=min(1.,s/1.6)*min(1.4,L.w); vC=L.rgb; /* a cap hides the bulb from above; from far off a lamp and its lit ground are one speck, so there it stays */ if(LAMP_OPEN[k]<.5&&uLightBox.w>.5){ float d=length(mv.xyz), up=(cameraPosition.y-w.y)/d; vA*=mix(1.,.04,smoothstep(.04,.3,up)*(1.-smoothstep(1500.,4500.,d))); } if(uGlowOn>.5&&uLampR>0.) vA*=1.-smoothstep(uLampR*.4,uLampR*.97,length(mv.xyz)); /* the glow of the ground takes over */ }`,
   fragmentShader: `precision highp float; uniform float uLamps; varying float vA; varying vec3 vC; void main(){ vec2 p=gl_PointCoord*2.-1.; float d=dot(p,p); if(d>1.) discard; gl_FragColor=vec4(vC*(exp(-d*5.)*1.2+exp(-d*28.)*3.2)*uLamps*vA,1.); }`,
 });

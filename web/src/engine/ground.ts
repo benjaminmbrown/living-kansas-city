@@ -21,7 +21,7 @@ export const MATS = Object.fromEntries(PAL.map(([n], i) => [n, i]));
 
 const VERT = COMMON_VERT + /* glsl */ `
 attribute vec4 pos4; attribute vec4 attr; attribute float road; uniform float uLift; varying float vRoad; varying vec3 vW; varying float vAlong; varying float vMat; varying float vW8; varying float vInfo; varying float vAcross; varying vec2 vL;
-void main(){ vRoad=road; vec4 A=floor(attr*255.+.5); vec4 w=modelMatrix*vec4(pos4.xyz,1.); vW=w.xyz; vL=pos4.xz*2047.9375; vMat=A.x; vAcross=A.y/127.5-1.; vW8=A.z*.25; vInfo=A.w; vAlong=pos4.w*8191.75; gl_Position=projectionMatrix*viewMatrix*w;
+void main(){ vRoad=road*255.; vec4 A=floor(attr*255.+.5); vec4 w=modelMatrix*vec4(pos4.xyz,1.); vW=w.xyz; vL=pos4.xz*2047.9375; vMat=A.x; vAcross=A.y/127.5-1.; vW8=A.z*.25; vInfo=A.w; vAlong=pos4.w*8191.75; gl_Position=projectionMatrix*viewMatrix*w;
   // What lies on the ground was cut into other triangles than the ground, which stands above it in places. So it is held against the ground as if it lay uLift metres higher: nearer along the line of sight, on the same spot of the screen
   if(uLift>0.){ vec3 e=cameraPosition-w.xyz; float l=max(length(e),.01); vec4 q=projectionMatrix*viewMatrix*vec4(w.xyz+e*min(uLift/max(e.y,l*.12),.4),1.); if(gl_Position.w>.5&&q.w>.1) gl_Position.z=q.z/q.w*gl_Position.w; } }`
   ;
