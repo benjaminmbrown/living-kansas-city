@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lanesOf, THROUGH } from '../web/src/engine/roads.ts';
-import { filled, kindOf, MIX, spots, type Spot } from '../web/src/live/cars.ts';
+import { filled, kindOf, MIX, spots, type Spot, shrink } from '../web/src/live/cars.ts';
 import { MODELS } from '../web/src/live/models.ts';
 
 const all = (mat: number, w8: number, info: number, id: number, len: number, drive: number, den: number) => { const o: Spot[] = []; spots(mat, w8, info, id, 0, len, [drive, drive, drive], () => den, o); return o; };
@@ -29,4 +29,9 @@ describe('simulated vehicles as models', () => {
     const p: number[] = [], a: number[] = []; for (const [mat, z] of [[30, 0], [28, 320]]) for (let k = 0; k < 4; k++) { p.push(k * 160, 32, z - 16, k * 40, k * 160, 32, z + 16, k * 40); a.push(mat, 0, 10, 2, mat, 255, 10, 2); }
     const roads = lanesOf(new Int16Array(p), new Uint8Array(a), new Uint8Array(16)), paths = lanesOf(new Int16Array(p), new Uint8Array(a)); expect([roads.ways.length, roads.ways[2]]).toEqual([6, 30]); expect([paths.ways.length, paths.ways[2], paths.at[2]]).toEqual([6, 28, 20]);
   });
+});
+it('the circle of modelled cars gets smaller where the machine falls behind, never vanishes, and comes back without a flutter', () => {
+  const go = (span: number, secs: number, lag: (s: number) => number) => { const all: number[] = []; for (let t = 0; t < secs; t += 0.1) all.push((span = shrink(span, lag(span), 0.1))); return all; };
+  expect(go(1, 60, () => 0.5).pop()).toBeCloseTo(0.4, 5); expect(go(0.4, 80, () => 0).pop()).toBeCloseTo(1, 5);
+  const mid = go(1, 60, (s) => Math.max(0, s * s - 0.4)).slice(300); expect(Math.min(...mid)).toBeGreaterThan(0.55); expect(Math.max(...mid) - Math.min(...mid)).toBeLessThan(0.03); // a machine that keeps up with about two thirds stays there
 });
