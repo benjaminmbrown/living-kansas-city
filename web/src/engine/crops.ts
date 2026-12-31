@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { CITY } from '../../../shared/city.ts';
 import { ACROSS, type Fields } from './crops-cut.ts';
 import { GROWN } from './part.ts';
-import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
+import { COMMON_FRAG, COMMON_VERT, table, U } from './env.ts';
 
 /** The day of the year of a "month-day". */
 export const dayOf = (d: string) => { const [m, k] = d.split('-').map(Number); return (Date.UTC(2001, m - 1, k) - Date.UTC(2001, 0, 1)) / 864e5 + 1; };
@@ -77,7 +77,7 @@ export const GREENS = /* glsl */ `vec3 cropGreen(bool corn,bool drilled,float s)
 export const standing = { uStandR: { value: 0 }, uStandEye: { value: new THREE.Vector3() } };
 export /** What each way of drawing a crop is multiplied by so that all come out alike, measured in summer at noon: rows of corn and of beans, their closed canopies, the plants themselves (a little less bright than their leaves), and halfway from rows to canopy. */
 const cropTone = [[1.71, 1.58, 1.72], [1.27, 1.28, 1.37], [0.54, 0.57, 0.60], [0.57, 0.57, 0.62], [0.88, 0.84, 0.95], [0.72, 0.74, 0.80], [1.68, 1.61, 1.73], [0.89, 0.90, 0.96]].map((c) => new THREE.Vector3(...c));
-export const cropUniforms = { ...standing, uCropTone: { value: cropTone }, uCropDays: { value: cropDays }, uCropLook: { value: cropLook } };
+export const cropUniforms = { ...standing, uCropTone: { value: table(cropTone) }, uCropDays: { value: table(cropDays) }, uCropLook: { value: table(cropLook) } };
 export function cropMaterial() { return new THREE.ShaderMaterial({ uniforms: { ...U, ...cropUniforms, uLayers: { value: LAYERS_OF_PLANTS }, uOver: { value: null } }, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 /* above the ground of the tile, as the field itself is: the two are cut into different triangles */, vertexShader: VERT, fragmentShader: FRAG.replace('void main(){', GREENS + '\nvoid main(){') }); }
 export function cropMesh(f: Fields, mat: THREE.Material, reach: number) {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('pos4', new THREE.BufferAttribute(f.p, 4, true)); g.setAttribute('attr', new THREE.BufferAttribute(f.a, 4, true)); g.setAttribute('layer', new THREE.InstancedBufferAttribute(layers, 1)); g.setIndex(new THREE.BufferAttribute(f.i, 1)); g.instanceCount = LAYERS_OF_PLANTS; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), reach);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PART_GLSL, partUniforms } from './part.ts';
-import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
+import { COMMON_FRAG, COMMON_VERT, table, U } from './env.ts';
 import { CITY } from '../../../shared/city.ts';
 import { YARD_GLSL } from './yards.ts';
 import { TREE_KEEP } from './trees.ts';
@@ -261,7 +261,7 @@ export function plainGround(m: THREE.ShaderMaterial, on: boolean) { if (on === '
 export function groundMaterial(mode: 'base' | 'overlay' | 'structure' | 'far' | 'faroverlay') {
   const far = mode.startsWith('far'), ov = mode === 'overlay' || mode === 'faroverlay';
   const m = new THREE.ShaderMaterial({
-    defines: {}, uniforms: { ...U, uLift: { value: ov ? (far ? 2.5 : LIFT) : 0 }, uLampKinds: mode === 'overlay' ? U.uLampKinds : { value: 0 } /* the pools lie on the ground, so a bridge keeps its pattern, but for the light map, which falls on it too */, uPal: { value: col }, uLotKinds: { value: CITY.stalls ? 1 : 0 }, uEarth: { value: CITY.earthworks ? 1 : 0 }, uTracks: { value: CITY.tracks ? 1 : 0 }, ...cropUniforms, uLawn: lawn, uLots: { value: null }, uHomes: { value: null }, uHasLots: { value: 0 }, uMode: { value: far ? 2 : 0 }, ...partUniforms(), /** how far the single trees of this square have come in */ uTreesIn: { value: 0 }, uFarO: { value: new THREE.Vector2() } },
+    defines: {}, uniforms: { ...U, uLift: { value: ov ? (far ? 2.5 : LIFT) : 0 }, uLampKinds: mode === 'overlay' ? U.uLampKinds : { value: 0 } /* the pools lie on the ground, so a bridge keeps its pattern, but for the light map, which falls on it too */, uPal: { value: table(col) }, uLotKinds: { value: CITY.stalls ? 1 : 0 }, uEarth: { value: CITY.earthworks ? 1 : 0 }, uTracks: { value: CITY.tracks ? 1 : 0 }, ...cropUniforms, uLawn: lawn, uLots: { value: null }, uHomes: { value: null }, uHasLots: { value: 0 }, uMode: { value: far ? 2 : 0 }, ...partUniforms(), /** how far the single trees of this square have come in */ uTreesIn: { value: 0 }, uFarO: { value: new THREE.Vector2() } },
     vertexShader: VERT, fragmentShader: FRAG, side: mode === 'structure' || mode === 'base' || mode === 'far' ? THREE.DoubleSide : THREE.FrontSide,
   });
   if (mode === 'overlay') { /* mixed with the ground under it, yet drawn with the solid things: before trees, water and glass */ m.blending = THREE.CustomBlending; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor; }

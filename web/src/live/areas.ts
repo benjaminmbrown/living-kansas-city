@@ -36,7 +36,7 @@ export class Areas {
   show() {
     const m = this.meta; if (!m || !this.cells) return; const h = this.cells.length / this.w;
     if (!this.tex) { const t = (this.tex = new THREE.DataTexture(this.cells, this.w, h, THREE.RedFormat)); t.minFilter = t.magFilter = THREE.NearestFilter; t.unpackAlignment = 1; t.generateMipmaps = false; t.needsUpdate = true; }
-    U.uAreaMap.value = this.tex; U.uAreaBox.value.set(m.x0, m.z0, this.cell, 0); m.classes.forEach(([, c], i) => (U.uAreaPal.value[i + 1] as THREE.Color).set(c));
+    U.uAreaMap.value = this.tex; U.uAreaBox.value.set(m.x0, m.z0, this.cell, 0); m.classes.forEach(([, c], i) => new THREE.Color(c).toArray(U.uAreaPal.value, (i + 1) * 3));
   }
   hide() { this.tex?.dispose(); this.tex = null; }
 }

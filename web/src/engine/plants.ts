@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { CITY } from '../../../shared/city.ts';
-import { CALENDAR, cropUniforms, GREENS, standing, ROW } from './crops.ts';
+import { CALENDAR, cropLook, cropUniforms, GREENS, standing, ROW } from './crops.ts';
 import { fieldIn, fieldsNear, type Fields } from './crops-cut.ts';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 
@@ -89,7 +89,7 @@ export function plantsIn(f: Fields, x0: number, z0: number, size: number): numbe
 }
 export class Standing {
   group = new THREE.Group(); /** blocks drawn just now, by how much detail they have */ drawn = { near: 0, mid: 0, lean: 0, far: 0 }; private shown: THREE.Mesh[] = []; private blocks = new Map<string, Block>(); private shapes: Record<string, THREE.BufferGeometry> | null = null; private frame = 0; private mat: THREE.ShaderMaterial;
-  constructor(private fields: (tx: number, ty: number) => Fields | null | undefined, private height: (x: number, z: number) => number) { const look = [...cropUniforms.uCropLook.value], c = look.filter((k) => k.w > 1.6)[0] ?? look[0], b = look[(CITY.farms?.crops ?? []).findIndex((k) => k.height <= 1.6 && !k.id.startsWith('winter'))] ?? look[0]; this.mat = new THREE.ShaderMaterial({ uniforms: { ...U, ...cropUniforms, uRipe: { value: [c, b] } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide }); }
+  constructor(private fields: (tx: number, ty: number) => Fields | null | undefined, private height: (x: number, z: number) => number) { const look = [...cropLook], c = look.filter((k) => k.w > 1.6)[0] ?? look[0], b = look[(CITY.farms?.crops ?? []).findIndex((k) => k.height <= 1.6 && !k.id.startsWith('winter'))] ?? look[0]; this.mat = new THREE.ShaderMaterial({ uniforms: { ...U, ...cropUniforms, uRipe: { value: [c, b] } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide }); }
   private make(bx: number, bz: number): Block | null {
     const x = (bx + 0.5) * BLOCK, z = (bz + 0.5) * BLOCK, tx = Math.floor(x / 1000), ty = Math.floor(-z / 1000), f = this.fields(tx, ty); if (f === undefined) return null; const at = new THREE.Vector3(x, this.height(x, z), z), b: Block = { at, near: [], mid: [], lean: [], far: [], used: this.frame }; if (!f) return b;
     const cx = tx * 1000 + 500, cz = -(ty * 1000 + 500), P = plantsIn(f, bx * BLOCK - cx, bz * BLOCK - cz, BLOCK); if (!P.length) return b; this.shapes ??= { cornnear: cornShape(true), cornmid: cornShape(false), cornlean: cornLean(), beanlean: beanLean(), cornfar: cornFar(), beanfar: beanFar(), beannear: beanShape(true), beanmid: beanShape(false) };
@@ -105,7 +105,7 @@ export class Standing {
     this.frame++; const good = quality >= 0.7, lens = good ? nearer(cam.fov) : 1, e = cam.position, up = e.y - this.height(e.x, e.z), R = standsTo(quality) * lens * Math.min(1, Math.max(0, (230 * lens - up) / (60 * lens))) /* from high up they are too small to tell from the layers */, flat = Math.sqrt(Math.max(0, R * R - up * up));
     for (const m of this.shown) m.visible = false; this.shown = []; const n = (this.drawn = { near: 0, mid: 0, lean: 0, far: 0 }); if (!on || up >= R || !CITY.farms) { standing.uStandR.value = 0; return; }
     const sph = new THREE.Sphere(new THREE.Vector3(), 0), l: [number, number, number][] = [], seen = (x: number, z: number, r: number) => { sph.center.set(x, this.height(x, z) + 1, z); sph.radius = r; return frustum.intersectsSphere(sph); }, WIDE = BLOCK * 5;
-    for (let i = Math.floor((e.x - flat) / WIDE); i <= Math.floor((e.x + flat) / WIDE); i++) for (let j = Math.floor((e.z - flat) / WIDE); j <= Math.floor((e.z + flat) / WIDE); j++) { if (!seen((i + 0.5) * WIDE, (j + 0.5) * WIDE, 90)) continue; // five by five of them at a time
+    for (let i = Math.floor((e.x - flat) / WIDE); i <= Math.floor((e.x + flat) / WIDE); i++) for (let j = Math.floor((e.z - flat) / WIDE); j <= Math.floor((e.z + flat) / WIDE); j++) { if (this.fields(Math.floor(((i + 0.5) * WIDE) / 1000), Math.floor((-(j + 0.5) * WIDE) / 1000)) === null) continue; /* no field in this whole tile, as in most of a city */ if (!seen((i + 0.5) * WIDE, (j + 0.5) * WIDE, 90)) continue; // five by five of them at a time
       for (let bx = i * 5; bx < i * 5 + 5; bx++) for (let bz = j * 5; bz < j * 5 + 5; bz++) { if (this.blocks.get(`${bx},${bz}`)?.bare || !seen((bx + 0.5) * BLOCK, (bz + 0.5) * BLOCK, 15)) continue; const d = sph.center.distanceTo(e); if (d < R + 15) l.push([d, bx, bz]); } }
     l.sort((a, b) => a[0] - b[0]); const end = performance.now() + 4, close = good ? CLOSE * lens : 12, each = EACH * lens, lean = good ? LEAN * lens : EACH; let ring = R, left = MOST;
     for (const [d, bx, bz] of l) {
