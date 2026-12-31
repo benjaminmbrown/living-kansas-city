@@ -18,6 +18,8 @@ export const carries = (d: number, reach: number) => 1 / (1 + 4 * (d / reach) **
 /** no more of these at once, the nearest: ten cars sound like a field of forty, and a building site must not drown the birds of the park next to it */ const MOST: Partial<Record<Kind, number>> = { racecar: 10, machine: 5, fair: 4, play: 4, site: 4, fountain: 3, horn: 3, bell: 2, engine: 3, wheels: 3 };
 /** A horn is made to be heard a mile off: how loud, and up to how many Hz, at a distance. Far off only the low of it is left, and it carries farther by night. */
 export const horn = (d: number, day: number) => ({ gain: 0.85 * Math.min(1, (100 / Math.max(1, d)) ** 0.9) * Math.exp(-d / (9000 - 3000 * day)), cut: 700 + 9000 * Math.exp(-d / 900) });
+/** Birds: most sing some trees away, soft and dull, and now and then one sings close by; how many a second in a lively park (one in ten seconds in all), how loud, up to how many Hz. A call is to stand out from the wind, not over everything. */
+export const SONG = [[0.07, 0.03, 3800], [0.03, 0.07, 9000]];
 /** what is too quiet to matter */ const FAINT = 0.012;
 /** Which way it is, -1 left to 1 right, and less so for what is all around one. */
 export const side = (e: Ear, x: number, z: number, d: number) => Math.max(-1, Math.min(1, ((x - e.x) * Math.cos(e.az) + (z - e.z) * Math.sin(e.az)) / Math.max(40, d))) * 0.8;
@@ -41,7 +43,7 @@ export function hear(e: Ear, things: Thing[], air: Air, most = 26): { loops: Loo
   // what is all around: it thins out as one goes up, and from high there is only wind
   const low = 1 / (1 + (e.h / 260) ** 2), always = (clip: string, gain: number, rate = 1) => { if (gain > FAINT) loops.push({ id: clip, clip, gain, rate, pan: 0, cut: 11000 }); };
   always('wind', Math.min(0.5, 0.03 + air.wind * 0.016 + 0.14 * air.green * low + 0.07 * Math.min(1, e.h / 1200))); always('hum', 0.13 * (1 - 0.75 * air.green * low) * (0.45 + 0.55 * air.day) * (1 / (1 + (e.h / 2600) ** 2)) * Math.min(1, 0.4 + e.h / 200)); always('rain', Math.min(0.4, air.rain * 0.4) * (0.3 + 0.7 * low));
-  const song = air.day > 0.3 && air.rain < 0.3 ? (0.15 + 0.85 * air.green) * low * (air.temp > 5 ? 1 : 0.45) : 0; if (song > 0.04) shots.push({ clip: 'bird', many: 10, per: song * 0.1 /* one in ten seconds is a lively park */, gain: 0.26 * Math.sqrt(song), pan: 9 /* anywhere */, cut: 9000 });
+  const song = air.day > 0.3 && air.rain < 0.3 ? (0.15 + 0.85 * air.green) * low * (air.temp > 5 ? 1 : 0.45) : 0; if (song > 0.04) for (const [per, gain, cut] of SONG) shots.push({ clip: 'bird', many: KINDS.bird.n, per: song * per, gain: gain * Math.sqrt(song), pan: 9 /* anywhere */, cut });
   if (air.day < 0.3 && air.temp > 13 && air.rain < 0.3) always('cricket', 0.12 * (0.35 + 0.65 * air.green) * low);
   loops.sort((a, b) => b.gain - a.gain); return { loops: loops.slice(0, most), shots };
 }

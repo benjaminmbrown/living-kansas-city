@@ -1,6 +1,6 @@
 # cut.py
 
-Makes the clips of people, weather and streets that the map plays when the speaker is on, out of recordings from Wikimedia Commons.
+Makes the clips of people, birds, weather and streets that the map plays when the speaker is on, out of recordings from Wikimedia Commons.
 
 ## Usage
 

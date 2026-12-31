@@ -1,5 +1,5 @@
 /**
- * The sounds of machines, bells, birds and bands, worked out from numbers: people and weather are recordings instead (rec.ts), as nobody is fooled by a voice made this way. Pure functions from a name to samples between -1 and 1,
+ * The sounds of machines, bells and bands, worked out from numbers: people, birds and weather are recordings instead (rec.ts), as nobody is fooled by a voice made this way. Pure functions from a name to samples between -1 and 1,
  * which the tests can look at and a worker can run. Loops join their own beginning. A name may end in a number, which makes another one of its kind.
  */
 export const RATE = 24000;
@@ -20,18 +20,6 @@ const lay = (o: Float32Array, c: Float32Array, at: number, g = 1) => { let i = M
 /** noise through a filter, joined to itself by fading its tail over its head */
 function noise(s: number, seed: number, filter: (x: number, t: number) => number) { const n = Math.round(s * RATE), m = Math.round(0.5 * RATE), r = rng(seed), o = new Float32Array(n + m); for (let i = 0; i < m; i++) filter(r() * 2 - 1, 0); for (let i = 0; i < n + m; i++) o[i] = filter(r() * 2 - 1, i / RATE); for (let i = 0; i < m; i++) { const u = i / m; o[i] = o[i] * Math.sqrt(u) + o[n + i] * Math.sqrt(1 - u); } return o.slice(0, n); }
 
-// ---- voices: a throat (pulses and breath) and a mouth (four filters)
-const VOWEL: Record<string, number[]> = { a: [800, 1250, 2650, 3600], e: [530, 1850, 2550, 3600], i: [300, 2250, 3000, 3700], o: [460, 850, 2500, 3400], u: [330, 900, 2300, 3300], x: [680, 1650, 2500, 3500] }, WIDE = [90, 110, 170, 260], STRONG = [1, 0.7, 0.35, 0.2];
-interface Say { s: number; f0: F; /** the mouth at the start and at the end */ v: [string, string]; env: F; breath?: number; /** a cracked voice, 0..1 */ rough?: number; /** 1 for a man, about 1.17 for a woman and 1.35 for a child */ size?: number; seed: number }
-export function voice({ s, f0, v, env, breath = 0.08, rough = 0, size = 1, seed }: Say) {
-  const o = buf(s), r = rng(seed), R = WIDE.map((w) => new Ring(w * size)), A = VOWEL[v[0]], B = VOWEL[v[1]]; let p = r(), last = 0, jit = 0;
-  for (let i = 0; i < o.length; i++) {
-    const t = i / RATE, u = t / s; jit += (r() - 0.5 - jit) * 0.004; p += (f0(t) * (1 + jit * 0.5 + Math.sin(t * 34 + seed) * 0.006)) / RATE; if (p >= 1) p -= 1;
-    const g = p < 0.62 ? Math.sin((Math.PI * p) / 0.62) ** 2 : 0, x = (g - last) * 5 * (1 - rough * 0.6 * (Math.sin(t * TAU * 63 + jit * 40) > 0 ? 1 : 0)) + (r() * 2 - 1) * breath * (0.4 + g); last = g; let y = 0;
-    if (i % 32 === 0) for (let k = 0; k < 4; k++) R[k].to((A[k] + (B[k] - A[k]) * u) * size); for (let k = 0; k < 4; k++) y += R[k].go(x) * STRONG[k]; o[i] = y * env(t);
-  }
-  return o;
-}
 const rise = (t: number, s: number, a: number, b: number) => clamp(Math.min(t / a, (s - t) / b), 0, 1);
 
 // ---- machines
@@ -57,21 +45,6 @@ function saw(seed: number) { const r = rng(seed), s = 2.4, o = buf(s), q = new R
 const roll = (seed: number) => { const a = new Ring(90), b = new Ring(260), c = new Ring(1300); a.to(70); b.to(310); c.to(1500); const o = noise(4, seed, (x) => a.go(x) * 5 + b.go(x) * 3.2 + c.go(x) * 0.9); for (let i = 0; i < o.length; i++) { const u = ((i / o.length) * 36) % 1; o[i] *= 0.65 + 0.7 * Math.exp(-u * 7); } return o; };
 /** the ratchet of the lift */
 const chain = (seed: number) => { const o = buf(2), r = rng(seed); for (let k = 0; k < 14; k++) { const c = buf(0.09), f = 1500 + r() * 200; for (let i = 0; i < c.length; i++) { const t = i / RATE; c[i] = (r() * 2 - 1) * Math.exp(-t * 200) + Math.sin(TAU * f * t) * 0.4 * Math.exp(-t * 80) + Math.sin(TAU * 240 * t) * 0.8 * Math.exp(-t * 60); } lay(o, c, (k * 2) / 14, 0.8 + r() * 0.2); } return o; };
-
-// ---- out of doors
-/** a whistle that follows a pitch */
-const whistle = (s: number, f: F, env: F) => { const o = buf(s); let p = 0; for (let i = 0; i < o.length; i++) { const t = i / RATE; p += f(t) / RATE; o[i] = (Math.sin(TAU * p) + 0.12 * Math.sin(TAU * 2 * p)) * env(t); } return o; };
-/** birds of these parts: a cardinal's falling whistles, a chickadee's two notes, a robin's carol, a sparrow's trill, a crow */
-export const BIRDS = 10;
-function bird(k: number) {
-  const r = rng(k + 40), kind = k % 5, o = buf(3.2);
-  if (kind === 0) { const n = 4 + Math.floor(r() * 4), top = 3900 + r() * 700; for (let i = 0; i < n; i++) lay(o, whistle(0.28, (t) => top - 6800 * t + 4200 * t * t, (t) => rise(t, 0.28, 0.03, 0.08)), i * 0.36, 0.9); }
-  else if (kind === 1) { const f = 3900 + r() * 300; lay(o, whistle(0.42, () => f, (t) => rise(t, 0.42, 0.04, 0.09)), 0); lay(o, whistle(0.46, () => f * 0.85, (t) => rise(t, 0.46, 0.03, 0.12) * (1 - 0.75 * Math.exp(-(((t - 0.2) / 0.018) ** 2)))), 0.5, 0.85); }
-  else if (kind === 2) { let at = 0; for (let i = 0; i < 6; i++) { const s = 0.2 + r() * 0.16, f = 2100 + r() * 900, b = 9 + r() * 12, d = 200 + r() * 350; lay(o, whistle(s, (t) => f + d * Math.sin(t * b * 1.7), (t) => rise(t, s, 0.03, 0.06)), at, 0.8); at += s + 0.09 + r() * 0.12; } }
-  else if (kind === 3) { const f = 4300 + r() * 1300; for (let i = 0; i < 3; i++) lay(o, whistle(0.16, () => f * 0.8, (t) => rise(t, 0.16, 0.02, 0.04)), i * 0.24, 0.7); for (let i = 0; i < 16; i++) lay(o, whistle(0.05, (t) => f + 9000 * t, (t) => rise(t, 0.05, 0.008, 0.02)), 0.8 + i * 0.068, 0.7 * (1 - i / 24)); }
-  else for (let i = 0; i < 3; i++) { const s = 0.32; lay(o, voice({ s, f0: () => 520, v: ['x', 'a'], env: (t) => rise(t, s, 0.03, 0.1), breath: 0.9, rough: 0.9, size: 1.5, seed: k + i }), i * 0.55, 3); }
-  return o;
-}
 
 // ---- a band: eight bars of our own, another key, pace and tune for every number
 function band(seed: number) {
@@ -103,7 +76,7 @@ function horn(seed: number) {
 
 const MAKE: Record<string, (n: number) => Float32Array> = {
   race: (n) => race(n + 81), horn, bell: (n) => bell(n + 221), drive: (n) => drive(n + 231), putt: (n) => putt(n + 241), cup: (n) => cup(n + 251), diesel: (n) => diesel(n + 91), bang: (n) => bang(n + 101), hammer: (n) => hammer(n + 111), clank: (n) => clank(n + 191), drill: (n) => drill(n + 201), nails: (n) => nails(n + 211), saw: (n) => saw(n + 121), roll: (n) => roll(n + 131), chain: (n) => chain(n + 141),
-  bird, band,
+  band,
 };
 export const NAMES = Object.keys(MAKE);
 /** The samples for a name such as "scream3". */
