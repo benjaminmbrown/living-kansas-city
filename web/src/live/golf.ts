@@ -56,6 +56,8 @@ const FAIRWAY = [0.225, 0.315, 0.105, 0.94], GREEN = [0.255, 0.365, 0.145, 1], C
 /** metres per pixel up to which the holes are numbered */
 const NAMED = 2.6;
 interface Ground { height(x: number, z: number): number }
+/** ms of laying shapes in one frame */ const SLICE = 3;
+const frame = () => new Promise<void>((r) => { if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => r()); else r(); });
 export class Golf {
   group = new THREE.Group(); courses: Course[] = []; private by = new Map<string, Links>(); private lit = wayMesh(4, false, 40); private mat = turfMaterial(); private guide = wayMesh(1.1, true, 39); private asOf = ''; private names: Place[] = []; private named = true; private busy = false; private wait = 0; private litKey = ''; private guideKey = '';
   selected: string | null = null; over: string | null = null;
@@ -77,14 +79,15 @@ export class Golf {
   async open(c: Course, now = 0): Promise<void> {
     this.busy = true;
     try {
-      const d: CourseFile = await this.get(`${this.base}/${c.id}.json`); c.items = links(c, d, this.asOf); for (const i of c.items) this.by.set(i.id, i); this.build(c, d);
+      const d: CourseFile = await this.get(`${this.base}/${c.id}.json`); c.items = links(c, d, this.asOf); for (const i of c.items) this.by.set(i.id, i); await this.build(c, d);
       const l: Place[] = c.items.filter((i) => i.kind === 'Golf hole' && /\d/.test(i.name)).map((i) => ({ n: i.name.slice(5), x: i.at[0], z: i.at[1], rank: 40, cls: 'hole', lo: 0, hi: this.named ? NAMED : -1, pad: 3, open: { kind: 'Golf hole', golf: i.id } })); this.names.push(...l); this.letter(l);
     } catch { this.wait = now + 30000; } finally { this.busy = false; }
   }
-  private build(c: Course, d: CourseFile) {
-    const P: number[] = [], C: number[] = [], O: number[] = [], M: number[] = [], F: number[] = [];
-    const area = (l: number[][], col: number[], max: number, up: number, mown: number, by = 0) => { for (const s of l) { const q = round(unpack(s)); for (const t of tiles(by ? wider(q, by) : q, max)) for (const [x, z] of t) { P.push(x, this.ground.height(x, z) + up, z); C.push(...col); O.push(0, 0, 0); M.push(mown); F.push(up); } } };
-    area(d.fairways, FAIRWAY, 12, 1, 1); for (const s of d.carts) strip(this.laid(unpack(s), 1.2, 8), CART as [number, number, number, number], 2.6, P, C, O); while (M.length < P.length / 3) { M.push(0); F.push(1.2); } area(d.tees, TEE, 6, 1.3, 3); area(d.greens, COLLAR, 6, 1.25, 2.5, 1.6); area(d.greens, GREEN, 6, 1.3, 2);
+  /** A whole course takes a fifth of a second to lay on the ground, so it is done a few shapes a frame and shown when it is complete. */
+  private async build(c: Course, d: CourseFile) {
+    const P: number[] = [], C: number[] = [], O: number[] = [], M: number[] = [], F: number[] = []; let since = performance.now(); const rest = async () => { if (performance.now() - since > SLICE) { await frame(); since = performance.now(); } };
+    const area = async (l: number[][], col: number[], max: number, up: number, mown: number, by = 0) => { for (const s of l) { const q = round(unpack(s)); for (const t of tiles(by ? wider(q, by) : q, max)) for (const [x, z] of t) { P.push(x, this.ground.height(x, z) + up, z); C.push(...col); O.push(0, 0, 0); M.push(mown); F.push(up); } await rest(); } };
+    await area(d.fairways, FAIRWAY, 12, 1, 1); for (const s of d.carts) { strip(this.laid(unpack(s), 1.2, 8), CART as [number, number, number, number], 2.6, P, C, O); await rest(); } while (M.length < P.length / 3) { M.push(0); F.push(1.2); } await area(d.tees, TEE, 6, 1.3, 3); await area(d.greens, COLLAR, 6, 1.25, 2.5, 1.6); await area(d.greens, GREEN, 6, 1.3, 2);
     const g = new THREE.BufferGeometry(); for (const [n, a, k] of [['position', P, 3], ['col', C, 4], ['off', O, 3], ['mown', M, 1], ['lift', F, 1]] as const) g.setAttribute(n, new THREE.Float32BufferAttribute(a, k)); c.group = new THREE.Group(); this.group.add(c.group); if (!P.length) return;
     g.computeBoundingSphere(); const m = new THREE.Mesh(g, this.mat); m.renderOrder = 1.4; c.group.add(m);
   }
