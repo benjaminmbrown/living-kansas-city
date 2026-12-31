@@ -116,10 +116,10 @@ export class Parkland {
   }
   update() {
     this.frame++; const on = this.on(), show = !!this.file && this.en.rig.pose.dist < FAR * 1.4 && !!this.en.city.heightData; this.group.visible = show; if (!show) return; this.sway(on);
-    const e = this.en.rig.cam.position, f = this.en.rig.pose, end = performance.now() + 3, close: [number, string][] = [];
+    const e = this.en.rig.cam.position, f = this.en.rig.pose, close: [number, string][] = [];
     for (let i = Math.floor((f.x - FAR) / SQUARE); i <= Math.floor((f.x + FAR) / SQUARE); i++) for (let j = Math.floor((f.z - FAR) / SQUARE); j <= Math.floor((f.z + FAR) / SQUARE); j++) { const k = `${i},${j}`; if (this.squares.has(k)) close.push([Math.hypot((i + 0.5) * SQUARE - e.x, e.y, (j + 0.5) * SQUARE - e.z), k]); }
     close.sort((a, b) => a[0] - b[0]); for (const b of this.built.values()) for (const m of [b.kept, b.far, b.near, b.net]) if (m) m.visible = false;
-    for (const [d, k] of close) { if (d > FAR + SQUARE) break; let b = this.built.get(k); if (!b) { if (performance.now() > end) continue; b = this.make(this.squares.get(k)!); this.built.set(k, b); } b.used = this.frame; const g = on && d < NEAR + SQUARE * 0.7; if (b.kept) b.kept.visible = true; if (b.far) b.far.visible = on; if (b.near) b.near.visible = g; if (b.net) b.net.visible = g; }
+    for (const [d, k] of close) { if (d > FAR + SQUARE) break; let b = this.built.get(k); if (!b) { if (!this.en.turn()) continue; b = this.make(this.squares.get(k)!); this.built.set(k, b); } b.used = this.frame; const g = on && d < NEAR + SQUARE * 0.7; if (b.kept) b.kept.visible = true; if (b.far) b.far.visible = on; if (b.near) b.near.visible = g; if (b.net) b.net.visible = g; }
     if (this.built.size > KEPT) for (const [k, b] of [...this.built].sort((a, c) => a[1].used - c[1].used).slice(0, this.built.size - KEPT)) { if (b.used === this.frame) break; const cast = b.near ? this.en.casters.indexOf(b.near) : -1; if (cast >= 0) this.en.casters.splice(cast, 1); for (const m of [b.kept, b.far, b.near, b.net]) if (m) { this.group.remove(m); m.geometry.dispose(); } this.built.delete(k); }
   }
 }

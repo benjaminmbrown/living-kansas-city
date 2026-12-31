@@ -58,11 +58,11 @@ const /** side of a square that is put together at once, metres */ SQUARE = 250,
 /** Things put together by squares of the map while the camera is near them. */
 abstract class Near {
   /** side of a square, how far off it is still seen, and how many are kept: what is dense goes by smaller ones, each of which is put together within a frame */ protected side = SQUARE; protected reach = FAR; protected kept = KEPT;
-  group = new THREE.Group(); private squares = new Map<string, number[][]>(); private built = new Map<string, { mesh: THREE.Mesh; used: number }>(); private frame = 0; private mats: THREE.Material[] | null = null; private shade: THREE.Material | null = null;
+  group = new THREE.Group(); private squares = new Map<string, number[][]>(); private built = new Map<string, { mesh: THREE.Mesh; used: number }>(); private frame = 0; private from = { x: 1e9, y: 0, z: 0, px: 0, pz: 0, n: 0 }; private mats: THREE.Material[] | null = null; private shade: THREE.Material | null = null;
   constructor(protected en: Engine, protected on: () => boolean) { this.group.visible = false; en.scene.add(this.group); }
   protected abstract draw(kit: Kit, r: number[], up: Up): void;
   /** Puts all of it together anew, as in another season. */
-  protected again() { for (const k of [...this.built.keys()]) this.drop(k); }
+  protected again() { for (const k of [...this.built.keys()]) this.drop(k); this.from.x = 1e9; }
   private drop(k: string) { const m = this.built.get(k)!.mesh; this.group.remove(m); this.en.casters.splice(this.en.casters.indexOf(m), 1); m.geometry.dispose(); for (const c of m.children) (c as THREE.Mesh).geometry.dispose(); this.built.delete(k); }
   /** Keeps a row that stands at x, z, in tenths of a metre. */
   protected keep(x: number, z: number, r: number[]) { const k = `${Math.floor(x / 10 / this.side)},${Math.floor(z / 10 / this.side)}`, l = this.squares.get(k); if (l) l.push(r); else this.squares.set(k, [r]); }
@@ -72,10 +72,11 @@ abstract class Near {
     if (kit.nidx.length) { const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.Float32BufferAttribute(kit.net, 3)); w.setAttribute('weave', new THREE.Float32BufferAttribute(kit.uv, 4)); w.setIndex(kit.nidx); w.computeBoundingSphere(); const n = new THREE.Mesh(w, this.mats[1]); n.renderOrder = 9; n.matrixAutoUpdate = false; o.add(n); } return o;
   }
   update() {
-    this.frame++; const p = this.en.rig.pose, e = this.en.rig.cam.position, far = this.reach * this.en.city.more, show = this.on() && this.squares.size > 0 && !!this.en.city.heightData && e.y - Math.max(0, this.en.city.height(e.x, e.z)) < far; this.group.visible = show; if (!show) return;
+    this.frame++; const p = this.en.rig.pose, e = this.en.rig.cam.position, far = this.reach * this.en.city.more, show = this.on() && this.squares.size > 0 && !!this.en.city.heightData && e.y - Math.max(0, this.en.city.height(e.x, e.z)) < far; this.group.visible = show; if (!show) return; const w = this.from; /* what is near changes with the eye, not with the clock */ if (w.n === this.squares.size * 1e5 + far && Math.hypot(e.x - w.x, e.y - w.y, e.z - w.z) < this.side * 0.06 && Math.hypot(p.x - w.px, p.z - w.pz) < this.side * 0.06) return; let left = false;
     for (const b of this.built.values()) b.mesh.visible = false; const end = performance.now() + 2, close: [number, string][] = [], x = p.dist < far ? p.x : e.x, z = p.dist < far ? p.z : e.z, R = far + this.side;
     for (let i = Math.floor((x - R) / this.side); i <= Math.floor((x + R) / this.side); i++) for (let j = Math.floor((z - R) / this.side); j <= Math.floor((z + R) / this.side); j++) { const k = `${i},${j}`; if (!this.squares.has(k)) continue; const cx = (i + 0.5) * this.side, cz = (j + 0.5) * this.side, d = Math.hypot(Math.max(0, Math.abs(cx - e.x) - this.side / 2), e.y - Math.max(0, this.en.city.height(cx, cz)), Math.max(0, Math.abs(cz - e.z) - this.side / 2)); if (d < far) close.push([d, k]); }
-    close.sort((a, b) => a[0] - b[0]); for (const [, k] of close) { let b = this.built.get(k); if (!b) { if (performance.now() > end) continue; b = { mesh: this.make(this.squares.get(k)!), used: 0 }; this.built.set(k, b); } b.used = this.frame; b.mesh.visible = true; }
+    close.sort((a, b) => a[0] - b[0]); let mine = false; for (const [, k] of close) { let b = this.built.get(k); if (!b) { /* one of all of them in a frame; the others after it only when that was quick */ if (!mine && !(mine = this.en.turn()) || performance.now() > end) { left = true; continue; } b = { mesh: this.make(this.squares.get(k)!), used: 0 }; this.built.set(k, b); } b.used = this.frame; b.mesh.visible = true; }
+    this.from = left ? { x: 1e9, y: 0, z: 0, px: 0, pz: 0, n: 0 } : { x: e.x, y: e.y, z: e.z, px: p.x, pz: p.z, n: this.squares.size * 1e5 + far };
     if (this.built.size > this.kept) for (const [k, b] of [...this.built].sort((a, c) => a[1].used - c[1].used).slice(0, this.built.size - this.kept)) { if (b.used === this.frame) break; this.drop(k); }
   }
 }

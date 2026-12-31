@@ -97,9 +97,10 @@ export class Trains {
   sounds(x: number, z: number): { horns: Horn[]; passing: Passing[] } { const now = this.clock(), at = performance.now(), h = this.heard, pace = (now - h.now) / Math.max(1, at - h.at); this.heard = { at, now }; return !this.table || !this.group.visible || pace < 0.5 || pace > 2 ? { horns: [], passing: [] } : { horns: this.table.blowing(now / 1000, x, z, 6000), passing: this.table.passing(now / 1000, x, z, 1500) }; }
   load(f: TrainFile) { this.table = new Timetable(f); }
   private b(k: string) { let b = this.batch.get(k); if (!b) this.batch.set(k, (b = new Batch(MODELS[k].geo, false, this.group, (o) => this.en.casters.push(o)))); return b; }
+  private from = { x: 0, z: 0, dist: 1 };
   update() {
-    // from afar a train takes a second to cover a pixel, so a still view is worked out again only ten times a second
-    const q = this.en.rig.pose, view = [q.x, q.z, q.dist, q.az, q.tilt, this.hover, this.selected, this.on(), !!this.table, !!this.en.city.heightData, U.uLamps.value > 0.02].join(), ms = performance.now(); if (this.en.mpp > 4 && view === this.drawn && ms < this.due) return; this.drawn = view; this.due = ms + 100;
+    // from afar a train takes a second to cover a pixel, so they are worked out again only ten times a second, or when the view has moved far: they stand on the map, not on the screen
+    const q = this.en.rig.pose, view = [this.hover, this.selected, this.on(), !!this.table, !!this.en.city.heightData, U.uLamps.value > 0.02].join(), ms = performance.now(), w = this.from; if (this.en.mpp > 2 && view === this.drawn && ms < this.due && Math.hypot(q.x - w.x, q.z - w.z) < w.dist * 0.4 + 300 && Math.abs(q.dist / w.dist - 1) < 0.1) return; this.drawn = view; this.due = ms + 100; this.from = { x: q.x, z: q.z, dist: q.dist };
     const T = this.table, mpp = this.en.mpp, show = !!T && this.on() && mpp < FAR && !!this.en.city.heightData; this.group.visible = show; this.seen.length = 0; this.runs = T && this.on() ? T.out(this.clock() / 1000) : [];
     if (!show) { for (const b of this.batch.values()) b.flush(); return; }
     const p = this.en.rig.pose, reach = p.dist * 1.7 + 1500, wide = Math.min(4, Math.max(1, mpp * 0.75)), city = this.en.city, plain = mpp > NEAR * this.en.city.more, /* from afar, a few cars as one piece */ step = mpp > 9 ? 8 : mpp > 4 ? 4 : 1, P = this.lamps.geometry.getAttribute('position') as THREE.BufferAttribute, R = this.lamps.geometry.getAttribute('red') as THREE.BufferAttribute; let n = 0, beams = 0;
