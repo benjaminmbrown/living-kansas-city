@@ -46,6 +46,12 @@ export class Kit {
   /** Netting between four corners in turn. `cell` is the size of its meshes in metres; below 0 it is chain link. */
   mesh(p: P3[], cell: number) { const w = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]), h = Math.hypot(p[3][0] - p[0][0], p[3][1] - p[0][1], p[3][2] - p[0][2]), i = this.net.length / 3; [[0, 0], [w, 0], [w, h], [0, h]].forEach(([a, b], k) => { this.net.push(...p[k]); this.uv.push(a, b, cell, h); }); this.nidx.push(i, i + 1, i + 2, i, i + 2, i + 3); }
 }
+/** A kit's solid parts as a shape in two thirds of the room: a byte for each part of a normal and two for each part of a color. Colors above 1 stand for patterns and stay as they are. */
+export function packed(k: Pick<Kit, 'pos' | 'nor' | 'col' | 'idx'>): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry(), n = k.pos.length / 3, nor = new Int8Array(n * 4), plain = k.col.every((v) => v >= 0 && v <= 1), col = plain ? new Uint16Array(n * 4) : null;
+  for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { nor[i * 4 + c] = Math.round(k.nor[i * 3 + c] * 127); if (col) col[i * 4 + c] = Math.round(k.col[i * 3 + c] * 65535); }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(k.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); g.setAttribute('tone', col ? new THREE.BufferAttribute(col, 4, true) : new THREE.Float32BufferAttribute(k.col, 3)); g.setIndex(k.idx); return g;
+}
 /** The equipment of one field. `up` gives the height of the ground. */
 export function equip(kit: Kit, l: Lay, up: (x: number, z: number) => number, ring?: number[], shared = false) {
   const at = (u: number, v: number, y: number): P3 => { const [x, z] = place(l, u, v); return [x, up(x, z) + y, z]; }, k = l.k;
@@ -194,6 +200,6 @@ export class Pitches {
     for (let i = Math.floor((f.x - LINES) / SQUARE); i <= Math.floor((f.x + LINES) / SQUARE); i++) for (let j = Math.floor((f.z - LINES) / SQUARE); j <= Math.floor((f.z + LINES) / SQUARE); j++) { const k = `${i},${j}`; if (this.squares.has(k)) near.push([Math.hypot((i + 0.5) * SQUARE - e.x, e.y, (j + 0.5) * SQUARE - e.z), k]); }
     near.sort((a, b) => a[0] - b[0]); for (const b of this.built.values()) for (const m of [b.paint, b.solid, b.net]) if (m) m.visible = false;
     for (const [d, k] of near) { if (d > LINES + SQUARE) break; let b = this.built.get(k); if (!b) { if (performance.now() > end) continue; b = this.make(this.squares.get(k)!); this.built.set(k, b); } b.used = this.frame; b.paint.visible = true; const g = d < GEAR + SQUARE * 0.7; if (b.solid) b.solid.visible = g; if (b.net) b.net.visible = g; }
-    if (this.built.size > KEPT) for (const [k, b] of [...this.built].sort((a, c) => a[1].used - c[1].used).slice(0, this.built.size - KEPT)) { if (b.used === this.frame) break; for (const m of [b.paint, b.solid, b.net]) if (m) { this.group.remove(m); m.geometry.dispose(); } this.built.delete(k); }
+    const most = this.en.keeps(KEPT); if (this.built.size > most) for (const [k, b] of [...this.built].sort((a, c) => a[1].used - c[1].used).slice(0, this.built.size - most)) { if (b.used === this.frame) break; for (const m of [b.paint, b.solid, b.net]) if (m) { this.group.remove(m); m.geometry.dispose(); } this.built.delete(k); }
   }
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import { lean } from '../engine/lean.ts';
 import type { Engine } from '../engine/engine.ts';
-import { gear, Kit, kitShade, type P3, type RGB } from './pitches.ts';
+import { packed, gear, Kit, kitShade, type P3, type RGB } from './pitches.ts';
 import { trough } from './rides.ts';
 import { fence } from './zoo.ts';
 
@@ -67,9 +68,9 @@ abstract class Near {
   /** Keeps a row that stands at x, z, in tenths of a metre. */
   protected keep(x: number, z: number, r: number[]) { const k = `${Math.floor(x / 10 / this.side)},${Math.floor(z / 10 / this.side)}`, l = this.squares.get(k); if (l) l.push(r); else this.squares.set(k, [r]); }
   private make(l: number[][]) {
-    const kit = new Kit(), g = new THREE.BufferGeometry(), up: Up = (x, z) => this.en.city.height(x, z); for (const r of l) this.draw(kit, r, up); this.mats ??= gear();
-    for (const [k, v] of [['position', kit.pos], ['normal', kit.nor], ['tone', kit.col]] as const) g.setAttribute(k, new THREE.Float32BufferAttribute(v, 3)); g.setIndex(kit.idx); g.computeBoundingSphere(); const o = new THREE.Mesh(g, this.mats[0]); o.renderOrder = 7; o.matrixAutoUpdate = false; o.userData.depth = this.shade ??= kitShade(); this.en.casters.push(o); this.group.add(o);
-    if (kit.nidx.length) { const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.Float32BufferAttribute(kit.net, 3)); w.setAttribute('weave', new THREE.Float32BufferAttribute(kit.uv, 4)); w.setIndex(kit.nidx); w.computeBoundingSphere(); const n = new THREE.Mesh(w, this.mats[1]); n.renderOrder = 9; n.matrixAutoUpdate = false; o.add(n); } return o;
+    const kit = new Kit(), up: Up = (x, z) => this.en.city.height(x, z); for (const r of l) this.draw(kit, r, up); this.mats ??= gear();
+    const g = lean(packed(kit)); const o = new THREE.Mesh(g, this.mats[0]); o.renderOrder = 7; o.matrixAutoUpdate = false; o.userData.depth = this.shade ??= kitShade(); this.en.casters.push(o); this.group.add(o);
+    if (kit.nidx.length) { const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.Float32BufferAttribute(kit.net, 3)); w.setAttribute('weave', new THREE.Float32BufferAttribute(kit.uv, 4)); w.setIndex(kit.nidx); lean(w); const n = new THREE.Mesh(w, this.mats[1]); n.renderOrder = 9; n.matrixAutoUpdate = false; o.add(n); } return o;
   }
   update() {
     this.frame++; const p = this.en.rig.pose, e = this.en.rig.cam.position, far = this.reach * this.en.city.more, show = this.on() && this.squares.size > 0 && !!this.en.city.heightData && e.y - Math.max(0, this.en.city.height(e.x, e.z)) < far; this.group.visible = show; if (!show) return; const w = this.from; /* what is near changes with the eye, not with the clock */ if (w.n === this.squares.size * 1e5 + far && Math.hypot(e.x - w.x, e.y - w.y, e.z - w.z) < this.side * 0.06 && Math.hypot(p.x - w.px, p.z - w.pz) < this.side * 0.06) return; let left = false;
@@ -77,7 +78,7 @@ abstract class Near {
     for (let i = Math.floor((x - R) / this.side); i <= Math.floor((x + R) / this.side); i++) for (let j = Math.floor((z - R) / this.side); j <= Math.floor((z + R) / this.side); j++) { const k = `${i},${j}`; if (!this.squares.has(k)) continue; const cx = (i + 0.5) * this.side, cz = (j + 0.5) * this.side, d = Math.hypot(Math.max(0, Math.abs(cx - e.x) - this.side / 2), e.y - Math.max(0, this.en.city.height(cx, cz)), Math.max(0, Math.abs(cz - e.z) - this.side / 2)); if (d < far) close.push([d, k]); }
     close.sort((a, b) => a[0] - b[0]); for (const [, k] of close) { let b = this.built.get(k); if (!b) { const mesh = this.en.build(() => this.make(this.squares.get(k)!)); if (!mesh) { left = true; continue; } b = { mesh, used: 0 }; this.built.set(k, b); } b.used = this.frame; b.mesh.visible = true; }
     this.from = left ? { x: 1e9, y: 0, z: 0, px: 0, pz: 0, n: 0 } : { x: e.x, y: e.y, z: e.z, px: p.x, pz: p.z, n: this.squares.size * 1e5 + far };
-    if (this.built.size > this.kept) for (const [k, b] of [...this.built].sort((a, c) => a[1].used - c[1].used).slice(0, this.built.size - this.kept)) { if (b.used === this.frame) break; this.drop(k); }
+    const most = this.en.keeps(this.kept); if (this.built.size > most) for (const [k, b] of [...this.built].sort((a, c) => a[1].used - c[1].used).slice(0, this.built.size - most)) { if (b.used === this.frame) break; this.drop(k); }
   }
 }
 export class Furniture extends Near {

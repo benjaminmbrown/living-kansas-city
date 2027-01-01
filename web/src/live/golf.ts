@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lean } from '../engine/lean.ts';
 import type { Place } from '../ui/labels.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
 import { turfMaterial } from '../engine/turf.ts';
@@ -71,25 +72,26 @@ export class Golf {
   update(now: number, mpp: number, x: number, z: number, dist: number) {
     const show = this.on() && mpp < 9; this.group.visible = show; const on = this.on(); if (on !== this.named) { this.named = on; for (const n of this.names) n.hi = on ? NAMED : -1; } if (!show) return;
     this.lit.material.uniforms.uMpp.value = this.guide.material.uniforms.uMpp.value = mpp; this.light(); this.guide.visible = mpp > 0.12;
-    const near = (c: Course, r: number) => x > c.box[0] - r && x < c.box[2] + r && z > c.box[1] - r && z < c.box[3] + r, r = Math.min(dist * 1.2, 9000);
-    for (const c of this.courses) if (c.group) c.group.visible = near(c, Math.max(r, 3000));
-    if (mpp < 6 && !this.busy && now > this.wait) { const c = this.courses.find((q) => !q.items && near(q, r)); if (c) void this.open(c, now); }
+    /* courses left behind are let go and laid again on coming back: one takes up to 8 MB */ const near = (c: Course, r: number) => x > c.box[0] - r && x < c.box[2] + r && z > c.box[1] - r && z < c.box[3] + r, r = Math.min(dist * 1.2, 9000);
+    for (const c of this.courses) if (c.group) { c.group.visible = near(c, Math.max(r, 3000)); if (!near(c, Math.max(r, 3000) + 2000)) this.drop(c); }
+    if (mpp < 6 && !this.busy && now > this.wait) { const c = this.courses.find((q) => !q.group && near(q, r)); if (c) void this.open(c, now); }
     const key = mpp < 4 ? this.courses.filter((c) => c.group?.visible).map((c) => c.id).join() : ''; if (key !== this.guideKey) { this.guideKey = key; this.lines(key ? this.courses.filter((c) => c.group?.visible) : []); }
   }
   async open(c: Course, now = 0): Promise<void> {
     this.busy = true;
     try {
-      const d: CourseFile = await this.get(`${this.base}/${c.id}.json`); c.items = links(c, d, this.asOf); for (const i of c.items) this.by.set(i.id, i); await this.build(c, d);
+      const d: CourseFile = await this.get(`${this.base}/${c.id}.json`); if (c.items) { await this.build(c, d); return; } c.items = links(c, d, this.asOf); for (const i of c.items) this.by.set(i.id, i); await this.build(c, d);
       const l: Place[] = c.items.filter((i) => i.kind === 'Golf hole' && /\d/.test(i.name)).map((i) => ({ n: i.name.slice(5), x: i.at[0], z: i.at[1], rank: 40, cls: 'hole', lo: 0, hi: this.named ? NAMED : -1, pad: 3, open: { kind: 'Golf hole', golf: i.id } })); this.names.push(...l); this.letter(l);
     } catch { this.wait = now + 30000; } finally { this.busy = false; }
   }
+  private drop(c: Course) { for (const o of c.group!.children) (o as THREE.Mesh).geometry.dispose(); this.group.remove(c.group!); c.group = undefined; }
   /** A whole course takes a fifth of a second to lay on the ground, so it is done a few shapes a frame and shown when it is complete. */
   private async build(c: Course, d: CourseFile) {
     const P: number[] = [], C: number[] = [], O: number[] = [], M: number[] = [], F: number[] = []; let since = performance.now(); const rest = async () => { if (performance.now() - since > SLICE) { await frame(); since = performance.now(); } };
     const area = async (l: number[][], col: number[], max: number, up: number, mown: number, by = 0) => { for (const s of l) { const q = round(unpack(s)); for (const t of tiles(by ? wider(q, by) : q, max)) for (const [x, z] of t) { P.push(x, this.ground.height(x, z) + up, z); C.push(...col); O.push(0, 0, 0); M.push(mown); F.push(up); } await rest(); } };
     await area(d.fairways, FAIRWAY, 12, 1, 1); for (const s of d.carts) { strip(this.laid(unpack(s), 1.2, 8), CART as [number, number, number, number], 2.6, P, C, O); await rest(); } while (M.length < P.length / 3) { M.push(0); F.push(1.2); } await area(d.tees, TEE, 6, 1.3, 3); await area(d.greens, COLLAR, 6, 1.25, 2.5, 1.6); await area(d.greens, GREEN, 6, 1.3, 2);
-    const g = new THREE.BufferGeometry(); for (const [n, a, k] of [['position', P, 3], ['col', C, 4], ['off', O, 3], ['mown', M, 1], ['lift', F, 1]] as const) g.setAttribute(n, new THREE.Float32BufferAttribute(a, k)); c.group = new THREE.Group(); this.group.add(c.group); if (!P.length) return;
-    g.computeBoundingSphere(); const m = new THREE.Mesh(g, this.mat); m.renderOrder = 1.4; c.group.add(m);
+    const g = new THREE.BufferGeometry(); for (const [n, a, k] of [['position', P, 3], ['col', C, 4], ['off', O, 3], ['mown', M, 1], ['lift', F, 1]] as const) g.setAttribute(n, n === 'col' ? /* 16 bits a part: no step to be seen, half the room */ new THREE.BufferAttribute(Uint16Array.from(a, (v) => Math.round(v * 65535)), k, true) : new THREE.Float32BufferAttribute(a, k)); c.group = new THREE.Group(); this.group.add(c.group); if (!P.length) return;
+    lean(g); const m = new THREE.Mesh(g, this.mat); m.renderOrder = 1.4; c.group.add(m);
   }
   /** On the ground, with a point at least every `step` metres so that it follows the slope. */
   private laid(q: P2[], up: number, step = 25): [number, number, number][] {

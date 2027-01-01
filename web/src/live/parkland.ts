@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { lean } from '../engine/lean.ts';
 import type { Engine } from '../engine/engine.ts';
 import type { Listing } from '../engine/listings.ts';
-import { gear, Kit, kitShade, type P3, type RGB } from './pitches.ts';
+import { packed, gear, Kit, kitShade, type P3, type RGB } from './pitches.ts';
 import { fence } from './zoo.ts';
 import { B, Batch } from './models.ts';
 
@@ -110,9 +111,9 @@ export class Parkland {
   }
   private make(l: Thing[]): Built {
     this.mats ??= gear(); const up: Up = (x, z) => this.en.city.height(x, z), far = new Kit(), near = new Kit(), kept = new Kit(); for (const t of l) { t.kept?.(kept, up); t.far?.(far, near, up); t.near?.(near, up); }
-    const mesh = (m: THREE.Material, idx: number[], order: number, a: Record<string, [number[], number]>) => { if (!idx.length) return null; const g = new THREE.BufferGeometry(); for (const [k, [v, n]] of Object.entries(a)) g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); g.setIndex(idx); g.computeBoundingSphere(); const o = new THREE.Mesh(g, m); o.renderOrder = order; o.matrixAutoUpdate = false; o.visible = false; this.group.add(o); return o; }, solid = (k: Kit) => mesh(this.mats![0], k.idx, 7, { position: [k.pos, 3], normal: [k.nor, 3], tone: [k.col, 3] });
+    const mesh = (m: THREE.Material, order: number, g: THREE.BufferGeometry) => { if (!g.index?.count) return null; lean(g); const o = new THREE.Mesh(g, m); o.renderOrder = order; o.matrixAutoUpdate = false; o.visible = false; this.group.add(o); return o; }, solid = (k: Kit) => mesh(this.mats![0], 7, packed(k)), web = new THREE.BufferGeometry(); web.setAttribute('position', new THREE.Float32BufferAttribute(near.net, 3)); web.setAttribute('weave', new THREE.Float32BufferAttribute(near.uv, 4)); web.setIndex(near.nidx);
     const small = solid(near); if (small) { small.userData.depth = this.shade ??= kitShade(); this.en.casters.push(small); }
-    return { kept: solid(kept), far: solid(far), near: small, net: mesh(this.mats[1], near.nidx, 9, { position: [near.net, 3], weave: [near.uv, 4] }), used: this.frame };
+    return { kept: solid(kept), far: solid(far), near: small, net: mesh(this.mats[1], 9, web), used: this.frame };
   }
   update() {
     this.frame++; const on = this.on(), show = !!this.file && this.en.rig.pose.dist < FAR * 1.4 && !!this.en.city.heightData; this.group.visible = show; if (!show) return; this.sway(on);
@@ -120,6 +121,6 @@ export class Parkland {
     for (let i = Math.floor((f.x - FAR) / SQUARE); i <= Math.floor((f.x + FAR) / SQUARE); i++) for (let j = Math.floor((f.z - FAR) / SQUARE); j <= Math.floor((f.z + FAR) / SQUARE); j++) { const k = `${i},${j}`; if (this.squares.has(k)) close.push([Math.hypot((i + 0.5) * SQUARE - e.x, e.y, (j + 0.5) * SQUARE - e.z), k]); }
     close.sort((a, b) => a[0] - b[0]); for (const b of this.built.values()) for (const m of [b.kept, b.far, b.near, b.net]) if (m) m.visible = false;
     for (const [d, k] of close) { if (d > FAR + SQUARE) break; let b = this.built.get(k); if (!b) { if (performance.now() > end) continue; b = this.make(this.squares.get(k)!); this.built.set(k, b); } b.used = this.frame; const g = on && d < NEAR + SQUARE * 0.7; if (b.kept) b.kept.visible = true; if (b.far) b.far.visible = on; if (b.near) b.near.visible = g; if (b.net) b.net.visible = g; }
-    if (this.built.size > KEPT) for (const [k, b] of [...this.built].sort((a, c) => a[1].used - c[1].used).slice(0, this.built.size - KEPT)) { if (b.used === this.frame) break; const cast = b.near ? this.en.casters.indexOf(b.near) : -1; if (cast >= 0) this.en.casters.splice(cast, 1); for (const m of [b.kept, b.far, b.near, b.net]) if (m) { this.group.remove(m); m.geometry.dispose(); } this.built.delete(k); }
+    const most = this.en.keeps(KEPT); if (this.built.size > most) for (const [k, b] of [...this.built].sort((a, c) => a[1].used - c[1].used).slice(0, this.built.size - most)) { if (b.used === this.frame) break; const cast = b.near ? this.en.casters.indexOf(b.near) : -1; if (cast >= 0) this.en.casters.splice(cast, 1); for (const m of [b.kept, b.far, b.near, b.net]) if (m) { this.group.remove(m); m.geometry.dispose(); } this.built.delete(k); }
   }
 }

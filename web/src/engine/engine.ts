@@ -119,6 +119,8 @@ export class Engine {
   /** Large shapes are built one a frame: several in the same one add up to a page that stands still. True for the first to ask. */
   turn(): boolean { return !this.taken && (this.taken = true); }
   private building = 0;
+  /** How many squares a layer keeps after they went out of view: few on a phone, where they add up to more than it has room for. */
+  keeps(many: number) { return this.tier === 'mini' || this.tier === 'low' ? Math.min(many, 24) : many; }
   /** Small things near the eye, of many kinds, share a part of each frame; more of it where frames come slowly, or they would come much too late there. Null when it is used up. */
   build<T>(make: () => T): T | null { if (this.building > Math.max(2, Math.min(250, this.frameMs) * 0.12)) return null; const t = performance.now(), r = make(); this.building += performance.now() - t; return r; }
   /** Advance and draw one frame. `manual` is used by the media recorder for deterministic capture. */
