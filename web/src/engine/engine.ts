@@ -56,7 +56,7 @@ export class Engine {
     under*=uSkySee; sunlit*=uSkySee.g*1.15; c=mix(c,mix(under,sunlit,.75),thin*(1.-a)); c=mix(c,mix(under,sunlit,edge*mix(1.,.75,a)),a*.93); }
   s=max(dot(d,uSunDir),0.); vec3 q=floor(d*420.); float st=step(.9975,h(q)); c+=st*uNight*(1.-uCloud)*.5*smoothstep(0.,.2,d.y); float ca=dot(d,uMoonDir); vec3 mo=(d-uMoonDir*ca)/uMoonRad; float mr=length(mo); if(ca>0.&&mr<1.){ vec3 mn=normalize(mo-uMoonDir*sqrt(1.-mr*mr)); float ml=smoothstep(-.03,.12,dot(mn,uMoonSun)); c+=mix(vec3(1.,.66,.38),vec3(.93,.95,1.),smoothstep(0.,.3,uMoonDir.y))*(ml*1.6+.02)*smoothstep(1.,.9,mr)*uMoonUp*smoothstep(-.004,.004,d.y); } gl_FragColor=vec4(c,1.); }` }));
     bg.frustumCulled = false; bg.renderOrder = -100; bg.onBeforeRender = (_r, _s, cam) => { (bg.material as THREE.ShaderMaterial).uniforms.ip.value.multiplyMatrices(cam.matrixWorld, (cam as THREE.PerspectiveCamera).projectionMatrixInverse); }; this.scene.add(bg);
-    addEventListener('resize', () => this.resize()); new ResizeObserver(() => this.resize()).observe(canvas.parentElement!); this.city.ahead = () => { this.look(0); }; this.warmCity();
+    addEventListener('resize', () => this.resize()); new ResizeObserver(() => { this.extent = [0, 0]; }).observe(canvas); new ResizeObserver(() => this.resize()).observe(canvas.parentElement!); this.city.ahead = () => { this.look(0); }; this.warmCity();
   }
   /**
    * Ask the graphics card to build shaders now, all at once and without waiting. Left to the first frames, each is built while the
@@ -84,6 +84,7 @@ export class Engine {
   /** overrides the tier's pixel budget, for stills */ pxBudget: number | null = null;
   /** The canvas always matches the display. The scene renders inside a pixel budget and is sharpened up to it. */
   resize() {
+    this.extent = [0, 0];
     const p = this.canvas.parentElement!, w = Math.max(1, p.clientWidth), h = Math.max(1, p.clientHeight), c = SETTINGS[this.tier], dpr = Math.min(devicePixelRatio, c.dpr);
     const ow = Math.round(w * dpr), oh = Math.round(h * dpr), s = Math.min(1, Math.sqrt((this.pxBudget ?? c.maxPx) / (ow * oh))) * this.scale, iw = Math.max(2, Math.round(ow * s)), ih = Math.max(2, Math.round(oh * s));
     this.post.samples = c.samples > 2 && iw * ih > 3.3e6 && this.tier !== 'ultra' ? 2 : c.samples; /* dense displays need less multisampling */ this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); this.post.sharp = s < 0.99 ? 0.75 : 0.4; this.post.size(iw, ih, ow, oh); this.rig.resize(w, h);
@@ -92,7 +93,11 @@ export class Engine {
   /** One line for the settings panel and bug reports. */
   diag() { return `${this.gpu.replace(/^ANGLE \((.*)\)$/, '$1').replace(/ \(0x[0-9A-Fa-f]+\)/g, '').replace(/Direct3D11 vs_\S+ ps_\S+,?\s*/, 'D3D11 ').slice(0, 90)} · ${this.tier}${this.auto ? ' (auto)' : ''} · ${this.post.w}×${this.post.h} → ${this.post.ow}×${this.post.oh} · ${Math.round(this.fps)} fps`; }
   /** metres per CSS pixel at the focus */
-  get mpp() { return (this.rig.pose.dist * 2 * Math.tan((this.rig.cam.fov * Math.PI) / 360)) / (this.tall ||= this.canvas.clientHeight); }
+  get mpp() { const d = this.rig.pose.dist, f = this.rig.cam.fov, h = this.high, l = this.scaled; if (d === l.d && f === l.f && h === l.h) return l.v; l.d = d; l.f = f; l.h = h; return (l.v = (d * 2 * Math.tan((f * Math.PI) / 360)) / h); }
+  /** it is asked for some thousand times a frame */ private scaled = { d: NaN, f: 0, h: 0, v: 0 };
+  /** The map's size on the page. Kept until it changes: to ask the page after something was written to it has the whole page laid out first. */
+  get wide() { return this.measured()[0]; } get high() { return this.measured()[1]; }
+  private extent: [number, number] = [0, 0]; private measured() { return this.extent[1] ? this.extent : (this.extent = [this.canvas.clientWidth, this.canvas.clientHeight]); }
   sDirty = true; private sKey = ''; private sAge = 0; private sAt = { x: 1e9, z: 0, dist: 1 }; private rTick = 0;
   private shadow() {
     const bySun = (U.uSunCol.value.x + U.uSunCol.value.y) * 0.5 > 0.06, on = bySun || (U.uMoonSh.value > 0 && U.uMoon.value > 0.03); U.uShadowOn.value = on ? 1 : 0; U.uShadowMoon.value = on && !bySun ? 1 : 0; if (!on) return; U.uShadowDir.value.copy(bySun ? U.uSunDir.value : moonShadow);
@@ -122,7 +127,7 @@ export class Engine {
   /** Move the camera and choose what the city shows from there, asking for what is not here yet. */
   private look(dt: number) { this.rig.update(dt); const cam = this.rig.cam; this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); U.uFocusDist.value = Math.max(this.rig.free ? 1500 : 0, this.rig.pose.dist); /* haze begins past what is looked at; looking around, past the street one is in */ U.uPx.value = (2 * Math.tan((cam.fov * Math.PI) / 360)) / U.uRes.value.y; this.city.update(cam, this.frustum, this.rig.reach); return cam; }
   private taken = false;
-  /** The map's height on the page, asked for once a frame: some fifty things want to know the scale. */ private tall = 0;
+
   /** Large shapes are built one a frame: several in the same one add up to a page that stands still. True for the first to ask. */
   turn(): boolean { return !this.taken && (this.taken = true); }
   private building = 0;
@@ -131,7 +136,7 @@ export class Engine {
   /** Small things near the eye, of many kinds, share a part of each frame; more of it where frames come slowly, or they would come much too late there. Null when it is used up. */
   build<T>(make: () => T): T | null { if (this.building > Math.max(2, Math.min(250, this.frameMs) * 0.12)) return null; const t = performance.now(), r = make(); this.building += performance.now() - t; return r; }
   /** Advance and draw one frame. `manual` is used by the media recorder for deterministic capture. */
-  frame(dt: number, now: number) { this.taken = false; this.building = this.tall = 0; this.time += dt; U.uTime.value = this.time % 3600; this.r.info.reset(); const cam = this.look(dt); for (const f of this.onFrame) f(dt, now); if (!this.manual) this.arrivals.look(this.scene); this.lightMap.update(U.uLamps.value > 0.02 && U.uGlow.value > 0 && U.uLampKinds.value > 0 && this.tier !== 'mini' && this.tier !== 'low', this.floods.length ? [...this.city.pools, ...this.floods] : this.city.pools, this.rig.focus, this.rig.pose, this.city.built, this.city.strings); this.shadow(); this.reflect(); this.post.render(this.scene, cam, { night: this.night, soft: this.soft, dist: this.rig.pose.dist, sharp: this.rig.free, time: now / 1000, expo: this.exposure, flash: this.flash, lift: this.lift }); }
+  frame(dt: number, now: number) { this.taken = false; this.building = 0; this.time += dt; U.uTime.value = this.time % 3600; this.r.info.reset(); const cam = this.look(dt); for (const f of this.onFrame) f(dt, now); if (!this.manual) this.arrivals.look(this.scene); this.lightMap.update(U.uLamps.value > 0.02 && U.uGlow.value > 0 && U.uLampKinds.value > 0 && this.tier !== 'mini' && this.tier !== 'low', this.floods.length ? [...this.city.pools, ...this.floods] : this.city.pools, this.rig.focus, this.rig.pose, this.city.built, this.city.strings); this.shadow(); this.reflect(); this.post.render(this.scene, cam, { night: this.night, soft: this.soft, dist: this.rig.pose.dist, sharp: this.rig.free, time: now / 1000, expo: this.exposure, flash: this.flash, lift: this.lift }); }
   manual = false;
   start() {
     let last = performance.now(), acc = 0, n = 0, moved = last; for (const e of ['pointermove', 'pointerdown', 'wheel', 'keydown'] as const) addEventListener(e, () => { moved = performance.now(); }, { passive: true, capture: true }); const loop = () => {
