@@ -71,9 +71,10 @@ vec3 gDay=vec3(0.),gLamp=vec3(0.); /* the light that lit() found last */
 // another colour in that same light: to ask lit() again costs the shadows again, and a card may do that for every pixel, even those that skip it
 vec3 relit(vec3 alb){ return alb*gDay+mix(vec3(dot(alb,vec3(.33))),alb,.55)*gLamp; } /* by lamplight the eye sees less colour */
 vec3 lit(vec3 alb, vec3 N, vec3 wp, float ao){ alb=leafy(alb);
-  float ndl=max(dot(N,uSunDir),0.); float sh=ndl>0.&&uShadowMoon<.5?shadowAt(wp,N)*cloudShadow(wp):0.;
+  float ndl=max(dot(N,uSunDir),0.), ml=uMoon*max(dot(N,uMoonDir),0.); bool moonlit=uShadowMoon>.5; /* the shadows are the sun's or the moon's, never both, so they are looked up in one place: a card may do every place for every pixel */
+  float seen=(moonlit?ml>.002:ndl>0.)?shadowAt(wp,N):1., sh=moonlit||ndl<=0.?0.:seen*cloudShadow(wp);
   vec3 amb=mix(uGndCol,uSkyCol,N.y*.5+.5);
-  float ml=uMoon*max(dot(N,uMoonDir),0.); if(ml>.002&&uShadowMoon>.5) ml*=mix(1.,shadowAt(wp,N),uMoonSh);
+  if(moonlit) ml*=mix(1.,seen,uMoonSh);
   vec3 moon=vec3(.10,.14,.24)*ml;
   gDay=uSunCol*ndl*sh+(amb+moon)*ao+uFlash*vec3(1.6,1.7,2.1); gLamp=lampLight(wp,N)*ao; return relit(alb);
 }
