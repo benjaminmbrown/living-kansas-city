@@ -25,7 +25,7 @@ export const iconPath = (n: string) => ICONS[n] ?? ICONS.dot;
 export interface Mark { /** metres per pixel below which it shows, worked out when first asked for */ reach?: number; /** overrides the layer's zoom threshold */ far?: number; id: string; x: number; y: number; z: number; lift: number; size: number; color: THREE.Color; icon: number; layer: Layer; e?: Entity; ev?: CityEvent; state: number; fill: number; n: number; a: number }
 const MAX = 6000;
 /** Milliseconds of a frame for making the marks anew, and how many when it was the visitor who changed something and waits for it. */
-const SLICE = 4, SOON = 14;
+const SLICE = 4, SOON = 14, /** and when it is wanted soon while the view flies, where a long picture shows */ FLYING = 6;
 /** Small glyph medallions on hairline stems, shown progressively with zoom. */
 export class World {
   /** view cones of cameras that carry props.cone ([length m, width degrees]) and a heading, drawn on the ground when zoomed in */
@@ -50,7 +50,7 @@ export class World {
     }); setInterval(() => (this.dirty = true), 30000);
   }
   /** Where pictures come slowly there are few of them to spread it over, so each takes a part of its time; else it would go on for ten seconds. */
-  private slice() { const f = Math.min(250, this.en.frameMs); return this.soon ? Math.max(SOON, f * 0.5) : Math.max(SLICE, f * 0.15); }
+  private slice() { const f = Math.min(250, this.en.frameMs); return this.soon ? Math.max(this.en.rig.flying ? FLYING : SOON, f * (this.en.rig.flying ? 0.25 : 0.5)) : Math.max(SLICE, f * 0.15); }
   private soon = false; /** the marks are all found, and what is left takes a turn like the other heavy work of a frame */ private ripe = false;
   invalidate() { this.dirty = this.soon = true; }
   /** the ground is known better now: everything is set on it again */ settle() { this.spot = new WeakMap(); this.dirty = true; }
@@ -131,7 +131,7 @@ export class World {
     return (this.few = this.order.filter((m) => { if (m.a > 0.01 || m.layer.hi || m.id === this.selected) return true; const reach = (m.reach ??= spread((m.far ?? m.layer.far) * (m.state === 1 ? 2.6 : 1), own(m.id))); return near < reach && (free || near * away(Math.max(0, Math.hypot(m.x - eye.x, m.z - eye.z) - give), dist) < reach); }));
   }
   update(dt: number) {
-    if (this.ahead?.step(10)) this.ahead = null; if (this.dirty && !this.ahead && !this.work) this.work = this.rebuild(); if (this.work && (!this.ripe || this.en.turn()) && this.work.next().done) { this.work = null; if (!this.dirty) this.soon = false; } this.showFans();
+    if (this.ahead?.step(this.en.rig.flying ? SLICE : 10)) this.ahead = null; if (this.dirty && !this.ahead && !this.work) this.work = this.rebuild(); if (this.work && (!this.ripe || this.en.turn()) && this.work.next().done) { this.work = null; if (!this.dirty) this.soon = false; } this.showFans();
     this.light(); { const cam = this.en.rig.cam, seen = through(cam.position.y - Math.max(0, this.en.city.height(cam.position.x, cam.position.z)), -cam.getWorldDirection(this.dir).y); showThrough(seen); this.through.material.uniforms.uFaint.value = 0.6 * seen; this.through.visible = this.ways.visible && seen > 0.01; }
     for (const m of [this.ways, this.through, this.lit]) (m.material as THREE.ShaderMaterial).uniforms.uMpp.value = this.en.mpp;
     const mpp = this.en.mpp, fr = this.en.frustum, p = new THREE.Vector3(), cam = this.en.rig.cam, W = this.en.canvas.clientWidth, H = this.en.canvas.clientHeight; this.mat.uniforms.uRes.value.set(W, H); const A = this.geo.getAttribute('iPos') as THREE.InstancedBufferAttribute, B = this.geo.getAttribute('iCol') as THREE.InstancedBufferAttribute, I = this.geo.getAttribute('iInf') as THREE.InstancedBufferAttribute, sp = this.stem.geometry.getAttribute('position') as THREE.BufferAttribute, sc = this.stem.geometry.getAttribute('col') as THREE.BufferAttribute; let n = 0; this.shown.length = 0; const occ = new Map<number, Mark>();

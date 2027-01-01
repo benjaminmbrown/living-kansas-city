@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { linesOf } from '../web/src/engine/joins.ts';
-import { masts, type Row, stalls } from '../web/src/engine/stalls.ts';
+import { masts, type Row, stalls, untreed } from '../web/src/engine/stalls.ts';
 
 /** Ground of a tile: lots and other flat pieces as rectangles, then roads as strips. */
 function ground(flat: { m: number; info?: number; box: [number, number, number, number] }[], roads: { m: number; w: number; at: [number, number, number, number] }[] = []) {
@@ -46,4 +46,12 @@ describe('lights of a car park', () => {
   const row = (n: number, z: number, d: number, lot: number, x0 = 0): Row => ({ near: Array.from({ length: n + 1 }, (_, k): [number, number, number] => [x0 + k * 2.75, 5, z]), far: Array.from({ length: n + 1 }, (_, k): [number, number, number] => [x0 + k * 2.75, 5, z + d]), lot, deep: Math.abs(d) });
   it('stand at the far ends of the stalls, well apart, and two rows back to back share theirs', () => { const m = masts([row(40, 0, 5.2, 1), row(40, 10.4, -5.2, 1)]), at = Array.from({ length: m.length / 3 }, (_, k) => [m[k * 3], m[k * 3 + 2]]); expect(at.length).toBeGreaterThanOrEqual(3); for (const [i, a] of at.entries()) { expect(a[1]).toBeCloseTo(5.2); for (const b of at.slice(i + 1)) expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThanOrEqual(30); } });
   it('a small lot has none', () => { expect(masts([row(12, 0, 5.2, 1), row(11, 20, 5.2, 1)]).length).toBe(0); expect(masts([row(12, 0, 5.2, 1), row(12, 20, 5.2, 1)]).length).toBeGreaterThan(0); });
+});
+
+describe('masts and trees', () => {
+  it('leaves out the same masts as asking every tree, also across the squares and below zero', () => {
+    let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, m: number[] = [], trees: number[] = []; for (let i = 0; i < 300; i++) m.push((rnd() - 0.5) * 300, 9, (rnd() - 0.5) * 300); for (let i = 0; i < 1500; i++) trees.push(Math.round((rnd() - 0.5) * 4800), 0, Math.round((rnd() - 0.5) * 4800), 0);
+    const want = Array.from({ length: 300 }, (_, k) => { for (let t = 0; t < trees.length; t += 4) if (Math.abs(trees[t] * 0.0625 - m[k * 3]) < 2.5 && Math.abs(trees[t + 2] * 0.0625 - m[k * 3 + 2]) < 2.5) return 0; return 1; });
+    expect([...untreed(m, trees, 0.0625)]).toEqual(want); expect(want).toContain(0); expect(want).toContain(1);
+  });
 });

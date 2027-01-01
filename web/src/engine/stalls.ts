@@ -26,6 +26,14 @@ function fill(p: Int16Array, a: number, b: number, c: number, put: (at: number) 
 /** The middle of every stall, how high the ground is, and the way a car points that drove in (radians, clockwise from north), with the number of its lot: five each. */
 export function middles(rows: Row[]): Float32Array { const out: number[] = []; for (const r of rows) for (let k = 0; k + 1 < r.near.length; k++) { const [a, b, c, d] = [r.near[k], r.near[k + 1], r.far[k], r.far[k + 1]]; out.push((a[0] + b[0] + c[0] + d[0]) / 4, (a[1] + b[1] + c[1] + d[1]) / 4, (a[2] + b[2] + c[2] + d[2]) / 4, Math.atan2(c[0] + d[0] - a[0] - b[0], a[2] + b[2] - c[2] - d[2]), r.lot); } return Float32Array.from(out); }
 
+/** Which masts have no tree within 2.5 metres east and north: 1 if none. The masts are sorted by squares and each tree asks there; asking all trees for each mast took up to 20 ms. */
+export function untreed(m: ArrayLike<number>, trees: ArrayLike<number>, unit: number): Uint8Array {
+  const C = 8, N = 2.5, ok = new Uint8Array(m.length / 3).fill(1), by = new Map<number, number[]>(), at = (i: number, j: number) => i * 65536 + j, c = (v: number) => Math.floor(v / C);
+  // a mast is in every square that a tree close to it can stand in
+  for (let k = 0; k < ok.length; k++) { const x = m[k * 3], z = m[k * 3 + 2]; for (let i = c(x - N); i <= c(x + N); i++) for (let j = c(z - N); j <= c(z + N); j++) { const l = by.get(at(i, j)); if (l) l.push(k); else by.set(at(i, j), [k]); } }
+  for (let t = 0; t + 3 < trees.length; t += 4) { const x = trees[t] * unit, z = trees[t + 2] * unit, l = by.get(at(c(x), c(z))); if (l) for (const k of l) if (Math.abs(x - m[k * 3]) < N && Math.abs(z - m[k * 3 + 2]) < N) ok[k] = 0; }
+  return ok;
+}
 /** Where the lights of a car park may stand: at the far ends of its stalls, so between two rows or along the edge, some 30 metres from one another. A small lot has none of its own. Three each: x, height of the ground, z. A guess, for lots where nobody has mapped any. */
 export function masts(rows: Row[]): Float32Array {
   const size = new Map<number, number>(), out: number[] = [], grid = new Map<number, [number, number][]>(), cell = (v: number) => Math.floor(v / APART); for (const r of rows) size.set(r.lot, (size.get(r.lot) ?? 0) + r.near.length - 1);

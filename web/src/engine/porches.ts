@@ -36,6 +36,7 @@ export function facing(x: number, z: number, streets: Float32Array, /** only the
   }
   const n = Math.hypot(dx, dz); return best < FACES * FACES && n > 0 ? [dx / n, dz / n] : null;
 }
+/** What `porches` needs of a tile, as it goes to the tile worker. */ export interface PorchJob { info: Int16Array; walls: Float32Array; streets: Float32Array }
 export type Side = 'front' | 'back' | 'left' | 'right';
 /** Which sides of a house have a light, by a number from 0 to 1: seven in ten only the front, some the back as well, a few one other side, a few all round. */
 export function sidesLit(n: number): Side[] { return n < 0.7 ? ['front'] : n < 0.82 ? ['front', 'back'] : n < 0.88 ? ['back'] : n < 0.91 ? ['left'] : n < 0.94 ? ['right'] : ['front', 'back', 'left', 'right']; }

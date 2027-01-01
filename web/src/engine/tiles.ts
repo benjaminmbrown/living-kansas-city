@@ -14,10 +14,12 @@ import { INNER, done, swap, type Swap } from './part.ts';
 import { leanPicture, once } from './lean.ts';
 import { castR, TREE_GROW, treeKeep, boughDepth, boughMaterial, foliageGeometry, foliageMaterial, lampMaterial, treeDepth, treeGeometry, treeMaterial, treeUniforms } from './trees.ts';
 import { lampKind, LAMPS } from './lamps.ts';
-import { lampsOf, shadeMesh, shades } from './lightmap.ts';
+import { lampsOf, shadeMesh } from './lightmap.ts';
+import { type ShadeJob, type shades, shadesOf } from './shades.ts';
+import { untreed } from './stalls.ts';
 import { poleMesh } from './poles.ts';
 import { plainer, doorMesh, shrubMesh } from './shrubs.ts';
-import { porches } from './porches.ts';
+import { porches, type PorchJob } from './porches.ts';
 import { CELLS, freeDrives, nextDoor, paving, type Drive, type Home, type Lots, type Yards } from './yards.ts';
 import { CITY } from '../../../shared/city.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
@@ -330,17 +332,17 @@ export class City {
   }
   /** Lights for the car parks of a tile, but where the map has some near by, or a tree stands in the way. */
   private mastsOf(t: Tile, g: Tile) {
-    const m = (g as any).masts as Float32Array | undefined; if (!m || !this.meta.lamps || !this.heightData || (t as any).masted) return; (t as any).masted = true; const near = ((t as any).lampAt ?? []) as { x: number; z: number }[], trees = (t.objs.find((o) => o.userData.n && !o.userData.boughs) as THREE.Mesh | undefined)?.geometry.getAttribute('inst')?.array as Int16Array | undefined, out: number[] = [];
-    for (let i = 0; i < m.length; i += 3) { const x = m[i], z = m[i + 2]; if (Math.max(Math.abs(x), Math.abs(z)) > 505 || near.some((q) => Math.hypot(q.x - x, q.z - z) < 24)) continue; let clear = true; if (trees) for (let k = 0; k < trees.length && clear; k += 4) if (Math.abs(trees[k] * TREE_UNIT - x) < 2.5 && Math.abs(trees[k + 2] * TREE_UNIT - z) < 2.5) clear = false; if (clear) out.push(Math.round((x / SC) * 32767), Math.round((Math.max(0, this.height(x + t.cx, z + t.cz)) / SC) * 32767), Math.round((z / SC) * 32767), LOT_LIGHT); }
+    const m = (g as any).masts as Float32Array | undefined; if (!m || !this.meta.lamps || !this.heightData || (t as any).masted) return; (t as any).masted = true; const near = ((t as any).lampAt ?? []) as { x: number; z: number }[], trees = (t.objs.find((o) => o.userData.n && !o.userData.boughs) as THREE.Mesh | undefined)?.geometry.getAttribute('inst')?.array as Int16Array | undefined, out: number[] = [], free = trees ? untreed(m, trees, TREE_UNIT) : null;
+    for (let i = 0; i < m.length; i += 3) { const x = m[i], z = m[i + 2]; if (free?.[i / 3] === 0 || Math.max(Math.abs(x), Math.abs(z)) > 505 || near.some((q) => Math.hypot(q.x - x, q.z - z) < 24)) continue; out.push(Math.round((x / SC) * 32767), Math.round((Math.max(0, this.height(x + t.cx, z + t.cz)) / SC) * 32767), Math.round((z / SC) * 32767), LOT_LIGHT); }
     if (out.length) { this.lampsTo(t, Int16Array.from(out)); this.built++; }
   }
   /** The shade that lamps make behind a tile's trees. Worked out at night only, once, and one tile at a time. */
   private shadeOf(t: Tile) {
     const at = `${t.tx}_${t.ty}`, b = this.tiles.get(`b${at}`) as any; if (lawn.value && this.workers.length && this.have.b?.has(at) && (b?.state !== 2 || (b.paved && !b.drives))) return; this.freeOf(t); // bulbs and shade go where the trees end up
     const l = (t as any).lampAt, o = t.objs.find((o) => o.userData.n && !o.userData.boughs) as THREE.Mesh | undefined; if (!l || !o || (t as any).shaded || this.frame % SHADE_EVERY) return; if (this.shadedAt === this.frame) return;
-    this.shadedAt = this.frame; (t as any).shaded = true; const a = o.geometry.getAttribute('inst').array as Int16Array, c = o.geometry.getAttribute('crown')?.array as Uint8Array | undefined, n = a.length / 4, rows = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++) { const h = a[i * 4 + 3] * 0.1; rows.set([a[i * 4] * TREE_UNIT, a[i * 4 + 2] * TREE_UNIT, h, c?.[i] ? c[i] * 0.1 : Math.min(h * 0.35, 6)], i * 4); }
-    const m = shadeMesh(shades(l, rows), o.position); if (m) { this.group.add(m); t.objs.push(m); this.built++; }
+    this.shadedAt = this.frame; (t as any).shaded = true; const job: ShadeJob = { lamps: l, inst: o.geometry.getAttribute('inst').array as Int16Array, crown: o.geometry.getAttribute('crown')?.array as Uint8Array | undefined, unit: TREE_UNIT };
+    const put = (s: ReturnType<typeof shades>) => { if (t.state !== 2 || !t.objs.includes(o)) return; const m = shadeMesh(s, o.position); if (m) { this.group.add(m); t.objs.push(m); this.built++; } };
+    if (this.workers.length) this.work<{ s: ReturnType<typeof shades> }>({ shade: job }).then((d) => this.ready.push(() => put(d.s))).catch(() => put(shadesOf(job))); else put(shadesOf(job));
   }
   private shadedAt = -1;
   private platOf = (t: Tile) => (platted?.has(`${t.tx}_${t.ty}`) ? `${CITY.lots}/${t.tx}_${t.ty}.json` : undefined);
@@ -377,7 +379,9 @@ export class City {
   /** The outside lights of a tile's houses, which need its streets to know the front. Like the shade: at night, once, one tile at a time. */
   private porchesOf(t: Tile) {
     const w = (t as any).walls as Float32Array | undefined; if (!w || !t.info || (t as any).lit || this.shadedAt === this.frame) return; const g = this.tiles.get(`g${t.tx}_${t.ty}`); if (this.have.g?.has(`${t.tx}_${t.ty}`) && g?.state !== 2) return;
-    this.shadedAt = this.frame; (t as any).lit = true; if ((t as any).paved || !lawn.value) (t as any).walls = undefined; const p = porches(t.info, w, (g as any)?.streets ?? new Float32Array(0)), m = glowMesh(p.rows, p.kinds, new THREE.Vector3(t.cx, 0, t.cz), 940); if (m) { this.group.add(m); m.updateMatrixWorld(true); t.objs.push(m); this.built++; }
+    this.shadedAt = this.frame; (t as any).lit = true; if ((t as any).paved || !lawn.value) (t as any).walls = undefined; const info = t.info, job: PorchJob = { info, walls: w, streets: (g as any)?.streets ?? new Float32Array(0) };
+    const put = (p: ReturnType<typeof porches>) => { if (t.state !== 2 || t.info !== info) return; const m = glowMesh(p.rows, p.kinds, new THREE.Vector3(t.cx, 0, t.cz), 940); if (m) { this.group.add(m); m.updateMatrixWorld(true); t.objs.push(m); this.built++; } }, here = () => put(porches(job.info, job.walls, job.streets));
+    if (this.workers.length) this.work<{ p: ReturnType<typeof porches> }>({ porch: job }).then((d) => this.ready.push(() => put(d.p))).catch(here); else here();
   }
   /** The same trees as a tile's crowns, from the same numbers, with their boughs. Made when the tile first comes near enough. */
   private fadesIn(o: THREE.Mesh, t: Tile) { o.onBeforeRender = (_r, _s, _c, _g, mat: any) => { const u = mat.uniforms?.uBorn; if (!u) return; const v = this.come(t); if (u.value !== v) { u.value = v; mat.uniformsNeedUpdate = true; } }; }

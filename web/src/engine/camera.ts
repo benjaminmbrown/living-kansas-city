@@ -123,6 +123,7 @@ export class CameraRig {
     this.look(false); const a = { ...this.pose }, b = { ...this.goal, ...p }; b.az = a.az + ((((b.az - a.az) % 360) + 540) % 360) - 180; const d = Math.hypot(b.x - a.x, b.z - a.z), hop = Math.max(0, d * 1.1 - Math.max(a.dist, b.dist)) * 0.8;
     this.follow = null; this.rise = 0; this.fly = { a, b, t: 0, T: T ?? clamp(0.9 + Math.log10(1 + d / 400) * 0.9, 0.9, 4), hop }; this.goal = { ...b };
   }
+  /** Is the view on its way to somewhere? */ get flying() { return !!this.fly; }
   startFollow(fn: () => THREE.Vector3 | null) { this.look(false); this.follow = fn; this.fly = null; this.followBlend = 0; }
   snap(p: Partial<Pose>) { this.look(false); Object.assign(this.pose, p); Object.assign(this.goal, p); this.fly = null; }
   private place() {

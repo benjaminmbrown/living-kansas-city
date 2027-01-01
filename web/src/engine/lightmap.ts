@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { U } from './env.ts';
 import { BULB_GLSL, bulbUniforms, plays } from './decor.ts';
-import { HOME_GLSL, LAMP_GLSL, lampKind, LAMPS } from './lamps.ts';
+import { HOME_GLSL, LAMP_GLSL, lampKind } from './lamps.ts';
+import type { shades } from './shades.ts';
 
 /**
  * The light that lamps throw on the ground around the view, drawn from straight above into one picture (uLightMap over uLightBox).
@@ -44,22 +45,6 @@ const QUAD = (() => { const g = new THREE.PlaneGeometry(2, 2); g.rotateX(-Math.P
 /** What draws into the light map, by the shape it is drawn on: to build these programs before the first lamp is near. Left to the first drawing, the page stood still for about 0.2 s at one of them. */
 export const lightMakers = () => ({ plain: [pool, shade], sheet: [flood, copy], points: [spill] });
 
-/** The shade each tree throws from the lamps near it: at most the two nearest lamps, which are the ones that matter. Lamps and trees in metres in
- * the tile's frame; `trees` rows of [x, z, height, crown radius]. */
-export function shades(lamps: { x: number; z: number; kind: number }[], trees: ArrayLike<number>, most = 12000): { from: Float32Array; wide: Float32Array } {
-  const C = 40, at = (a: number, b: number) => a * 4096 + b, grid = new Map<number, typeof lamps>(), from: number[] = [], wide: number[] = [];
-  for (const l of lamps) { const k = at(Math.floor(l.x / C), Math.floor(l.z / C)); (grid.get(k) ?? grid.set(k, []).get(k)!).push(l); }
-  for (let i = 0; i + 3 < trees.length && wide.length / 4 < most; i += 4) {
-    const x = trees[i], z = trees[i + 1], h = trees[i + 2], r = trees[i + 3], near: [number, typeof lamps[0]][] = [];
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const l of grid.get(at(Math.floor(x / C) + a, Math.floor(z / C) + b)) ?? []) { const d = Math.hypot(x - l.x, z - l.z); if (d > 0.8 && d < LAMPS[l.kind].reach) near.push([d, l]); }
-    for (const [d, l] of near.sort((p, q) => p[0] - q[0]).slice(0, 2)) {
-      // the tip of a tree lower than the lamp shades as far as the line from the lamp over it reaches; a taller one to the end of the light
-      const { height: H, reach } = LAMPS[l.kind], end = Math.min(reach, h >= H * 0.95 ? reach : (d * H) / (H - h)), len = end - d; if (len < 1) continue;
-      from.push(x, z, ((x - l.x) / d) * len, ((z - l.z) / d) * len); wide.push(Math.min(r, 4), Math.min(3, len / d), 0, 0);
-    }
-  }
-  return { from: new Float32Array(from), wide: new Float32Array(wide) };
-}
 /** A tile's shade, as one drawing. It is only ever drawn into the light map. */
 export function shadeMesh(s: ReturnType<typeof shades>, at: THREE.Vector3): THREE.Mesh | null {
   const n = s.wide.length / 4; if (!n) return null; const g = new THREE.InstancedBufferGeometry(); g.index = QUAD.index; g.setAttribute('position', QUAD.getAttribute('position'));

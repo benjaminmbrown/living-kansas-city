@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shades } from '../web/src/engine/lightmap.ts';
+import { shades, shadesOf } from '../web/src/engine/shades.ts';
 import { LAMPS } from '../web/src/engine/lamps.ts';
 
 const street = LAMPS.findIndex((l) => l.id === 'street-3000'), L = LAMPS[street], lamp = { x: 100, z: 50, kind: street };
@@ -9,6 +9,10 @@ describe('the shade of trees under lamps', () => {
       const s = shades([lamp], [100 + dx, 50 + dz, 12, 3]), [x, z, ax, az] = s.from; expect([x, z]).toEqual([100 + dx, 50 + dz]);
       expect(ax * dx + az * dz).toBeGreaterThan(0); expect(Math.abs(ax * dz - az * dx)).toBeLessThan(1e-3); expect(Math.hypot(x + ax - 100, z + az - 50)).toBeCloseTo(L.reach, 3);
     }
+  });
+  it('is the same from the trees as a tile holds them, with a crown that was measured or a third of the height', () => {
+    const inst = Int16Array.from([105 * 16, 900, 50 * 16, 60, 97 * 16, 900, 44 * 16, 120]), s = shadesOf({ lamps: [lamp], inst, crown: Uint8Array.from([25, 0]), unit: 1 / 16 }), want = shades([lamp], [105, 50, 6, 2.5, 97, 44, 12, 4.2]);
+    expect(s.from.length).toBe(8); s.from.forEach((v, i) => expect(v).toBeCloseTo(want.from[i], 3)); s.wide.forEach((v, i) => expect(v).toBeCloseTo(want.wide[i], 3));
   });
   it('is short for a bush, as the lamp stands above it', () => {
     const [, , ax] = shades([lamp], [105, 50, L.height / 4, 1]).from; expect(ax).toBeCloseTo((5 * L.height) / (L.height * 0.75) - 5, 3);
