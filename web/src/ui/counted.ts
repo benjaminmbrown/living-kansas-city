@@ -9,6 +9,7 @@
 import { LAYERS } from '../live/layers.ts';
 import { TRIES } from '../live/falling.ts';
 import { EFFECTS } from '../engine/effects.ts';
+import { LOOKS } from '../engine/looks.ts';
 import { CITY } from '../../../shared/city.ts';
 import { MOVING } from '../../../shared/model.ts';
 
@@ -25,7 +26,7 @@ export const CONTROLS: Record<string, Record<string, readonly string[]>> = {
     playback: ['now', 'minutes', 'hours', 'half-day', 'start'], 'playback-seek': [], 'playback-pause': [], 'playback-speed': ['1x', '10x', '60x'], 'playback-live': [], 'back-to-now': [],
     'past-map': [], year: [], 'years-play': [], 'year-today': [],
   },
-  settings: { quality: ['auto', 'ultra', 'high', 'medium', 'low', 'mini'], reach: ['standard', 'far', 'farthest'], effect: EFFECTS.map((e) => e.id), 'effects-usual': [], 'ground-light': [], notifications: [] },
+  settings: { quality: ['auto', 'ultra', 'high', 'medium', 'low', 'mini'], reach: ['standard', 'far', 'farthest'], effect: EFFECTS.map((e) => e.id), 'effects-usual': [], 'effects-cinema': [], look: LOOKS.map((l) => l.id), 'ground-light': [], notifications: [] },
   feed: { 'feed-fold': [], 'feed-pick': [], 'feed-all': [] },
   tour: { 'tour-start': [], 'tour-back': [], 'tour-next': [], 'tour-auto': [], 'tour-end': [] },
   outing: { turn: ['left', 'right', 'ahead'], 'outing-end': [] },

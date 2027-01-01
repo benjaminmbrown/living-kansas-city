@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { amounts } from './effects.ts';
+import { Lens } from './lens.ts';
+import { LOOKS, type Look } from './looks.ts';
 import type { EdgeLook } from './modes.ts';
 
 const VS = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
@@ -8,7 +10,9 @@ const VS = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,
  * HDR pipeline. The scene renders at an internal resolution; grading happens there; a final pass resamples to the
  * display's full resolution with contrast-adaptive sharpening, so a large window costs sharpness gracefully instead of detail.
  *
- *   scene (HDR, MSAA) → AO → bloom pyramid → grade (AO, focus, bloom, AgX) → [edges] → sharpen + upscale → canvas
+ *   scene (HDR, MSAA) → AO → [motion] → bloom pyramid → [lens blur, eye] → grade (AO, focus, bloom, AgX, look) → [edges] → [smooth] → sharpen + upscale → canvas
+ *
+ * What is in brackets belongs to an effect or a display mode and costs nothing until it is switched on; see lens.ts.
  *
  * The edge stage belongs to a display mode. Its shader and target are made the first time a mode asks for it.
  */
@@ -18,7 +22,7 @@ export class Post {
   private mips: THREE.WebGLRenderTarget[] = []; private ups: THREE.WebGLRenderTarget[] = [];
   /** edge stage: the look to draw, how far it is faded in (0..1), and whether it had to be abandoned */
   edges: EdgeLook | null = null; edgeK = 0; edgeFailed = false; private mEdge: THREE.ShaderMaterial | null = null; private ldr2: THREE.WebGLRenderTarget | null = null;
-  /** how strong the visitor wants each effect */ fx = amounts({}); aoOn = true; bloomOn = true; reflOn = true; dof = 1; dofMax = 1; samples = 4; sharp = 0.5; w = 1; h = 1; ow = 1; oh = 1;
+  /** how strong the visitor wants each effect */ fx = amounts({}); /** which color look the effect of that name uses */ look: Look = LOOKS[0]; private lens = new Lens((fs, u) => this.mat(fs, u), (m, to) => this.pass(m, to)); private last = 0; aoOn = true; bloomOn = true; reflOn = true; dof = 1; dofMax = 1; samples = 4; sharp = 0.5; w = 1; h = 1; ow = 1; oh = 1;
 
   private mDown = this.mat(/* glsl */ `uniform sampler2D t; uniform vec2 px; uniform float first; varying vec2 vUv;
     void main(){ vec3 c=vec3(0.); float w=0.;
@@ -42,7 +46,7 @@ export class Post {
     void main(){ float w=1e-3,c=texture2D(t,vUv).r*w,z0=lz(texture2D(d,vUv+px*.12).r); /* its own value to fall back on: among bare branches no neighbour may be at this distance, which came out black */
       for(int x=-2;x<=1;x++) for(int y=-2;y<=1;y++){ vec2 u=vUv+(vec2(x,y)+.5)*px; float k=exp(-abs(lz(texture2D(d,u+px*.12).r)-z0)/(z0*.006)); c+=texture2D(t,u).r*k; w+=k; }
       gl_FragColor=vec4(vec3(c/max(w,1e-4)),1.); }`, { t: null, d: null, px: new THREE.Vector2(), near: 1, far: 2 });
-  private mGrade = this.mat(/* glsl */ `precision highp float; uniform sampler2D t,a,b,m1,m2; uniform highp sampler2D d; uniform float bloom,aoK,night,soft,dof,time,expo,near,far,foc,flash,lift,corners,color,contrast,warm,grain; varying vec2 vUv;
+  private mGrade = this.mat(/* glsl */ `precision highp float; uniform sampler2D t,a,b,m1,m2,rnd,eyes; uniform highp sampler3D lut; uniform highp sampler2D d; uniform float look,round_,eye,fringe,bloom,aoK,night,soft,dof,time,expo,near,far,foc,flash,lift,corners,color,contrast,warm,grain; varying vec2 vUv;
     float lz(float z){ return near*far/(far-z*(far-near)); }
     vec3 agx(vec3 v){
       const mat3 M=mat3(.842479062253094,.0423282422610123,.0423756549057051,.0784335999999992,.878468636469772,.0784336,.0792237451477643,.0791661274605434,.879142973793104);
@@ -51,15 +55,18 @@ export class Post {
       // look: a firmer toe by day for clarity, a gentler one at night so the dark keeps its colour
       float l=dot(v,vec3(.2126,.7152,.0722)); v=pow(max(v,0.),vec3(mix(1.44,1.27,soft))); v=l+(v-l)*mix(1.34,1.42,night); return I*clamp(v,0.,1.); }
     void main(){ vec2 p=vUv-.5; float z=lz(texture2D(d,vUv).r); vec3 c=texture2D(t,vUv).rgb;
+      if(fringe>0.){ vec2 o=p*dot(p,p)*.014*fringe; c.r=texture2D(t,vUv-o).r; c.b=texture2D(t,vUv+o).b; }
       float ao=max(mix(1.,texture2D(a,vUv).r,aoK),0.); c*=vec3(ao,ao*.985+.015,ao*.96+.04);
       float df=dof*.55*smoothstep(.5,1.7,abs(z-foc)/foc*1.6-.10);
-      if(df>.01){ vec3 bl=mix(c,texture2D(m1,vUv).rgb,smoothstep(0.,.55,df)); c=mix(bl,texture2D(m2,vUv).rgb,smoothstep(.55,1.2,df)); }
-      c+=texture2D(b,vUv).rgb*bloom; c*=expo; c+=flash*vec3(.05,.055,.07);
+      if(round_>0.){ if(df>.01) c=mix(c,texture2D(rnd,vUv).rgb*mix(1.,ao,.6),smoothstep(0.,.22,df)); }
+      else if(df>.01){ vec3 bl=mix(c,texture2D(m1,vUv).rgb,smoothstep(0.,.55,df)); c=mix(bl,texture2D(m2,vUv).rgb,smoothstep(.55,1.2,df)); }
+      c+=texture2D(b,vUv).rgb*bloom; c*=expo; if(eye>0.){ c*=pow(2.,clamp(texture2D(eyes,vec2(.5)).g*.55*eye,-1.1,1.1)); } c+=flash*vec3(.05,.055,.07);
       c*=1.-dot(p*vec2(.9,1.),p*vec2(.9,1.))*.36*corners; c=agx(max(c,0.)); c=mix(c,c*vec3(1.025,1.,.965)+vec3(0.,.002,.005),(1.-night*.6)*(1.-.85*lift));
       if(lift>0.){ float L=texture2D(d,vUv).r>=1.?min(1.,lift*1.8):lift, l=max(dot(c,vec3(.2126,.7152,.0722)),.001), up=mix(l,1.-pow(1.-min(l,1.),1.6),smoothstep(.40,.78,l)*L); c*=up/l; c=mix(c,vec3(up),.35*smoothstep(.85,1.,up)*step(L,lift)); } // what is pale in the sun comes near white, the rest stays
       c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,color); c=(c-.45)*contrast+.45; c*=mix(vec3(1.),vec3(1.10,1.,.76),warm); // the visitor's own
+      if(look>0.){ c=clamp(c,0.,1.); c=mix(c,texture(lut,c*(24./25.)+.5/25.).rgb,look); }
       float n=fract(sin(dot(gl_FragCoord.xy+fract(time)*61.,vec2(12.9898,78.233)))*43758.5453); gl_FragColor=vec4(clamp(c,0.,1.)+(n-.5)*(.009+.16*grain),1.); }`,
-    { t: null, a: null, b: null, m1: null, m2: null, d: null, bloom: 0.05, aoK: 1, night: 0, soft: 0, dof: 1, time: 0, expo: 1, near: 1, far: 2, foc: 1, flash: 0, lift: 0, corners: 1, color: 1, contrast: 1, warm: 0, grain: 0 });
+    { t: null, a: null, b: null, m1: null, m2: null, rnd: null, eyes: null, lut: null, look: 0, round_: 0, eye: 0, fringe: 0, d: null, bloom: 0.05, aoK: 1, night: 0, soft: 0, dof: 1, time: 0, expo: 1, near: 1, far: 2, foc: 1, flash: 0, lift: 0, corners: 1, color: 1, contrast: 1, warm: 0, grain: 0 });
   /** Contrast-adaptive sharpening while resampling to the display. */
   private mFinal = this.mat(/* glsl */ `precision highp float; uniform sampler2D t; uniform vec2 px; uniform float sharp,own; varying vec2 vUv;
     void main(){ vec3 c=texture2D(t,vUv).rgb, n=texture2D(t,vUv+vec2(0.,px.y)).rgb, s=texture2D(t,vUv-vec2(0.,px.y)).rgb, e=texture2D(t,vUv+vec2(px.x,0.)).rgb, w=texture2D(t,vUv-vec2(px.x,0.)).rgb;
@@ -74,7 +81,7 @@ export class Post {
 
   /** w,h: internal render size · ow,oh: canvas size */
   size(w: number, h: number, ow: number, oh: number) {
-    this.w = w; this.h = h; this.ow = ow; this.oh = oh; for (const x of [this.rt, this.refl, this.ao, this.ao2, this.ldr, this.ldr2, ...this.mips, ...this.ups]) x?.dispose(); this.ldr2 = null;
+    this.w = w; this.h = h; this.ow = ow; this.oh = oh; this.lens.size(w, h); for (const x of [this.rt, this.refl, this.ao, this.ao2, this.ldr, this.ldr2, ...this.mips, ...this.ups]) x?.dispose(); this.ldr2 = null;
     const mk = (a: number, b: number, extra: any = {}) => new THREE.WebGLRenderTarget(Math.max(1, a | 0), Math.max(1, b | 0), { type: THREE.HalfFloatType, depthBuffer: false, ...extra });
     this.rt = mk(w, h, { depthBuffer: true, samples: this.samples }); this.rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
     this.refl = mk(w / 2, h / 2, { depthBuffer: true }); this.refl.texture.minFilter = this.refl.texture.magFilter = THREE.LinearFilter;
@@ -117,21 +124,23 @@ export class Post {
     this.pass(this.mProbe, this.probe); this.r.readRenderTargetPixels(this.probe, 0, 0, 1, 1, out); this.r.setRenderTarget(null); return (out[0] * 65536 + out[1] * 256 + out[2]) / 16;
   }
   private pass(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) { this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
-  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, o: { night: number; soft: number; dist: number; /** no blur near or far */ sharp?: boolean; time: number; expo: number; flash: number; /** how far pale things are brought up to white, 0 to 1 */ lift?: number }) {
+  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, o: { night: number; soft: number; dist: number; /** no blur near or far */ sharp?: boolean; /** the view goes along with something, which must not smear */ along?: boolean; time: number; expo: number; flash: number; /** how far pale things are brought up to white, 0 to 1 */ lift?: number }) {
     const r = this.r; r.setRenderTarget(this.rt); r.clear(); r.render(scene, cam); const D = this.rt.depthTexture;
     if (this.aoOn) {
       let u = this.mAo.uniforms; u.d.value = D; u.px.value.set(1 / this.w, 1 / this.h); u.ip.value.copy(cam.projectionMatrixInverse); u.rad.value = Math.min(90, 10 + o.dist * 0.0035); this.pass(this.mAo, this.ao);
       u = this.mBlur.uniforms; u.t.value = this.ao.texture; u.d.value = D; u.px.value.set(2 / this.w, 2 / this.h); u.near.value = cam.near; u.far.value = cam.far; this.pass(this.mBlur, this.ao2);
     }
-    let src: THREE.WebGLRenderTarget = this.rt;
+    const X = this.fx, dt = o.time - this.last, blur = o.sharp ? 0 : this.dof * this.dofMax * X.focus; this.last = o.time;
+    const shot = this.lens.move(this.rt.texture, D!, cam, dt, o.dist, o.along ? 0 : X.move); let src = { texture: shot, width: this.rt.width, height: this.rt.height };
     this.mips.forEach((m, i) => { const u = this.mDown.uniforms; u.t.value = src.texture; u.px.value.set(1 / src.width, 1 / src.height); u.first.value = i === 0 ? 1 : 0; this.pass(this.mDown, m); src = m; });
+    const discs = this.lens.round(shot, D!, cam, o.dist, blur, X.round), eyes = this.lens.eye(this.mips[this.mips.length - 1].texture, dt, X.eye);
     let up = this.mips[this.mips.length - 1];
     for (let i = this.mips.length - 2; i >= 0; i--) { const u = this.mUp.uniforms; u.t.value = up.texture; u.b.value = this.mips[i].texture; u.px.value.set(1 / up.width, 1 / up.height); this.pass(this.mUp, this.ups[i]); up = this.ups[i]; }
-    const u = this.mGrade.uniforms; u.t.value = this.rt.texture; u.d.value = D; u.a.value = this.ao2.texture; u.b.value = up.texture; u.m1.value = this.mips[0].texture; u.m2.value = (this.mips[1] ?? this.mips[0]).texture;
-    const X = this.fx; u.corners.value = X.corners; u.color.value = X.color; u.contrast.value = X.contrast; u.warm.value = X.warm; u.grain.value = X.grain;
-    u.bloom.value = this.bloomOn ? (0.012 + 0.03 * o.night) * X.glow : 0; u.aoK.value = this.aoOn ? (1 - 0.4 * o.night) * X.shade : 0; u.night.value = o.night; u.soft.value = o.night > 0 ? Math.max(o.night, o.soft) : o.soft; u.dof.value = o.sharp ? 0 : this.dof * this.dofMax * X.focus; u.time.value = o.time; u.expo.value = o.expo * X.light; u.near.value = cam.near; u.far.value = cam.far; u.foc.value = o.dist; u.flash.value = o.flash; u.lift.value = o.lift ?? 0;
+    const u = this.mGrade.uniforms; u.t.value = shot; u.rnd.value = discs; u.round_.value = discs ? 1 : 0; u.eyes.value = eyes; u.eye.value = eyes ? X.eye : 0; u.fringe.value = X.fringe; u.look.value = X.look; u.lut.value = X.look > 0 ? this.lens.colors(this.look) : null; u.d.value = D; u.a.value = this.ao2.texture; u.b.value = up.texture; u.m1.value = this.mips[0].texture; u.m2.value = (this.mips[1] ?? this.mips[0]).texture;
+    u.corners.value = X.corners; u.color.value = X.color; u.contrast.value = X.contrast; u.warm.value = X.warm; u.grain.value = X.grain;
+    u.bloom.value = this.bloomOn ? (0.012 + 0.03 * o.night) * X.glow : 0; u.aoK.value = this.aoOn ? (1 - 0.4 * o.night) * X.shade : 0; u.night.value = o.night; u.soft.value = o.night > 0 ? Math.max(o.night, o.soft) : o.soft; u.dof.value = blur; u.time.value = o.time; u.expo.value = o.expo * X.light; u.near.value = cam.near; u.far.value = cam.far; u.foc.value = o.dist; u.flash.value = o.flash; u.lift.value = o.lift ?? 0;
     this.pass(this.mGrade, this.ldr);
     let out = this.ldr; if (this.edgeK > 0 && this.edges) { try { out = this.drawEdges(cam, this.edges, o.time, o.dist); } catch (e) { console.warn('edge stage off:', e); this.edges = null; this.edgeK = 0; this.edgeFailed = true; } }
-    const f = this.mFinal.uniforms; f.t.value = out.texture; f.px.value.set(1 / this.w, 1 / this.h); f.sharp.value = this.sharp; f.own.value = X.sharp; this.pass(this.mFinal, null);
+    const f = this.mFinal.uniforms; f.t.value = this.lens.smooth(out.texture, X.smooth); f.px.value.set(1 / this.w, 1 / this.h); f.sharp.value = this.sharp; f.own.value = X.sharp; this.pass(this.mFinal, null);
   }
 }

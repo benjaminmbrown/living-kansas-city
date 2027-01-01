@@ -3,7 +3,7 @@
  * picture as the city's makers meant it. Nothing here changes what is on the map, only how it is shown.
  */
 export interface Effect { id: EffectId; name: string; note: string; /** the strength it has when it is off, usually, and at most */ off: number; usual: number; most: number }
-export type EffectId = 'shade' | 'glow' | 'focus' | 'haze' | 'sharp' | 'corners' | 'color' | 'contrast' | 'light' | 'warm' | 'grain';
+export type EffectId = 'shade' | 'glow' | 'focus' | 'haze' | 'sharp' | 'corners' | 'color' | 'contrast' | 'light' | 'warm' | 'grain' | 'look' | 'round' | 'move' | 'eye' | 'fringe' | 'smooth';
 export const EFFECTS: Effect[] = [
   { id: 'shade', name: 'Corner shading', note: 'Darker where walls, ground and trees meet', off: 0, usual: 1, most: 2 },
   { id: 'glow', name: 'Glow', note: 'Light spills from what is bright', off: 0, usual: 1, most: 4 },
@@ -16,7 +16,15 @@ export const EFFECTS: Effect[] = [
   { id: 'light', name: 'Brightness', note: 'Darker or brighter overall', off: 1, usual: 1, most: 2 },
   { id: 'warm', name: 'Warm tint', note: 'As if late in the day', off: 0, usual: 0, most: 1 },
   { id: 'grain', name: 'Film grain', note: 'Fine noise, like an old film', off: 0, usual: 0, most: 1 },
+  { id: 'look', name: 'Color look', note: 'The colors of a film or an old picture, chosen below', off: 0, usual: 0, most: 1 },
+  { id: 'round', name: 'Lens blur', note: 'Lights out of focus turn into discs. Goes with miniature focus', off: 0, usual: 0, most: 2 },
+  { id: 'move', name: 'Motion blur', note: 'The picture streaks while the view moves', off: 0, usual: 0, most: 2 },
+  { id: 'eye', name: 'Eye adjustment', note: 'Your eye takes a moment to get used to dark and bright places', off: 0, usual: 0, most: 2 },
+  { id: 'fringe', name: 'Color fringes', note: 'Red and blue edges near the corners, as with a simple lens', off: 0, usual: 0, most: 2 },
+  { id: 'smooth', name: 'Smooth edges', note: 'Softens stair steps along roofs and wires', off: 0, usual: 0, most: 1 },
 ];
+/** Several at once, as a film camera would show the city. */
+export const CINEMA: Partial<Record<EffectId, number>> = { look: 0.8, round: 1, move: 0.8, eye: 1, fringe: 0.5, grain: 0.15, glow: 1.6, corners: 1.4, focus: 1.2 };
 /** For each effect that was touched, whether it is on and how strong. */
 export type Chosen = Partial<Record<EffectId, [boolean, number]>>;
 /** What was kept from an earlier visit, with anything that does not belong left out. */

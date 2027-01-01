@@ -10,6 +10,7 @@ import { Engine, SoftwareOnly } from './engine/engine.ts';
 import { isPhone } from './engine/device.ts';
 import { U } from './engine/env.ts';
 import { amounts, readChosen } from './engine/effects.ts';
+import { lookOf } from './engine/looks.ts';
 import { applySky, DAYLIGHT, leaves, fieldDay, phenology } from './engine/sky.ts';
 import { Weather } from './engine/weather.ts';
 import { Outings } from './ui/outings.ts';
@@ -102,7 +103,7 @@ const hash = readView(location.hash.slice(1)) ?? readView(new URLSearchParams(lo
 let en!: Engine;
 try { en = new Engine(canvas, !!sess('force'), !!hash && hash.pose.dist < 2500); } catch (e) { fallback(e instanceof SoftwareOnly ? 'This browser is drawing without a graphics card, so the live city would crawl. Here is a short film of it.' : /* also what a browser says for a while after the graphics driver was reset, by a game for one */ 'The live city needs WebGL 2 and could not get it from this browser. If the city has worked here before, restart the browser and try again. Here is a short film of it.', e instanceof SoftwareOnly ? 'Try it anyway' : 'Try again', e instanceof SoftwareOnly ? 'software' : 'no-webgl'); }
 if (sess('lost') && pref('quality', 'auto') === 'ultra') try { localStorage.setItem('lb.quality', JSON.stringify('high')); } catch { /* ignore */ }
-en.setQuality(sess('lost') ? 'mini' : pref('quality', 'auto')); en.city.reach = sess('lost') ? 1 : Math.min(3, Math.max(1, Number(pref('reach', 1)) || 1)); U.uGlow.value = pref('glow', en.tier === 'high' || en.tier === 'ultra') ? 1 : 0; { const kept = readChosen(pref('effects', null)); if (!kept.focus && !pref('dof', true)) kept.focus = [false, 1]; en.post.fx = amounts(kept); } U.uPlain.value = pref('plain', false) ? 1 : 0;
+en.setQuality(sess('lost') ? 'mini' : pref('quality', 'auto')); en.city.reach = sess('lost') ? 1 : Math.min(3, Math.max(1, Number(pref('reach', 1)) || 1)); U.uGlow.value = pref('glow', en.tier === 'high' || en.tier === 'ultra') ? 1 : 0; { const kept = readChosen(pref('effects', null)); if (!kept.focus && !pref('dof', true)) kept.focus = [false, 1]; en.post.fx = amounts(kept); en.post.look = lookOf(pref('look', null)); } U.uPlain.value = pref('plain', false) ? 1 : 0;
 // first view: the city's own choice, with a wider one for a phone if it gives one
 const OPENING = isPhone() ? CITY.view.openPhone ?? CITY.view.open : CITY.view.open, OPEN_FROM = CITY.view.from ?? { dist: OPENING.dist * 1.22, az: OPENING.az - 16, tilt: OPENING.tilt + 5 }, FLY = CITY.view.flySeconds ?? 7;
 // shareable camera in the URL hash
