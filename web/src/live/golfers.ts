@@ -123,7 +123,7 @@ export class Golfers extends Figures {
   }
   update() {
     const en = this.en, p = en.rig.pose, show = this.on() && !!en.city.heightData && en.mpp < CART * en.city.more; this.count = 0; this.rolling.length = 0; this.room = 1; this.movers.clear(); this.group.visible = show; const t = this.clock() / 1000, was = this.last; this.last = t; if (!show) { for (const b of this.batch.values()) b.flush(); return; }
-    const n = this.now(), share = Golfers.out(n), R = (this.reach = Math.min(700, p.dist * 1.2 + 80)), slot = Math.floor(t / TURN), /* changes before dawn */ day = Math.floor((t - 36000) / 86400) % 89; this.warm = n.temp > 15; if (this.plans.size > 160) this.plans.clear();
+    const n = this.now(), share = Golfers.out(n), R = (this.reach = Math.min(700, p.dist * 1.2 + 80)), slot = Math.floor(t / TURN), /* changes before dawn */ day = Math.floor((t - 36000) / 86400) % 89; this.warm = n.temp > 15; if (this.plans.size > 160) for (const k of this.plans.keys()) if (+k.slice(k.lastIndexOf('/') + 1) < slot - 1) this.plans.delete(k); if (this.plans.size > 2000) this.plans.clear();
     for (const c of this.courses()) {
       if (c.status || p.x < c.box[0] - R - 300 || p.x > c.box[2] + R + 300 || p.z < c.box[1] - R - 300 || p.z > c.box[3] + R + 300) continue; const f = this.file(c); if (!f) continue; const own = [...c.id].reduce((s, q) => (s * 31 + q.charCodeAt(0)) % 9973, 7);
       f.holes.forEach((h, i) => {
