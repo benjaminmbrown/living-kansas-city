@@ -1,6 +1,6 @@
 import { BED, gardens, WALK } from '../web/src/engine/gardens.ts';
 import { describe, expect, it } from 'vitest';
-import { beyond, CELLS, drives, freeDrives, groundMap, halls, lots, nextDoor, paving, platted, spread } from '../web/src/engine/yards.ts';
+import { beyond, CELLS, drives, freeDrives, groundMap, halls, lots, nextDoor, paving, pavingBy, platted, spread } from '../web/src/engine/yards.ts';
 
 // a house 14 by 10 m with its front to a street 20 m south of it; walls as wallsOf() gives them, x0 z0 x1 z1 foot and the way out
 const house = (x: number, z: number) => ({ info: [(x - 7) * 4, -(z + 5) * 4, (x + 7) * 4, -(z - 5) * 4, 400, 428, 0], walls: [[x - 7, z + 5, x + 7, z + 5, 100, 0, 1], [x - 7, z - 5, x + 7, z - 5, 100, 0, -1], [x - 7, z - 5, x - 7, z + 5, 100, -1, 0], [x + 7, z - 5, x + 7, z + 5, 100, 1, 0]] });
@@ -43,6 +43,10 @@ describe('driveways', () => {
     expect(own(-10, 60)).toBe(0);
   });
   it('leave each yard to the nearest house, with the next one known for the line between', () => { const h = run([house(0, 0), house(20, 0)], STREET).homes, l = lots(h), at = (x: number, z: number) => { const o = (Math.floor(z / 4 + 125) * CELLS + Math.floor(x / 4 + 125)) * 4; return [l.map[o], l.map[o + 2]]; }; expect(h.length).toBe(2); expect(at(-3, 9)).toEqual([1, 2]); expect(at(24, 9)).toEqual([2, 1]); expect(at(0, 90)).toEqual([0, 0]); expect(l.table[2]).toBeCloseTo(Math.PI / 2); });
+  it('come out the same when they are laid with pauses, and there are pauses', () => {
+    const d = run(Array.from({ length: 9 }, (_, k) => house(k * 24 - 96, 0)), STREET).drives, high = (x: number, z: number) => 100 + x / 20 + z / 10, it = pavingBy(d, high, [], 2); let n = 0, r = it.next(); while (!r.done) { n++; r = it.next(); }
+    expect(d.length).toBeGreaterThan(3); expect(n).toBe(Math.floor(d.length / 2) + 2); expect(r.value).toEqual(paving(d, high));
+  });
   it('lie on the ground, facing up', () => { const q = paving(run([house(0, 0)], STREET).drives, (_, z) => 100 + z / 10)!; for (let v = 0; v < q.p.length; v += 4) expect(q.p[v + 1] / 16).toBeCloseTo(100 + q.p[v + 2] / 160 + 0.07, 0); for (let t = 0; t < q.i.length; t += 3) { const [a, b, c] = [q.i[t] * 4, q.i[t + 1] * 4, q.i[t + 2] * 4]; expect((q.p[b + 2] - q.p[a + 2]) * (q.p[c] - q.p[a]) - (q.p[b] - q.p[a]) * (q.p[c + 2] - q.p[a + 2])).toBeGreaterThan(0); } });
 });
 

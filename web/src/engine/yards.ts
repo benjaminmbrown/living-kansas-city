@@ -97,10 +97,14 @@ export const divide = (homes: Home[], plat?: Plat | null, ground?: Uint8Array): 
 export const nextDoor = (homes: Home[], dx: number, dz: number): Home[] => homes.filter((h) => Math.abs(h.x + dx) < 500 + REACH && Math.abs(h.z + dz) < 500 + REACH).map((h) => ({ ...h, x: h.x + dx, z: h.z + dz }));
 export function yards(j: YardJob, plat?: Plat | null): Yards { const r = drives(j.info, j.walls, j.streets, j.ground), all = [...r.homes, ...halls(j.info, j.streets, j.ground)]; return { drives: r.drives, tally: r.tally, homes: all, lots: divide(all, plat, j.ground), garden: gardens(r.homes, j.walls, r.drives, j.ground, j.streets) }; }
 /** The driveways, and the beds and walks of gardens, as ground of the tile's own kind: corners and triangles for the material that draws streets. `high` gives the height of the ground at a place in the tile. */
-export function paving(list: Drive[], high: (x: number, z: number) => number, strips: Strip[] = []): { p: Int16Array; a: Uint8Array; i: Uint32Array } | null {
+export function paving(list: Drive[], high: (x: number, z: number) => number, strips: Strip[] = []): Paving | null { const it = pavingBy(list, high, strips); for (;;) { const r = it.next(); if (r.done) return r.value; } }
+export interface Paving { p: Int16Array; a: Uint8Array; i: Uint32Array }
+/** The same with a pause after every few: a tile full of houses takes 20 ms. */
+export function* pavingBy(list: Drive[], high: (x: number, z: number) => number, strips: Strip[] = [], few = 24): Generator<void, Paving | null, void> {
+  let c = 0;
   if (!list.length && !strips.length) return null; const p: number[] = [], a: number[] = [], i: number[] = [];
   for (const d of list) {
-    const L = Math.hypot(d.sx - d.x, d.sz - d.z), dx = (d.sx - d.x) / L, dz = (d.sz - d.z) / L, n = Math.max(2, Math.ceil(L / 3)), m = d.paved === 'concrete' ? SIDEWALK : SERVICE;
+    if (++c % few === 0) yield; const L = Math.hypot(d.sx - d.x, d.sz - d.z), dx = (d.sx - d.x) / L, dz = (d.sz - d.z) / L, n = Math.max(2, Math.ceil(L / 3)), m = d.paved === 'concrete' ? SIDEWALK : SERVICE;
     for (let k = 0; k <= n; k++) {
       const s = (L * k) / n, flare = k === n ? 0.9 : 0, first = p.length / 4; // it widens where it meets the street
       for (const o of [-1, 1]) { const x = d.x + dx * s - dz * o * (d.wide / 2 + flare), z = d.z + dz * s + dx * o * (d.wide / 2 + flare); p.push(Math.round(x * 16), Math.round((high(x, z) + 0.07) * 16), Math.round(z * 16), Math.round(s * 4)); a.push(m, o < 0 ? 0 : 255, Math.round(d.wide * 4), 65); }
@@ -108,13 +112,13 @@ export function paving(list: Drive[], high: (x: number, z: number) => number, st
     }
   }
   for (const s of strips) {
-    const L = Math.hypot(s.x1 - s.x0, s.z1 - s.z0), dx = (s.x1 - s.x0) / L, dz = (s.z1 - s.z0) / L, n = Math.max(1, Math.ceil(L / 4));
+    if (++c % few === 0) yield; const L = Math.hypot(s.x1 - s.x0, s.z1 - s.z0), dx = (s.x1 - s.x0) / L, dz = (s.z1 - s.z0) / L, n = Math.max(1, Math.ceil(L / 4));
     for (let k = 0; k <= n; k++) {
       const first = p.length / 4; for (const o of [-1, 1]) { const x = s.x0 + dx * ((L * k) / n) - (dz * o * s.wide) / 2, z = s.z0 + dz * ((L * k) / n) + (dx * o * s.wide) / 2; p.push(Math.round(x * 16), Math.round((high(x, z) + 0.07) * 16), Math.round(z * 16), Math.round(((L * k) / n) * 4)); a.push(s.m, o < 0 ? 0 : 255, Math.round(s.wide * 4), 65); }
       if (k) i.push(first - 2, first - 1, first, first - 1, first + 1, first);
     }
   }
-  return { p: Int16Array.from(p), a: Uint8Array.from(a), i: Uint32Array.from(i) };
+  yield; const P = Int16Array.from(p); yield; return { p: P, a: Uint8Array.from(a), i: Uint32Array.from(i) };
 }
 /** How far from a house its yard is looked for, how far the yard goes past the side walls and past the front and back, and houses in a row of the table. */
 const YARD = 60, SIDE = 20, DEEP = 34, ROW = 64, NEAREST = 6, /** how far from the building the grass is mown where nothing ends it sooner */ REACH = 150;

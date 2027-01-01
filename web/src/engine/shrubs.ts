@@ -22,7 +22,7 @@ export const shrubMaterial = new THREE.ShaderMaterial({
 });
 /** The plants of a tile, rows as gardens() gives them; `high` is the ground at a place in the tile. */
 export function shrubMesh(rows: Float32Array, high: (x: number, z: number) => number): THREE.Mesh | null {
-  const n = rows.length / 5; if (!n) return null; const at = new Float32Array(n * 4), kind = new Float32Array(n * 2); for (let k = 0; k < n; k++) { const [x, z, r, a, b] = rows.subarray(k * 5, k * 5 + 5); at.set([x, high(x, z) - 0.05, z, r], k * 4); kind.set([a, b], k * 2); }
+  const n = rows.length / 5; if (!n) return null; const at = new Float32Array(n * 4), kind = new Float32Array(n * 2); for (let k = 0; k < n; k++) { const q = k * 5, x = rows[q], z = rows[q + 1]; at[k * 4] = x; at[k * 4 + 1] = high(x, z) - 0.05; at[k * 4 + 2] = z; at[k * 4 + 3] = rows[q + 2]; kind[k * 2] = rows[q + 3]; kind[k * 2 + 1] = rows[q + 4]; }
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', SHAPE.getAttribute('position').clone()); g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('kind', new THREE.InstancedBufferAttribute(kind, 2)); g.instanceCount = n; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, high(0, 0), 0), 760);
   const o = new THREE.Mesh(g, shrubMaterial); o.userData.shrub = o.userData.plants = true; plainer(o, true); return o;
 }
@@ -41,7 +41,7 @@ export const doorMaterial = new THREE.ShaderMaterial({
       if(vP.x<.5){ vec2 q=vec2(abs(vP.z)-.23,fract((vP.w-.2)/.98)-.5); c*=1.-.22*step(abs(q.x),.17)*step(abs(q.y),.38); } gl_FragColor=vec4(fog(lit(c,normalize(vN),vW,.9),vW,cameraPosition),1.); }`,
 });
 export function doorMesh(rows: Float32Array, high: (x: number, z: number) => number): THREE.Mesh | null {
-  const n = rows.length / 5; if (!n) return null; const at = new Float32Array(n * 4), own = new Float32Array(n), foot = new Float32Array(n); for (let k = 0; k < n; k++) { const [x, z, a, b, o] = rows.subarray(k * 5, k * 5 + 5); at.set([a, b, x, z], k * 4); own[k] = o; foot[k] = high(x + a * 0.5, z + b * 0.5); }
+  const n = rows.length / 5; if (!n) return null; const at = new Float32Array(n * 4), own = new Float32Array(n), foot = new Float32Array(n); for (let k = 0; k < n; k++) { const q = k * 5, x = rows[q], z = rows[q + 1], a = rows[q + 2], b = rows[q + 3]; at[k * 4] = a; at[k * 4 + 1] = b; at[k * 4 + 2] = x; at[k * 4 + 3] = z; own[k] = rows[q + 4]; foot[k] = high(x + a * 0.5, z + b * 0.5); }
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(DOOR.p, 3)); g.setAttribute('way', new THREE.BufferAttribute(DOOR.n, 3)); g.setAttribute('part', new THREE.BufferAttribute(DOOR.part, 1)); g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('own', new THREE.InstancedBufferAttribute(own, 1)); g.setAttribute('foot', new THREE.InstancedBufferAttribute(foot, 1)); g.instanceCount = n; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, high(0, 0), 0), 760);
   const o = new THREE.Mesh(g, doorMaterial); o.userData.shrub = true; return o;
 }

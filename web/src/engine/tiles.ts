@@ -20,7 +20,7 @@ import { untreed } from './stalls.ts';
 import { poleMesh } from './poles.ts';
 import { plainer, doorMesh, shrubMesh } from './shrubs.ts';
 import { porches, type PorchJob } from './porches.ts';
-import { CELLS, freeDrives, nextDoor, paving, type Drive, type Home, type Lots, type Yards } from './yards.ts';
+import { CELLS, freeDrives, nextDoor, pavingBy, type Drive, type Home, type Lots, type Yards } from './yards.ts';
 import { CITY } from '../../../shared/city.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
 import { glowMesh, lampGlow } from './glow.ts';
@@ -371,9 +371,11 @@ export class City {
     const id = ++this.jid; new Promise<any>((ok, no) => { this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, yards: { info: t.info, walls: w, streets: s, ground: u, url: this.platOf(t) } }); }).then((d) => this.ready.push(() => {
       const y = d.y as Yards; if ((t as any).paved !== asked || t.state !== 2) return; (t as any).tally = y.tally; (t as any).drives = y.drives;
       (t as any).homes = y.homes; this.lotsOf(t, y.lots); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const n = this.tiles.get(`b${t.tx + a}_${t.ty + b}`) as any; if (n?.homes) n.edges = true; }
-      const high = (x: number, z: number) => this.height(x + t.cx, z + t.cz); for (const s of [shrubMesh(y.garden.plants, high), doorMesh(y.garden.doors, high)]) if (s) { s.position.set(t.cx, 0, t.cz); s.renderOrder = 8; s.visible = false; s.matrixAutoUpdate = false; s.updateMatrix(); this.group.add(s); t.objs.push(s); s.updateMatrixWorld(true); }
-      const q = paving(y.drives, high, y.garden.strips); if (!q) return;
-      const o = new THREE.Mesh(geom(q.p, q.a, q.i, 740), this.mats.overlay); o.userData.yard = { at: performance.now() }; this.parted(o, t); o.position.set(t.cx, 0, t.cz); o.scale.setScalar(SC); o.renderOrder = 2; o.matrixAutoUpdate = false; o.updateMatrix(); o.visible = false; this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true); this.built++;
+      const high = (x: number, z: number) => this.height(x + t.cx, z + t.cz); const gone = () => (t as any).paved !== asked || t.state !== 2;
+      // the rest one after the other, as the time of each picture allows
+      for (const make of [() => shrubMesh(y.garden.plants, high), () => doorMesh(y.garden.doors, high)]) this.ready.push(() => { const s = gone() ? null : make(); if (!s) return; s.position.set(t.cx, 0, t.cz); s.renderOrder = 8; s.visible = false; s.matrixAutoUpdate = false; s.updateMatrix(); this.group.add(s); t.objs.push(s); s.updateMatrixWorld(true); });
+      const work = pavingBy(y.drives, high, y.garden.strips), lay = () => { if (gone()) return; const end = performance.now() + 2; let r = work.next(); while (!r.done && performance.now() < end) r = work.next(); if (!r.done) { this.ready.push(lay); return; } const q = r.value; if (!q) return;
+      const o = new THREE.Mesh(geom(q.p, q.a, q.i, 740), this.mats.overlay); o.userData.yard = { at: performance.now() }; this.parted(o, t); o.position.set(t.cx, 0, t.cz); o.scale.setScalar(SC); o.renderOrder = 2; o.matrixAutoUpdate = false; o.updateMatrix(); o.visible = false; this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true); this.built++; }; this.ready.push(lay);
     })).catch(() => { if ((t as any).paved === asked) (t as any).drives = []; /* the houses stay without */ });
   }
   /** The outside lights of a tile's houses, which need its streets to know the front. Like the shade: at night, once, one tile at a time. */
