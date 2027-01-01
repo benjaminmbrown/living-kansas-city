@@ -174,12 +174,12 @@ export function sheet(l: Lay, up: (x: number, z: number) => number, r: PitchRow,
   const w = Math.max(l.wide, l.wid + 3.4) + 0.4, d = Math.max(l.long, l.len + 3.4) + 0.4, cell = w > 30 ? 6 : 3; patch([-w / 2, -d / 2], [w, 0], [0, d], Math.ceil(w / cell), Math.ceil(d / cell));
 }
 
-const /** side of a square of the map whose fields are put together, metres */ SQUARE = 500, /** how far off the camera still sees the lines, and the equipment */ LINES = 2600, GEAR = 800, KEPT = 90;
+const /** side of a square of the map whose fields are put together, metres */ SQUARE = 500, /** how far off the camera still sees the lines, and the equipment */ LINES = 2600, GEAR = 800, KEPT = 90, /** the equipment is put together this much before it comes into sight, metres: not for every field in view */ AHEAD = 300;
 /** What a Kit is drawn with: its solid parts, and its netting. */
 /** What a mesh of a kit is drawn with where only its shadow counts: `userData.depth` of something among the engine's `casters`. */
 export const kitShade = () => new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: 'void main(){ gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', fragmentShader: 'void main(){ gl_FragColor=vec4(1.); }' });
 export const gear = () => [new THREE.ShaderMaterial({ uniforms: { ...U }, vertexShader: KIT_VERT, fragmentShader: KIT_FRAG, side: THREE.DoubleSide }), new THREE.ShaderMaterial({ uniforms: { ...U }, vertexShader: NET_VERT, fragmentShader: NET_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide })];
-interface Built { paint: THREE.Mesh; solid: THREE.Mesh | null; net: THREE.Mesh | null; used: number }
+interface Built { paint: THREE.Mesh; /** not there until someone is near */ solid?: THREE.Mesh | null; net?: THREE.Mesh | null; used: number }
 export class Pitches {
   group = new THREE.Group(); private squares = new Map<string, PitchRow[]>(); private built = new Map<string, Built>(); private frame = 0; private mats: THREE.ShaderMaterial[] | null = null;
   constructor(private en: Engine, private on: () => boolean) { en.scene.add(this.group); }
@@ -189,17 +189,22 @@ export class Pitches {
   load(f: PitchFile) { this.file = f; this.like = alike(f.pitches); for (const r of f.pitches) { const k = `${Math.floor(r[1] / SQUARE)},${Math.floor(r[2] / SQUARE)}`; const l = this.squares.get(k); if (l) l.push(r); else this.squares.set(k, [r]); } }
   private make(rows: PitchRow[]): Built {
     this.mats ??= [new THREE.ShaderMaterial({ uniforms: { ...U, uDigits: { value: digits() } }, vertexShader: VERT, fragmentShader: PAINT, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -14 }), ...gear()];
-    const up = (x: number, z: number) => this.en.city.height(x, z), s = { pos: [] as number[], local: [] as number[], lay: [] as number[], more: [] as number[], idx: [] as number[] }, kit = new Kit(); // big fields first, so that a court on one lies over it
-    for (const r of [...rows].sort((a, b) => b[4] * (b[0] < 2 ? b[4] : b[5]) - a[4] * (a[0] < 2 ? a[4] : a[5]))) { const l = layout(r, this.like.get(r)); sheet(l, up, r, s); equip(kit, l, up, r[10], r[0] < 2 && r[5] === 1); }
-    const mesh = (m: THREE.Material, idx: number[], order: number, a: Record<string, [number[], number]>) => { const g = new THREE.BufferGeometry(); for (const [k, [v, n]] of Object.entries(a)) g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); g.setIndex(idx); g.computeBoundingSphere(); const o = new THREE.Mesh(g, m); o.renderOrder = order; o.matrixAutoUpdate = false; o.visible = false; this.group.add(o); return o; };
-    return { paint: mesh(this.mats[0], s.idx, 5, { position: [s.pos, 3], local: [s.local, 2], lay: [s.lay, 4], more: [s.more, 4] }), solid: kit.idx.length ? mesh(this.mats[1], kit.idx, 7, { position: [kit.pos, 3], normal: [kit.nor, 3], tone: [kit.col, 3] }) : null, net: kit.nidx.length ? mesh(this.mats[2], kit.nidx, 9, { position: [kit.net, 3], weave: [kit.uv, 4] }) : null, used: this.frame };
+    const up = (x: number, z: number) => this.en.city.height(x, z), s = { pos: [] as number[], local: [] as number[], lay: [] as number[], more: [] as number[], idx: [] as number[] }; // big fields first, so that a court on one lies over it
+    for (const r of [...rows].sort((a, b) => b[4] * (b[0] < 2 ? b[4] : b[5]) - a[4] * (a[0] < 2 ? a[4] : a[5]))) sheet(layout(r, this.like.get(r)), up, r, s);
+    return { paint: this.mesh(0, s.idx, 5, { position: [s.pos, 3], local: [s.local, 2], lay: [s.lay, 4], more: [s.more, 4] }), used: this.frame };
+  }
+  private mesh(which: number, idx: number[], order: number, a: Record<string, [number[], number]>) { const g = new THREE.BufferGeometry(); for (const [k, [v, n]] of Object.entries(a)) g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); g.setIndex(idx); g.computeBoundingSphere(); const o = new THREE.Mesh(g, this.mats![which]); o.renderOrder = order; o.matrixAutoUpdate = false; o.visible = false; this.group.add(o); return o; }
+  /** The goals, nets, fences and hoops of a square, for who comes near. */
+  private fill(b: Built, rows: PitchRow[]) {
+    const up = (x: number, z: number) => this.en.city.height(x, z), kit = new Kit(); for (const r of rows) equip(kit, layout(r, this.like.get(r)), up, r[10], r[0] < 2 && r[5] === 1);
+    b.solid = kit.idx.length ? this.mesh(1, kit.idx, 7, { position: [kit.pos, 3], normal: [kit.nor, 3], tone: [kit.col, 3] }) : null; b.net = kit.nidx.length ? this.mesh(2, kit.nidx, 9, { position: [kit.net, 3], weave: [kit.uv, 4] }) : null;
   }
   update() {
     this.frame++; const show = this.on() && this.en.rig.pose.dist < LINES * 1.6 && !!this.en.city.heightData; this.group.visible = show; if (!show) return;
     const e = this.en.rig.cam.position, f = this.en.rig.pose, end = performance.now() + 3; const near: [number, string][] = [];
     for (let i = Math.floor((f.x - LINES) / SQUARE); i <= Math.floor((f.x + LINES) / SQUARE); i++) for (let j = Math.floor((f.z - LINES) / SQUARE); j <= Math.floor((f.z + LINES) / SQUARE); j++) { const k = `${i},${j}`; if (this.squares.has(k)) near.push([Math.hypot((i + 0.5) * SQUARE - e.x, e.y, (j + 0.5) * SQUARE - e.z), k]); }
     near.sort((a, b) => a[0] - b[0]); for (const b of this.built.values()) for (const m of [b.paint, b.solid, b.net]) if (m) m.visible = false;
-    for (const [d, k] of near) { if (d > LINES + SQUARE) break; let b = this.built.get(k); if (!b) { if (performance.now() > end) continue; b = this.make(this.squares.get(k)!); this.built.set(k, b); } b.used = this.frame; b.paint.visible = true; const g = d < GEAR + SQUARE * 0.7; if (b.solid) b.solid.visible = g; if (b.net) b.net.visible = g; }
+    for (const [d, k] of near) { if (d > LINES + SQUARE) break; let b = this.built.get(k); if (!b) { if (performance.now() > end) continue; b = this.make(this.squares.get(k)!); this.built.set(k, b); } b.used = this.frame; b.paint.visible = true; const g = d < GEAR + SQUARE * 0.7; if (b.solid === undefined && d < GEAR + SQUARE * 0.7 + AHEAD && performance.now() < end) this.fill(b, this.squares.get(k)!); if (b.solid) b.solid.visible = g; if (b.net) b.net.visible = g; }
     const most = this.en.keeps(KEPT); if (this.built.size > most) for (const [k, b] of [...this.built].sort((a, c) => a[1].used - c[1].used).slice(0, this.built.size - most)) { if (b.used === this.frame) break; for (const m of [b.paint, b.solid, b.net]) if (m) { this.group.remove(m); m.geometry.dispose(); } this.built.delete(k); }
   }
 }
