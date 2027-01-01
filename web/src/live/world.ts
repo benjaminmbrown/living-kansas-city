@@ -92,7 +92,7 @@ export class World {
   });
   /** Everything made anew, a few milliseconds in a frame: there are many thousands of things, and at once they held up the picture each time news came in. What was there stays until all of it is ready. */
   private *rebuild(): Generator<void, void, void> {
-    this.dirty = false; let end = performance.now() + this.slice(); const late = () => performance.now() > end, go = () => { end = performance.now() + this.slice(); };
+    this.dirty = false; this.had = this.live.entities.size; let end = performance.now() + this.slice(); const late = () => performance.now() > end, go = () => { end = performance.now() + this.slice(); };
     const t = this.time(), marks = new Map<string, Mark>(), activeVenues = new Map<string, CityEvent[]>(), venues = new Map<string, Entity>(), wayList: World['wayList'] = new Map(), beamList: World['beamList'] = []; let k = 0; const P: number[] = [], C: number[] = []; this.ribbons.begin(this.en.city.heightData);
     /** a trail, or the edge of a field: a ribbon on the ground, `w` metres wide and never too thin to see */
     const ribbon = (id: string, path: [number, number][], c: THREE.Color, quiet?: boolean) => { const l = wayList.get(id) ?? []; l.push(this.ribbons.add(path, c, quiet)); wayList.set(id, l); };
@@ -117,6 +117,9 @@ export class World {
     if (lines) { this.ways.geometry.dispose(); this.ways.geometry = lines; this.ways.visible = lines.index!.count > 0; } this.through.geometry = this.ways.geometry; 
     const M = new THREE.Matrix4(); this.beamList.slice(0, 160).forEach((b, i) => { M.makeScale(b.r, b.h, b.r).setPosition(b.x, b.y, b.z); this.beams.setMatrixAt(i, M); this.beams.setColorAt(i, b.c); }); this.beams.count = Math.min(160, this.beamList.length); this.beams.instanceMatrix.needsUpdate = true; if (this.beams.instanceColor) this.beams.instanceColor.needsUpdate = true;
   }
+  /** May the marks be made anew now? News of the city waits the few seconds until the view has arrived, but not the city itself when it first comes: on a phone it then stood without marks for nine seconds more. */
+  private due() { return this.soon || !this.order.length || !this.en.rig.flying || this.live.entities.size > this.had * 2; }
+  /** how many things there were when the marks were last made */ private had = 0;
   private ahead: Walk<Entity> | null = null; private work: Generator<void, void, void> | null = null;
   private fans = new Fans();
   /** the camera views, once the map is close enough to show them */
@@ -133,7 +136,7 @@ export class World {
     return (this.few = this.order.filter((m) => { if (m.a > 0.01 || m.layer.hi || m.id === this.selected) return true; const reach = (m.reach ??= spread((m.far ?? m.layer.far) * (m.state === 1 ? 2.6 : 1), own(m.id))); return near < reach && (free || near * away(Math.max(0, Math.hypot(m.x - eye.x, m.z - eye.z) - give), dist) < reach); }));
   }
   update(dt: number) {
-    if (this.ahead?.step(this.en.rig.flying ? SLICE : 10)) this.ahead = null; if (this.dirty && !this.ahead && !this.work && (this.soon || !this.order.length || !this.en.rig.flying)) this.work = this.rebuild(); /* news of the city waits the few seconds until the view has arrived */ if (this.work && (!this.ripe || this.en.turn()) && this.work.next().done) { this.work = null; if (!this.dirty) this.soon = false; } this.showFans();
+    if (this.ahead?.step(this.en.rig.flying ? SLICE : 10)) this.ahead = null; if (this.dirty && !this.ahead && !this.work && this.due()) this.work = this.rebuild(); if (this.work && (!this.ripe || this.en.turn()) && this.work.next().done) { this.work = null; if (!this.dirty) this.soon = false; } this.showFans();
     this.light(); { const cam = this.en.rig.cam, seen = through(cam.position.y - Math.max(0, this.en.city.height(cam.position.x, cam.position.z)), -cam.getWorldDirection(this.dir).y); showThrough(seen); this.through.material.uniforms.uFaint.value = 0.6 * seen; this.through.visible = this.ways.visible && seen > 0.01; }
     for (const m of [this.ways, this.through, this.lit]) (m.material as THREE.ShaderMaterial).uniforms.uMpp.value = this.en.mpp;
     const mpp = this.en.mpp, fr = this.en.frustum, p = new THREE.Vector3(), cam = this.en.rig.cam, W = this.en.wide, H = this.en.high; this.mat.uniforms.uRes.value.set(W, H); const A = this.geo.getAttribute('iPos') as THREE.InstancedBufferAttribute, B = this.geo.getAttribute('iCol') as THREE.InstancedBufferAttribute, I = this.geo.getAttribute('iInf') as THREE.InstancedBufferAttribute, sp = this.stem.geometry.getAttribute('position') as THREE.BufferAttribute, sc = this.stem.geometry.getAttribute('col') as THREE.BufferAttribute; let n = 0; this.shown.length = 0; const occ = new Map<number, Mark>();
