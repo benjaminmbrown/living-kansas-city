@@ -55,6 +55,7 @@ import { consentCard } from './analytics.ts';
 import { layerActions, layerState, track } from './actions.ts';
 import { missed, placeKind, PUBLIC } from './counted.ts';
 import { official } from './official.ts';
+import { tripRows } from './trip.ts';
 import { Chase, type Seen } from '../live/movers.ts';
 import { keepSet, NAME_MOST, readSets, setOf, setQuery, useSet, type LayerSet } from '../live/sets.ts';
 import { feedbackButton, learnFeedback, type Item } from './feedback.ts';
@@ -172,7 +173,8 @@ export class App {
   /** Follows anything made up that moves, with a small card unless it is at somebody's home. */
   moving(list: Seen, i: number) {
     list.followed?.(i); const c = new Chase(list, i), tag = list.tag[i], size = list.size[i], at = c.pos()!, start = () => { const g = this.en.rig.goal; this.en.rig.startFollow(c.pos); g.dist = Math.min(g.dist, Math.max(40, Math.min(420, size * 22))); this.refreshPanel(true); };
-    if (tag >= 0) this.herd(tag); else if (!c.what) this.select(null); else this.select({ t: 'place', get name() { return c.what; }, kind: 'Simulated', x: at.x, z: at.z, mover: list.layer, rows: [['What this is', 'Made up. No real person or vehicle is shown']], again: start }, false);
+    let trip = c.trip(); const names = { area: (x: number, z: number) => { const d = this.hoods.find((q) => this.poly(q.r, x, -z)); return d ? { n: d.n, x: d.x, z: -d.y, a: d.a } : null; }, poi: this.poi, streets: this.streets as [string, number, number][] };
+    if (tag >= 0) this.herd(tag); else if (!c.what) this.select(null); else this.select({ t: 'place', get name() { return c.what; }, kind: 'Simulated', x: at.x, z: at.z, mover: list.layer, get rows(): [string, string][] { const t = (trip = c.trip() ?? trip); return [...(t ? tripRows(t, names) : []), ['What this is', t ? 'Made up, and so is the trip. No real person or vehicle is shown' : 'Made up. No real person or vehicle is shown']]; }, again: start }, false);
     if (this.sel?.t === 'place') this.sel.again = start; start();
   }
   /** The card of a made-up freight train, which the view then follows. */

@@ -12,7 +12,11 @@ export const WORDS: Record<string, string> = {
   bagtug: 'Baggage tug', bagcart: 'Baggage cart', belt: 'Belt loader', pushback: 'Pushback tug', fueler: 'Fuel truck', gaparked: 'Small plane', bizparked: 'Business jet', regionalparked: 'Regional jet', narrowparked: 'Airliner', wideparked: 'Airliner',
   coaster: 'Roller coaster train', cabin: 'Ferris wheel cabin', drop: 'Ride', railway: 'Park train', chair: 'Sky ride chair', pedal: 'Pedal boat', wagon: 'Horse-drawn wagon',
 };
+/** One end of a made-up trip: a point, and what is there if that is known. It is told as a part of town or a kind of place, never as an address. */
+export interface End { x: number; z: number; /** a parking lot */ lot?: boolean; /** what is behind a door, see DOORS in people.ts */ door?: number }
+export interface Trip { from: End; to: End; /** on foot or by bicycle along one path, so that its ends are near */ walk?: boolean }
 export class Seen {
+  /** where one of them comes from and goes to, for those who are on their way */ trip: ((key: number) => Trip | null) | null = null;
   n = 0; /** which picture this is */ turn = 0; key: number[] = []; x: number[] = []; y: number[] = []; z: number[] = []; size: number[] = []; what: string[] = []; /** which way it goes */ ux: number[] = []; uz: number[] = []; tag: number[] = [];
   /** those now drawn by another list, and their number there */ passed = new Map<number, [Seen, number]>(); /** told when somebody follows one */ followed: ((i: number) => void) | null = null;
   /** `layer` is the layer it is drawn with. */
@@ -40,6 +44,7 @@ export class Chase {
   what: string; private at: THREE.Vector3; private key: number; private i: number; private turn: number; private gone = 0;
   constructor(public list: Seen, i: number, private now: () => number = () => performance.now()) { this.what = list.what[i]; this.key = list.key[i]; this.i = i; this.turn = list.turn; this.at = new THREE.Vector3(list.x[i], list.y[i], list.z[i]); }
   private take(i: number) { const l = this.list; this.i = i; this.key = l.key[i]; this.what = l.what[i]; this.at.set(l.x[i], l.y[i], l.z[i]); this.gone = 0; }
+  /** Its trip, if it is on one. */ trip(): Trip | null { return this.list.trip?.(this.key) ?? null; }
   /** Where it is now. For a second after it was last seen that is where it was, and then null. */
   pos = (): THREE.Vector3 | null => {
     const l = this.list; if (l.turn === this.turn) return this.gone && this.now() - this.gone > 1000 ? null : this.at; this.turn = l.turn;
