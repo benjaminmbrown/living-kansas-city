@@ -2,8 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { flight, Golfers, type Hole, hole, OFF, plan, stance, swing, TURN, where } from '../web/src/live/golfers.ts';
 
-const dir = new URL('../cities/kansas-city/static/golf/', import.meta.url), holes: { h: Hole; next: [number, number] | null; name: string }[] = [];
-for (const f of readdirSync(dir).filter((n) => n.endsWith('-golf.json'))) { const d = JSON.parse(readFileSync(new URL(f, dir), 'utf8')), l = d.holes.filter((h: any) => h[0] !== null && h[5].length >= 4).map((h: any) => hole(h[5], h[2])) as Hole[]; l.forEach((h, i) => holes.push({ h, next: l[i + 1]?.q[0] ?? null, name: `${f} ${i}` })); }
+const dir = new URL('../cities/kansas-city/static/golf/', import.meta.url), holes: { h: Hole; next: Hole | null; name: string }[] = [];
+for (const f of readdirSync(dir).filter((n) => n.endsWith('-golf.json'))) { const d = JSON.parse(readFileSync(new URL(f, dir), 'utf8')), l = d.holes.filter((h: any) => h[0] !== null && h[5].length >= 4).map((h: any) => hole(h[5], h[2])) as Hole[]; l.forEach((h, i) => holes.push({ h, next: l[i + 1] ?? null, name: `${f} ${i}` })); }
 const plans = holes.flatMap(({ h, next, name }, i) => [3, 58].map((g) => ({ h, name: `${name} ${g}`, p: plan(h, g, i, next) })));
 
 describe('a round of golf', () => {
@@ -23,4 +23,5 @@ describe('a shot', () => {
   it('stands to the left of its line, a club away', () => { const [x, z] = stance([0, 0], [0, -100]); expect(x).toBeCloseTo(-OFF); expect(z).toBeCloseTo(0); });
   it('flies and comes to rest where it should, and a putt stays down', () => { const s = { p: 0, t: 0, fly: 5, putt: false, from: [0, 0], to: [200, 0], in: false, good: false } as any; expect(flight(0, s)).toEqual([0, 0]); expect(flight(5, s)).toEqual([1, 0]); expect(flight(2, s)[1]).toBeGreaterThan(0.15); expect(flight(2, { ...s, putt: true })[1]).toBe(0); });
   it('is played by nobody in the dark, in snow or at night', () => { const n = { hour: 11, day: 6, month: 6, date: 5, light: true, temp: 22, rain: 0, snow: 0 }; expect(Golfers.out(n)).toBeGreaterThan(0.8); expect(Golfers.out({ ...n, light: false })).toBe(0); expect(Golfers.out({ ...n, snow: 0.3 })).toBe(0); expect(Golfers.out({ ...n, rain: 1 })).toBeLessThan(0.1); });
+  it('is played by day in spring, summer and autumn, also when it is cool, and never in winter', () => { const n = { hour: 11, day: 3, month: 6, date: 5, light: true, temp: 22, rain: 0, snow: 0 }; for (const [month, temp] of [[3, 5], [4, 16], [7, 27], [10, 14], [11, 6]]) expect(Golfers.out({ ...n, month, temp }), `${month}`).toBeGreaterThan(0.3); for (const month of [12, 1, 2]) expect(Golfers.out({ ...n, month, temp: 18 })).toBe(0); });
 });

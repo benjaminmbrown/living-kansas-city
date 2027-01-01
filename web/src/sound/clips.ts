@@ -59,10 +59,8 @@ function band(seed: number) {
   return o;
 }
 
-/** A golf club through the air, and the crack of the ball after a third of a second. */
-function drive(seed: number) { const r = rng(seed), o = buf(0.75), q = new Ring(900), l = low(3200); for (let i = 0; i < 0.5 * RATE; i++) { const t = i / RATE, u = t / 0.3; q.to(350 + 1500 * Math.min(1, u) ** 2); o[i] = l(q.go(r() * 2 - 1)) * (u < 1 ? u ** 3 : Math.exp(-(u - 1) * 7)) * 1.1; } const f = 1900 + r() * 1300; lay(o, blow(r, 0.09, [[f, 0.006, 1.6], [f * 1.7, 0.004, 1], [f * 0.42, 0.007, 0.9]], 420, 9000), 0.3, 1.5); return o; }
-/** A putter meets a ball. */
-function putt(seed: number) { const r = rng(seed), f = 1050 + r() * 350; return blow(r, 0.12, [[f, 0.007, 1], [f * 2.3, 0.004, 0.5]], 300, 4200); }
+/** An electric golf cart: the whine of its gears, and wheels on a path. */
+function buggy(seed: number) { const S = 4, n = low(620), o = noise(S, seed, (x) => n(x)); for (let i = 0; i < o.length; i++) { const t = i / RATE; o[i] = o[i] * (0.8 + 0.2 * Math.sin((TAU * 3 * t) / S)) + 0.05 * Math.sin(TAU * 236 * t) + 0.03 * Math.sin(TAU * 472.5 * t) + 0.012 * Math.sin(TAU * 945 * t); } return o; }
 /** A ball falls into the cup and rattles. */
 function cup(seed: number) { const r = rng(seed), o = buf(0.55), f = 520 + r() * 120; [0, 0.09, 0.15, 0.19, 0.215].forEach((t, k) => lay(o, blow(r, 0.09, [[f * (1 + k * 0.03), 0.014, 1], [f * 2.6, 0.007, 0.5]], 160, 3000), t + 0.005, 0.72 ** k)); return o; }
 /** The bell of a railroad crossing: four strokes a second and a half, each ringing on into the next, also from the end of the loop into its start. */
@@ -75,7 +73,7 @@ function horn(seed: number) {
 }
 
 const MAKE: Record<string, (n: number) => Float32Array> = {
-  race: (n) => race(n + 81), horn, bell: (n) => bell(n + 221), drive: (n) => drive(n + 231), putt: (n) => putt(n + 241), cup: (n) => cup(n + 251), diesel: (n) => diesel(n + 91), bang: (n) => bang(n + 101), hammer: (n) => hammer(n + 111), clank: (n) => clank(n + 191), drill: (n) => drill(n + 201), nails: (n) => nails(n + 211), saw: (n) => saw(n + 121), roll: (n) => roll(n + 131), chain: (n) => chain(n + 141),
+  race: (n) => race(n + 81), horn, bell: (n) => bell(n + 221), buggy: (n) => buggy(n + 261), cup: (n) => cup(n + 251), diesel: (n) => diesel(n + 91), bang: (n) => bang(n + 101), hammer: (n) => hammer(n + 111), clank: (n) => clank(n + 191), drill: (n) => drill(n + 201), nails: (n) => nails(n + 211), saw: (n) => saw(n + 121), roll: (n) => roll(n + 131), chain: (n) => chain(n + 141),
   band,
 };
 export const NAMES = Object.keys(MAKE);

@@ -6,7 +6,7 @@ import { type Air, carries, type Ear, hear, SONG, type Thing } from '../web/src/
 
 const rms = (s: Float32Array, a = 0, b = s.length) => { let m = 0; for (let i = a; i < b; i++) m += s[i] * s[i]; return Math.sqrt(m / (b - a)); };
 /** how strong one pitch is */ const tone = (s: Float32Array, hz: number, a: number, n: number) => { let x = 0, y = 0; for (let i = 0; i < n; i++) { const p = (2 * Math.PI * hz * i) / RATE; x += s[a + i] * Math.cos(p); y += s[a + i] * Math.sin(p); } return Math.hypot(x, y) / n; };
-const LOOPS = ['race', 'diesel', 'roll', 'chain', 'band', 'bell'];
+const LOOPS = ['race', 'diesel', 'roll', 'chain', 'band', 'bell', 'buggy'];
 describe('the sounds themselves', () => {
   const all = new Map(NAMES.map((n) => [n, clip(n)]));
   it('are all there: neither silent nor clipped nor broken', () => { for (const [n, s] of all) { expect(s.every(Number.isFinite), n).toBe(true); const peak = s.reduce((m, v) => Math.max(m, Math.abs(v)), 0); expect(peak, n).toBeCloseTo(0.9, 2); expect(rms(s), n).toBeGreaterThan(0.008); expect(Math.abs(s.reduce((a, v) => a + v, 0) / s.length), n + ' leans to one side').toBeLessThan(0.05); } }, 60000);
@@ -48,7 +48,7 @@ describe('the recordings', () => {
   it('have a file for every name that can be asked for, and no file besides', () => { const want = Object.entries(KINDS).flatMap(([k, q]) => Array.from({ length: q.n }, (_, i) => `${k}${i}.mp3`)); expect(files.sort()).toEqual(want.sort()); for (const f of files) { const b = readFileSync(new URL(f, dir)); expect(b.length, f).toBeGreaterThan(8000); expect(b.length, f).toBeLessThan(300000); } });
   it('are free to change and to use on a site with sponsors, and name their maker and page', () => { for (const [k, s] of Object.entries(SOURCES)) { expect(s.licence, k).toMatch(/^(Public domain|CC0( 1\.0)?|CC BY(-SA)? [234]\.0)$/); expect(s.by.trim().length, k).toBeGreaterThan(1); expect(s.page, k).toMatch(/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/); if (/^CC BY/.test(s.licence)) expect(s.terms, k).toMatch(/^https:\/\/creativecommons\.org\/licenses\//); } });
   it('are all credited, and nobody is credited whose work is not in use', () => { expect([...used].sort()).toEqual(Object.keys(SOURCES).sort()); });
-  it('stand in for every voice: none is worked out any more', () => { for (const k of ['murmur', 'kids', 'crowd', 'cheer', 'clap', 'laugh', 'scream', 'words', 'yell', 'wind', 'rain', 'hum', 'cricket', 'splash', 'bird']) { expect(recorded(k), k).not.toBeNull(); expect(NAMES, k).not.toContain(k); } expect(recorded('hammer3')).toBeNull(); });
+  it('stand in for every voice: none is worked out any more', () => { for (const k of ['murmur', 'kids', 'crowd', 'cheer', 'clap', 'laugh', 'scream', 'words', 'bravo', 'drive', 'putt', 'wind', 'rain', 'hum', 'cricket', 'splash', 'bird']) { expect(recorded(k), k).not.toBeNull(); expect(NAMES, k).not.toContain(k); } expect(recorded('hammer3')).toBeNull(); });
   it('answer to any number with one that is there', () => { expect(recorded('laugh' + (KINDS.laugh.n + 1))).toEqual({ file: 'laugh1', loop: false }); expect(recorded('hum')).toEqual({ file: 'hum0', loop: true }); });
   it('are laid over each other in a crowd, so that no sentence can be followed', () => { for (const k of ['murmur']) for (const t of (KINDS[k] as unknown as { takes: unknown[][] }).takes) expect(t.length, k).toBeGreaterThanOrEqual(3); });
   it('go round without a seam, and as loud at the seam as elsewhere', () => {

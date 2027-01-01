@@ -3,6 +3,7 @@ import type { Weather } from '../engine/weather.ts';
 import { U } from '../engine/env.ts';
 import type { Districts } from '../live/districts.ts';
 import type { Fountains } from '../live/fountains.ts';
+import type { Golfers } from '../live/golfers.ts';
 import type { Parkland } from '../live/parkland.ts';
 import type { Raceway } from '../live/raceway.ts';
 import type { Rides } from '../live/rides.ts';
@@ -15,7 +16,7 @@ import { toX, toZ } from '../../../shared/geo.ts';
 import type { Player } from './player.ts';
 import { type Air, carries, type Ear, type Kind, side, type Thing, hear } from './scene.ts';
 
-export interface Sources { rides?: Rides; raceway?: Raceway | null; sites?: Sites | null; parkland?: Parkland | null; fountains?: Fountains | null; trains?: Trains | null; crossbucks?: Crossbucks | null; parks?: Districts }
+export interface Sources { rides?: Rides; raceway?: Raceway | null; sites?: Sites | null; parkland?: Parkland | null; fountains?: Fountains | null; trains?: Trains | null; crossbucks?: Crossbucks | null; parks?: Districts; golfers?: Golfers | null }
 /** seconds between two looks at what is around */ const EVERY = 0.1;
 const OUTSIDE = /stadium|district|park|plaza|outdoor|amphi|zoo|garden|lawn/i, EVENTS: Record<string, Kind> = { concert: 'concert', festival: 'festival', sports: 'game' };
 
@@ -40,6 +41,7 @@ export class Sounds {
     for (const q of sites?.noise ?? []) if (q.men) out.push({ id: q.id, kind: 'site', x: q.x, y: up(q.x, q.z), z: q.z, own: q.own }); else moving({ id: q.id, kind: 'machine', x: q.x, y: up(q.x, q.z), z: q.z, own: q.own });
     const eye = this.en.rig.cam.position, rail = this.from.trains?.sounds(eye.x, eye.z), off = (x: number, y: number, z: number) => Math.hypot(x - eye.x, y - eye.y, z - eye.z); for (const q of rail?.horns ?? []) { const y = up(q.x, q.z) + q.y + 3; out.push({ id: 'horn' + q.id, kind: 'horn', x: q.x, y, z: q.z, own: q.own, near: q.near, eye: off(q.x, y, q.z) }); }
     for (const q of rail?.passing ?? []) { const y = up(q.x, q.z) + q.y; out.push({ id: q.what + q.id, kind: q.what, x: q.x, y, z: q.z, own: q.own, v: q.v, eye: off(q.x, y, q.z) }); }
+    for (const q of this.from.golfers?.rolling ?? []) if (q.v > 0.3) out.push({ id: 'buggy' + q.id, kind: 'buggy', x: q.x, y: up(q.x, q.z), z: q.z, own: (q.id * 0.618) % 1, v: q.v });
     if (this.from.crossbucks?.group.visible) for (const q of this.from.crossbucks.ringing) { const y = up(q.x, q.z) + 2; out.push({ id: 'bell' + q.id, kind: 'bell', x: q.x, y, z: q.z, own: q.own, eye: off(q.x, y, q.z) }); }
     for (const q of this.from.fountains?.near(e.x, e.z, 500) ?? []) out.push({ id: 'water' + q.id, kind: 'fountain', x: q.x, y: up(q.x, q.z), z: q.z, own: (q.id * 0.618) % 1 });
     if (parkland && day > 0.5 && this.warm() > 2 && this.weather.rain < 0.1) for (const q of parkland.near(e.x, e.z, 700)) out.push({ id: 'play' + q.id, kind: 'play', x: q.x, y: up(q.x, q.z), z: q.z, own: (q.id * 0.618) % 1 });

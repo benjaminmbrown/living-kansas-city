@@ -28,7 +28,10 @@
     "chickadee": {"title": "Carolina Chickadee", "by": "G. McGrane", "page": "https://commons.wikimedia.org/wiki/File:Carolina_Chickadee.ogg", "licence": "Public domain"},
     "crow": {"title": "American Crow", "by": "G McGrane", "page": "https://commons.wikimedia.org/wiki/File:American_Crow.ogg", "licence": "Public domain"},
     "jay": {"title": "Blue Jay", "by": "Jonathon Jongsma", "page": "https://commons.wikimedia.org/wiki/File:Cyanocitta_cristata_-_Blue_Jay_XC81291.mp3", "licence": "CC BY-SA 3.0", "terms": "https://creativecommons.org/licenses/by-sa/3.0"},
-    "house": {"title": "House Sparrow", "by": "Benoît Van Hecke", "page": "https://commons.wikimedia.org/wiki/File:Passer_domesticus_-_House_Sparrow_XC543237.mp3", "licence": "CC BY-SA 4.0", "terms": "https://creativecommons.org/licenses/by-sa/4.0"}
+    "house": {"title": "House Sparrow", "by": "Benoît Van Hecke", "page": "https://commons.wikimedia.org/wiki/File:Passer_domesticus_-_House_Sparrow_XC543237.mp3", "licence": "CC BY-SA 4.0", "terms": "https://creativecommons.org/licenses/by-sa/4.0"},
+    "irons": {"title": "Stacy Prammanasudh practicing on the DR during 2008 WBO", "by": "Wojciech Migda", "page": "https://commons.wikimedia.org/wiki/File:Stacy_Prammanasudh_practicing_on_the_DR_during_2008_WBO.ogv", "licence": "CC BY-SA 3.0", "terms": "https://creativecommons.org/licenses/by-sa/3.0"},
+    "putting": {"title": "Golfputt", "by": "Grillo", "page": "https://commons.wikimedia.org/wiki/File:Golfputt.ogv", "licence": "CC BY-SA 3.0", "terms": "https://creativecommons.org/licenses/by-sa/3.0"},
+    "hurray": {"title": "Clapping hurray (cropped)", "by": "Starlite", "page": "https://commons.wikimedia.org/wiki/File:Clapping_hurray_(cropped).oga", "licence": "Public domain"}
   },
   "kinds": {
     "murmur": {"n": 3, "s": 24, "loop": true, "rms": 0.115, "from": ["company", "garden", "party", "square"], "takes": [
@@ -75,10 +78,24 @@
       [["company", 36, 1], ["party", 200, 0.7]],
       [["company", 90, 1], ["company", 45, 0.8]]
     ]},
-    "yell": {"n": 3, "s": 2.4, "rms": 0.09, "in": 0.05, "out": 0.8, "from": ["cheerkids"], "takes": [
-      [["cheerkids", 150.5, 1, 0.82]],
-      [["cheerkids", 60.5, 1, 0.85]],
-      [["cheerkids", 152, 1, 0.92]]
+    "bravo": {"n": 4, "s": 2.8, "rms": 0.09, "in": 0.1, "out": 0.9, "from": ["hurray"], "takes": [
+      [["hurray", 5.9, 1, 0.86]],
+      [["hurray", 1, 1], ["hurray", 3.1, 0.7, 0.93]],
+      [["hurray", 6.1, 1, 0.8], ["hurray", 0.9, 0.5]],
+      [["hurray", 2.2, 1, 0.95]]
+    ]},
+    "drive": {"n": 6, "s": 1.6, "rms": 0.035, "in": 0.2, "out": 1, "low": 500, "from": ["irons"], "takes": [
+      [["irons", 3.01, 1]],
+      [["irons", 27.52, 1]],
+      [["irons", 20.54, 1]],
+      [["irons", 1.17, 1]],
+      [["irons", 27.52, 1, 1.08]],
+      [["irons", 3.01, 1, 0.93]]
+    ]},
+    "putt": {"n": 3, "s": 1.2, "rms": 0.03, "in": 0.1, "out": 0.8, "low": 400, "from": ["putting"], "takes": [
+      [["putting", 10.92, 1]],
+      [["putting", 10.92, 1, 0.93]],
+      [["putting", 10.92, 1, 1.08]]
     ]},
     "wind": {"n": 1, "s": 24, "loop": true, "rms": 0.131, "low": 50, "from": ["wind"], "takes": [
       [["wind", 30, 1], ["wind", 180, 0.7]]
