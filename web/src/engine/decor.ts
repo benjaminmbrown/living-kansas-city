@@ -60,7 +60,7 @@ export const PLAY_GLSL = `uniform vec3 uAlone[${ALONE}];
 const still = { value: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0 };
 export const bulbUniforms = { uHour: U.uHour, uTime: U.uTime, uStill: still, ...decorUniforms };
 /** The light of a bulb at this moment from the number it carries (strings.ts), and in `a` 0 when it is off, 1 when on, 2 when on a tower. With only each `every`th bulb drawn, those still take all the colours in turn. Most go off toward midnight. */
-export const BULB_GLSL = PLAY_GLSL + `uniform float uStill,uHour,uTime; uniform vec3 uBulb[${SETS * 4}];
+export const BULB_GLSL = PLAY_GLSL + `vec4 whole(vec4 b){ return vec4(b.xyz*32767.,floor(b.w*32767.+.5)); } /* the numbers of strings.ts, which arrive as fractions: see tests/whole.test.ts */ uniform float uStill,uHour,uTime; uniform vec3 uBulb[${SETS * 4}];
   vec4 bulbLight(float n,float every){ bool one=n<0.; float w=one?n+32768.:n, h=floor(w/128.), k=w-h*128., lot=fract(h*.618034), turn=every>1.?floor(k/every):k+floor(k/8.), slot=mod(turn,4.), late=smoothstep(22.5,25.,uHour<12.?uHour+24.:uHour)*(1.-smoothstep(5.,6.,uHour<12.?uHour:0.)); bool tower=one&&mod(h,2.)>.5;
     int c=int(floor(lot*${SETS}.))*4+int(slot); vec3 col=vec3(0.); for(int j=0;j<${SETS * 4};j++) if(j==c) col=uBulb[j]; if(one) for(int j=0;j<${ALONE};j++) if(j==(tower?int(floor(lot*${ALONE}.)):int(mod(turn,${ALONE}.)))) col=uAlone[j]*1.25;
     float now=uStill>.5?1.:play(one?0.:fract(h*.7548777),k,slot,uTime,col); return vec4(col*now,(one?uHour>3.&&uHour<12.:fract(h*.37)<late*.7)?0.:tower?2.:1.); }`;
@@ -70,13 +70,13 @@ export const setPlays = (on: boolean) => { still.value = on ? 0 : 1; };
 export const bulbMaterial = new THREE.ShaderMaterial({
   uniforms: { uLamps: U.uLamps, uPx: U.uPx, uLampR: U.uLampR, ...bulbUniforms }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   vertexShader: BULB_GLSL + `attribute vec4 bulb; uniform float uPx,uLamps,uLampR; varying vec3 vC;
-    void main(){ vec4 mv=viewMatrix*modelMatrix*vec4(bulb.xyz/16.,1.); float away=length(mv.xyz); mv.xyz*=1.-.6/max(1.,-mv.z); // a hand's breadth clear of the wall
+    void main(){ vec4 n=whole(bulb), mv=viewMatrix*modelMatrix*vec4(n.xyz/16.,1.); float away=length(mv.xyz); mv.xyz*=1.-.6/max(1.,-mv.z); // a hand's breadth clear of the wall
       gl_Position=projectionMatrix*mv; float s=.75/(uPx*-mv.z); gl_PointSize=clamp(s,2.2,20.);
-      vec4 b=bulbLight(bulb.w,1.); vC=b.rgb*uLamps*mix(1.1,1.5,clamp(s/2.2,0.,1.)); if(uLampR>0.) vC*=1.-smoothstep(uLampR*.22,uLampR*.7,away); /* none smaller than a pixel: without this they add up to a band of light far off */ if(b.a<.5) gl_Position=vec4(2.,2.,2.,1.); }`,
+      vec4 b=bulbLight(n.w,1.); vC=b.rgb*uLamps*mix(1.1,1.5,clamp(s/2.2,0.,1.)); if(uLampR>0.) vC*=1.-smoothstep(uLampR*.22,uLampR*.7,away); /* none smaller than a pixel: without this they add up to a band of light far off */ if(b.a<.5) gl_Position=vec4(2.,2.,2.,1.); }`,
   fragmentShader: 'precision highp float; varying vec3 vC; void main(){ vec2 p=gl_PointCoord*2.-1.; float d=dot(p,p); if(d>1.) discard; float g=max(vC.r,max(vC.g,vC.b)); vec3 deep=vC*vC/max(g,.01); gl_FragColor=vec4(deep*exp(-d*2.6)*1.25+vC*exp(-d*14.)*.35,1.); }',
 });
 /** The strings of a tile as one draw, or null when it has none. */
 export function bulbs(s: Strings, at: THREE.Vector3, radius: number): THREE.Points | null {
-  if (!s.upto[3]) return null; const g = new THREE.BufferGeometry(), b = new THREE.BufferAttribute(s.at, 4); g.setAttribute('bulb', b); g.setAttribute('position', b); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 20, 0), radius); g.setDrawRange(0, s.upto[3]);
+  if (!s.upto[3]) return null; const g = new THREE.BufferGeometry(), b = new THREE.BufferAttribute(s.at, 4, true); g.setAttribute('bulb', b); g.setAttribute('position', b); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 20, 0), radius); g.setDrawRange(0, s.upto[3]);
   const o = new THREE.Points(g, bulbMaterial); o.position.copy(at); o.renderOrder = 10; o.visible = false; o.matrixAutoUpdate = false; o.updateMatrix(); o.frustumCulled = true; o.userData.upto = s.upto; return o;
 }

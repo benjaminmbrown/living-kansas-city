@@ -6,7 +6,11 @@ import { CameraRig } from './camera.ts';
 import { Post } from './post.ts';
 import { depthMaterial } from './buildings.ts';
 import { SETTINGS, TIERS, guessTier, type Tier } from './device.ts';
-import { LightMap } from './lightmap.ts';
+import { LightMap, lightMakers } from './lightmap.ts';
+import { bulbMaterial } from './decor.ts';
+import { glowMaterial } from './glow.ts';
+import { poleMaterial } from './poles.ts';
+import { doorMaterial, shrubMaterial } from './shrubs.ts';
 import { moonShadow } from './sky.ts';
 import { boughDepth, boughMaterial, foliageMaterial, lampMaterial, treeDepth, treeMaterial, treeUniforms } from './trees.ts';
 import { MODES, MODE_FADE, type ModeId, type RenderMode } from './modes.ts';
@@ -62,6 +66,8 @@ export class Engine {
   warm(scene: THREE.Scene = this.scene) { const had: THREE.Object3D[] = []; scene.traverse((o) => had.push(o)); /* now: what joins the scene meanwhile has no program yet */ try { this.warming.push(this.r.compileAsync(scene, this.rig.cam).then(() => this.arrivals.learn(had)).catch(() => {})); } catch { /* then the first frames build them, as before */ } }
   /** what is new waits for its program, see arrivals.ts */ private arrivals = new Arrivals((o) => this.r.compileAsync(o, this.rig.cam, this.scene), () => { this.sDirty = true; });
   /** builds the whole ground shader, then draws with it */ private floors?: () => Promise<void>; private standIns?: THREE.Scene;
+  /** small things that are only seen from near by: their programs are built once the map is open, one after the other, before someone flies there */ private soon: THREE.Object3D[] = [];
+  private async warmSoon() { for (const o of this.soon.splice(0)) { await this.r.compileAsync(o, this.rig.cam, this.scene).then(() => this.arrivals.learn([o])).catch(() => {}); } }
   private warmCity() {
     // three.js builds a shader again for a shape with other attributes (normals, position), so each stand-in has just what the real shape has
     const s = new THREE.Scene(), one = (name: string) => new THREE.BufferGeometry().setAttribute(name, new THREE.Float32BufferAttribute(new Float32Array(12), 4)), sheet = new THREE.PlaneGeometry(2, 2), tile = one('pos4'), plant = one('position');
@@ -69,7 +75,8 @@ export class Engine {
     if (!this.city.straight /* right above a street the plain ground would show, and to build both takes longer */ && this.r.extensions.has('KHR_parallel_shader_compile')) { this.city.plain(true); this.floors = () => { const f = new THREE.Scene(); for (const m of this.city.wholeFloors()) f.add(new THREE.Mesh(tile, m)); this.floors = undefined; this.standIns = f; /* kept, for a program nobody uses is thrown away */ return this.r.compileAsync(f, this.rig.cam).catch(() => {}).then(() => this.city.plain(false)); }; }
     const city = this.city.materials();
     for (const [g, mats] of [[sheet, [...this.post.materials(), ...city.sheet]], [tile, [...city.tiles, depthMaterial]], [plant, [treeMaterial, foliageMaterial, boughMaterial, treeDepth, boughDepth]]] as const) for (const m of mats) s.add(new THREE.Mesh(g, m));
-    s.add(new THREE.Points(plant, lampMaterial)); this.warm(s);
+    s.add(new THREE.Points(plant, lampMaterial)); const light = lightMakers(); for (const m of light.plain) s.add(new THREE.Mesh(plant, m)); for (const m of light.sheet) s.add(new THREE.Mesh(sheet, m)); for (const m of light.points) s.add(new THREE.Points(plant, m)); this.warm(s);
+    this.soon = [poleMaterial, shrubMaterial, doorMaterial, glowMaterial].map((m): THREE.Object3D => new THREE.Mesh(plant, m)).concat(new THREE.Points(plant, bulbMaterial));
   }
   private setShadow(n: number) { this.sRT?.dispose(); this.sRT = new THREE.WebGLRenderTarget(n, n, { depthBuffer: true }); const d = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; this.sRT.depthTexture = d; U.uShadowMap.value = d; U.uShadowTexel.value = 1 / n; /* allocate now: at night the shadow pass may never run, and an unallocated depth texture makes every draw invalid */ this.r.setRenderTarget(this.sRT); this.r.clear(); this.r.setRenderTarget(null); }
   setQuality(q: Tier | 'auto') { this.auto = q === 'auto'; const g = q === 'auto' ? guessTier(this.gpu) : q; this.ceiling = 3; this.apply(g === 'software' ? 'mini' : g); }
@@ -131,7 +138,7 @@ export class Engine {
       requestAnimationFrame(loop); if (document.hidden || this.manual) { last = performance.now(); acc = n = 0; return; } const now = performance.now(), raw = now - last, behind = resting(document.hasFocus(), now - moved); if (behind && raw < 30) return; last = now; const dt = Math.min(0.1, raw / 1000); if (behind) acc = n = 0; else { acc += raw; n++; } if (acc > 500) { this.fps = (n * 1000) / acc; this.frameMs = acc / n; acc = 0; n = 0; this.adapt(now); } this.frame(dt, now);
     };
     this.look(0); /* the city's files are asked for now, and arrive while the shaders are built */
-    void Promise.race([Promise.all(this.warming), new Promise((r) => setTimeout(r, 6000))]).then(() => { last = performance.now(); loop(); void this.floors?.(); });
+    void Promise.race([Promise.all(this.warming), new Promise((r) => setTimeout(r, 6000))]).then(() => { last = performance.now(); loop(); void Promise.resolve(this.floors?.()).then(() => this.warmSoon()); });
   }
   /**
    * Every half second. The target is the display's own rhythm: below ~50 fps a frame straddles two refreshes and motion judders,

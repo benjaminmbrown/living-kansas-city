@@ -8,7 +8,7 @@ const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).f
 it('point data made of whole numbers are normalized, so that no shader is built twice', () => {
   const bad: string[] = [];
   for (const f of files('web/src')) for (const m of readFileSync(f, 'utf8').matchAll(/new THREE\.(?:Instanced)?BufferAttribute\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g)) {
-    const whole = /(?:Ui|I)nt(?:8|16)(?:Clamped)?Array|\bthis\.crown\b|\bs\.(?:c|t|road)\b/.test(m[1]) || (f.endsWith('tiles.ts') && /\bkinds\b/.test(m[1])); /* the light maps' kinds are fractions already */ if (whole && !/,\s*true\s*$/.test(m[1])) bad.push(`${f}: ${m[0]}`);
+    const whole = /(?:Ui|I)nt(?:8|16)(?:Clamped)?Array|\bthis\.crown\b|\bs\.(?:c|t|road|at)\b/.test(m[1]) || (f.endsWith('tiles.ts') && /\bkinds\b/.test(m[1])); /* the light maps' kinds are fractions already */ if (whole && !/,\s*true\s*$/.test(m[1])) bad.push(`${f}: ${m[0]}`);
   }
   for (const f of files('web/src')) for (const m of readFileSync(f, 'utf8').matchAll(/new THREE\.(?:Ui|I)nt(?:8|16)(?:Clamped)?BufferAttribute\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g)) if (!/,\s*true\s*$/.test(m[1])) bad.push(`${f}: ${m[0]}`);
   expect(bad).toEqual([]);

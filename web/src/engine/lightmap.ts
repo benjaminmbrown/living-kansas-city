@@ -30,7 +30,7 @@ export const SPILL = { /** metres */ reach: 7, power: 0.085, /** times a second 
 const spill = new THREE.ShaderMaterial({
   uniforms: { uBox, uTexel: { value: 1 }, ...bulbUniforms }, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
   vertexShader: BULB_GLSL + BOX + `attribute vec4 bulb; uniform float uTexel; varying vec3 vC;
-    void main(){ vec4 w=modelMatrix*vec4(bulb.xyz/16.,1.), b=bulbLight(bulb.w,4.); gl_Position=b.a>.5&&b.a<1.5?above(w.xz):vec4(2.,2.,2.,1.); gl_PointSize=max(1.,${(SPILL.reach * 2).toFixed(1)}/uTexel); vec3 c=b.rgb*b.rgb/max(max(b.r,max(b.g,b.b)),.01); vC=c*1.6/(.6+c.r+c.g+c.b)* /* a white string outshines a red one less than its numbers say */ ${SPILL.power.toFixed(3)}*(bulb.w<0.?.6:1.); /* the fully lit places are streets of taller buildings */ }`,
+    void main(){ vec4 n=whole(bulb), w=modelMatrix*vec4(n.xyz/16.,1.), b=bulbLight(n.w,4.); gl_Position=b.a>.5&&b.a<1.5?above(w.xz):vec4(2.,2.,2.,1.); gl_PointSize=max(1.,${(SPILL.reach * 2).toFixed(1)}/uTexel); vec3 c=b.rgb*b.rgb/max(max(b.r,max(b.g,b.b)),.01); vC=c*1.6/(.6+c.r+c.g+c.b)* /* a white string outshines a red one less than its numbers say */ ${SPILL.power.toFixed(3)}*(n.w<0.?.6:1.); /* the fully lit places are streets of taller buildings */ }`,
   fragmentShader: `precision highp float; varying vec3 vC; void main(){ vec2 p=gl_PointCoord*2.-1.; float d=dot(p,p); if(d>1.) discard; gl_FragColor=vec4(vC*(1.-d)*(1.-d),0.); }`,
 });
 /** The light of a sports ground's lamps, which hang high all around it: even over the field, and soft at its edge. */
@@ -40,6 +40,9 @@ const flood = new THREE.ShaderMaterial({ uniforms: { uBox }, transparent: true, 
 export function floodMesh(x: number, z: number, r: number): THREE.Mesh { const o = new THREE.Mesh(QUAD, flood); o.position.set(x, 0, z); o.scale.set(r, 1, r); o.userData.flood = true; o.matrixAutoUpdate = false; o.updateMatrix(); o.updateMatrixWorld(true); return o; }
 const copy = new THREE.ShaderMaterial({ uniforms: { uFrom: { value: null as THREE.Texture | null } }, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vU; void main(){ vU=position.xz*.5+.5; gl_Position=vec4(position.xz,0.,1.); }', fragmentShader: 'precision highp float; uniform sampler2D uFrom; varying vec2 vU; void main(){ gl_FragColor=texture2D(uFrom,vU); }', side: THREE.DoubleSide });
 const QUAD = (() => { const g = new THREE.PlaneGeometry(2, 2); g.rotateX(-Math.PI / 2); return g; })();
+
+/** What draws into the light map, by the shape it is drawn on: to build these programs before the first lamp is near. Left to the first drawing, the page stood still for about 0.2 s at one of them. */
+export const lightMakers = () => ({ plain: [pool, shade], sheet: [flood, copy], points: [spill] });
 
 /** The shade each tree throws from the lamps near it: at most the two nearest lamps, which are the ones that matter. Lamps and trees in metres in
  * the tile's frame; `trees` rows of [x, z, height, crown radius]. */
