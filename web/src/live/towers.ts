@@ -77,21 +77,21 @@ export class Towers {
   /** Some more, from a file. */
   add(more: TowerSet[]) { this.set = [...this.set, ...more]; }
   get list(): readonly TowerSet[] { return this.set; }
-  /** Every tower in one shape for the steel and one for the lights, so that a hundred cost no more calls than one. */
-  private build() {
-    this.built = this.set.length; for (const o of [...this.group.children] as (THREE.Mesh | THREE.Points)[]) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); this.group.remove(o); } this.own = [];
+  /** Every tower in one shape for the steel and one for the lights, so that a hundred cost no more calls than one. Some bars in a frame: all the thousands of them at once held a phone up for a second. What was there stays until the new ones are ready. */
+  private *build(): Generator<void, void, void> {
+    const set = this.set, all: Own[] = [], paints = new Map<string, THREE.Color>(), rgbOf = (c: string) => { let v = paints.get(c); if (!v) paints.set(c, (v = rgb(c))); return v; };
     const A: number[] = [], B: number[] = [], L: number[] = [], F: number[] = [], T: number[] = [], M: number[] = [], I: number[] = [], P: number[] = [], K: number[] = []; let n = 0;
-    this.set.forEach((t, who) => {
-      const x = toX(t.lon), z = toZ(t.lat), y = Math.max(0, this.en.city.height(x, z)), flood = rgb(t.flood ?? '#000'), turn = t.turn ?? 0, put = (p: number[]) => { const q = turn ? turned(p, turn) : p; return [q[0] + x, q[1] + y, q[2] + z]; };
-      let k = 0; for (const m of members(t)) { const catches = 0.45 + 0.9 * (Math.abs(Math.sin(k * 12.9898) * 43758.5453) % 1), /* some bars face the lamps and some do not */ a = put(m.a), b = put(m.b), c = rgb(paintAt(t, (m.a[1] + m.b[1]) / 2)); k += 4; for (const [end, side] of [[0, -1], [0, 1], [1, -1], [1, 1]]) { A.push(a[0], a[1], a[2]); B.push(b[0], b[1], b[2]); L.push(end, side, m.w, m.k); const f = reach(t, end ? m.b[1] : m.a[1]) * catches; F.push(flood.r, flood.g, flood.b, f); T.push(c.r, c.g, c.b); M.push(x, z, t.base <= 5 ? 1 : 0, who); } I.push(n, n + 1, n + 2, n + 2, n + 1, n + 3); n += 4; }
+    for (const [who, t] of set.entries()) {
+      const x = toX(t.lon), z = toZ(t.lat), y = Math.max(0, this.en.city.height(x, z)), flood = rgbOf(t.flood ?? '#000'), turn = t.turn ?? 0, put = (p: number[]) => { const q = turn ? turned(p, turn) : p; return [q[0] + x, q[1] + y, q[2] + z]; };
+      let k = 0; for (const m of members(t)) { const catches = 0.45 + 0.9 * (Math.abs(Math.sin(k * 12.9898) * 43758.5453) % 1), /* some bars face the lamps and some do not */ a = put(m.a), b = put(m.b), c = rgbOf(paintAt(t, (m.a[1] + m.b[1]) / 2)); k += 4; for (const [end, side] of [[0, -1], [0, 1], [1, -1], [1, 1]]) { A.push(a[0], a[1], a[2]); B.push(b[0], b[1], b[2]); L.push(end, side, m.w, m.k); const f = reach(t, end ? m.b[1] : m.a[1]) * catches; F.push(flood.r, flood.g, flood.b, f); T.push(c.r, c.g, c.b); M.push(x, z, t.base <= 5 ? 1 : 0, who); } I.push(n, n + 1, n + 2, n + 2, n + 1, n + 3); n += 4; if (!(k & 127)) yield; }
       // beacons, the small red lamps part way up, and the steady white lights people work by
       const from = K.length, lamp = (p: number[], kind: number) => { P.push(...put(p)); K.push(kind); };
       if (t.beacons) { for (const b of beacons(t)) lamp(b, 0); for (const h of t.beacons.side ?? []) for (const s of [-1, 1]) { const q = half(t, h) + 0.3; lamp([s * q, h, s * q], 2); } }
       for (const h of t.lamps ?? []) for (const [i, j] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const q = half(t, h); lamp([i * q, h - 0.5, j * q], 1); }
-      this.own.push({ t, x, y, z, from, to: K.length, late: who ? (who * 0.618) % 1 : 0 });
-    });
-    if (!n) return;
-    const g = new THREE.BufferGeometry(), put = (g: THREE.BufferGeometry, name: string, v: number[], size: number) => g.setAttribute(name, new THREE.Float32BufferAttribute(v, size)); put(g, 'position', A, 3); put(g, 'to', B, 3); put(g, 'look', L, 4); put(g, 'lit', F, 4); put(g, 'tint', T, 3); put(g, 'mid', M, 4); g.setIndex(I); lean(g);
+      all.push({ t, x, y, z, from, to: K.length, late: who ? (who * 0.618) % 1 : 0 });
+    }
+    const clear = () => { this.built = set.length; this.own = all; this.made = null; for (const o of [...this.group.children] as (THREE.Mesh | THREE.Points)[]) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); this.group.remove(o); } }; if (!n) { clear(); return; }
+    const g = new THREE.BufferGeometry(), put = (g: THREE.BufferGeometry, name: string, v: number[], size: number) => g.setAttribute(name, new THREE.Float32BufferAttribute(v, size)); yield; for (const [name, v, size] of [['position', A, 3], ['to', B, 3], ['look', L, 4], ['lit', F, 4], ['tint', T, 3], ['mid', M, 4]] as const) { put(g, name, v, size); yield; } g.setIndex(I); yield; lean(g); yield; clear();
     const steel = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: { ...U, sel: { value: new THREE.Vector2(-1, -1) } },
       vertexShader: COMMON_VERT + `attribute vec3 to,tint; attribute vec4 look,lit,mid; uniform vec2 uRes,sel; varying vec3 vW,vP,vF; varying float vA,vK,vS,vL,vN,vO;
         void main(){ vec4 a=projectionMatrix*modelViewMatrix*vec4(position,1.), b=projectionMatrix*modelViewMatrix*vec4(to,1.); const float N=.5; vec3 e=look.x<.5?position:to;
@@ -114,8 +114,9 @@ export class Towers {
       fragmentShader: 'precision highp float; uniform float uLamps; varying float vK,vOn,vWhite; void main(){ float d=length(gl_PointCoord*2.-1.); if(d>1.) discard; float core=exp(-d*d*42.), halo=pow(1.-d,2.6); if(vK!=1.&&vWhite>.5){ gl_FragColor=vec4(vec3(.93,.97,1.)*(halo*mix(.5,.8,uLamps)+core*mix(4.5,3.,uLamps))*vOn,1.); return; } vec3 c=vK!=1.?(vec3(1.,.05,.03)*(halo*.9+core*3.)+vec3(1.,.55,.45)*exp(-d*d*150.)*2.)*vOn*(vK==2.?.6:1.):vec3(1.,.86,.62)*(halo*.25+core*.9); gl_FragColor=vec4(c*uLamps,1.); }' });
     const l = new THREE.Points(lg, light); l.frustumCulled = false; l.renderOrder = 48; this.group.add(l); this.made = { steel, glow, kind: new Float32Array(K) };
   }
+  private work: Generator<void, void, void> | null = null;
   update() {
-    if (this.built !== this.set.length) { if (!this.en.city.heightData || !this.en.turn()) return; this.build(); }
+    if (this.built !== this.set.length && this.en.city.heightData && (this.work || this.en.turn())) { this.work ??= this.build(); const until = performance.now() + Math.max(2, Math.min(250, this.en.frameMs) * 0.12); do if (this.work.next().done) { this.work = null; break; } while (performance.now() < until); }
     this.group.visible = this.on(); const m = this.made; if (!m || !this.group.visible) return; const night = U.uLamps.value > 0.5, g = m.glow.array as Float32Array, s = U.uTime.value as number, who = (id: string | null) => (id === null ? -1 : this.own.findIndex((o) => key(o.t) === id));
     for (const o of this.own) { const c = colour(o.t, night), on = !c ? 0 : this.calm ? 0.4 : c === 'white' ? strobe(s + o.late * 1.5) : flash(s + o.late * 2, o.t.beacons!.perMinute); for (let i = o.from; i < o.to; i++) { g[i * 2] = m.kind[i] === 2 && c !== 'red' ? 0 : on; g[i * 2 + 1] = c === 'white' ? 1 : 0; } }
     m.glow.needsUpdate = true; (m.steel.uniforms.sel.value as THREE.Vector2).set(who(this.selected), who(this.hover));
