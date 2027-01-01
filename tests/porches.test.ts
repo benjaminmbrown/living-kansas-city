@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { facing, porches, sidesLit, streetsOf, wallsOf } from '../web/src/engine/porches.ts';
+import { facing, porches, sidesLit, streetsBy, streetsOf, wallsOf } from '../web/src/engine/porches.ts';
 
 /** a box house as the tiles hold it: walls 12 by 8 m around x, z, with the outward side of each triangle in front */
 function house(x: number, z: number) {
@@ -16,6 +16,10 @@ const walls = new Float32Array(grid.flatMap(([x, z]) => { const h = house(x, z);
 const south = new Float32Array(grid.flatMap(([x, z]) => [x - 20, z + 14, x + 20, z + 14])); // a street 14 m south (+z) of every house
 
 describe('outside lights of houses', () => {
+  it('a house finds the same street among those of its square as among all of them', () => {
+    let s = 5; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, v = () => (rnd() - 0.5) * 1100, l: number[] = []; for (let i = 0; i < 400; i++) { const x = v(), z = v(), far = rnd() < 0.1 ? 400 : 60; l.push(x, z, x + (rnd() - 0.5) * far, z + (rnd() - 0.5) * far); }
+    for (const count of [400, 40]) { const streets = new Float32Array(l.slice(0, count * 4)), by = streetsBy(streets); let none = 0; for (let i = 0; i < 2000; i++) { const x = v(), z = v(), want = facing(x, z, streets); if (!want) none++; expect(facing(x, z, streets, by(x, z))).toEqual(want); } if (count === 40) expect(none).toBeGreaterThan(50); }
+  });
   it('stand clear of a wall, never in the middle of the house, and four houses in ten have one', () => {
     const { rows, kinds } = porches(info, walls, south), lit = new Set(kinds); expect(lit.size / grid.length).toBeGreaterThan(0.33); expect(lit.size / grid.length).toBeLessThan(0.47);
     for (let k = 0; k < kinds.length; k++) { expect(kinds[k]).toBeLessThanOrEqual(0); const [x, z] = grid.reduce((b, g) => (Math.hypot(g[0] - rows[k * 4], g[1] - rows[k * 4 + 2]) < Math.hypot(b[0] - rows[k * 4], b[1] - rows[k * 4 + 2]) ? g : b)); expect(Math.abs(rows[k * 4] - x) > 6 || Math.abs(rows[k * 4 + 2] - z) > 4).toBe(true); }

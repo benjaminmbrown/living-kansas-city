@@ -1,3 +1,4 @@
+import { Grow } from '../engine/grow.ts';
 import * as THREE from 'three';
 import { lean } from '../engine/lean.ts';
 import type { Place } from '../ui/labels.ts';
@@ -87,10 +88,10 @@ export class Golf {
   private drop(c: Course) { for (const o of c.group!.children) (o as THREE.Mesh).geometry.dispose(); this.group.remove(c.group!); c.group = undefined; }
   /** A whole course takes a fifth of a second to lay on the ground, so it is done a few shapes a frame and shown when it is complete. */
   private async build(c: Course, d: CourseFile) {
-    const P: number[] = [], C: number[] = [], O: number[] = [], M: number[] = [], F: number[] = []; let since = performance.now(); const rest = async () => { if (performance.now() - since > SLICE) { await frame(); since = performance.now(); } };
+    const P = new Grow(65536), C = new Grow(65536), O = new Grow(65536), M = new Grow(16384), F = new Grow(16384); let since = performance.now(); const rest = async () => { if (performance.now() - since > SLICE) { await frame(); since = performance.now(); } };
     const area = async (l: number[][], col: number[], max: number, up: number, mown: number, by = 0) => { for (const s of l) { const q = round(unpack(s)); for (const t of tiles(by ? wider(q, by) : q, max)) for (const [x, z] of t) { P.push(x, this.ground.height(x, z) + up, z); C.push(...col); O.push(0, 0, 0); M.push(mown); F.push(up); } await rest(); } };
     await area(d.fairways, FAIRWAY, 12, 1, 1); for (const s of d.carts) { strip(this.laid(unpack(s), 1.2, 8), CART as [number, number, number, number], 2.6, P, C, O); await rest(); } while (M.length < P.length / 3) { M.push(0); F.push(1.2); } await area(d.tees, TEE, 6, 1.3, 3); await area(d.greens, COLLAR, 6, 1.25, 2.5, 1.6); await area(d.greens, GREEN, 6, 1.3, 2);
-    await rest(); const g = new THREE.BufferGeometry(); for (const [n, a, k] of [['position', P, 3], ['col', C, 4], ['off', O, 3], ['mown', M, 1], ['lift', F, 1]] as const) { if (n === 'col') { /* 16 bits a part: no step to be seen, half the room */ const q = new Uint16Array(a.length); for (let i = 0; i < q.length; i++) q[i] = Math.round(a[i] * 65535); g.setAttribute(n, new THREE.BufferAttribute(q, k, true)); } else g.setAttribute(n, new THREE.Float32BufferAttribute(a, k)); await rest(); } c.group = new THREE.Group(); this.group.add(c.group); if (!P.length) return;
+    await rest(); const g = new THREE.BufferGeometry(); for (const [n, a, k] of [['position', P, 3], ['col', C, 4], ['off', O, 3], ['mown', M, 1], ['lift', F, 1]] as const) { if (n === 'col') { /* 16 bits a part: no step to be seen, half the room */ const q = new Uint16Array(a.length); for (let i = 0; i < q.length; i++) q[i] = Math.round(a.get(i) * 65535); g.setAttribute(n, new THREE.BufferAttribute(q, k, true)); } else g.setAttribute(n, new THREE.BufferAttribute(a.done(), k)); await rest(); } c.group = new THREE.Group(); this.group.add(c.group); if (!P.length) return;
     lean(g); const m = new THREE.Mesh(g, this.mat); m.renderOrder = 1.4; c.group.add(m);
   }
   /** On the ground, with a point at least every `step` metres so that it follows the slope. */

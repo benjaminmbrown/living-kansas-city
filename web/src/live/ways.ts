@@ -20,7 +20,8 @@ export function insideWay(s: P2[], x: number, y: number): number {
   return inside ? Math.abs(area) / 2 : 0;
 }
 /** Adds a ribbon along `q` to a mesh's position, colour and sideways offset lists. `w` is its width in metres; below zero it is a casing, a little wider than the ribbon over it. */
-export function strip(q: [number, number, number][], c: [number, number, number, number], w: number, P: number[], C: number[], O: number[]) {
+/** a list, or a Grow (engine/grow.ts) */ type Numbers = Pick<number[], 'push' | 'length'>;
+export function strip(q: [number, number, number][], c: [number, number, number, number], w: number, P: Numbers, C: Numbers, O: Numbers) {
   // plainly written, as a county of trails goes through here while the page opens
   const N = q.length, nx = new Array<number>(N), nz = new Array<number>(N), [r, g, b, a] = c;
   for (let i = 0; i < N; i++) { const s = q[Math.max(0, i - 1)], e = q[Math.min(N - 1, i + 1)], x = e[0] - s[0], z = e[2] - s[2], L = Math.sqrt(x * x + z * z) || 1; nx[i] = -z / L; nz[i] = x / L; }

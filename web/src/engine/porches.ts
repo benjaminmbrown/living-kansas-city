@@ -28,9 +28,10 @@ export function wallsOf(p: Int16Array, a: Uint8Array, i: ArrayLike<number>): Flo
 }
 const lot = (x: number, z: number, k: number) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
 /** The way from a point to the nearest street, as a unit vector, or null with none near. */
-export function facing(x: number, z: number, streets: Float32Array): [number, number] | null {
+export function facing(x: number, z: number, streets: Float32Array, /** only these pieces, by where they begin in `streets` */ only?: number[]): [number, number] | null {
   let best = FACES * FACES, dx = 0, dz = 0;
-  for (let k = 0; k + 3 < streets.length; k += 4) {
+  for (let i = 0, n = only ? only.length : streets.length >> 2; i < n; i++) {
+    const k = only ? only[i] : i * 4;
     const ax = streets[k], az = streets[k + 1], ux = streets[k + 2] - ax, uz = streets[k + 3] - az, t = Math.min(1, Math.max(0, ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz || 1))), ex = ax + ux * t - x, ez = az + uz * t - z, d = ex * ex + ez * ez; if (d < best) { best = d; dx = ex; dz = ez; }
   }
   const n = Math.hypot(dx, dz); return best < FACES * FACES && n > 0 ? [dx / n, dz / n] : null;
@@ -38,16 +39,22 @@ export function facing(x: number, z: number, streets: Float32Array): [number, nu
 export type Side = 'front' | 'back' | 'left' | 'right';
 /** Which sides of a house have a light, by a number from 0 to 1: seven in ten only the front, some the back as well, a few one other side, a few all round. */
 export function sidesLit(n: number): Side[] { return n < 0.7 ? ['front'] : n < 0.82 ? ['front', 'back'] : n < 0.88 ? ['back'] : n < 0.91 ? ['left'] : n < 0.94 ? ['right'] : ['front', 'back', 'left', 'right']; }
+/** The pieces of street that can be the nearest to a house in each square as wide as a house looks for one. */
+export function streetsBy(streets: Float32Array): (x: number, z: number) => number[] {
+  const m = new Map<number, number[]>(), at = (i: number, j: number) => i * 4096 + j, c = (v: number) => Math.floor(v / FACES), none: number[] = [];
+  for (let k = 0; k + 3 < streets.length; k += 4) { const a = streets[k], b = streets[k + 2], e = streets[k + 1], f = streets[k + 3]; for (let i = c(Math.min(a, b) - FACES); i <= c(Math.max(a, b) + FACES); i++) for (let j = c(Math.min(e, f) - FACES); j <= c(Math.max(e, f) + FACES); j++) { const l = m.get(at(i, j)); if (l) l.push(k); else m.set(at(i, j), [k]); } }
+  return (x, z) => m.get(at(c(x), c(z))) ?? none;
+}
 /** Pools of light for a tile's houses as glow.ts takes them. `info` rows of 7: x0, z1, x1, z1, base, top, name, in quarter metres. The kind of each is 0 less the number of its house, 0 to 1. */
 export function porches(info: Int16Array, walls: Float32Array, streets: Float32Array): { rows: Float32Array; kinds: Float32Array } {
-  const C = 32, near = new Map<number, number[]>(), cell = (x: number, z: number) => Math.floor(x / C) * 4096 + Math.floor(z / C), rows: number[] = [], kinds: number[] = [];
+  const C = 32, near = new Map<number, number[]>(), cell = (x: number, z: number) => Math.floor(x / C) * 4096 + Math.floor(z / C), rows: number[] = [], kinds: number[] = [], beside = streetsBy(streets);
   for (let w = 0; w + 6 < walls.length; w += 7) { const c = cell((walls[w] + walls[w + 2]) / 2, (walls[w + 1] + walls[w + 3]) / 2), l = near.get(c); if (l) l.push(w); else near.set(c, [w]); }
   for (let k = 0; k + 6 < info.length; k += 7) {
     const x0 = info[k] / 4, z1 = -info[k + 1] / 4, x1 = info[k + 2] / 4, z0 = -info[k + 3] / 4, X0 = Math.min(x0, x1), X1 = Math.max(x0, x1), Z0 = Math.min(z0, z1), Z1 = Math.max(z0, z1), y = info[k + 4] / 4;
     if (X1 - X0 < 6 || Z1 - Z0 < 6 || X1 - X0 > 60 || Z1 - Z0 > 60 || info[k + 5] / 4 - y > 24) continue; // a shed has none, and a big building's light is in its windows
     const x = (X0 + X1) / 2, z = (Z0 + Z1) / 2, house = lot(x, z, 1), own = (house * 53.7) % 1; if (own >= SHARE) continue;
     const mine: number[] = []; for (let a = Math.floor(X0 / C); a <= Math.floor(X1 / C); a++) for (let b = Math.floor(Z0 / C); b <= Math.floor(Z1 / C); b++) for (const w of near.get(a * 4096 + b) ?? []) { const u = (walls[w] + walls[w + 2]) / 2, v = (walls[w + 1] + walls[w + 3]) / 2; if (u > X0 - 0.5 && u < X1 + 0.5 && v > Z0 - 0.5 && v < Z1 + 0.5 && Math.abs(walls[w + 4] - y) < 6) mine.push(w); }
-    if (!mine.length) continue; const some = mine[Math.floor(lot(x, z, 2) * mine.length)], [fx, fz] = facing(x, z, streets) ?? [walls[some + 5], walls[some + 6]];
+    if (!mine.length) continue; const some = mine[Math.floor(lot(x, z, 2) * mine.length)], [fx, fz] = facing(x, z, streets, beside(x, z)) ?? [walls[some + 5], walls[some + 6]];
     const way: Record<Side, [number, number]> = { front: [fx, fz], back: [-fx, -fz], left: [fz, -fx], right: [-fz, fx] };
     for (const side of sidesLit(lot(x, z, 3))) {
       // the longest wall that looks that way, a wall counting for less the more it is turned from it

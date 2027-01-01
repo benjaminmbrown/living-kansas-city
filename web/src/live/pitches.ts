@@ -36,13 +36,18 @@ const STEEL: RGB = [0.42, 0.43, 0.44], WHITE: RGB = [0.8, 0.8, 0.78], YELLOW: RG
 /** Posts, bars and boards, and the netting between them, of one square of the map. */
 export class Kit {
   pos: number[] = []; nor: number[] = []; col: number[] = []; idx: number[] = []; net: number[] = []; uv: number[] = []; nidx: number[] = [];
+  // in plain numbers: a flight puts hundreds of thousands of these together, and with vectors and spread lists the browser had to stop to clear them away
   bar(a: P3, b: P3, r: number, c: RGB, sides = 5) {
-    const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(), u = new THREE.Vector3(Math.abs(d.y) > 0.9 ? 1 : 0, Math.abs(d.y) > 0.9 ? 0 : 1, 0).cross(d).normalize(), w = d.clone().cross(u), n0 = this.pos.length / 3;
-    for (let s = 0; s < sides; s++) { const t = (s / sides) * Math.PI * 2, n = u.clone().multiplyScalar(Math.cos(t)).addScaledVector(w, Math.sin(t)); for (const p of [a, b]) { this.pos.push(p[0] + n.x * r, p[1] + n.y * r, p[2] + n.z * r); this.nor.push(n.x, n.y, n.z); this.col.push(...c); } }
-    for (let s = 0; s < sides; s++) { const i = n0 + s * 2, j = n0 + ((s + 1) % sides) * 2; this.idx.push(i, j, i + 1, j, j + 1, i + 1); }
+    let dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = 1 / (Math.sqrt(dx * dx + dy * dy + dz * dz) || 1); dx *= l; dy *= l; dz *= l; const up = Math.abs(dy) > 0.9; // u is across the bar, w across both
+    let ux = up ? 0 : dz, uy = up ? -dz : 0, uz = up ? dy : -dx; l = 1 / (Math.sqrt(ux * ux + uy * uy + uz * uz) || 1); ux *= l; uy *= l; uz *= l; const wx = dy * uz - dz * uy, wy = dz * ux - dx * uz, wz = dx * uy - dy * ux, { pos, nor, col, idx } = this, n0 = pos.length / 3;
+    for (let s = 0; s < sides; s++) { const t = (s / sides) * Math.PI * 2, C = Math.cos(t), S = Math.sin(t), x = ux * C + wx * S, y = uy * C + wy * S, z = uz * C + wz * S; pos.push(a[0] + x * r, a[1] + y * r, a[2] + z * r, b[0] + x * r, b[1] + y * r, b[2] + z * r); nor.push(x, y, z, x, y, z); col.push(c[0], c[1], c[2], c[0], c[1], c[2]); }
+    for (let s = 0; s < sides; s++) { const i = n0 + s * 2, j = n0 + ((s + 1) % sides) * 2; idx.push(i, j, i + 1, j, j + 1, i + 1); }
   }
   /** A flat board, seen from both sides: four corners in turn. */
-  board(p: P3[], c: RGB) { const e = new THREE.Vector3(...p[1]).sub(new THREE.Vector3(...p[0])), n = e.cross(new THREE.Vector3(...p[3]).sub(new THREE.Vector3(...p[0]))).normalize(), i = this.pos.length / 3; for (const q of p) { this.pos.push(...q); this.nor.push(n.x, n.y, n.z); this.col.push(...c); } this.idx.push(i, i + 1, i + 2, i, i + 2, i + 3); }
+  board(p: P3[], c: RGB) {
+    const [o, a, , b] = p, ax = a[0] - o[0], ay = a[1] - o[1], az = a[2] - o[2], bx = b[0] - o[0], by = b[1] - o[1], bz = b[2] - o[2]; let x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx; const l = 1 / (Math.sqrt(x * x + y * y + z * z) || 1); x *= l; y *= l; z *= l;
+    const { pos, nor, col } = this, i = pos.length / 3; for (let k = 0; k < p.length; k++) { const q = p[k]; pos.push(q[0], q[1], q[2]); nor.push(x, y, z); col.push(c[0], c[1], c[2]); } this.idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
+  }
   /** Netting between four corners in turn. `cell` is the size of its meshes in metres; below 0 it is chain link. */
   mesh(p: P3[], cell: number) { const w = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]), h = Math.hypot(p[3][0] - p[0][0], p[3][1] - p[0][1], p[3][2] - p[0][2]), i = this.net.length / 3; [[0, 0], [w, 0], [w, h], [0, h]].forEach(([a, b], k) => { this.net.push(...p[k]); this.uv.push(a, b, cell, h); }); this.nidx.push(i, i + 1, i + 2, i, i + 2, i + 3); }
 }
