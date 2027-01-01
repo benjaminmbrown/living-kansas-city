@@ -30,6 +30,6 @@ export class Shelf implements Keep {
 }
 /** What was asked for, put together from the answer and the shelf. Null when the shelf does not have what the server counted on. */
 export async function together(d: { up?: Entity[]; same?: string[]; sums?: Record<string, string> }, keep: Keep): Promise<Entity[] | null> {
-  const up = d.up ?? []; if (!d.same?.length) return up; const kept = await keep.get(d.same), out = [up];
-  for (let i = 0; i < kept.length; i++) { const k = kept[i]; if (!k || k.sum !== d.sums?.[d.same[i]]) return null; out.push(JSON.parse(k.text)); } return out.flat();
+  let since = performance.now(); const up = d.up ?? []; if (!d.same?.length) return up; const kept = await keep.get(d.same), out = [up];
+  for (let i = 0; i < kept.length; i++) { const k = kept[i]; if (!k || k.sum !== d.sums?.[d.same[i]]) return null; out.push(JSON.parse(k.text)); if (performance.now() - since > 40) { /* thousands of places: a picture in between */ await new Promise((r) => setTimeout(r, 0)); since = performance.now(); } } return out.flat();
 }
