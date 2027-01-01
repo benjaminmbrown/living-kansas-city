@@ -56,6 +56,8 @@ export function thing(kit: Kit, r: number[], up: Up) {
 }
 
 const /** side of a square that is put together at once, metres */ SQUARE = 250, /** how far off they are still seen */ FAR = 520, KEPT = 70;
+/** Draws rows into a kit for some `ms`, from `w.at` on. True when all of them are in it: a square full of flowers takes sixty, in which the picture would stand still. */
+export function some(w: { at: number }, rows: number[][], draw: (r: number[]) => void, ms: number, now: () => number = () => performance.now()): boolean { const end = now() + ms; while (w.at < rows.length) { draw(rows[w.at++]); if (now() > end) return false; } return true; }
 /** Things put together by squares of the map while the camera is near them. */
 abstract class Near {
   /** side of a square, how far off it is still seen, and how many are kept: what is dense goes by smaller ones, each of which is put together within a frame */ protected side = SQUARE; protected reach = FAR; protected kept = KEPT;
@@ -63,12 +65,14 @@ abstract class Near {
   constructor(protected en: Engine, protected on: () => boolean) { this.group.visible = false; en.scene.add(this.group); }
   protected abstract draw(kit: Kit, r: number[], up: Up): void;
   /** Puts all of it together anew, as in another season. */
-  protected again() { for (const k of [...this.built.keys()]) this.drop(k); this.from.x = 1e9; }
+  protected again() { this.work = null; for (const k of [...this.built.keys()]) this.drop(k); this.from.x = 1e9; }
   private drop(k: string) { const m = this.built.get(k)!.mesh; this.group.remove(m); this.en.casters.splice(this.en.casters.indexOf(m), 1); m.geometry.dispose(); for (const c of m.children) (c as THREE.Mesh).geometry.dispose(); this.built.delete(k); }
   /** Keeps a row that stands at x, z, in tenths of a metre. */
   protected keep(x: number, z: number, r: number[]) { const k = `${Math.floor(x / 10 / this.side)},${Math.floor(z / 10 / this.side)}`, l = this.squares.get(k); if (l) l.push(r); else this.squares.set(k, [r]); }
-  private make(l: number[][]) {
-    const kit = new Kit(), up: Up = (x, z) => this.en.city.height(x, z); for (const r of l) this.draw(kit, r, up); this.mats ??= gear();
+  /** the square that is not finished yet */ private work: { k: string; kit: Kit; at: number } | null = null; private up: Up = (x, z) => this.en.city.height(x, z);
+  /** Goes on with a square. Null until it is finished. */
+  private make(k: string) {
+    const w = (this.work = this.work?.k === k ? this.work : { k, kit: new Kit(), at: 0 }), kit = w.kit; if (!some(w, this.squares.get(k)!, (r) => this.draw(kit, r, this.up), 3)) return null; this.work = null; this.mats ??= gear();
     const g = lean(packed(kit)); const o = new THREE.Mesh(g, this.mats[0]); o.renderOrder = 7; o.matrixAutoUpdate = false; o.userData.depth = this.shade ??= kitShade(); this.en.casters.push(o); this.group.add(o);
     if (kit.nidx.length) { const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.Float32BufferAttribute(kit.net, 3)); w.setAttribute('weave', new THREE.Float32BufferAttribute(kit.uv, 4)); w.setIndex(kit.nidx); lean(w); const n = new THREE.Mesh(w, this.mats[1]); n.renderOrder = 9; n.matrixAutoUpdate = false; o.add(n); } return o;
   }
@@ -76,7 +80,7 @@ abstract class Near {
     this.frame++; const p = this.en.rig.pose, e = this.en.rig.cam.position, far = this.reach * this.en.city.more, show = this.on() && this.squares.size > 0 && !!this.en.city.heightData && e.y - Math.max(0, this.en.city.height(e.x, e.z)) < far; this.group.visible = show; if (!show) return; const w = this.from; /* what is near changes with the eye, not with the clock */ if (w.n === this.squares.size * 1e5 + far && Math.hypot(e.x - w.x, e.y - w.y, e.z - w.z) < this.side * 0.06 && Math.hypot(p.x - w.px, p.z - w.pz) < this.side * 0.06) return; let left = false;
     for (const b of this.built.values()) b.mesh.visible = false; const close: [number, string][] = [], x = p.dist < far ? p.x : e.x, z = p.dist < far ? p.z : e.z, R = far + this.side;
     for (let i = Math.floor((x - R) / this.side); i <= Math.floor((x + R) / this.side); i++) for (let j = Math.floor((z - R) / this.side); j <= Math.floor((z + R) / this.side); j++) { const k = `${i},${j}`; if (!this.squares.has(k)) continue; const cx = (i + 0.5) * this.side, cz = (j + 0.5) * this.side, d = Math.hypot(Math.max(0, Math.abs(cx - e.x) - this.side / 2), e.y - Math.max(0, this.en.city.height(cx, cz)), Math.max(0, Math.abs(cz - e.z) - this.side / 2)); if (d < far) close.push([d, k]); }
-    close.sort((a, b) => a[0] - b[0]); for (const [, k] of close) { let b = this.built.get(k); if (!b) { const mesh = this.en.build(() => this.make(this.squares.get(k)!)); if (!mesh) { left = true; continue; } b = { mesh, used: 0 }; this.built.set(k, b); } b.used = this.frame; b.mesh.visible = true; }
+    close.sort((a, b) => a[0] - b[0]); { const i = close.findIndex(([, k]) => k === this.work?.k); if (i > 0) close.unshift(...close.splice(i, 1)); /* what was begun is finished first */ } for (const [, k] of close) { let b = this.built.get(k); if (!b) { const mesh = this.en.build(() => this.make(k)); if (!mesh) { left = true; continue; } b = { mesh, used: 0 }; this.built.set(k, b); } b.used = this.frame; b.mesh.visible = true; }
     this.from = left ? { x: 1e9, y: 0, z: 0, px: 0, pz: 0, n: 0 } : { x: e.x, y: e.y, z: e.z, px: p.x, pz: p.z, n: this.squares.size * 1e5 + far };
     const most = this.en.keeps(this.kept); if (this.built.size > most) for (const [k, b] of [...this.built].sort((a, c) => a[1].used - c[1].used).slice(0, this.built.size - most)) { if (b.used === this.frame) break; this.drop(k); }
   }
