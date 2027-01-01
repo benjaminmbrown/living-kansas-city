@@ -50,9 +50,11 @@ export class World {
     }); setInterval(() => (this.dirty = true), 30000);
   }
   /** Where pictures come slowly there are few of them to spread it over, so each takes a part of its time; else it would go on for ten seconds. */
-  private slice() { const f = Math.min(250, this.en.frameMs); return this.soon ? Math.max(this.en.rig.flying ? FLYING : SOON, f * (this.en.rig.flying ? 0.25 : 0.5)) : Math.max(SLICE, f * 0.15); }
+  private slice() { const f = Math.min(250, this.en.frameMs); return this.soon ? Math.max(this.en.rig.flying ? FLYING : SOON, f * (this.en.rig.flying ? 0.12 : 0.5)) : Math.max(SLICE, f * 0.15); }
   private soon = false; /** the marks are all found, and what is left takes a turn like the other heavy work of a frame */ private ripe = false;
   invalidate() { this.dirty = this.soon = true; }
+  /** Marks one of them, or none. Nothing is found anew when it is the same as before: a tour starts by letting go of what was chosen, and mostly nothing was. */
+  choose(id: string | null) { if (id === this.selected) return; this.selected = id; this.invalidate(); }
   /** the ground is known better now: everything is set on it again */ settle() { this.spot = new WeakMap(); this.dirty = true; }
   /** the atlas cell of a marker's own sign, `props.mark`: the name of an icon, or up to three letters or digits, drawn the first time they are asked for */
   private glyph(s: unknown): number | undefined {
@@ -131,7 +133,7 @@ export class World {
     return (this.few = this.order.filter((m) => { if (m.a > 0.01 || m.layer.hi || m.id === this.selected) return true; const reach = (m.reach ??= spread((m.far ?? m.layer.far) * (m.state === 1 ? 2.6 : 1), own(m.id))); return near < reach && (free || near * away(Math.max(0, Math.hypot(m.x - eye.x, m.z - eye.z) - give), dist) < reach); }));
   }
   update(dt: number) {
-    if (this.ahead?.step(this.en.rig.flying ? SLICE : 10)) this.ahead = null; if (this.dirty && !this.ahead && !this.work) this.work = this.rebuild(); if (this.work && (!this.ripe || this.en.turn()) && this.work.next().done) { this.work = null; if (!this.dirty) this.soon = false; } this.showFans();
+    if (this.ahead?.step(this.en.rig.flying ? SLICE : 10)) this.ahead = null; if (this.dirty && !this.ahead && !this.work && (this.soon || !this.order.length || !this.en.rig.flying)) this.work = this.rebuild(); /* news of the city waits the few seconds until the view has arrived */ if (this.work && (!this.ripe || this.en.turn()) && this.work.next().done) { this.work = null; if (!this.dirty) this.soon = false; } this.showFans();
     this.light(); { const cam = this.en.rig.cam, seen = through(cam.position.y - Math.max(0, this.en.city.height(cam.position.x, cam.position.z)), -cam.getWorldDirection(this.dir).y); showThrough(seen); this.through.material.uniforms.uFaint.value = 0.6 * seen; this.through.visible = this.ways.visible && seen > 0.01; }
     for (const m of [this.ways, this.through, this.lit]) (m.material as THREE.ShaderMaterial).uniforms.uMpp.value = this.en.mpp;
     const mpp = this.en.mpp, fr = this.en.frustum, p = new THREE.Vector3(), cam = this.en.rig.cam, W = this.en.wide, H = this.en.high; this.mat.uniforms.uRes.value.set(W, H); const A = this.geo.getAttribute('iPos') as THREE.InstancedBufferAttribute, B = this.geo.getAttribute('iCol') as THREE.InstancedBufferAttribute, I = this.geo.getAttribute('iInf') as THREE.InstancedBufferAttribute, sp = this.stem.geometry.getAttribute('position') as THREE.BufferAttribute, sc = this.stem.geometry.getAttribute('col') as THREE.BufferAttribute; let n = 0; this.shown.length = 0; const occ = new Map<number, Mark>();
