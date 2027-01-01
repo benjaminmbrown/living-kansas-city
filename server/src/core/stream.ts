@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { createHash } from 'node:crypto';
 import { constants, deflateRawSync } from 'node:zlib';
 import { AT_REST } from '../../../shared/model.ts';
 import type { Entity } from '../../../shared/model.ts';
@@ -23,6 +24,7 @@ export class Streams {
   sent = 0; peak = 0;
   constructor(private store: Store, private max: number, private maxPerKey: number) {
     store.onDelta((d) => {
+      const r = this.rest; if (r && ((d.up ?? []).some((e) => AT_REST.has(e.kind) || r.ids.has(e.id)) || (d.patch ?? []).some((p) => r.ids.has(p.id)) || (d.del ?? []).some((id) => r.ids.has(id)))) this.rest = null;
       const n = ++this.n, t = Date.now(), msg = `id: ${this.run}.${n}\nevent: d\ndata: ${JSON.stringify(d)}\n\n`; this.past.push({ n, t, msg }); this.chars += msg.length;
       while (this.past.length && (this.chars > KEEP_CHARS || t - this.past[0].t > KEEP_MS)) this.chars -= this.past.shift()!.msg.length;
       if (this.clients.size) this.broadcast(msg);
@@ -42,6 +44,19 @@ export class Streams {
     const s = this.latest(); let b = s.body[part]; if (b) return b; let raw = s.raw;
     if (part !== 'all') { const d = JSON.parse(raw), up = (d.up as Entity[]).filter((e) => AT_REST.has(e.kind) === (part === 'rest')); raw = JSON.stringify(part === 'now' ? { ...d, up, rest: true } : { at: d.at, now: d.now, up }); }
     b = s.body[part] = gz(raw); b.catch(() => { delete s.body[part]; }); return b;
+  }
+  /** What is at rest, by source: its name for the state (a sum over all it says, so it stays the same when the server starts again), and the text. Kept until something at rest changes. */
+  private rest: { at: string; ids: Set<string>; by: Map<string, { sum: string; text: string }>; packed: Map<string, Promise<Buffer>> } | null = null;
+  /** What is at rest, for a page that has some of it from an earlier visit: only the sources whose state is not the one it names come whole, the others are called the same. `have`: source:sum,source:sum */
+  async atRest(gz: (s: string) => Promise<Buffer>, have: string): Promise<Buffer> {
+    const s = this.latest(); if (!this.rest) {
+      const ids = new Set<string>(), lists = new Map<string, Entity[]>(); for (const e of this.store.entities.values()) if (AT_REST.has(e.kind)) { ids.add(e.id); const l = lists.get(e.source); if (l) l.push(e); else lists.set(e.source, [e]); }
+      this.rest = { at: `${this.run}.${s.n}`, ids, packed: new Map(), by: new Map([...lists].map(([k, l]) => { const text = l.sort((a, b) => (a.id < b.id ? -1 : 1)).map((e) => JSON.stringify(e)).join(','); return [k, { sum: createHash('sha1').update(text).digest('hex').slice(0, 12), text }]; })) };
+    }
+    const r = this.rest, theirs = new Map(have.slice(0, 6000).split(',').map((x) => { const i = x.lastIndexOf(':'); return [x.slice(0, i), x.slice(i + 1)] as const })), same = [...r.by].filter(([k, v]) => theirs.get(k) === v.sum).map(([k]) => k), key = same.join();
+    let b = r.packed.get(key); if (b) return b; const skip = new Set(same);
+    b = gz(`{"at":${JSON.stringify(r.at)},"now":${Date.now()},"same":${JSON.stringify(same)},"sums":${JSON.stringify(Object.fromEntries([...r.by].map(([k, v]) => [k, v.sum])))},"up":[${[...r.by].filter(([k]) => !skip.has(k)).map(([, v]) => v.text).join(',')}]}`);
+    if (r.packed.size > 7) r.packed.delete(r.packed.keys().next().value!); r.packed.set(key, b); b.catch(() => r.packed.delete(key)); return b;
   }
   private broadcast(msg: string) { let z: Buffer | null = null; for (const c of this.clients) this.write(c, c.gz ? (z ??= pack(msg)) : msg); }
   private write(c: Client, b: Buffer | string) {

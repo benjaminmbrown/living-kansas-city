@@ -50,6 +50,7 @@ import { type RouteFile, routeName, routeNet, shields } from './live/routes.ts';
 import { Network, powerNet, type RailFile, railName, railNet } from './live/network.ts';
 import { Signs, signName } from './live/signs.ts';
 import { busyAt } from './live/traffic.ts';
+import { Shelf } from './live/keep.ts';
 import { Boats, type BoatFile } from './live/boats.ts';
 import { lawn } from './engine/ground.ts';
 import { Herds, type HerdFile } from './live/herds.ts';
@@ -180,7 +181,7 @@ const names = CITY.labels?.names ? new Names(CITY.labels.names, (l) => labels.ad
 live.onEntity.push((e) => { if (clock.isLive) fleet.set(e); }); live.onDrop.push((id) => { if (clock.isLive) fleet.drop(id); }); live.onEnv.push((k) => { if (k === 'radar') radar(); });
 fleet.glow = (t) => !!layerOfEntity(t.e)?.hi;
 fleet.show = (t) => { const l = layerOfEntity(t.e); return !l || l.on || t.e.id === fleet.selected; };
-void en.city.full.then(() => world.settle()); live.later = settled; live.start(); void fleet.load().catch(() => {});
+void en.city.full.then(() => world.settle()); live.later = settled; if (typeof indexedDB !== 'undefined') live.keep = new Shelf(CITY.id); live.start(); void fleet.load().catch(() => {});
 
 // -------------------------------------------------------------- the world follows the data
 const S = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }; const cur = { snow: 0, wet: 0, cloud: 0.3, precip: 0, snowf: 0, vis: 16000 };

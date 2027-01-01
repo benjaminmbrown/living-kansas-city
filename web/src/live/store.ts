@@ -1,4 +1,5 @@
 import { AT_REST, MOVING } from '../../../shared/model.ts';
+import { type Keep, type Kept, together } from './keep.ts';
 import type { CityEvent, Delta, Entity, EnvReading, Observation, SourceHealth } from '../../../shared/model.ts';
 
 type Fn = () => void;
@@ -8,6 +9,7 @@ export class Live {
   skew = 0; connected = false; lastMsg = 0; private es: EventSource | null = null; private wait = 1000;
   /** the last change this page has, as the server names it */ private at = ''; private turn = 0;
   /** When to ask for what is at rest, which is most of everything and seldom wanted in the first seconds. */ later: Promise<unknown> = Promise.resolve();
+  /** what is at rest, from an earlier visit */ keep: Keep | null = null;
   /** the changes heard while that is still to come, and which asking they are for */ private held: { at: string; d: Delta }[] | null = null; private asking = 0;
   onEntity: ((e: Entity, fresh: boolean) => void)[] = []; onDrop: ((id: string) => void)[] = []; onStatic: Fn[] = []; onEvents: ((added: CityEvent[], snapshot: boolean) => void)[] = []; onEnv: ((k: string) => void)[] = []; onObs: Fn[] = []; onState: Fn[] = []; onReset: Fn[] = [];
   now() { return Date.now() + this.skew; }
@@ -35,15 +37,24 @@ export class Live {
   private clock(t: number, sure = true) { if (this.sure && !sure) return; this.heard = t; const s = t - Date.now(); this.skew = this.sure ? this.skew * 0.9 + s * 0.1 : s; this.sure = sure; }
   /** What is at rest, once it is wanted. It is up to some change, as the first part was, and that may be before or after where this page is by then: so it is taken as it is, and what was heard after it is done again. */
   private async others(ask: number) {
-    await this.later; for (let wait = 3000; ask === this.asking; wait = Math.min(60000, wait * 2)) {
-      const d: Delta | null = await fetch('/api/snapshot?part=rest', { priority: 'low', signal: AbortSignal.timeout(60000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null); if (ask !== this.asking) return;
+    let keep = this.keep, ready = keep?.sums().catch(() => null) ?? null; await this.later; for (let wait = 3000; ask === this.asking; wait = Math.min(60000, wait * 2)) {
+      const sums = keep ? await ready : null; if (!sums) keep = null; const mine = sums ? '&have=' + encodeURIComponent(Object.entries(sums).map((x) => x.join(':')).join(',')) : '';
+      const d: Delta | null = await fetch('/api/snapshot?part=rest' + mine, { priority: 'low', signal: AbortSignal.timeout(60000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null); if (ask !== this.asking) return;
       if (!d) { await new Promise((r) => setTimeout(r, wait)); continue; }
+      if (keep && d.sums) { const fresh = d.up ?? [], all = await together(d, keep).catch(() => null); if (ask !== this.asking) return; if (!all) { keep = ready = null; continue; } /* the shelf was emptied meanwhile: without it, then */ void this.store(keep, d, fresh); d.up = all; }
       const held = this.held ?? [], [run, n] = (d.at ?? '').split('.'), after = held.filter((h) => { const [r, m] = h.at.split('.'); return r === run && +m > +n; }); this.held = null;
       if (this.at.split('.')[0] !== run) { this.at = ''; this.start(); return; } // the server has started again meanwhile
       const rests = (e?: Entity) => !!e && AT_REST.has(e.kind), have = new Set((d.up ?? []).map((e) => e.id)), del = [...this.entities.values()].filter((e) => rests(e) && !have.has(e.id)).map((e) => e.id);
       this.delta({ now: 0, up: d.up, del }, false); for (const h of after) this.delta({ now: 0, up: h.d.up?.filter(rests), patch: h.d.patch?.filter((p) => rests(this.entities.get(p.id))), del: h.d.del?.filter((id) => rests(this.entities.get(id))) }, false);
       this.onEvents.forEach((f) => f([], true)); return;
     }
+  }
+  /** Puts what came new on the shelf, when the page has nothing better to do. That it cannot is no reason to trouble anyone. */
+  private async store(keep: Keep, d: Delta, fresh: Entity[]) {
+    const by = new Map<string, Entity[]>(), same = new Set(d.same); for (const e of fresh) { const l = by.get(e.source); if (l) l.push({ ...e }); else by.set(e.source, [{ ...e }]); } // as they came: later changes are made to the ones on the map
+    const rows: Kept[] = Object.entries(d.sums!).filter(([s]) => !same.has(s)).map(([source, sum]) => ({ source, sum, saved: this.now(), text: '' })); await new Promise<void>((r) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => r(), { timeout: 8000 }) : setTimeout(r, 0)));
+    for (const r of rows) { r.text = JSON.stringify(by.get(r.source) ?? []); await new Promise((f) => setTimeout(f, 0)); }
+    await keep.put(rows, Object.keys(d.sums!)).catch(() => {});
   }
   private snapshot(d: Delta) {
     const ask = ++this.asking; this.held = d.rest ? [] : null; if (d.rest) void this.others(ask);

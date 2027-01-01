@@ -164,6 +164,9 @@ export interface Delta {
   at?: string;
   /** in a snapshot: what is at rest was left out, and is to be asked for */
   rest?: boolean;
+  /** in an answer about what is at rest: the sources that are as the page said it has them, and the name of every source's state */
+  same?: string[];
+  sums?: Record<string, string>;
   up?: Entity[];
   patch?: EntityPatch[];
   del?: string[];

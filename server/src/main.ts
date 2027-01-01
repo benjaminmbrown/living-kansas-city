@@ -160,7 +160,7 @@ async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
   if (drawn) { const m = store.maps.get(drawn[1]); return m ? send(req, res, m, 200, 'public, max-age=600') : send(req, res, { error: 'not ready' }, 503); }
   switch (u.pathname) {
     case '/api/stream': if (streams.open(req, res, key, q.get('after')) === 'full') tooMany(res, 30); return;
-    case '/api/snapshot': { const part = q.get('part'); return body(res, await streams.snapshot((raw) => gz(raw, { level: 4 }), part === 'now' || part === 'rest' ? part : 'all'), 'no-store'); }
+    case '/api/snapshot': { const part = q.get('part'), have = q.get('have'); if (part === 'rest' && have !== null) return body(res, await streams.atRest((raw) => gz(raw, { level: 4 }), have), 'no-store'); return body(res, await streams.snapshot((raw) => gz(raw, { level: 4 }), part === 'now' || part === 'rest' ? part : 'all'), 'no-store'); }
     case '/api/health': {
       const up = runners.filter((r) => r.health.state === 'ok').length;
       return send(req, res, { ok: up > 0, sources: { ok: up, total: runners.length }, entities: store.entities.size, events: store.events.size, viewers: streams.size, uptimeS: Math.round(process.uptime()), rssMb: Math.round(process.memoryUsage().rss / 1e6) });
