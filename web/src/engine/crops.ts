@@ -4,6 +4,7 @@
  */
 import { say } from './say.ts';
 import * as THREE from 'three';
+import { leanPicture } from './lean.ts';
 import { CITY } from '../../../shared/city.ts';
 import { ACROSS, type Fields } from './crops-cut.ts';
 import { GROWN } from './part.ts';
@@ -82,6 +83,6 @@ export function cropMaterial() { return new THREE.ShaderMaterial({ uniforms: { .
 export function cropMesh(f: Fields, mat: THREE.Material, reach: number) {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('pos4', new THREE.BufferAttribute(f.p, 4, true)); g.setAttribute('attr', new THREE.BufferAttribute(f.a, 4, true)); g.setAttribute('layer', new THREE.InstancedBufferAttribute(layers, 1)); g.setIndex(new THREE.BufferAttribute(f.i, 1)); g.instanceCount = LAYERS_OF_PLANTS; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), reach);
   const o = new THREE.Mesh(g, mat); o.userData.crops = true;
-  const over = new THREE.DataTexture(f.over ?? new Uint8Array(ACROSS * ACROSS), ACROSS, ACROSS, THREE.RedFormat); over.needsUpdate = true; o.userData.over = over; o.onBeforeRender = (_r, _s, _c, _g, m) => say(m as THREE.ShaderMaterial, 'uOver', over);
+  const over = leanPicture(new THREE.DataTexture(f.over ?? new Uint8Array(ACROSS * ACROSS), ACROSS, ACROSS, THREE.RedFormat)); f.over = undefined; over.needsUpdate = true; o.userData.over = over; o.onBeforeRender = (_r, _s, _c, _g, m) => say(m as THREE.ShaderMaterial, 'uOver', over);
   return o;
 }
