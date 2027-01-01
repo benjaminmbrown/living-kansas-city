@@ -72,7 +72,7 @@ export class Golf {
   update(now: number, mpp: number, x: number, z: number, dist: number) {
     const show = this.on() && mpp < 9; this.group.visible = show; const on = this.on(); if (on !== this.named) { this.named = on; for (const n of this.names) n.hi = on ? NAMED : -1; } if (!show) return;
     this.lit.material.uniforms.uMpp.value = this.guide.material.uniforms.uMpp.value = mpp; this.light(); this.guide.visible = mpp > 0.12;
-    /* courses left behind are let go and laid again on coming back: one takes up to 8 MB */ const near = (c: Course, r: number) => x > c.box[0] - r && x < c.box[2] + r && z > c.box[1] - r && z < c.box[3] + r, r = Math.min(dist * 1.2, 9000);
+    /* courses left behind are let go and laid again on coming back: twenty took some 58 MB in the page alone */ const near = (c: Course, r: number) => x > c.box[0] - r && x < c.box[2] + r && z > c.box[1] - r && z < c.box[3] + r, r = Math.min(dist * 1.2, 9000);
     for (const c of this.courses) if (c.group) { c.group.visible = near(c, Math.max(r, 3000)); if (!near(c, Math.max(r, 3000) + 2000)) this.drop(c); }
     if (mpp < 6 && !this.busy && now > this.wait) { const c = this.courses.find((q) => !q.group && near(q, r)); if (c) void this.open(c, now); }
     const key = mpp < 4 ? this.courses.filter((c) => c.group?.visible).map((c) => c.id).join() : ''; if (key !== this.guideKey) { this.guideKey = key; this.lines(key ? this.courses.filter((c) => c.group?.visible) : []); }

@@ -67,12 +67,15 @@ vec3 lampLight(vec3 wp, vec3 N){
 // grass and leaves give back far less light than concrete does, and of a cooler green than a palette has it; what is dry or bare is left alone
 // stone, concrete, roofs and bare soil are darker in the sun than a palette has them too, though what is white stays white
 vec3 leafy(vec3 a){ float g=max(a.g,.001); vec3 dry=vec3(mix(.64,.9,smoothstep(.45,.85,g))); return a*mix(vec3(1.),mix(dry,uGreen.rgb,smoothstep(.02,.24,(a.g-a.r)/g)*smoothstep(.05,.30,(a.g-a.b)/g)),uGreen.w); }
+vec3 gDay=vec3(0.),gLamp=vec3(0.); /* the light that lit() found last */
+// another colour in that same light: to ask lit() again costs the shadows again, and a card may do that for every pixel, even those that skip it
+vec3 relit(vec3 alb){ return alb*gDay+mix(vec3(dot(alb,vec3(.33))),alb,.55)*gLamp; } /* by lamplight the eye sees less colour */
 vec3 lit(vec3 alb, vec3 N, vec3 wp, float ao){ alb=leafy(alb);
   float ndl=max(dot(N,uSunDir),0.); float sh=ndl>0.&&uShadowMoon<.5?shadowAt(wp,N)*cloudShadow(wp):0.;
   vec3 amb=mix(uGndCol,uSkyCol,N.y*.5+.5);
   float ml=uMoon*max(dot(N,uMoonDir),0.); if(ml>.002&&uShadowMoon>.5) ml*=mix(1.,shadowAt(wp,N),uMoonSh);
   vec3 moon=vec3(.10,.14,.24)*ml;
-  return alb*(uSunCol*ndl*sh+(amb+moon)*ao+uFlash*vec3(1.6,1.7,2.1))+mix(vec3(dot(alb,vec3(.33))),alb,.55)*lampLight(wp,N)*ao; /* by lamplight the eye sees less colour */
+  gDay=uSunCol*ndl*sh+(amb+moon)*ao+uFlash*vec3(1.6,1.7,2.1); gLamp=lampLight(wp,N)*ao; return relit(alb);
 }
 vec3 fog(vec3 c, vec3 wp, vec3 cam){
   float d=distance(wp,cam), k=1./(1.+uFocusDist/7000.); float x=max(0.,d-uFocusDist*.8);
