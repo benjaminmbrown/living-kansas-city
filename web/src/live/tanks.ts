@@ -3,6 +3,7 @@ import type { Engine } from '../engine/engine.ts';
 import { lean } from '../engine/lean.ts';
 import { COMMON_FRAG, COMMON_VERT, U } from '../engine/env.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
+import { parts } from './parts.ts';
 
 /**
  * Water towers, from a file a city names (city.json "tanks"). Their height and the width of the tank are measured; from those the four usual
@@ -53,17 +54,19 @@ export class Tanks {
   constructor(private en: Engine, private on: () => boolean, /** the walls show the rings they are put together from */ private rings = false) {}
   add(set: Tank[]) { this.set = set; }
   get list(): readonly Tank[] { return this.set; }
-  private build() {
+  /** All in one shape, one of them after the other so that no frame has to wait for the lot. */
+  private *build(): Generator<void, void, void> {
     const P: number[] = [], N: number[] = [], C: number[] = [], W: number[] = [], I: number[] = [];
-    this.own = this.set.map((t, who) => { const x = toX(t.lon), z = toZ(t.lat), y = Math.max(0, this.en.city.height(x, z)), m = shape(t), from = P.length / 3; for (let k = 0; k < m.p.length; k += 3) { P.push(m.p[k] + x, m.p[k + 1] + y - (m.p[k + 1] === 0 ? 1.5 : 0), m.p[k + 2] + z); W.push(who); } for (const v of m.n) N.push(v); for (const v of m.c) C.push(v); for (const i of m.i) I.push(from + i); return { t, x, y, z }; }); // the feet go a little into the ground, which slopes
-    const g = new THREE.BufferGeometry(); for (const [name, v, size] of [['position', P, 3], ['normal', N, 3], ['tint', C, 3], ['who', W, 1]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(v, size)); g.setIndex(I); lean(g);
+    const own: typeof this.own = []; for (const [who, t] of this.set.entries()) { const x = toX(t.lon), z = toZ(t.lat), y = Math.max(0, this.en.city.height(x, z)), m = shape(t), from = P.length / 3; for (let k = 0; k < m.p.length; k += 3) { P.push(m.p[k] + x, m.p[k + 1] + y - (m.p[k + 1] === 0 ? 1.5 : 0), m.p[k + 2] + z); W.push(who); } for (const v of m.n) N.push(v); for (const v of m.c) C.push(v); for (const i of m.i) I.push(from + i); own.push({ t, x, y, z }); yield; } // the feet go a little into the ground, which slopes
+    const g = new THREE.BufferGeometry(); for (const [name, v, size] of [['position', P, 3], ['normal', N, 3], ['tint', C, 3], ['who', W, 1]] as const) { g.setAttribute(name, new THREE.Float32BufferAttribute(v, size)); yield; } g.setIndex(I); yield; lean(g); yield;
     const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...U, sel: { value: new THREE.Vector2(-1, -1) } }, vertexShader: COMMON_VERT + 'attribute vec3 tint; attribute float who; uniform vec2 sel; varying vec3 vW,vN,vC; varying float vO; void main(){ vC=tint; vN=normal; vec4 p=modelMatrix*vec4(position,1.); vW=p.xyz; vO=abs(who-sel.x)<.5?1.:abs(who-sel.y)<.5?.5:0.; gl_Position=projectionMatrix*viewMatrix*p; }',
       fragmentShader: COMMON_FRAG + (this.rings ? '#define RINGS\n' : '') + 'varying vec3 vW,vN,vC; varying float vO; void main(){ REFLCLIP vec3 n=normalize(vN); float streak=.93+.1*noise(vec2(atan(n.z,n.x)*.35,vW.y*.004))+.05*noise(vW.xz*.05); vec3 a=vC*streak; \n#ifdef RINGS\nfloat up=vW.y/1.12, px=fwidth(up), ln=abs(fract(up)-.5); a*=1.-.16*step(abs(n.y),.1)*smoothstep(.5-max(px,.035),.5,ln)*(1.-smoothstep(.12,.4,px));\n#endif\n a=mix(a,vec3(.86,.89,.93),uSnow*smoothstep(.45,.85,n.y)); vec3 c=lit(a,n,vW,1.); c=fog(c,vW,cameraPosition); c=mix(c,c*1.35+vec3(.05,.04,.02),vO); if(uXray>.01) c=mix(c,c*.3+vec3(.008,.016,.026),uXray); gl_FragColor=vec4(c,1.); }' });
     const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.userData.depth = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: 'void main(){ gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }', fragmentShader: 'void main(){ gl_FragColor=vec4(1.); }' });
-    this.mesh = m; this.en.scene.add(m); this.en.casters.push(m); this.en.sDirty = true;
+    this.own = own; this.mesh = m; this.en.scene.add(m); this.en.casters.push(m); this.en.sDirty = true;
   }
+  private work: Generator<void, void, void> | null = null;
   update() {
-    if (!this.mesh) { if (!this.set.length || !this.en.city.heightData || !this.en.turn()) return; this.build(); }
+    if (!this.mesh) { if (!this.set.length || !this.en.city.heightData || (!this.work && !this.en.turn())) return; this.work ??= this.build(); if (!parts(this.work, this.en.frameMs)) return; this.work = null; }
     const m = this.mesh!, was = m.visible; m.visible = this.on(); if (was !== m.visible) this.en.sDirty = true; const who = (id: string | null) => (id === null ? -1 : this.own.findIndex((o) => o.t.id === id)); ((m.material as THREE.ShaderMaterial).uniforms.sel.value as THREE.Vector2).set(who(this.selected), who(this.hover));
   }
   find(id: string) { return this.own.find((o) => o.t.id === id) ?? null; }

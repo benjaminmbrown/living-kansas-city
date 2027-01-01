@@ -4,6 +4,7 @@ import { lean } from '../engine/lean.ts';
 import { COMMON_FRAG, COMMON_VERT, U } from '../engine/env.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
 import type { City } from '../../../shared/city.ts';
+import { parts } from './parts.ts';
 
 /**
  * Tall lattice towers a city names (city.json "towers", and any number more from a file, "moreTowers"): square and straight-sided, standing on their own four legs or, if slim, held up by guy wires, with an antenna on top.
@@ -116,7 +117,7 @@ export class Towers {
   }
   private work: Generator<void, void, void> | null = null;
   update() {
-    if (this.built !== this.set.length && this.en.city.heightData && (this.work || this.en.turn())) { this.work ??= this.build(); const until = performance.now() + Math.max(2, Math.min(250, this.en.frameMs) * 0.12); do if (this.work.next().done) { this.work = null; break; } while (performance.now() < until); }
+    if (this.built !== this.set.length && this.en.city.heightData && (this.work || this.en.turn())) { this.work ??= this.build(); if (parts(this.work, this.en.frameMs)) this.work = null; }
     this.group.visible = this.on(); const m = this.made; if (!m || !this.group.visible) return; const night = U.uLamps.value > 0.5, g = m.glow.array as Float32Array, s = U.uTime.value as number, who = (id: string | null) => (id === null ? -1 : this.own.findIndex((o) => key(o.t) === id));
     for (const o of this.own) { const c = colour(o.t, night), on = !c ? 0 : this.calm ? 0.4 : c === 'white' ? strobe(s + o.late * 1.5) : flash(s + o.late * 2, o.t.beacons!.perMinute); for (let i = o.from; i < o.to; i++) { g[i * 2] = m.kind[i] === 2 && c !== 'red' ? 0 : on; g[i * 2 + 1] = c === 'white' ? 1 : 0; } }
     m.glow.needsUpdate = true; (m.steel.uniforms.sel.value as THREE.Vector2).set(who(this.selected), who(this.hover));
