@@ -9,11 +9,19 @@ attribute vec4 pos4; attribute vec4 attr; attribute vec4 yr4; uniform float uYea
 void main(){ vec4 w=modelMatrix*vec4(pos4.xyz,1.); vW=w.xyz; vP=pos4.xyz*2047.9375; vR=vP+(modelMatrix[3].xyz-cameraPosition); vL=vP.xz; vH=pos4.w*4095.875; vA=floor(attr*255.+.5); vec4 e=viewMatrix*w; gl_Position=projectionMatrix*e; /* maps have some buildings twice, or lying in one another: each counts as up to 15 cm farther from the eye than it is, by a number of its own, which settles whose roof and wall is seen, or both would flicker; never nearer, as doors and bulbs stand just before the walls */ gl_Position.z-=projectionMatrix[3][2]*(1.-fract(vA.y*.618+vA.x*.37))*.15/max(1.,length(e.xyz));
   if(floor(yr4.x*255.+.5)+floor(yr4.y*255.+.5)*256.>uYear) gl_Position=vec4(2.,2.,2.,1.); }`;
 
+/** What roofs are covered with: the share of the buildings, and the color. From dark to light, so that the flat part of a dark house is dark as well. Spread and shares follow aerial photos of nine parts of the metro. */
+export type Cover = [share: number, r: number, g: number, b: number];
+export const SHINGLES: Cover[] = [[.08, .165, .165, .172], [.07, .235, .19, .16], [.14, .27, .27, .277], [.18, .33, .292, .262], [.18, .325, .322, .32], [.25, .375, .365, .35], [.10, .415, .41, .395]];
+export const FLATS: Cover[] = [[.07, .12, .12, .125], [.04, .20, .155, .125], [.12, .27, .265, .26], [.13, .41, .395, .37], [.34, .475, .47, .46], [.19, .56, .56, .555], [.11, .68, .68, .68]];
+const cover = (name: string, list: Cover[]) => { let upTo = 0; return `vec3 ${name}(float q){ ${list.map(([share, ...c], i) => `${i < list.length - 1 ? `if(q<${(upTo += share).toFixed(4)}) ` : ''}return vec3(${c.map((v) => v.toFixed(3)).join(',')});`).join(' ')} }`; };
+
 // styles: 0 wood 1 brick 2 brownstone 3 stone 4 concrete 5 glass 6 industrial 7 civic 8 structure 9 modern
 // tints, for named landmarks: 1 gilded dome 2 mirror glass 3 white steeple 4 white shells, glass south front 5 ballpark green 6 lit sign 7 no windows 8 tall arched windows 9 white structure 10 a barn: red boards, a metal roof, few windows
 const FRAG = COMMON_FRAG + AWAKE_GLSL + /* glsl */ `
 varying vec3 vW; varying vec3 vP; varying vec3 vR; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uMode; ${PART_GLSL}
 vec3 pick(vec3 a,vec3 b,vec3 c,vec3 d,float r){return r<.25?a:r<.5?b:r<.75?c:d;}
+${cover('shingles', SHINGLES)}
+${cover('flats', FLATS)}
 void main(){
   REFLCLIP
   if(notHere(vW,vL,uMode>1.5)) discard;
@@ -38,9 +46,9 @@ void main(){
   if(tint==8){ fh=13.; ww=6.5; wf=.46; wfh=.7; }
   wall=mix(vec3(dot(wall,vec3(.333))),wall,.92); wall*=.92+.18*r3;
   float up=N.y, spec=0.; vec3 alb; vec3 emit=vec3(0.); float ao=1.;
-  if(up>.32){ float pitched=1.-smoothstep(.93,.985,up); if(tint==0&&(st==3||st==4||st==9)) roof=mix(roof,pick(vec3(.36,.33,.31),vec3(.31,.30,.30),vec3(.40,.36,.32),vec3(.27,.27,.28),r2),pitched); /* shingles, where such a block has a pitched roof */ alb=roof*(.9+.2*r3); alb*=.94+.1*noise(vP.xz*.07+r);
+  if(up>.32){ float pitched=1.-smoothstep(.93,.985,up); if((tint==0||tint==7)&&st!=8){ float q=fract(r*23.7+.19); if(st==6) q=.07+.93*q; /* few warehouses are dark */ roof=mix(flats(q),st<5||st==9?shingles(q):roof,pitched); } /* landmarks keep a roof of their own; so do pitched roofs of glass, metal and civic buildings */ alb=roof*(.9+.2*r3); alb*=.94+.1*noise(vP.xz*.07+r);
     if(pitched>.5&&px<.5) alb*=.93+.09*step(.5,fract(vP.y*3.2));
-    if(up>.995&&st!=0&&st!=8){ float g=h21(floor(vP.xz/5.)+r*91.); alb=mix(alb,alb*.72,step(.94,g)*smoothstep(3.,.8,px)); } ao=1.;
+    if(up>.995&&st!=0&&st!=8){ float g=h21(floor(vP.xz/5.)+r*91.); alb=mix(alb,roof.g<.2?alb*1.6:alb*.72,step(.94,g)*smoothstep(3.,.8,px)); } ao=1.;
   } else {
     ${'' /* the facade tangent comes from a quantized bearing, so windows hold still however noisy the derivative normal is */}
     float th=floor(atan(N.x,-N.z)*162.97466+.5)/162.97466; vec2 tq=vec2(cos(th),sin(th)); float u=dot(vP.xz,tq); float v=vH; alb=wall;
