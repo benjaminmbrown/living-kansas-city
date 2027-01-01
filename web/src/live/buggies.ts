@@ -71,7 +71,7 @@ function steer({ at: [x, z], head }: Stop, line: P2[]): P2[] {
   const L = long(line), end = line[line.length - 1], out: P2[] = [[x, z]], ds = 0.5; let s = 0, h = head; if (L < 0.5) return [[x, z], end];
   /* what it heads for keeps a few metres ahead and waits for nobody, or a cart would circle round a corner it cannot reach */
   for (let n = 0; n < L * 3 + 120; n++) { const here: P2 = [x, z]; while (s < L && dist(here, along(line, s)) < AHEAD) s += 0.5; const aim = along(line, s), left = dist(here, aim); if (s >= L && left < 0.7) break;
-    const most = ds / Math.min(TIGHT, Math.max(0.8, left * 0.42)), t = turn(h, bearing(here, aim)); h += Math.max(-most, Math.min(most, t)); x += Math.sin(h) * ds; z -= Math.cos(h) * ds; if (n % 2) out.push([x, z]); }
+    const most = ds / Math.min(TIGHT, Math.max(1.25, left * 0.42)), t = turn(h, bearing(here, aim)); h += Math.max(-most, Math.min(most, t)); x += Math.sin(h) * ds; z -= Math.cos(h) * ds; if (n % 2) out.push([x, z]); }
   if (out.length > 2 && dist(out[out.length - 1], end) < 1) out.pop(); out.push(end); return out;
 }
 
@@ -97,5 +97,6 @@ export function greenStop(cup: P2, out: P2, c: number, paths: P2[][], ponds: P2[
 /** Where a cart is, which way it points and how fast it goes, `t` seconds into a hole. */
 export function cartAt(c: Buggy, t: number): Stop & { v: number } {
   let i = 0; while (i < c.legs.length && t >= c.legs[i].b) i++; const g = c.legs[i], s = c.stays[i]; if (!g || t <= g.a) return { at: s.at, head: s.head, v: 0 };
+  if (g.L < 1.5) { const e = c.stays[i + 1], u = (t - g.a) / (g.b - g.a), k = soft(u); return { at: [s.at[0] + (e.at[0] - s.at[0]) * k, s.at[1] + (e.at[1] - s.at[1]) * k], head: s.head + turn(s.head, e.head) * k, v: (g.L / (g.b - g.a)) * 6 * u * (1 - u) }; }
   const d = gone(t - g.a, g.L, g.v), at = spot(g.q, d), way = (m: number) => bearing(spot(g.q, m - 1.6), spot(g.q, m + 1.6)), e = c.stays[i + 1]; /* it pointed another way while it stood, which wears off over the first metres, and so at the end */ return { at, head: way(d) + turn(way(0), s.head) * (1 - soft(d / 4)) + turn(way(g.L), e.head) * soft(1 - (g.L - d) / 6), v: (gone(t - g.a + 0.1, g.L, g.v) - gone(t - g.a - 0.1, g.L, g.v)) / 0.2 };
 }
