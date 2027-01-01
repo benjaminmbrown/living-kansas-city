@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { lanesOf, THROUGH } from '../web/src/engine/roads.ts';
-import { filled, kindOf, MIX, spots, type Spot, shrink } from '../web/src/live/cars.ts';
+import { filled, kindOf, MIX, spots, serve, type Spot, shrink } from '../web/src/live/cars.ts';
 import { MODELS } from '../web/src/live/models.ts';
 
 const all = (mat: number, w8: number, info: number, id: number, len: number, drive: number, den: number) => { const o: Spot[] = []; spots(mat, w8, info, id, 0, len, [drive, drive, drive], () => den, o); return o; };
 describe('simulated vehicles as models', () => {
+  it('join the traffic a few at a time, in order, and none is lost: hundreds at once held up the picture', () => {
+    const queue = Array.from({ length: 500 }, (_, i) => i), got: number[] = []; let t = 0, pictures = 0, most = 0; while (queue.length) { const n = got.length; serve(queue, (i) => { got.push(i); t += 0.1; }, t + 5, 30, () => t); most = Math.max(most, got.length - n); pictures++; }
+    expect(got).toEqual(Array.from({ length: 500 }, (_, i) => i)); expect(most).toBeLessThan(55); expect(pictures).toBeLessThan(12);
+    const slow = Array.from({ length: 100 }, (_, i) => i); let n = 0; serve(slow, () => n++, 0, 30, () => 1); expect(n).toBe(30); expect(slow.length).toBe(70); // without any time left some still come
+  });
   it('has big rigs mostly on the highways, and none on streets of homes', () => {
     const share = (road: number) => { let n = 0; for (let k = 0; k < 5000; k++) if (kindOf(road, (k + 0.5) / 5000) === 'rig') n++; return n / 5000; };
     expect(share(0)).toBe(0); expect(share(1)).toBeLessThan(0.02); expect(share(2)).toBeGreaterThan(0.08);
