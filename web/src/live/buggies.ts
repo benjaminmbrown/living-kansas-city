@@ -28,6 +28,36 @@ export function along(q: P2[], d: number): P2 { let left = Math.max(0, d); for (
 /** Is a line anywhere within `r` metres of a point? Its box is worked out once. */
 const boxes = new WeakMap<P2[], [number, number, number, number]>();
 function close(q: P2[], [x, z]: P2, r: number) { let b = boxes.get(q); if (!b) { b = [Infinity, Infinity, -Infinity, -Infinity]; for (const [u, v] of q) { b[0] = Math.min(b[0], u); b[1] = Math.min(b[1], v); b[2] = Math.max(b[2], u); b[3] = Math.max(b[3], v); } boxes.set(q, b); } return x > b[0] - r && z > b[1] - r && x < b[2] + r && z < b[3] + r; }
+/** Is a place within a ring? */
+export function within(r: P2[], [x, z]: P2): boolean { let odd = false; for (let i = 1; i < r.length; i++) { const [a, b] = r[i - 1], [c, d] = r[i]; if (b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a) odd = !odd; } return odd; }
+/** metres from the water at which one goes round it */ const SHORE = 4;
+/** The nearest dry place to one that lies in a pond, or close to its edge. */
+export function dry(p: P2, ponds: P2[][]): P2 { for (const r of ponds) { if (!close(r, p, 2)) continue; const wet = within(r, p), [s, d] = nearest(r, p); if (!wet && d > 1.5) continue; const e = along(r, s), u = along(r, Math.max(0, s - 0.5)), v = along(r, s + 0.5), l = dist(u, v) || 1, n: P2 = [(v[1] - u[1]) / l, -(v[0] - u[0]) / l]; for (const m of [SHORE, -SHORE, SHORE * 2, -SHORE * 2]) { const o: P2 = [e[0] + n[0] * m, e[1] + n[1] * m]; if (ponds.every((w) => !close(w, o, 1) || !within(w, o))) return o; } } return p; }
+/** Where a straight way from a to b meets a ring: shares of the way, and places along the ring. */
+function meets(r: P2[], a: P2, b: P2): [number, number][] { const out: [number, number][] = [], dx = b[0] - a[0], dz = b[1] - a[1]; let s = 0; for (let i = 1; i < r.length; i++) { const p = r[i - 1], ex = r[i][0] - p[0], ez = r[i][1] - p[1], l = Math.hypot(ex, ez), D = dx * ez - dz * ex; if (D) { const u = ((p[0] - a[0]) * ez - (p[1] - a[1]) * ex) / D, w = ((p[0] - a[0]) * dz - (p[1] - a[1]) * dx) / D; if (u >= 0 && u <= 1 && w >= 0 && w < 1) out.push([u, s + w * l]); } s += l; } return out.sort((x, y) => x[0] - y[0]); }
+const apart = (r: P2[], a: P2, b: P2) => { const m: P2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; return !close(r, m, dist(a, b) / 2); };
+/** How long the edge of a pond is, and every 5 metres of it a place a little way off, null where that is in the water or too near it. */
+const shores = new WeakMap<P2[], { L: number; spots: (P2 | null)[] }>();
+function shore(r: P2[]) {
+  let w = shores.get(r); if (w) return w; const L = long(r), spots: (P2 | null)[] = [], turns = r.reduce((n, p, k) => (k ? n + (p[0] - r[k - 1][0]) * (p[1] + r[k - 1][1]) : 0), 0) < 0 ? 1 : -1;
+  for (let c = 0; c < L; c += 5) { const u = along(r, Math.max(0, c - 1)), v = along(r, Math.min(L, c + 1)), k = dist(u, v) || 1, p = along(r, c), o: P2 = [p[0] + ((v[1] - u[1]) / k) * SHORE * turns, p[1] - ((v[0] - u[0]) / k) * SHORE * turns]; spots.push(!within(r, o) && nearest(r, o)[1] > SHORE * 0.6 ? o : null); }
+  shores.set(r, (w = { L, spots })); return w;
+}
+/** The same way, but round the ponds and not across, on the shorter side. A pond in which it begins or ends stays as it is, and one that would take it very far about. */
+export function skirt(line: P2[], ponds: P2[][]): P2[] {
+  let q = line; if (!ponds.length) return q;
+  for (const r of ponds) {
+    const out: P2[] = [q[0]]; for (let i = 1; i < q.length; i++) {
+      const a = q[i - 1], b = q[i], hit = apart(r, a, b) ? [] : meets(r, a, b); if (hit.length > 1 && hit.length % 2 === 0) {
+        const { L, spots } = shore(r), [, s] = hit[0], [, e] = hit[hit.length - 1], on = (((e - s) % L) + L) % L, way = on < L / 2 ? 1 : -1, far = Math.min(on, L - on), d = dist(a, b); if (far < d * 2.5 + 60) {
+          const l: P2[] = [a]; for (let m = 0, n = Math.max(1, Math.ceil(far / 5)), was = -1; m <= n; m++) { const k = Math.floor(((((s + (way * far * m) / n) % L) + L) % L) / 5) % spots.length, o = spots[k]; if (o && k !== was) l.push(o); was = k; } l.push(b);
+          /* straight on wherever the water is not in the way */ for (let k = 0; k < l.length - 1; ) { let j = k + 1; while (j < l.length - 1 && !(meets(r, l[k], l[j + 1]).length || nearest(r, [(l[k][0] + l[j + 1][0]) / 2, (l[k][1] + l[j + 1][1]) / 2])[1] < 2.5)) j++; out.push(l[j]); k = j; } continue;
+        }
+      }
+      out.push(b);
+    } q = out;
+  } return q;
+}
 /** Where on a line one is nearest to a point: metres from its beginning, and metres away. */
 function nearest(q: P2[], [x, z]: P2): [number, number] { let s = 0, best = 0, least = Infinity; for (let i = 1; i < q.length; i++) { const [a, b] = q[i - 1], dx = q[i][0] - a, dz = q[i][1] - b, l = Math.hypot(dx, dz), u = l ? Math.min(1, Math.max(0, ((x - a) * dx + (z - b) * dz) / (l * l))) : 0, d = Math.hypot(a + dx * u - x, b + dz * u - z); if (d < least) { least = d; best = s + l * u; } s += l; } return [best, least]; }
 /** The part of a line between two places on it, in that order. */
@@ -47,10 +77,10 @@ function steer({ at: [x, z], head }: Stop, line: P2[]): P2[] {
 
 /** The way from one stop to another: along a mapped path if one comes within `NEAR` metres of both and is no great detour, and else by way of `mids`. */
 const NEAR = 45;
-export function route(from: Stop, to: Stop, mids: P2[], paths: P2[][], /** it has to end up pointing as `to` says */ exact = false): P2[] {
-  const d = dist(from.at, to.at); let way = mids, least = Infinity;
-  if (d > 30) for (const q of paths) { if (!close(q, from.at, NEAR) || !close(q, to.at, NEAR)) continue; const [a, x] = nearest(q, from.at), [b, y] = nearest(q, to.at), L = Math.abs(a - b) + x + y; if (x < NEAR && y < NEAR && Math.abs(a - b) > d * 0.4 && L < d * 1.9 + 30 && L < least) { least = L; way = piece(q, a, b); } }
-  const q: P2[] = [from.at]; for (const p of way) if (dist(p, q[q.length - 1]) > 2.5 && dist(p, to.at) > 8 && dist(p, from.at) > 5) q.push(p); if (exact && d > 18) q.push(off(to, -7, 0)); q.push(to.at); return steer(from, q);
+export function route(from: Stop, to: Stop, mids: P2[], paths: P2[][], /** it has to end up pointing as `to` says */ exact = false, ponds: P2[][] = []): P2[] {
+  const d = dist(from.at, to.at); let way = mids, mapped = false, least = Infinity;
+  if (d > 30) for (const q of paths) { if (!close(q, from.at, NEAR) || !close(q, to.at, NEAR)) continue; const [a, x] = nearest(q, from.at), [b, y] = nearest(q, to.at), L = Math.abs(a - b) + x + y; if (x < NEAR && y < NEAR && Math.abs(a - b) > d * 0.4 && L < d * 1.9 + 30 && L < least) { least = L; mapped = true; way = piece(q, a, b); } }
+  const q: P2[] = [from.at]; for (const p of way) if (dist(p, q[q.length - 1]) > 2.5 && dist(p, to.at) > 8 && dist(p, from.at) > 5) q.push(p); if (exact && d > 18) q.push(off(to, -7, 0)); q.push(to.at); /* a mapped path has its bridges */ return steer(from, !mapped || q.length < 4 ? skirt(q, ponds) : [...skirt(q.slice(0, 2), ponds), ...q.slice(2, -2), ...skirt(q.slice(-2), ponds)]);
 }
 
 /** Two places on a path near `p` for cart `c` of a group, between `lo` and `hi` metres away from it, pointing towards `to`; null if there is no path. `clear` refuses a place. */
@@ -60,9 +90,9 @@ function beside(paths: P2[][], p: P2, lo: number, hi: number, to: P2, c: number,
   const k = s - way * GAP * c; if (k > 0 && k < L) { const at = along(q, k), u = along(q, Math.max(0, k - 2)), v = along(q, Math.min(L, k + 2)); return { at, head: way > 0 ? bearing(u, v) : bearing(v, u) }; } return { at: off(here, -GAP * c, 0), head };
 }
 /** Where a cart waits while its riders tee off: on the path beside the tee but not in front of it, or on the grass to the right. */
-export function teeStop(tee: P2, aim: P2, c: number, paths: P2[][]): Stop { const t: Stop = { at: tee, head: bearing(tee, aim) }, fx = Math.sin(t.head), fz = -Math.cos(t.head); return beside(paths, tee, 8, 38, aim, c, ([x, z]) => { const a = (x - tee[0]) * fx + (z - tee[1]) * fz; return a < 4; }) ?? { at: off(t, -2 - GAP * c, 9.5), head: t.head }; }
+export function teeStop(tee: P2, aim: P2, c: number, paths: P2[][], ponds: P2[][] = []): Stop { const t: Stop = { at: tee, head: bearing(tee, aim) }, fx = Math.sin(t.head), fz = -Math.cos(t.head); return beside(paths, tee, 8, 38, aim, c, ([x, z]) => { const a = (x - tee[0]) * fx + (z - tee[1]) * fz; return a < 4; }) ?? { at: dry(off(t, -2 - GAP * c, 9.5), ponds), head: t.head }; }
 /** And while they putt: off the green, on the side of the next tee. */
-export function greenStop(cup: P2, out: P2, c: number, paths: P2[][]): Stop { const t: Stop = { at: cup, head: bearing(cup, out) }; return beside(paths, cup, 18, 55, out, c, () => true) ?? { at: off(t, 27 - GAP * c, 3), head: t.head }; }
+export function greenStop(cup: P2, out: P2, c: number, paths: P2[][], ponds: P2[][] = []): Stop { const t: Stop = { at: cup, head: bearing(cup, out) }; return beside(paths, cup, 18, 55, out, c, () => true) ?? { at: dry(off(t, 27 - GAP * c, 3), ponds), head: t.head }; }
 
 /** Where a cart is, which way it points and how fast it goes, `t` seconds into a hole. */
 export function cartAt(c: Buggy, t: number): Stop & { v: number } {

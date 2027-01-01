@@ -1,11 +1,22 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { cartAt, type P2 } from '../web/src/live/buggies.ts';
+import { cartAt, dry, long, type P2, skirt, within } from '../web/src/live/buggies.ts';
 import { unpack } from '../web/src/live/golf.ts';
 import { type Hole, hole, plan, rides, stance, TURN, walked, where } from '../web/src/live/golfers.ts';
 
 const dir = new URL('../cities/kansas-city/static/golf/', import.meta.url), holes: { h: Hole; next: Hole | null; name: string; paths: P2[][] }[] = [], courses: { name: string; walk: boolean }[] = [];
-for (const f of readdirSync(dir).filter((n) => n.endsWith('-golf.json'))) { const d = JSON.parse(readFileSync(new URL(f, dir), 'utf8')), l = d.holes.filter((h: any) => h[0] !== null && h[5].length >= 4).map((h: any) => hole(h[5], h[2])) as Hole[]; const paths = d.carts.filter((c: number[]) => c.length >= 4).map(unpack); if (l.length) courses.push({ name: f, walk: walked(l, paths) }); l.forEach((h, i) => holes.push({ h, next: l[i + 1] ?? null, name: `${f} ${i}`, paths })); }
+for (const f of readdirSync(dir).filter((n) => n.endsWith('-golf.json'))) { const d = JSON.parse(readFileSync(new URL(f, dir), 'utf8')), ponds = (d.ponds ?? []).map(unpack), l = d.holes.filter((h: any) => h[0] !== null && h[5].length >= 4).map((h: any) => hole(h[5], h[2], ponds)) as Hole[]; const paths = d.carts.filter((c: number[]) => c.length >= 4).map(unpack); if (l.length) courses.push({ name: f, walk: walked(l, paths) }); l.forEach((h, i) => holes.push({ h, next: l[i + 1] ?? null, name: `${f} ${i}`, paths })); }
+
+describe('a pond', () => {
+  const pond: P2[] = [[0, 0], [60, 0], [60, 40], [0, 40], [0, 0]];
+  it('is gone round on the shorter side, whichever way its outline was drawn', () => { for (const r of [pond, [...pond].reverse()]) { const q = skirt([[-30, 10], [90, 10]], [r]); expect(long(q)).toBeGreaterThan(121); expect(long(q)).toBeLessThan(135); for (let i = 1; i < q.length; i++) for (let k = 0; k <= 1; k += 0.05) { const o: P2 = [q[i - 1][0] + (q[i][0] - q[i - 1][0]) * k, q[i - 1][1] + (q[i][1] - q[i - 1][1]) * k]; expect(within(r, o)).toBe(false); expect(o[1]).toBeLessThan(11); } } });
+  it('leaves a way alone that does not touch it', () => { const q: P2[] = [[-30, -9], [90, -9]]; expect(skirt(q, [pond])).toEqual(q); });
+  it('is no place to stand', () => { for (const r of [pond, [...pond].reverse()]) { const [x, z] = dry([30, 5], [r]); expect(x).toBeCloseTo(30); expect(z).toBeLessThan(-3); } expect(dry([30, -9], [pond])).toEqual([30, -9]); });
+  it('of the map is crossed neither by carts, but on a mapped path, nor on foot, and no ball ends in one', () => {
+    let all = 0, wet = 0, feet = 0, drowned = 0, steps = 0; holes.forEach(({ h, next, paths }, i) => { if (!h.ponds.length || i % 9) return; const near = (o: P2) => paths.some((q) => q.some((p, k) => k > 0 && Math.abs((q[k][0] - q[k - 1][0]) * (o[1] - q[k - 1][1]) - (q[k][1] - q[k - 1][1]) * (o[0] - q[k - 1][0])) / (Math.hypot(q[k][0] - q[k - 1][0], q[k][1] - q[k - 1][1]) || 1) < 4 && Math.hypot(o[0] - p[0], o[1] - p[1]) < Math.hypot(q[k][0] - q[k - 1][0], q[k][1] - q[k - 1][1]) + 4)), inn = (o: P2) => h.ponds.some((r) => within(r, o));
+      const p = plan(h, 11, i, next, true, paths), f = plan(h, 12, i, next, false, paths); for (const c of p.carts) for (const l of c.legs) for (const o of l.q) { all++; if (inn(o) && !near(o)) wet++; } for (const s of p.shots) if (inn(s.to)) drowned++; for (const l of f.posts) for (let t = 0; t < (f.there ?? f.done); t += 2) { const w = where(l, t); steps++; if (inn([w.x, w.z])) feet++; } });
+    /* one may lie right at the edge, or be too long to go round */ expect(wet / all).toBeLessThan(0.002); expect(feet / steps).toBeLessThan(0.002); expect(drowned).toBe(0); });
+});
 
 describe('a group with carts', () => {
   const by = holes.map(({ h, next, name, paths }, i) => ({ name, h, next, paths, i, p: plan(h, 11 + (i % 5), i, next, true, paths) })), some = by.filter((_, i) => i % 11 === 0);

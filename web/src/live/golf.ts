@@ -11,7 +11,7 @@ import { away, type Line } from './waters.ts';
  * can be pointed at; greens, tees and fairways are only drawn, and a hole answers along its whole line.
  */
 export type HoleRow = [number: number | null, loop: string | null, par: number | null, handicap: number | null, yards: number | null, line: number[]];
-export interface CourseFile { holes: HoleRow[]; greens: number[][]; tees: number[][]; fairways: number[][]; carts: number[][] }
+export interface CourseFile { holes: HoleRow[]; greens: number[][]; tees: number[][]; fairways: number[][]; carts: number[][]; /** waters among the holes */ ponds?: number[][] }
 /** One thing to click: a hole, or all of a course's cart paths. */
 export interface Links { id: string; name: string; course: string; kind: 'Golf hole' | 'Cart paths'; rows: [string, string][]; lines: Line[]; at: [number, number]; asOf: string }
 interface Course { id: string; name: string; box: [number, number, number, number]; holes: number; carts: number; /** its holes were numbered by matching the scorecard to the mapped greens and tees */ fitted?: boolean; /** what a closed course's cards say first */ status?: string; /** where it is from, if not only OpenStreetMap */ from?: string; items?: Links[]; group?: THREE.Group }

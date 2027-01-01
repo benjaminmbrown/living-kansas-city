@@ -4,11 +4,13 @@
 
 ways.json is what ways.py pulls out of the OpenStreetMap extracts, and the date is the extracts'. Courses are the named ones of play/play.json.
   index.json  {"asOf", "courses": [{"id" (as in play.json), "name", "box": [south, west, north, east], "holes", "carts" (metres)}]}
-  <id>.json   {"holes": [[number, loop, par, handicap, yards, line]], "greens": [line], "tees": [line], "fairways": [line], "carts": [line]}
+  <id>.json   {"holes": [[number, loop, par, handicap, yards, line]], "greens": [line], "tees": [line], "fairways": [line], "carts": [line], "ponds": [ring]}
   edges.json  {"asOf", "districts": [{"id", "name", "sub", "rows", "rings": [line]}]}: the outline of every course that has one, as web/src/live/districts.ts reads it
 golf_numbers.json numbers holes that OpenStreetMap has greens and tees for but no holes: [number, par, tee way, green way], worked out by fitting
 the published scorecard (every tee's yards) and the walk from each green to the next tee to the mapped greens and tees, then checked by eye on a
 plot. Holes that could be told apart only by guessing are left out. Such courses carry "fitted": true.
+"ponds" are the waters among the holes, which the made-up players and carts go round; `golf.py ponds region.osm.pbf` puts them in again after a full run
+(needs Rust, tools/bake/osm_cut.py). Left out are what is smaller than 150 square metres, and lakes and rivers of more than 20 hectares.
 golf_former.json holds closed courses that are still shown; `golf.py former 2026-12-27` puts only those in again.
 A line is [lat, lon, dlat, dlon, ...] in hundred-thousandths of a degree. A hole runs from tee to green. Par, handicap and yards are what
 OpenStreetMap has, null where it has none. `loop` names the course a hole belongs to where a club has several. Standard library only.
@@ -80,7 +82,27 @@ def former(day):
         (OUT / f"{c['id']}.json").write_text(json.dumps({'holes': [], **{n: [pack(l, .5) for l in c[n]] for n in ('greens', 'tees', 'fairways', 'carts')}}, separators=(',', ':')), encoding='utf8'); print('closed:', c['name'], len(c['greens']), 'greens')
     for f, v in (('index.json', index), ('edges.json', edges)): (OUT / f).write_text(json.dumps(v, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
 
+def ponds(pbf):
+    """Adds the waters within 60 metres of a hole to the file of every open course."""
+    sys.path.insert(0, str(ROOT.parents[1] / 'tools' / 'bake')); from osm_cut import cut
+    courses = [c for c in json.loads((OUT / 'index.json').read_text(encoding='utf8'))['courses'] if not c.get('status')]; b = [c['box'] for c in courses]
+    _, ways, rels = cut([pbf], (*(min(q[i] for q in b) - .01 for i in (0, 1)), *(max(q[i] for q in b) + .01 for i in (2, 3))), ['natural=water', 'r/natural=water'])
+    line = lambda w: [(la, lo) for lo, la in ways[w][1]]; rings = [line(w) for w, v in ways.items() if v[2].get('natural') == 'water']
+    for members, _ in rels.values(): rings += joined([line(w) for w, role in members if role == 'outer' and w in ways]) or []
+    rings = [(r, [f(q[i] for q in r) for f in (min, max) for i in (0, 1)]) for r in rings if len(r) > 3 and r[0] == r[-1] and 150 < acres([r]) * 4046.86 < 200000]; total = 0
+    for c in courses:
+        d = json.loads((OUT / f"{c['id']}.json").read_text(encoding='utf8')); got = {}
+        for h in d['holes']:
+            la, lo = h[5][0], h[5][1]; q = [(la, lo)]
+            for i in range(2, len(h[5]), 2): la += h[5][i]; lo += h[5][i + 1]; q.append((la, lo))
+            q = [(a / 1e5, b / 1e5) for a, b in q]; e = [f(p[i] for p in q) for f in (min, max) for i in (0, 1)]
+            for r, x in rings:
+                if x[0] < e[2] + 60 / 111200 and x[2] > e[0] - 60 / 111200 and x[1] < e[3] + 60 / 86500 and x[3] > e[1] - 60 / 86500: got[tuple(r[0]), len(r)] = r
+        d['ponds'] = [pack(thin(r[:len(r) // 2 + 1], 1.5)[:-1] + thin(r[len(r) // 2:], 1.5), 0) for _, r in sorted(got.items())]; total += len(got); (OUT / f"{c['id']}.json").write_text(json.dumps(d, separators=(',', ':')), encoding='utf8')
+    print(total, 'waters at', len(courses), 'courses')
+
 def main():
+    if sys.argv[1] == 'ponds': return ponds(sys.argv[2])
     if sys.argv[1] == 'former': return former(sys.argv[2])
     ways = json.load(open(sys.argv[1])); day = sys.argv[2]
     named = {p['id'][:-5]: p for p in json.load(open(ROOT / 'play' / 'play.json'))['places'] if p['type'] == 'Golf course'}; land = {}; holed = {}; numbers = json.load(open(Path(__file__).with_name('golf_numbers.json'))); byid = {w['id']: w for w in ways if 'p' in w}

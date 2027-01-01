@@ -1,9 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { unpack } from '../web/src/live/golf.ts';
 import { flight, Golfers, type Hole, hole, OFF, plan, stance, swing, TURN, where } from '../web/src/live/golfers.ts';
 
 const dir = new URL('../cities/kansas-city/static/golf/', import.meta.url), holes: { h: Hole; next: Hole | null; name: string }[] = [];
-for (const f of readdirSync(dir).filter((n) => n.endsWith('-golf.json'))) { const d = JSON.parse(readFileSync(new URL(f, dir), 'utf8')), l = d.holes.filter((h: any) => h[0] !== null && h[5].length >= 4).map((h: any) => hole(h[5], h[2])) as Hole[]; l.forEach((h, i) => holes.push({ h, next: l[i + 1] ?? null, name: `${f} ${i}` })); }
+for (const f of readdirSync(dir).filter((n) => n.endsWith('-golf.json'))) { const d = JSON.parse(readFileSync(new URL(f, dir), 'utf8')), ponds = (d.ponds ?? []).map(unpack), l = d.holes.filter((h: any) => h[0] !== null && h[5].length >= 4).map((h: any) => hole(h[5], h[2], ponds)) as Hole[]; l.forEach((h, i) => holes.push({ h, next: l[i + 1] ?? null, name: `${f} ${i}` })); }
 const plans = holes.flatMap(({ h, next, name }, i) => [3, 58].map((g) => ({ h, name: `${name} ${g}`, p: plan(h, g, i, next) })));
 
 describe('a round of golf', () => {

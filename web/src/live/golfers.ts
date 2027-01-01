@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Engine } from '../engine/engine.ts';
-import { type Buggy, cartAt, door, greenStop, off, type P2, route, run, seat, SIT, STEP, type Stop, takes, teeStop, TOP } from './buggies.ts';
+import { along, type Buggy, cartAt, door, dry, greenStop, long, off, type P2, route, run, seat, SIT, skirt, STEP, type Stop, takes, teeStop, TOP } from './buggies.ts';
 import { h21 } from './cars.ts';
 import { ANKLE, bend, HIP } from './gait.ts';
 import { type CourseFile, unpack } from './golf.ts';
@@ -15,17 +15,17 @@ import { type Now, outside } from './people.ts';
  * assumed from the season, the light, the hour, the day and the weather, and nobody plays in winter. No tee times are used.
  */
 /** One hole as it is played. */
-export interface Hole { q: P2[]; L: number; par: number }
+export interface Hole { q: P2[]; L: number; par: number; /** the waters of the course */ ponds: P2[][] }
 export interface Shot { /** who */ p: number; /** seconds into the hole at which the ball is hit, and for how long it goes */ t: number; fly: number; putt: boolean; from: P2; to: P2; /** it drops into the cup */ in: boolean; /** the others cheer when it comes to rest */ good: boolean }
 /** A stay at one place: from, until, where, and where one looks. `bag` is where the bag stands meanwhile; without one it is carried from here on. */
-export interface Post { a: number; b: number; x: number; z: number; look: P2; bag?: P2; /** the bag comes along from here */ take?: boolean; /** the cart, its leg and the side of it on which one rides to the next place */ ride?: [cart: number, leg: number, side: number] }
+export interface Post { a: number; b: number; x: number; z: number; look: P2; bag?: P2; /** the bag comes along from here */ take?: boolean; /** the way to the next place where it is not straight, round a pond */ via?: P2[]; /** the cart, its leg and the side of it on which one rides to the next place */ ride?: [cart: number, leg: number, side: number] }
 /** Somebody says something, or laughs. */ export interface Word { t: number; p: number; laugh: boolean }
 export interface Plan { n: number; shots: Shot[]; posts: Post[][]; /** when the last ball is in */ done: number; carts: Buggy[]; talk: Word[]; /** all are at the next tee, if there is one they can get to */ there: number | null }
 
 export const /** seconds between a group and the next one */ TURN = 600, /** metres from the ball to the player */ OFF = 0.8; const /** seconds to get ready for a shot, and until the next one gets ready */ READY = 5, AFTER = 3.5, WALK = 1.42;
 const dist = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export const parOf = (par: number | null, L: number) => par ?? (L < 215 ? 3 : L < 430 ? 4 : 5);
-export function hole(line: number[], par: number | null): Hole { const q = unpack(line), L = q.reduce((s, p, i) => (i ? s + dist(p, q[i - 1]) : 0), 0); return { q, L, par: parOf(par, L) }; }
+export function hole(line: number[], par: number | null, ponds: P2[][] = []): Hole { const q = unpack(line), L = q.reduce((s, p, i) => (i ? s + dist(p, q[i - 1]) : 0), 0); return { q, L, par: parOf(par, L), ponds }; }
 function at(h: Hole, s: number, side = 0): P2 { let left = Math.max(0, Math.min(h.L, s)); for (let i = 1; i < h.q.length; i++) { const a = h.q[i - 1], b = h.q[i], d = dist(a, b); if (left <= d || i === h.q.length - 1) { const k = d ? left / d : 0, ux = (b[0] - a[0]) / (d || 1), uz = (b[1] - a[1]) / (d || 1); return [a[0] + (b[0] - a[0]) * k - uz * side, a[1] + (b[1] - a[1]) * k + ux * side]; } left -= d; } return h.q[0]; }
 /** Where one stands who hits a ball: a right-handed player has the target on the left. */
 export function stance(ball: P2, to: P2, off = OFF): P2 { const d = dist(ball, to) || 1; return [ball[0] + ((to[1] - ball[1]) / d) * off, ball[1] - ((to[0] - ball[0]) / d) * off]; }
@@ -33,7 +33,7 @@ export function stance(ball: P2, to: P2, off = OFF): P2 { const d = dist(ball, t
 /** How many seconds behind the others a group is, all the way round, so that no two of them hit at once. */
 export const late = (group: number) => h21(group % 9973, 78) * 100;
 /** Where one of a group waits beside a tee, and the bag beside them: the same at the end of one hole as at the start of the next. */
-function waits(h: Hole, p: number): P2 { const tee = h.q[0], aim = at(h, Math.min(h.L, 60)), face = Math.atan2(aim[0] - tee[0], tee[1] - aim[1]), c = Math.cos(face), s = Math.sin(face), u = 3.4 + (p % 2) * 1.5, w = 0.6 + p * 1.3; return [tee[0] + c * u - s * w, tee[1] + s * u + c * w]; }
+function waits(h: Hole, p: number): P2 { const tee = h.q[0], aim = at(h, Math.min(h.L, 60)), face = Math.atan2(aim[0] - tee[0], tee[1] - aim[1]), c = Math.cos(face), s = Math.sin(face), u = 3.4 + (p % 2) * 1.5, w = 0.6 + p * 1.3; return dry([tee[0] + c * u - s * w, tee[1] + s * u + c * w], h.ponds); }
 const beside = (a: P2): P2 => [a[0] + 1.1, a[1] + 0.7];
 /** Is this a course to walk? One with short holes and no cart path on the map. */
 export const walked = (holes: Hole[], paths: P2[][]) => !paths.length && holes.length > 0 && holes.reduce((s, h) => s + h.L, 0) / holes.length < 200;
@@ -44,30 +44,30 @@ export function plan(h: Hole, group: number, no: number, next: Hole | null, ride
   if (ride && ease < 0) { const q = plan(h, group, no, next, ride, paths, 0, ways), spare = TURN - 30 - (q.there ?? q.done + 60), n = q.shots.filter((s) => !s.putt).length; return spare > n ? plan(h, group, no, next, ride, paths, Math.min(16, spare / n), ways) : q; }
   ease = Math.max(0, ease);
   const id = (group % 9973) * 37 + no * 131 + 7, r = (p: number, k: number) => h21(id + p * 17, k + 1), n = 2 + Math.floor(h21((group % 9973) + 3, 5) * 2.99), cup = h.q[h.q.length - 1], full = h.L < 135 ? 1 : Math.max(1, Math.min(3, h.par - 2)), tee = h.q[0], aim = at(h, Math.min(h.L, 60));
-  const B: P2[][] = Array.from({ length: n }, (_, p) => { const l: P2[] = [[tee[0] + (r(p, 1) - 0.5) * 1.6, tee[1] + (r(p, 2) - 0.5) * 1.6]]; for (let s = 1; s < full; s++) l.push(at(h, ((h.L * s) / full) * (0.93 + r(p, s * 5) * 0.12), (((p + s) % n) - (n - 1) / 2) * 6.5 + (r(p, s * 5 + 1) - 0.5) * 4)); const a = r(p, 30) * 6.283, d = 1.3 + r(p, 31) ** 1.5 * 8.5; l.push([cup[0] + Math.cos(a) * d, cup[1] + Math.sin(a) * d]); return l; });
-  const shots: Shot[] = [], posts: Post[][] = B.map(() => []), goal = next?.q[0], out: P2 = goal && dist(goal, cup) < 400 ? goal : at(h, h.L - 60, 30), od = dist(out, cup) || 1, edge = (p: number): P2 => [cup[0] + ((out[0] - cup[0]) / od) * 11 + (p - 1.5) * 1.4 * (-(out[1] - cup[1]) / od), cup[1] + ((out[1] - cup[1]) / od) * 11 + (p - 1.5) * 1.4 * ((out[0] - cup[0]) / od)];
-  const order = (s: number) => B.map((_, p) => p).sort((a, b) => (s ? dist(B[b][s], cup) - dist(B[a][s], cup) : a - b)), far = B[0].slice(1).reduce((s, _, k) => s + Math.max(...B.map((l) => dist(l[k], l[k + 1]))), 0);
+  const B: P2[][] = Array.from({ length: n }, (_, p) => { const l: P2[] = [[tee[0] + (r(p, 1) - 0.5) * 1.6, tee[1] + (r(p, 2) - 0.5) * 1.6]]; for (let s = 1; s < full; s++) l.push(dry(at(h, ((h.L * s) / full) * (0.93 + r(p, s * 5) * 0.12), (((p + s) % n) - (n - 1) / 2) * 6.5 + (r(p, s * 5 + 1) - 0.5) * 4), h.ponds)); const a = r(p, 30) * 6.283, d = 1.3 + r(p, 31) ** 1.5 * 8.5; l.push([cup[0] + Math.cos(a) * d, cup[1] + Math.sin(a) * d]); return l; });
+  const shots: Shot[] = [], posts: Post[][] = B.map(() => []), goal = next?.q[0], out: P2 = goal && dist(goal, cup) < 400 ? goal : at(h, h.L - 60, 30), od = dist(out, cup) || 1, edge = (p: number): P2 => dry([cup[0] + ((out[0] - cup[0]) / od) * 11 + (p - 1.5) * 1.4 * (-(out[1] - cup[1]) / od), cup[1] + ((out[1] - cup[1]) / od) * 11 + (p - 1.5) * 1.4 * ((out[0] - cup[0]) / od)], h.ponds), /* how far it is on foot */ /* worked out once, also for the second time round */ round = (a: P2, b: P2): P2[] => { const k = `${a}>${b}`; let w = ways.get(k); if (!w) ways.set(k, (w = skirt([a, b], h.ponds))); return w; }, walk = (a: P2, b: P2) => long(round(a, b));
+  const order = (s: number) => B.map((_, p) => p).sort((a, b) => (s ? dist(B[b][s], cup) - dist(B[a][s], cup) : a - b)), far = B[0].slice(1).reduce((s, _, k) => s + Math.max(...B.map((l) => walk(l[k], l[k + 1]))), 0);
   /* they step out where the way is long, so that the group behind does not catch them */ const still = 30 + full * (n * (READY + AFTER) + 7) + n * 26, v = Math.max(WALK, Math.min(2.3, far / Math.max(60, TURN - 45 - still)));
   let t = 4; const wait = (p: number) => waits(h, p);
-  const carts: Buggy[] = ride ? [[0, 1], [2, 3]].map((w) => w.filter((p) => p < n)).filter((w) => w.length).map((who, c) => ({ who, stays: [{ a: 0, b: Infinity, ...teeStop(tee, aim, c, paths) }], legs: [] })) : [], here: number[] = [];
+  const carts: Buggy[] = ride ? [[0, 1], [2, 3]].map((w) => w.filter((p) => p < n)).filter((w) => w.length).map((who, c) => ({ who, stays: [{ a: 0, b: Infinity, ...teeStop(tee, aim, c, paths, h.ponds) }], legs: [] })) : [], here: number[] = [];
   /* the riders of a cart get in where they last stood, and out near `spot` */
   const drive = (c: number, goal: Stop, mids: P2[], spot: (p: number) => P2, fit = 0) => {
-    const k = carts[c], s = k.stays[k.stays.length - 1], last = k.who.map((p) => posts[p].at(-1)!), a = Math.max(...last.map((o, i) => o.b + dist([o.x, o.z], door(s, i ? 1 : -1)) / STEP)) + SIT, name = `${s.at}/${goal.at}`, q = ways.get(name) ?? route(s, goal, mids, paths, !!fit), /* it stands as it came, but for a tee, where the next hole begins with it */ to: Stop = fit || q.length < 4 ? goal : { at: goal.at, head: bearing(q[q.length - 4], goal.at) }, L = run(q), v = Math.max(TOP, Math.min(7.5, L / Math.max(1, (fit || Infinity) - a - 15))), b = a + takes(L, v);
+    const k = carts[c], s = k.stays[k.stays.length - 1], last = k.who.map((p) => posts[p].at(-1)!), a = Math.max(...last.map((o, i) => o.b + dist([o.x, o.z], door(s, i ? 1 : -1)) / STEP)) + SIT, name = `${s.at}/${goal.at}`, q = ways.get(name) ?? route(s, goal, mids, paths, !!fit, h.ponds), /* it stands as it came, but for a tee, where the next hole begins with it */ to: Stop = fit || q.length < 4 ? goal : { at: goal.at, head: bearing(q[q.length - 4], goal.at) }, L = run(q), v = Math.max(TOP, Math.min(7.5, L / Math.max(1, (fit || Infinity) - a - 15))), b = a + takes(L, v);
     ways.set(name, q); k.who.forEach((p, i) => { last[i].ride = [c, k.legs.length, i ? 1 : -1]; here[p] = b + SIT + dist(door(to, i ? 1 : -1), spot(p)) / STEP; }); s.b = a; k.legs.push({ a, b, q, L, v }); k.stays.push({ a: b, b: Infinity, ...to });
   };
   /* a cart stops beside the balls of its two, and not on anybody's */
-  const near = (c: number, s: number): Stop => { const l = carts[c].who.map((p) => B[p][s]), m: P2 = [l.reduce((a, q) => a + q[0], 0) / l.length, l.reduce((a, q) => a + q[1], 0) / l.length], on = (h.L * s) / full, head = bearing(at(h, on - 6), at(h, on + 6)), side = c ? 1 : -1, taken = [...B.flatMap((b) => [b[s], stance(b[s], b[s + 1])]), ...carts.flatMap((k, i) => (i < c ? [k.stays[s].at] : []))]; for (const back of [4, 7, 10]) for (const x of [6, 8, 10.5, -7]) { const at = off({ at: m, head }, -back, side * x); if (taken.every((q) => dist(q, at) > 3.4)) return { at, head }; } return { at: off({ at: m, head }, -14, side * 6), head }; };
+  const near = (c: number, s: number): Stop => { const l = carts[c].who.map((p) => B[p][s]), m: P2 = [l.reduce((a, q) => a + q[0], 0) / l.length, l.reduce((a, q) => a + q[1], 0) / l.length], on = (h.L * s) / full, head = bearing(at(h, on - 6), at(h, on + 6)), side = c ? 1 : -1, taken = [...B.flatMap((b) => [b[s], stance(b[s], b[s + 1])]), ...carts.flatMap((k, i) => (i < c ? [k.stays[s].at] : []))]; for (const back of [4, 7, 10]) for (const x of [6, 8, 10.5, -7]) { const at = off({ at: m, head }, -back, side * x); if (taken.every((q) => dist(q, at) > 3.4) && dry(at, h.ponds) === at) return { at, head }; } return { at: dry(off({ at: m, head }, -14, side * 6), h.ponds), head }; };
   /** the bends of the hole between two places on it */ const bends = (a: number, b: number): P2[] => { let s = 0; return h.q.filter((p, i) => { if (i) s += dist(p, h.q[i - 1]); return s > (h.L * a) / full + 15 && s < (h.L * b) / full - 25; }); };
   for (let s = 0; s < full; s++) {
     const l = order(s);
     for (const p of l) { const hit = t + READY + ease * (0.5 + 0.5 * r(p, 70 + s)), d = dist(B[p][s], B[p][s + 1]), fly = 1.9 + d / 48, near = dist(B[p][s + 1], cup), good = s === full - 1 ? near < 2.4 : r(p, 40 + s) < 0.1; shots.push({ p, t: hit, fly, putt: false, from: B[p][s], to: B[p][s + 1], in: false, good }); t = hit + Math.max(AFTER, good ? fly + 3 : 0); }
     if (!s) l.forEach((p) => { const w = wait(p), q = shots.find((o) => o.p === p)!, [x, z] = stance(q.from, q.to), bag: P2 = beside(w); posts[p].push({ a: 0, b: q.t - 6.6, x: w[0], z: w[1], look: tee, bag }, { a: q.t - 3.2, b: q.t + 2.4, x, z, look: q.from, bag }, { a: q.t + 6, b: Math.max(q.t + 6.2, t), x: w[0], z: w[1], look: aim }); });
-    else for (const p of l) { const q = shots.filter((o) => o.p === p).at(-1)!, [x, z] = stance(q.from, q.to), last = posts[p].at(-1)!; posts[p].push({ a: ride ? here[p] : Math.min(q.t - 2, last.b + dist([last.x, last.z], [x, z]) / v), b: t, x, z, look: q.from }); posts[p].at(-1)!.bag = undefined; }
-    if (ride) { const end = s === full - 1; carts.forEach((_, c) => drive(c, end ? greenStop(cup, out, c, paths) : near(c, s + 1), bends(s, s + 1), (p) => (end ? edge(p) : stance(B[p][s + 1], B[p][s + 2])))); t = Math.max(...here) + 1; continue; }
-    t += Math.max(...B.map((b, p) => { const o = posts[p].at(-1)!; return dist([o.x, o.z], s === full - 1 ? edge(p) : b[s + 1]); })) / v + (s === full - 1 ? 12 : 1);
+    else for (const p of l) { const q = shots.filter((o) => o.p === p).at(-1)!, [x, z] = stance(q.from, q.to), last = posts[p].at(-1)!; posts[p].push({ a: ride ? here[p] : Math.min(q.t - 2, last.b + walk([last.x, last.z], [x, z]) / v), b: t, x, z, look: q.from }); posts[p].at(-1)!.bag = undefined; }
+    if (ride) { const end = s === full - 1; carts.forEach((_, c) => drive(c, end ? greenStop(cup, out, c, paths, h.ponds) : near(c, s + 1), bends(s, s + 1), (p) => (end ? edge(p) : stance(B[p][s + 1], B[p][s + 2])))); t = Math.max(...here) + 1; continue; }
+    t += Math.max(...B.map((b, p) => { const o = posts[p].at(-1)!; return walk([o.x, o.z], s === full - 1 ? edge(p) : b[s + 1]); })) / v + (s === full - 1 ? 12 : 1);
   }
   /* they wait beside the green, where the bags are, and come up to their balls in turn, the farthest first */
-  const come = B.map((_, p) => { const e = edge(p), o = posts[p].at(-1)!; o.bag = undefined; return ride ? here[p] : o.b + dist([o.x, o.z], e) / v; }), free: number[] = []; const rest = (p: number, a: number, b: number, look: P2) => { const e = edge(p); posts[p].push({ a, b, x: e[0], z: e[1], look, bag: beside(e) }); };
+  const come = B.map((_, p) => { const e = edge(p), o = posts[p].at(-1)!; o.bag = undefined; return ride ? here[p] : o.b + walk([o.x, o.z], e) / v; }), free: number[] = []; const rest = (p: number, a: number, b: number, look: P2) => { const e = edge(p); posts[p].push({ a, b, x: e[0], z: e[1], look, bag: beside(e) }); };
   for (const p of order(full)) {
     const from = B[p][full], d = dist(from, cup), one = r(p, 50) < 1.15 - d * 0.11, miss: P2 = [cup[0] + (r(p, 51) - 0.5) * 1.1 + 0.25, cup[1] + (r(p, 52) - 0.5) * 1.1], to = one ? cup : miss, e = edge(p), [x, z] = stance(from, to), go = Math.max(come[p] + 1.5, t - 1), bag = beside(e), hit = go + dist(e, [x, z]) / 1.3 + READY - 1.4, fly = 1.1 + d * 0.22, good = one && d > 3;
     rest(p, come[p], go, cup); posts[p].push({ a: go + dist(e, [x, z]) / 1.3, b: hit + (good ? fly + 3.1 : one ? 2 : fly * 0.7), x, z, look: from, bag }); shots.push({ p, t: hit, fly, putt: true, from, to, in: one, good }); t = hit + fly + (good ? 3.5 : 1);
@@ -76,10 +76,11 @@ export function plan(h: Hole, group: number, no: number, next: Hole | null, ride
   }
   const done = Math.max(t, ...free) + 1; free.forEach((a, p) => rest(p, a, done + p * 0.4, cup)); let there: number | null = null;
   if (next && goal) {
-    const to = B.map((_, p) => waits(next, p)), way = Math.max(...posts.map((l, p) => dist([l.at(-1)!.x, l.at(-1)!.z], to[p]))), then = (p: number, a: number) => posts[p].push({ a, b: Infinity, x: to[p][0], z: to[p][1], look: goal, bag: beside(to[p]) });
-    if (ride && way < 2600) { carts.forEach((_, c) => drive(c, teeStop(goal, at(next, Math.min(next.L, 60)), c, paths), [], (p) => to[p], TURN)); here.forEach((a, p) => then(p, a)); there = Math.max(...here); }
-    else if (!ride && way < 2.4 * (TURN - done - 5)) { posts.forEach((l, p) => { const o = l.at(-1)!, d = dist([o.x, o.z], to[p]); o.take = true; then(p, o.b + d / Math.max(WALK, d / (TURN - o.b - 3))); }); there = Math.max(...posts.map((l) => l.at(-1)!.a)); }
+    const to = B.map((_, p) => waits(next, p)), way = Math.max(...posts.map((l, p) => walk([l.at(-1)!.x, l.at(-1)!.z], to[p]))), then = (p: number, a: number) => posts[p].push({ a, b: Infinity, x: to[p][0], z: to[p][1], look: goal, bag: beside(to[p]) });
+    if (ride && way < 2600) { carts.forEach((_, c) => drive(c, teeStop(goal, at(next, Math.min(next.L, 60)), c, paths, h.ponds), [], (p) => to[p], TURN)); here.forEach((a, p) => then(p, a)); there = Math.max(...here); }
+    else if (!ride && way < 2.4 * (TURN - done - 5)) { posts.forEach((l, p) => { const o = l.at(-1)!, d = walk([o.x, o.z], to[p]); o.take = true; then(p, o.b + d / Math.max(WALK, d / (TURN - o.b - 3))); }); there = Math.max(...posts.map((l) => l.at(-1)!.a)); }
   }
+  for (const l of posts) l.forEach((p, i) => { const q = l[i + 1]; if (!q || p.ride) return; const w = round([p.x, p.z], [q.x, q.z]); if (w.length > 2) p.via = w; });
   /* they talk on the way and while they wait, and hush for whoever is over a ball */
   const talk: Word[] = []; for (let s = 3 + r(0, 80) * 8, k = 0; s < (there ?? done) - 2; s += 3.5 + r(1, 81 + k) * 15, k++) if (shots.every((q) => s < q.t - 6 || s > q.t + 1.2)) talk.push({ t: s, p: Math.floor(r(2, 81 + k) * n * 0.999), laugh: r(3, 81 + k) < 0.13 });
   return { n, shots, posts, done, carts, talk, there };
@@ -95,7 +96,7 @@ export function where(l: Post[], t: number, carts: Buggy[] = []): Place {
     const [from, to, a, b]: [P2, P2, number, number] = on ? [here, d, p.b, p.b + dist(here, d) / STEP] : [d, [q.x, q.z], g.b + SIT, q.a], L = dist(from, to), u = Math.min(1, (t - a) / Math.max(0.1, b - a)); if (u >= 1 || L < 0.05) return { x: to[0], z: to[1], head: on ? s.head : bearing(to, q.look), gone: null, ...mid };
     return { x: from[0] + (to[0] - from[0]) * u, z: from[1] + (to[1] - from[1]) * u, head: bearing(from, to), gone: L * u, ...mid, far: L };
   }
-  const far = Math.hypot(q.x - p.x, q.z - p.z), u = Math.min(1, (t - p.b) / Math.max(0.1, q.a - p.b)), long = p.bag && q.bag && !p.take ? p.bag : null; if (far < 0.05) return { x: q.x, z: q.z, head: bearing([q.x, q.z], q.look), gone: null, far: 0, bag: long, post: k }; return { x: p.x + (q.x - p.x) * u, z: p.z + (q.z - p.z) * u, head: bearing(here, [q.x, q.z]), gone: far * u, far, bag: long, post: k };
+  const far = p.via ? long(p.via) : Math.hypot(q.x - p.x, q.z - p.z), u = Math.min(1, (t - p.b) / Math.max(0.1, q.a - p.b)), left = p.bag && q.bag && !p.take ? p.bag : null; if (far < 0.05) return { x: q.x, z: q.z, head: bearing([q.x, q.z], q.look), gone: null, far: 0, bag: left, post: k }; if (p.via) { const o = along(p.via, far * u), f = along(p.via, Math.min(far, far * u + 0.8)), e = along(p.via, Math.max(0, far * u - 0.8)); return { x: o[0], z: o[1], head: bearing(e, f), gone: far * u, far, bag: left, post: k }; } return { x: p.x + (q.x - p.x) * u, z: p.z + (q.z - p.z) * u, head: bearing(here, [q.x, q.z]), gone: far * u, far, bag: left, post: k };
 }
 /** Where a ball is `s` seconds after it was hit: how far on its way, 0 to 1, and its height as a share of the way's length. A ball that flies lands before the end and rolls on. */
 export function flight(s: number, q: Shot): [number, number] { const u = Math.min(1, Math.max(0, s / q.fly)); if (q.putt) return [1 - (1 - u) ** 1.8, 0]; const land = 0.8; return u < land ? [(u / land) * 0.94, 0.19 * 4 * (u / land) * (1 - u / land)] : [0.94 + 0.06 * (1 - (1 - (u - land) / (1 - land)) ** 2), 0]; }
@@ -117,7 +118,7 @@ export class Golfers extends Figures {
   static out(n: Now) { const soft = (a: number, b: number) => Math.min(1, Math.max(0, Math.min((n.hour - a) / 1.5, (b - n.hour) / 1.5))); return n.snow > 0.05 || n.month === 12 || n.month < 3 ? 0 : (n.light && n.temp > 3 && n.rain <= 0.08 ? Math.max(0.5, outside(n)) : outside(n)) * soft(6, 21) * (n.day === 0 || n.day === 6 ? 0.95 : 0.7); }
   private file(c: Course): Played | null {
     const f = this.files.get(c.id); if (f !== undefined) return f; this.files.set(c.id, null);
-    void this.get(c.id).then((d) => { const rows = d.holes.filter((h) => h[5].length >= 4), names = [...new Set(rows.map((h) => h[1] ?? ''))], seen = names.map(() => 0), sorted = rows.map((h, i) => [h, i] as const).filter(([h]) => h[0] !== null).sort(([a], [b]) => names.indexOf(a[1] ?? '') - names.indexOf(b[1] ?? '') || a[0]! - b[0]!); const holes = sorted.map(([h]) => hole(h[5], h[2])), paths = (d.carts ?? []).filter((s) => s.length >= 4).map(unpack);
+    void this.get(c.id).then((d) => { const rows = d.holes.filter((h) => h[5].length >= 4), names = [...new Set(rows.map((h) => h[1] ?? ''))], seen = names.map(() => 0), sorted = rows.map((h, i) => [h, i] as const).filter(([h]) => h[0] !== null).sort(([a], [b]) => names.indexOf(a[1] ?? '') - names.indexOf(b[1] ?? '') || a[0]! - b[0]!); const ponds = (d.ponds ?? []).map(unpack), holes = sorted.map(([h]) => hole(h[5], h[2], ponds)), paths = (d.carts ?? []).filter((s) => s.length >= 4).map(unpack);
       this.files.set(c.id, { holes, part: sorted.map(([h]) => { const k = names.indexOf(h[1] ?? ''); return [k, seen[k]++]; }), size: seen, paths, walk: walked(holes, paths), box: holes.map(({ q }) => [Math.min(...q.map((p) => p[0])), Math.min(...q.map((p) => p[1])), Math.max(...q.map((p) => p[0])), Math.max(...q.map((p) => p[1]))]) }); }).catch(() => {}); return null;
   }
   update() {
