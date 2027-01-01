@@ -67,7 +67,7 @@ export class Signs {
   private asked = false;
   private load() {
     if (this.asked) return; this.asked = true; // the first time someone is close enough to see any
-    void fetch(this.url, { priority: 'low' }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then((b) => { const f = readSigns(b); this.all = Array.from({ length: f.n }, (_, i) => f.at(i)); this.all.forEach((s, i) => { const k = this.key(s.x, s.z), l = this.cells.get(k); if (l) l.push(i); else this.cells.set(k, [i]); }); this.file = f; }).catch(() => { setTimeout(() => (this.asked = false), 60000); });
+    void fetch(this.url, { priority: 'low' }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then(async (b) => { const f = readSigns(b), all: Sign[] = [], cells = new Map<number, number[]>(); let since = performance.now(); for (let i = 0; i < f.n; i++) { if (!(i & 127) && performance.now() - since > 3) { /* all of a city's at once held up the picture for 33 ms */ await new Promise((r) => setTimeout(r, 8)); since = performance.now(); } const s = f.at(i), k = this.key(s.x, s.z), l = cells.get(k); all.push(s); if (l) l.push(i); else cells.set(k, [i]); } this.all = all; this.cells = cells; this.file = f; }).catch(() => { setTimeout(() => (this.asked = false), 60000); });
   }
   private key = (x: number, z: number) => Math.floor(x / GRID) * 4096 + Math.floor(z / GRID);
   sign(i: number) { return this.all[i] ?? null; }

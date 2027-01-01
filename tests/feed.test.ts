@@ -12,6 +12,10 @@ describe('the short list of city activity', () => {
   it('offers what is on today: not tomorrow, not what is over, not a burger special', () => {
     const l = [e('exhibit', 'museum', at(0)), e('show', 'concert', at(19), { end: at(21) }), e('tomorrow', 'concert', at(19, 29)), e('over', 'concert', at(7), { end: at(9) }), e('burger', 'community', at(0)), e('unseen', 'satellite-pass', at(18), { end: at(19) }), e('seen', 'satellite-pass', at(18), { severity: 1, end: at(19) })];
     expect(onToday(l, now, TZ, 5).map((x: any) => x.id)).toEqual(['seen', 'show', 'exhibit']); });
+  it('sets up no date format for each happening: with the 566 of a real day that held up the picture for 70 ms', () => {
+    const l = Array.from({ length: 600 }, (_, i) => e('m' + i, 'museum', at(i % 24))), D = Date.prototype, was = [D.toLocaleDateString, D.toLocaleTimeString, D.toLocaleString, Intl.DateTimeFormat] as const; let n = 0; const count = (f: any) => function (this: any, ...a: any[]) { n++; return new.target ? new f(...a) : f.apply(this, a); };
+    try { D.toLocaleDateString = count(was[0]) as any; D.toLocaleTimeString = count(was[1]) as any; D.toLocaleString = count(was[2]) as any; (Intl as any).DateTimeFormat = count(was[3]); expect(onToday(l, now, TZ, 5).length).toBe(5); } finally { [D.toLocaleDateString, D.toLocaleTimeString, D.toLocaleString] = was as any; (Intl as any).DateTimeFormat = was[3]; }
+    expect(n).toBeLessThan(6); });
   it('shows several kinds before a second of one', () => { const l = [...'abcdef'].map((c) => e(c, 'museum', at(0))).concat(e('band', 'concert', at(0)), e('play', 'theater', at(0))); expect(onToday(l, now, TZ, 4).map((x: any) => x.kind).sort()).toEqual(['concert', 'museum', 'museum', 'theater']); });
   it('the day is the city\'s own, not the one in London', () => { const late = at(23); expect(onToday([e('x', 'concert', at(23, 28, 30)), e('y', 'concert', at(19, 29))], late, TZ, 5).map((x: any) => x.id)).toEqual(['x']); });
 });
